@@ -1,5 +1,5 @@
 // Resolve printed environmental damage, shifting darkness, and weapon corrosion.
-import {combatNumber, rollDamage, rollDie} from './dice.js';
+import {combatNumber, rollCheck, rollDamage, rollDie} from './dice.js';
 import {activeDefenses, healDamage, isDefeated, mitigateDamage, reduceMaximumHp} from './damage.js';
 import {actorSave, addCondition, armorClass, cannotAct, drainAbilityScore, hasCondition, resolveDamageFeatures} from './effects.js';
 import {spendCombatAction} from './action-allowance.js';
@@ -31,6 +31,13 @@ export function sourceTurnEffects(fight, key, source, action, random = Math.rand
     actor = result.actor; events.push({...result.event, kind:'burningDamage'});
   }
   actor.sourceTurnDisadvantage = false;
+  const stench = fight.groups.find(enemy => !enemy.withdrawn && enemy.hp && enemy.features?.stench)?.features.stench;
+  if (stench && action.nearStench && actor.hp && !actor.features?.stench && !actor.stenchImmune) {
+    const check = actorSave(actor,'con',stench.dc,{dice:action.stenchDice,random});
+    if (check.success) actor.stenchImmune = true;
+    else actor = addCondition(actor,{name:'poisoned',expiresAtStart:true}).actor;
+    events.push({kind:'stench',check});
+  }
   const darkness = !key.startsWith('enemy') && fight.groups.find(a => a.hp && a.features?.shiftingDarkness)?.features.shiftingDarkness;
   if (darkness) {
     const value = die(darkness.die, action.darknessRoll, random);
@@ -39,6 +46,12 @@ export function sourceTurnEffects(fight, key, source, action, random = Math.rand
   }
   const emerge = actor.features?.emergeDistance;
   if (actor.hp && !cannotAct(actor) && emerge) events.push({kind:'emergeDistance', roll:die(emerge.die, action.emergeRoll, random)});
+  const chargeChance = actor.features?.combatCharge?.chance;
+  if (chargeChance != null && actor.hp && !cannotAct(actor)) {
+    const roll = die(100, action.chargeRoll, random);
+    actor.combatChargeReady = roll <= combatNumber(chargeChance, 1, 100);
+    events.push({kind:'combatChargeRoll', roll});
+  }
   const drain = actor.features?.abilityDrain;
   if (drain && actor.hp && actor.abilityDrainReady === false) {
     const roll = die(6, action.roll, random);
@@ -63,8 +76,31 @@ export function sourceTurnEffects(fight, key, source, action, random = Math.rand
 
 export function sourceAttackEffects(fight, action, attack, event, access, random = Math.random) {
   let attacker = access.getActor(action.actor), target = access.getActor(action.target);
+  if (attack.freezeLimb && target.hp) {
+    if (event.save.success) {
+      attacker.hp = 0; attacker.dead = true;
+      event.effects.push({kind:'freezeShattered',actor:action.actor});
+    } else {
+      attacker.frozenTarget = action.target;
+      access.setActor(action.target,addCondition(target,{
+        name:'frozenLimb',frozenBy:action.actor,save:attack.save,repeatSave:true,
+      }).actor);
+      event.effects.push({kind:'freezeAttached',actor:action.actor,target:action.target});
+    }
+  }
   if (attack.exposesAttacker) attacker.exposedByAttack = true;
+  const push = attacker.features?.pushWithMelee;
+  if (push && attack.kind !== 'save' && attack.reach != null && !attack.magical && target.hp) {
+    const check = push.savingThrow ? actorSave(target,'str',push.dc,{dice:action.pushDice,random})
+      : rollCheck(target.abilities.str,{dice:action.pushDice,random});
+    if (!push.savingThrow) check.success = check.total >= push.dc;
+    if (push.advantageOnNaturalOne && check.natural === 1) attacker.nextAttackAdvantage = true;
+    event.effects.push({kind:'combatPush',target:action.target,check,amount:check.success?0:push.feet});
+  }
   if (!event.check.hit) return;
+  if (attack.movementPenalty && target.hp) {
+    target.movementPenaltyNextTurn = Math.max(target.movementPenaltyNextTurn ?? 0, attack.movementPenalty);
+  }
   if (attacker.features?.smother?.attackIndices.includes(action.attackIndex) && !action.opportunity) {
     if (attacker.smotherHitsRound !== fight.round) attacker.smotherHits = {};
     attacker.smotherHitsRound = fight.round;
@@ -114,11 +150,51 @@ export function sourceAttackEffects(fight, action, attack, event, access, random
   }
 }
 
-export function sourceDamageTransitions(before, fight, event) {
+export function finishFrozenLimbTurn(action, event, access, random) {
+  for (const effect of [...event.effects]) {
+    if (!effect.frozenBy || !effect.check) continue;
+    const minion = access.getActor(effect.frozenBy);
+    if (effect.ended) {
+      minion.hp = 0; minion.dead = true;
+      event.effects.push({kind:'freezeShattered',actor:effect.frozenBy});
+    } else {
+      const target = access.getActor(action.actor);
+      if (!target.hp) continue;
+      const result = damage(target,'1d4','cold',action.frozenLimbDice,random);
+      access.setActor(action.actor,result.actor);
+      event.effects.push({...result.event,kind:'freezeDamage',actor:effect.frozenBy,target:action.actor});
+    }
+  }
+}
+
+export function releaseFrozenLimbs(fight, access) {
+  for (const actor of fight.groups) {
+    if (!actor.frozenTarget || !(isDefeated(actor) || actor.friendlyToParty)) continue;
+    const target = access.getActor(actor.frozenTarget);
+    target.conditions = target.conditions.filter(condition =>
+      condition.frozenBy !== 'enemy'+fight.groups.indexOf(actor));
+    delete actor.frozenTarget;
+  }
+}
+
+export function sourceDamageTransitions(before, fight, event, random = Math.random) {
   const rows = f => [f.player, ...f.companions, ...f.groups];
   const previous = rows(before);
   const current = rows(fight);
   for (const [i, actor] of current.entries()) {
+    if ((!fight.secondPlayer || i > fight.companions.length || actor.dead)
+        && (previous[i].hp > 0 || actor.dead && !previous[i].dead) && actor.hp === 0) {
+      for (const condition of actor.conditions) {
+        const match = /^(ally|enemy)(\d+)$/.exec(condition.hexbladeSource ?? '');
+        const caster = condition.hexbladeSource === 'player' ? fight.player :
+          match && (match[1] === 'ally' ? fight.companions : fight.groups)[Number(match[2])];
+        const rule = caster?.features?.hexbladeCurse;
+        if (!rule || !caster.hp || caster.withdrawn) continue;
+        const healed = healDamage(caster,rule.healing);
+        (event.effects ??= []).push({kind:'hexbladeHealing',actor:condition.hexbladeSource,amount:healed.hp-caster.hp});
+        caster.hp = healed.hp;
+      }
+    }
     if (actor.features?.focusedRecovery && hasCondition(previous[i],'focusedRecovery') && !hasCondition(actor,'focusedRecovery')) {
       actor.recoveryLostRound = fight.round;
     }
@@ -134,6 +210,24 @@ export function sourceDamageTransitions(before, fight, event) {
     if (rule && actor.hp && actor.sourceMergedUntilRound == null && previous[i].hp - actor.hp > rule.damageAbove) {
       actor.sourceMergedUntilRound = fight.round + combatNumber(rule.absentRounds, 1, 100);
       (event.effects ??= []).push({kind:'mergedIntoFire'});
+    }
+    const shape = actor.features?.changeShapeAtHp;
+    if (shape && actor.hp > 0 && actor.hp <= shape.threshold && previous[i].hp > shape.threshold && !actor.changeShapeRolled) {
+      actor.changeShapeRolled = true;
+      const roll = rollDie(100, random);
+      const changed = roll <= combatNumber(shape.chance,1,100);
+      if (changed) {
+        actor.name = shape.name;
+        actor.size = shape.size;
+        actor.attacks = structuredClone(shape.attacks);
+        delete actor.spentRechargeAttacks;
+        delete actor.attackUses;
+        delete actor.attacksSpent;
+        delete actor.spellcasting;
+        delete actor.spellSlots;
+      }
+      const key = i === 0 ? 'player' : i <= fight.companions.length ? 'ally'+(i-1) : 'enemy'+(i-1-fight.companions.length);
+      (event.effects ??= []).push({kind:changed ? 'sourceShapeChanged' : 'sourceShapeStayed',actor:key,roll});
     }
     const threshold = actor.features?.withdrawAtOrBelow;
     if (threshold != null && !actor.withdrawn && actor.hp <= threshold && actor.hp < previous[i].hp) {
@@ -159,6 +253,15 @@ export function sourceDamageTransitions(before, fight, event) {
     } else if (primary && support && isDefeated(support) && !isDefeated(primary) && !primary.encounterAttackPenalty) {
       primary.encounterAttackPenalty = {amount:combatNumber(pair.attackPenalty,1,100)};
       (event.effects ??= []).push({kind:'lostSupport', actor:'enemy'+fight.groups.indexOf(primary)});
+    }
+  }
+  for (const [index, actor] of fight.groups.entries()) {
+    const leaderKey = actor.features?.withdrawWhenLeaderDefeated;
+    if (!leaderKey || actor.withdrawn || isDefeated(actor)) continue;
+    const leader = fight.groups.find(group => group.key === leaderKey);
+    if (leader && isDefeated(leader)) {
+      actor.withdrawn = true;
+      (event.effects ??= []).push({kind:'enemyWithdrew', actor:'enemy'+index});
     }
   }
 }
@@ -196,7 +299,7 @@ export function useEncounterAsset(actor, id) {
 }
 
 export const SOURCE_ACTIONS = ['douse', 'touchFire', 'enterFireSpace', 'water', 'reappear', 'abilityDrain',
-  'demoralizingLaugh', 'smother', 'escapeSmother', 'turnInvisibility'];
+  'demoralizingLaugh', 'smother', 'escapeSmother', 'turnInvisibility', 'combatCharge'];
 
 export function sourceEnvironmentalAction(fight, action, access, random = Math.random) {
   const original = access.getActor(action.actor);
@@ -226,6 +329,19 @@ export function sourceEnvironmentalAction(fight, action, access, random = Math.r
   }
   const target = access.getActor(action.target);
   if (action.actor.startsWith('enemy') === action.target.startsWith('enemy') || !target.hp) throw new RangeError('Choose an opposing target');
+  if (action.kind === 'combatCharge') {
+    const rule = actor.features?.combatCharge;
+    if (!rule || actor.withdrawn || target.withdrawn || cannotAct(actor) || rule.chance != null && !actor.combatChargeReady
+        || actor.combatChargeTurn === (actor.turn ?? 0)
+        || combatNumber(action.distance) > rule.distance) throw new RangeError('Charge is unavailable');
+    actor.combatChargeTurn = actor.turn ?? 0;
+    actor.combatChargeAttackBonus = rule.attackBonus;
+    actor = addCondition(actor, {name:'charging', acBonus:rule.acChange, expiresAtStart:true}).actor;
+    const check = actorSave(target, 'str', rule.dc, {dice:action.dice, random});
+    if (!check.success) access.setActor(action.target, addCondition(target, {name:'prone'}).actor);
+    access.setActor(action.actor, actor);
+    return {check};
+  }
   if (['demoralizingLaugh','smother','escapeSmother'].includes(action.kind)) {
     return sourceBonusAction(fight, action, actor, target, access, random);
   }

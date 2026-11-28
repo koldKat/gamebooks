@@ -806,7 +806,7 @@ SIM_HISTORY_KEYS.push('sim1621');
 SIM_HISTORY_KEYS.push('sim1751');
 SIM_HISTORY_KEYS.push('sim1808', 'sim1885', 'sim1886', 'sim1926', 'sim1927');
 SIM_HISTORY_KEYS.push('sim1982');
-SIM_HISTORY_KEYS.push('sim2109', 'sim2112');
+SIM_HISTORY_KEYS.push('sim2107', 'sim2108', 'sim2109', 'sim2110', 'sim2111', 'sim2112', 'sim2120');
 SIM_HISTORY_KEYS.push('sim1622');
 SIM_HISTORY_KEYS.push('sim388', 'sim390', 'sim391', 'sim409', 'sim410');
 SIM_HISTORY_KEYS.push('sim1649');

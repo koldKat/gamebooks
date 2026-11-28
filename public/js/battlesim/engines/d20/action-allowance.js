@@ -18,9 +18,11 @@ function plannedAttacks(fight, actor) {
 export function attackAvailable(fight, key, actor, index) {
   const remaining = combatActionsRemaining(fight, key, actor);
   const attack = actor.attacks[index];
-  if (!attack || remaining !== null && remaining < (attack.actionCost ?? 1)) return false;
+  if (!attack || attack.freezeLimb && actor.frozenTarget || actor.disabledEncounterAttacks?.includes(index)
+      || remaining !== null && remaining < (attack.actionCost ?? 1)) return false;
   const plan = plannedAttacks(fight, actor);
   const used = actor.actionRound === fight.round ? actor.attacksSpent?.[index] ?? 0 : 0;
+  if (attack.maxPerRound != null && used >= attack.maxPerRound) return false;
   return !plan || plan.filter(choice => choice === index).length > used;
 }
 
@@ -34,8 +36,17 @@ export function combatActionsRemaining(fight, key, actor) {
   const base = plan?.length ?? combatNumber(group?.count ?? rule.base, 1, 20) - reduced + extraCompanions;
   const extra = key === 'player' && !fight.opponent.playerProfile &&
     actor.level >= rule.extraAtLevel ? 1 : 0;
+  const surge = actor.actionSurgeRound === fight.round ? base : 0;
   const spent = actor.actionRound === fight.round ? actor.actionsSpent ?? 0 : 0;
-  return Math.max(0, base + extra - spent);
+  return Math.max(0, base + extra + surge - spent);
+}
+
+export function canUseWarPriest(fight, actor, attack) {
+  return Boolean(actor.features?.warPriest && actor.hp && !actor.withdrawn && attack?.kind !== 'save'
+    && attack?.reach != null && !attack.slotLevel && !attack.magical
+    && actor.actionRound === fight.round && Object.keys(actor.attacksSpent ?? {}).length
+    && actor.bonusActionRound !== fight.round
+    && (actor.warPriestUses ?? 0) < actor.features.warPriest);
 }
 
 export function spendCombatAction(fight, key, actor, index) {

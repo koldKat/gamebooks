@@ -2,10 +2,26 @@
 import {combatNumber, rollDie, rollCheck} from './dice.js';
 import {healDamage, isDefeated, mitigateDamage} from './damage.js';
 import {addCondition, actorSave, cannotAct, hasCondition, resolveDamageFeatures} from './effects.js';
+import {combatActionsRemaining} from './action-allowance.js';
 
 export function prepareD20Encounter(fight, setup = {}) {
   const options = fight.opponent.options ?? {}, rules = fight.opponent.contextRules ?? {};
   fight.openingAttacks = [];
+  for (const actor of [...fight.companions, ...fight.groups]) {
+    if (actor.arrivalRound != null) {
+      combatNumber(actor.arrivalRound,1,100);
+      actor.withdrawn = true;
+    }
+    if (actor.features?.cageEscape) actor.caged = true;
+  }
+  if (options.enemiesPerRound != null) {
+    const rate = combatNumber(options.enemiesPerRound,1,30);
+    for (const [index, actor] of fight.groups.entries()) {
+      if (index < rate) continue;
+      actor.arrivalRound = Math.floor(index/rate);
+      actor.withdrawn = true;
+    }
+  }
   for (const actor of fight.groups) if (actor.features?.focusedRecovery) {
     actor.conditions = addCondition(actor,{name:'focusedRecovery',concentrationMinimum:10}).actor.conditions;
   }
@@ -31,6 +47,19 @@ export function prepareD20Encounter(fight, setup = {}) {
     fight.openingAttacks = fight.groups.map((_, index) => 'enemy'+index);
   }
   if (options.readyAttack && setup.readiedAttack !== false) fight.openingAttacks.push('player');
+  if (options.openingOrder) fight.openingAttacks = [...options.openingOrder];
+  if (setup.sourceEntry) {
+    const entry = String(setup.sourceEntry);
+    const opening = Object.hasOwn(options.entryOpenings ?? {}, entry) && options.entryOpenings[entry];
+    if (!opening) throw new RangeError('Unknown encounter opening');
+    fight.sourceEntry = entry;
+    fight.sourceOpeningResolved = setup.sourceOpeningResolved === true;
+    if (!fight.sourceOpeningResolved) {
+      fight.openingAttacks = opening.actor === 'allEnemies'
+        ? fight.groups.flatMap((actor,index) => isDefeated(actor) ? [] : ['enemy'+index])
+        : [opening.actor];
+    }
+  }
   if (options.openingPlayerCondition) {
     Object.assign(fight.player, addCondition(fight.player, options.openingPlayerCondition).actor);
   }
@@ -51,22 +80,103 @@ export function prepareD20Encounter(fight, setup = {}) {
     addCondition(fight.player, {name:'poisoned', remainingTurns:combatNumber(options.initialPoisonTurns, 1, 100)}).actor);
   if (options.previousDamageEntryRequired) {
     const amount = combatNumber(setup.priorEnemyDamage ?? 0);
-    Object.assign(fight.groups[0], resolveDamageFeatures(fight.groups[0], amount).actor);
+    const enemy = fight.groups[0];
+    Object.assign(enemy, resolveDamageFeatures(enemy, amount).actor);
+    if (enemy.hp <= (enemy.features?.withdrawAtOrBelow ?? -1)) {
+      enemy.withdrawn = true;
+      fight.events.push({kind:'enemyWithdrew',actor:'enemy0'});
+    }
   }
   if (setup.corrosionAlreadyResolved === true) fight.sourceCorrosionResolved = true;
   return fight;
 }
 
-export function summonReinforcements(fight, key, actor) {
+export function summonReinforcements(fight, key, actor, {summonRoll, summonDelayRoll, random = Math.random} = {}) {
   const source = fight.opponent.options?.reinforcement;
   if (!source || !key.startsWith('enemy') || source.summoner !== actor.key || actor.turn !== 1
       || isDefeated(actor) || cannotAct(actor)) return [];
+  const pending = fight.groups.filter(enemy => enemy.awaitingReinforcement);
+  if (!pending.length) return [];
+  const roll = source.chance == null ? null : combatNumber(summonRoll ?? rollDie(100, random), 1, 100);
+  const summoned = roll == null || roll <= combatNumber(source.chance, 1, 100);
+  const delay = summoned && source.delayDie != null
+    ? combatNumber(summonDelayRoll ?? rollDie(source.delayDie, random), 1, source.delayDie) - 1
+    : 0;
   return fight.groups.flatMap((enemy, index) => {
     if (!enemy.awaitingReinforcement) return [];
     delete enemy.awaitingReinforcement;
+    if (!summoned) return [];
+    if (delay) {
+      enemy.arrivalRound = fight.round + delay;
+      return [];
+    }
     delete enemy.withdrawn;
     return [{kind:'reinforcement', actor:'enemy'+index}];
   });
+}
+
+export function recurringEnemyTurn(fight, actorKey, event, createActor, random) {
+  const rule = fight.opponent.options?.recurringEnemies;
+  if (!rule || fight.summoningBondBroken || fight.spawnedEnemiesRound === fight.round) return;
+  const leader = fight.groups.find(actor => actor.key === rule.leader);
+  const minions = fight.groups.filter(actor => actor.key === rule.minion && !isDefeated(actor));
+  const active = /^enemy\d+$/.test(actorKey) ? fight.groups[Number(actorKey.slice(5))] : null;
+  if (!leader || isDefeated(leader) || !active || isDefeated(active)
+      || (active.key !== rule.minion && (minions.length || active !== leader))) return;
+  const profile = fight.opponent.profiles.find(actor => actor.key === rule.minion);
+  const rate = combatNumber(rule.byPartySize?.[fight.opponent.partySize] ?? rule.rate, 1, 10);
+  for (let i = 0; i < rate; i++) {
+    const reusable = fight.groups.findIndex(actor => actor.key === rule.minion && isDefeated(actor));
+    const index = reusable >= 0 ? reusable : fight.groups.length;
+    if (index >= 30) break;
+    fight.groups[index] = createActor({...profile, count:1});
+    event.effects.push({kind:'reinforcement', actor:'enemy'+index, roll:rollDie(rule.distanceDie, random)});
+  }
+  fight.spawnedEnemiesRound = fight.round;
+}
+
+export function breakSummoningBond(fight, action) {
+  const rule = fight.opponent.options?.recurringEnemies;
+  const player = fight.player;
+  if (!rule || !fight.hasSummoningToken || fight.summoningBondBroken || action.actor !== 'player'
+      || action.outsideSilence !== true || !player.hp || cannotAct(player) || fight.openingAttacks.length
+      || player.actionRound === fight.round && player.actionsSpent > 0
+      || !fight.groups.some(actor => actor.key === rule.leader && !isDefeated(actor))) {
+    throw new RangeError('Cannot break the summoning bond');
+  }
+  const remaining = combatActionsRemaining(fight, 'player', player);
+  if (remaining != null) Object.assign(player,{actionRound:fight.round, actionsSpent:remaining, attacksSpent:{}});
+  fight.summoningBondBroken = true;
+  for (const actor of fight.groups) {
+    if (actor.key === rule.leader) actor.disabledEncounterAttacks = [rule.bondAttack];
+    if (actor.key === rule.minion && !isDefeated(actor)) actor.friendlyToParty = true;
+  }
+}
+
+export function resolveEncounterSupport(fight, event) {
+  const options = fight.opponent.options;
+  const recurring = options?.recurringEnemies;
+  const delayed = options?.conditionalArrivals;
+  const rule = recurring ?? delayed;
+  if (!rule?.leader || fight.groups.some(actor => actor.key === rule.leader && !isDefeated(actor))) return;
+  const support = recurring?.minion ?? delayed.profile.key;
+  for (const [index, actor] of fight.groups.entries()) {
+    if (actor.key !== support || isDefeated(actor) && actor.arrivalRound == null) continue;
+    delete actor.arrivalRound;
+    actor.withdrawn = true;
+    (event.effects ??= []).push({kind:recurring ? 'minionCollapsed' : 'enemyWithdrew', actor:'enemy'+index});
+  }
+}
+
+export function resolveGroupMorale(fight, before, event, random) {
+  const rule = fight.opponent.options?.groupMorale;
+  if (!rule || fight.groupMoraleChecked) return;
+  const survivors = fight.groups.filter(actor => actor.key === rule.actor && !isDefeated(actor));
+  if (!survivors.length || !fight.groups.some((actor,index) => actor.key === rule.actor && !actor.hp && before.groups[index].hp)) return;
+  const check = actorSave(survivors[0],rule.ability,rule.dc,{random});
+  fight.groupMoraleChecked = true;
+  (event.effects ??= []).push({kind:check.success ? 'groupStands' : 'groupFlees', check});
+  if (!check.success) for (const actor of survivors) actor.withdrawn = true;
 }
 
 export function encounterHazard(fight, actor, kind, {roll, dice, random = Math.random} = {}) {

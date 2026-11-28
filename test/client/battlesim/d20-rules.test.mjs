@@ -4,6 +4,20 @@ import {damageExpression, rollDamage, rollCheck, rollAttack, rollSave} from '../
 import {mitigateDamage, applyDamage, healDamage, reduceMaximumHp} from '../../../public/js/battlesim/engines/d20/damage.js';
 import {startD20Fight, validateD20Fight, d20Action} from '../../../public/js/battlesim/engines/d20/core.js';
 
+test('two-player boss scaling keeps one opponent and preserves prior wounds', () => {
+  const boss = combatant('Boss', {hp:10, maxHp:13, ac:16});
+  const preset = {...encounter([boss]), contextRules:{secondPlayerSetup:true}, options:{scaleBossWithSecondPlayer:true}};
+  const solo = startD20Fight(combatant('Player'), preset);
+  assert.equal(solo.groups.length, 1);
+  assert.equal(solo.groups[0].hp, 10);
+  const duo = startD20Fight(combatant('Player'), preset, [combatant('Second player')], {secondPlayer:true});
+  assert.equal(duo.groups.length, 1);
+  assert.equal(duo.groups[0].ac, 18);
+  assert.equal(duo.groups[0].maxHp, 19);
+  assert.equal(duo.groups[0].hp, 16);
+  assert.throws(() => startD20Fight(combatant('Player'), {...preset, profiles:[boss,boss]}, [], {secondPlayer:true}), /fight alone/);
+});
+
 test('attack natural results differ from saving throws', () => {
   assert.equal(rollAttack(-100, 100, {dice:[20]}).hit, true);
   assert.equal(rollAttack(100, 1, {dice:[1]}).hit, false);
@@ -57,6 +71,14 @@ test('a printed resistance to all nonmagical attacks stays broader than physical
   assert.equal(mitigateDamage(9, 'piercing', {nonmagicalPhysicalResistance:true}, {attack:false}).amount, 9);
 });
 
+test('nonmagical nonsilvered weapons deal no physical damage to an immune opponent', () => {
+  const traits = {nonmagicalNonsilveredWeaponImmunity:true};
+  assert.equal(mitigateDamage(9, 'slashing', traits).immune, true);
+  assert.equal(mitigateDamage(9, 'slashing', traits, {silvered:true}).amount, 9);
+  assert.equal(mitigateDamage(9, 'slashing', traits, {magical:true}).amount, 9);
+  assert.equal(mitigateDamage(9, 'slashing', traits, {attack:false}).amount, 9);
+});
+
 test('damage and healing respect current maximum HP without changing their inputs', () => {
   const original = {hp:22, maxHp:30};
   assert.deepEqual(applyDamage(original, 30), {hp:0, maxHp:30});
@@ -75,6 +97,175 @@ const combatant = (name, extra = {}) => ({name, hp:20, maxHp:20, ac:13,
 const encounter = profiles => ({name:'Encounter', section:'4', profiles});
 const begin = () => startD20Fight(combatant('Player'), encounter([combatant('Enemy')]));
 const act = (fight, action) => d20Action(fight, {expectedRevision:fight.revision, ...action});
+
+test('a survival encounter ends successfully after the printed number of rounds', () => {
+  const preset = {...encounter([combatant('Pursuer')]), options:{surviveRounds:2}};
+  const fight = startD20Fight(combatant('Player'), preset);
+  const first = act(fight, {kind:'round'});
+  assert.equal(first.status, 'fighting');
+  const second = act(first, {kind:'round'});
+  assert.equal(second.status, 'win');
+  assert.equal(second.groups[0].hp, 20);
+  assert.throws(() => act(second, {kind:'round'}), /Stale combat action/);
+  assert.throws(() => validateD20Fight({...second, round:1}), /Invalid victory/);
+});
+
+test('conditional guards arrive in round three and withdraw when their leader falls', () => {
+  const leader = combatant('Leader', {key:'leader',hp:1});
+  const guard = combatant('Guard', {key:'guard',count:3});
+  const preset = {...encounter([leader]), options:{conditionalArrivals:{leader:'leader',round:3,profile:guard}}};
+  const beginGuardFight = () => startD20Fight(combatant('Player'), preset, [], {conditionalArrivals:true});
+  assert.equal(startD20Fight(combatant('Player'), preset).groups.length, 1);
+  const roundTwo = act(beginGuardFight(), {kind:'round'});
+  assert.equal(roundTwo.opponent.profiles.length, 1);
+  assert.equal(roundTwo.groups.filter(actor => actor.withdrawn).length, 3);
+  const roundThree = act(roundTwo, {kind:'round'});
+  assert.equal(roundThree.groups.filter(actor => actor.withdrawn).length, 0);
+  const win = act(roundTwo, {kind:'attack',actor:'player',target:'enemy0',attackIndex:0,dice:[19]});
+  assert.equal(win.status, 'win');
+  assert.ok(win.groups.slice(1).every(actor => actor.withdrawn && actor.arrivalRound == null));
+});
+
+test('a source section can give one pre-initiative ranged attack with advantage', () => {
+  const preset = {...encounter([combatant('Guard')]), contextRules:{
+    manualRangedAttack:true,actionAllowance:{base:1,extraAtLevel:5}},
+    options:{entryOpenings:{173:{actor:'player',rangedOnly:true,advantage:true}}}};
+  const start = setup => startD20Fight(combatant('Player'),preset,[],setup);
+  assert.throws(() => start({sourceEntry:'12'}), /Unknown encounter opening/);
+  assert.deepEqual(start({sourceEntry:'173',sourceOpeningResolved:true}).openingAttacks,[]);
+  const fight = start({sourceEntry:'173'});
+  const strike = {kind:'attack',actor:'player',target:'enemy0',attackIndex:0,distance:20,dice:[2,19]};
+  assert.throws(() => act(fight,{kind:'initiative'}), /Resolve the opening attack/);
+  assert.throws(() => act(fight,strike), /requires a ranged attack/);
+  const after = act(fight,{...strike,rangedAttack:true});
+  assert.deepEqual(after.openingAttacks,[]);
+  assert.equal(after.events.at(-1).check.mode,'advantage');
+  assert.equal(after.player.actionsSpent,undefined);
+  assert.equal(act(after,{kind:'initiative'}).events.at(-1).kind,'initiative');
+});
+
+test('the first fallen pack member triggers a single group morale save', () => {
+  const wolf = combatant('Wolf', {key:'wolf', hp:1, count:3});
+  const preset = {...encounter([wolf]), options:{groupMorale:{actor:'wolf',ability:'wis',dc:10}}};
+  const strike = (fight,target,random) => d20Action(fight,{
+    expectedRevision:fight.revision,kind:'attack',actor:'player',target,attackIndex:0,dice:[19],damageDice:[[4]],
+  },random);
+  const first = startD20Fight(combatant('Player'),preset);
+  const fled = strike(first,'enemy0',()=>0);
+  assert.equal(fled.status,'win');
+  assert.equal(fled.events.at(-1).effects.at(-1).kind,'groupFlees');
+  const stood = strike(first,'enemy0',()=>0.99);
+  assert.equal(stood.status,'fighting');
+  assert.equal(stood.events.at(-1).effects.at(-1).kind,'groupStands');
+  assert.equal(strike(stood,'enemy1',()=>{throw Error('Second morale save');}).status,'fighting');
+});
+
+test('a self-sacrificing attack consumes its user even if the target saves', () => {
+  const explosion = {name:'Burst',kind:'save',save:{ability:'con',dc:13},halfOnSave:true,
+    sacrificesAttacker:true,damage:[{formula:'12',type:'poison'}]};
+  const fight = startD20Fight(combatant('Player'),encounter([combatant('Orc',{attacks:[explosion]})]));
+  const result = act(fight,{kind:'attack',actor:'enemy0',target:'player',attackIndex:0,saveDice:[20]});
+  assert.equal(result.player.hp,14);
+  assert.equal(result.groups[0].dead,true);
+  assert.equal(result.status,'win');
+});
+
+test('a frozen limb persists through a failed save and destroys the attached minion on a successful save', () => {
+  const freeze = {name:'Freeze',kind:'save',save:{ability:'str',dc:13},freezeLimb:true,
+    damage:[{formula:'1d4-1',type:'cold'}]};
+  const minion = combatant('Minion',{attacks:[freeze]});
+  const fight = startD20Fight(combatant('Player'),encounter([minion]));
+  const attempt = {kind:'attack',actor:'enemy0',target:'player',attackIndex:0,damageDice:[[3]]};
+  const attached = act(fight,{...attempt,saveDice:[2]});
+  assert.equal(attached.player.hp,18);
+  assert.equal(attached.player.conditions[0].frozenBy,'enemy0');
+  assert.throws(() => act(attached,attempt), /already attached/);
+  const failed = act(attached,{kind:'endTurn',actor:'player',dice:[[2]],frozenLimbDice:[4]});
+  assert.equal(failed.player.hp,14);
+  const shookOff = act(failed,{kind:'endTurn',actor:'player',dice:[[19]]});
+  assert.equal(shookOff.groups[0].dead,true);
+  assert.equal(shookOff.player.conditions.length,0);
+  assert.equal(shookOff.status,'win');
+  assert.equal(act(fight,{...attempt,saveDice:[19]}).groups[0].dead,true);
+});
+
+test('recurring minions spawn once per round at the printed party rate and switch sides when the bond breaks', () => {
+  const ruler = combatant('Ruler', {key:'ruler'});
+  const minion = combatant('Minion', {key:'minion',count:2});
+  const preset = {...encounter([ruler,minion]), partySize:3, contextRules:{actionAllowance:{base:1,extraAtLevel:5}},
+    options:{recurringEnemies:{leader:'ruler',minion:'minion',rate:1,byPartySize:{3:2},distanceDie:8,bondAttack:0}}};
+  let fight = startD20Fight(combatant('Player'), preset, [], {hasSummoningToken:true});
+  fight = act(fight,{kind:'startTurn',actor:'enemy1'});
+  assert.equal(fight.groups.length, 5);
+  assert.ok(fight.events.at(-1).effects.every(event => event.roll >= 1 && event.roll <= 8));
+  fight = act(fight,{kind:'startTurn',actor:'enemy2'});
+  assert.equal(fight.groups.length, 5);
+  assert.throws(() => act(fight,{kind:'breakSummoningBond',actor:'player',outsideSilence:false}), /Cannot break/);
+  fight = act(fight,{kind:'breakSummoningBond',actor:'player',outsideSilence:true});
+  assert.ok(fight.groups.slice(1).every(actor => actor.friendlyToParty));
+  assert.throws(() => act(fight,{kind:'attack',actor:'enemy0',target:'player',attackIndex:0}), /attack is unavailable/);
+  assert.throws(() => act(fight,{kind:'attack',actor:'player',target:'enemy0',attackIndex:0}), /unavailable this round/);
+  fight = act(fight,{kind:'round'});
+  fight = act(fight,{kind:'startTurn',actor:'enemy1'});
+  assert.equal(fight.groups.length, 5);
+  fight = act(fight,{kind:'attack',actor:'enemy1',target:'enemy0',attackIndex:0,dice:[20],damageDice:[[6,6]]});
+  assert.equal(fight.groups[0].hp, 6);
+});
+
+test('printed Shield spends one slot to block at least 15 damage and expires on the caster’s next turn', () => {
+  const wizard = combatant('Wizard', {
+    spellcasting:{spells:{'1':['Shield']},slots:{'1':1}},
+    features:{damageShield:{minimumDamage:15,slotLevel:1,ac:20}},
+  });
+  const player = combatant('Player',{attacks:[
+    {name:'Small hit',bonus:4,damage:[{formula:'14',type:'slashing'}]},
+    {name:'Heavy hit',bonus:4,damage:[{formula:'15',type:'slashing'}]},
+  ]});
+  const strike = (fight,attackIndex) => act(fight,{kind:'attack',actor:'player',target:'enemy0',attackIndex,dice:[19]});
+  const fight = startD20Fight(player,encounter([wizard]));
+  const smallHit = strike(fight,0);
+  assert.equal(smallHit.groups[0].hp, 6);
+  assert.equal(smallHit.groups[0].spellSlots[1], 1);
+  const blocked = strike(fight,1);
+  assert.equal(blocked.groups[0].hp, 20);
+  assert.equal(blocked.groups[0].spellSlots[1], 0);
+  assert.equal(blocked.groups[0].conditions[0].acFloor, 20);
+  assert.equal(blocked.events.at(-1).effects[0].kind,'damageShield');
+  const afterTurn = act(blocked,{kind:'startTurn',actor:'enemy0'});
+  assert.deepEqual(afterTurn.groups[0].conditions,[]);
+  assert.equal(strike(afterTurn,1).groups[0].hp,5);
+});
+
+test('the Maw rends only after its bite knocks a target prone and withdraws at seven HP', () => {
+  const maw = combatant('Maw', {hp:17, maxHp:17, features:{withdrawAtOrBelow:7,
+    rendOnKnockdown:{formula:'1d8+4',type:'piercing'}},
+  attacks:[{name:'Bite',bonus:5,damage:[{formula:'1d6',type:'piercing'}],
+    effects:[{kind:'condition',condition:{name:'prone'},save:{ability:'str',dc:15}}]}]});
+  const preset = {...encounter([maw]), options:{previousDamageEntryRequired:true}};
+  const fight = startD20Fight(combatant('Player'),preset);
+  const attack = {expectedRevision:0,kind:'attack',actor:'enemy0',target:'player',attackIndex:0,
+    dice:[17],damageDice:[[3]]};
+  const standing = d20Action(fight,{...attack,effectDice:[{save:[17]}]},() => 0);
+  assert.equal(standing.player.hp,17);
+  const prone = d20Action(fight,{...attack,effectDice:[{save:[3]}]},() => 0);
+  assert.equal(prone.player.hp,12);
+  assert.ok(prone.events.at(-1).effects.some(event => event.kind==='rendOnKnockdown'));
+  const wounded = startD20Fight(combatant('Player'),preset,[],{priorEnemyDamage:10});
+  assert.equal(wounded.status,'win');
+  assert.equal(wounded.groups[0].hp,7);
+  assert.equal(wounded.groups[0].withdrawn,true);
+});
+
+test('Second Wind heals once when the fighter starts a valid turn below its threshold', () => {
+  const guard = combatant('Guard', {hp:5,maxHp:12,features:{secondWind:{hp:5,formula:'1d10+1'}}});
+  const fight = startD20Fight(combatant('Player'),encounter([guard]));
+  const start = {kind:'startTurn',actor:'enemy0'};
+  const first = act(fight,start);
+  assert.ok(first.groups[0].hp > 5);
+  assert.equal(first.groups[0].secondWindUsed,true);
+  const next = act(first,start);
+  assert.equal(next.groups[0].hp,first.groups[0].hp);
+});
 
 test('printed initiative bonuses and shared enemy rolls survive optional group doubling', () => {
   const source = {...encounter([combatant('Warrior', {count:2, initiativeBonus:1}), combatant('Mage')]),
@@ -95,6 +286,21 @@ test('an on-hit poison save halves its own dice and is independent of a critical
     dice:[20], damageDice:[[3, 3], [5, 4]], damageSaveDice:[undefined, [8]]});
   assert.equal(result.player.hp, 9);
   assert.equal(result.events.at(-1).damage[1].save.success, true);
+});
+
+test('one poison save controls both half damage and the poisoned condition', () => {
+  const dagger = {name:'Poison dagger',bonus:5,damage:[
+    {formula:'2',type:'piercing'},
+    {formula:'6',type:'poison',save:{ability:'con',dc:15,halfOnSuccess:true}},
+  ],effects:[{kind:'condition',condition:{name:'poisoned',remainingTurns:10},damageSaveIndex:1}]};
+  const fight=startD20Fight(combatant('Player'),encounter([combatant('Kromm',{attacks:[dagger]})]));
+  const attack={kind:'attack',actor:'enemy0',target:'player',attackIndex:0,dice:[18]};
+  const saved=act(fight,{...attack,damageSaveDice:[undefined,[12]],effectDice:[{save:[1]}]});
+  assert.equal(saved.player.hp,15);
+  assert.deepEqual(saved.player.conditions,[]);
+  const failed=act(fight,{...attack,damageSaveDice:[undefined,[11]],effectDice:[{save:[20]}]});
+  assert.equal(failed.player.hp,12);
+  assert.equal(failed.player.conditions[0].name,'poisoned');
 });
 
 test('a limited attack spends a use on a miss and uses its printed advantage', () => {
@@ -183,6 +389,101 @@ test('the summoned opponent joins only when its summoner begins a turn', () => {
   assert.deepEqual(next.events.at(-1).effects, [{kind:'reinforcement', actor:'enemy1'}]);
   const earlyWin = act(fight, {kind:'damage', target:'enemy0', amount:20, type:'force', reason:'Resolved spell'});
   assert.equal(earlyWin.status, 'win');
+});
+
+test('a first-turn summon honors its printed chance and arrival delay', () => {
+  const summoner = combatant('Dire Rat Overlord', {key:'overlord'});
+  const swarm = combatant('Rat Swarm', {key:'swarm'});
+  const preset = {...encounter([summoner, swarm]), options:{
+    reinforcement:{summoner:'overlord', arrives:'swarm', chance:60, delayDie:4},
+  }};
+  const fight = startD20Fight(combatant('Player'), preset);
+  const missed = act(fight, {kind:'startTurn', actor:'enemy0', summonRoll:61});
+  assert.equal(missed.groups[1].withdrawn, true);
+  assert.equal(missed.groups[1].arrivalRound, undefined);
+  assert.equal(act(missed, {kind:'damage', target:'enemy0', amount:20, type:'force', reason:'Spell'}).status, 'win');
+  const immediate = act(fight, {kind:'startTurn', actor:'enemy0', summonRoll:60, summonDelayRoll:1});
+  assert.equal(immediate.groups[1].withdrawn, undefined);
+  let delayed = act(fight, {kind:'startTurn', actor:'enemy0', summonRoll:60, summonDelayRoll:3});
+  delayed = act(delayed, {kind:'round'});
+  assert.equal(delayed.groups[1].withdrawn, true);
+  delayed = act(delayed, {kind:'round'});
+  assert.equal(delayed.groups[1].withdrawn, undefined);
+  assert.deepEqual(delayed.events.at(-1).effects, [{kind:'reinforcement', actor:'enemy1'}]);
+});
+
+test('a selected enemy group shares its initiative without sharing the boss roll', () => {
+  const boss = combatant('Specter', {key:'specter'});
+  const thrall = combatant('Thrall', {key:'thrall', count:2});
+  const preset = {...encounter([boss, thrall]), options:{sharedEnemyInitiative:['thrall']}};
+  const fight = startD20Fight(combatant('Player'), preset);
+  const rolled = act(fight, {kind:'initiative', dice:[[10], [17], [6], [19]]});
+  const order = rolled.events.at(-1).order;
+  assert.deepEqual(order.map(row => row.key), ['enemy0', 'player', 'enemy1', 'enemy2']);
+  assert.deepEqual(order.map(row => row.check.rolls), [[17], [10], [6], [6]]);
+});
+
+test('defeating a leader releases dependent enemies with their HP intact', () => {
+  const leader = combatant('Specter', {key:'specter'});
+  const thralls = combatant('Thrall', {count:2, features:{withdrawWhenLeaderDefeated:'specter'}});
+  const fight = startD20Fight(combatant('Player'), encounter([leader, thralls]));
+  const next = act(fight, {kind:'damage', target:'enemy0', amount:20, type:'force', reason:'Spell'});
+  assert.equal(next.status, 'win');
+  assert.deepEqual(next.groups.slice(1).map(({hp, withdrawn}) => [hp, withdrawn]), [[20, true], [20, true]]);
+});
+
+test('printed bout thresholds end the fight without reducing actors to zero HP', () => {
+  const thug = combatant('Thug', {count:2, features:{withdrawAtOrBelow:5}});
+  const preset = {...encounter([thug]), options:{playerDefeatAtOrBelow:5}};
+  const fight = startD20Fight(combatant('Player'), preset);
+  const hurt = (state, target) => act(state, {kind:'damage', target, amount:15, type:'bludgeoning', reason:'Brawl'});
+  const loss = hurt(fight, 'player');
+  assert.equal(loss.status, 'loss');
+  assert.equal(loss.player.hp, 5);
+  const oneDown = hurt(fight, 'enemy0');
+  assert.equal(oneDown.status, 'fighting');
+  const won = hurt(oneDown, 'enemy1');
+  assert.equal(won.status, 'win');
+  assert.deepEqual(won.groups.map(actor => actor.hp), [5, 5]);
+});
+
+test('a lair charge is gated by the turn roll and boosts only the first follow-up attack', () => {
+  const drake = combatant('Stone Drake', {features:{
+    combatCharge:{chance:50,dc:17,distance:80,attackBonus:2,acChange:-2},
+  }});
+  const preset = {...encounter([drake]), contextRules:{actionAllowance:{base:2}}};
+  const fight = startD20Fight(combatant('Player'), preset);
+  const charge = {kind:'combatCharge',actor:'enemy0',target:'player',distance:80,dice:[19]};
+  const quietTurn = act(fight, {kind:'startTurn',actor:'enemy0',chargeRoll:51});
+  assert.throws(() => act(quietTurn, charge), /Charge is unavailable/);
+  const ready = act(fight, {kind:'startTurn',actor:'enemy0',chargeRoll:50});
+  const hitGround = act(ready, {...charge,dice:[1]});
+  assert.equal(hitGround.player.conditions.some(item => item.name === 'prone'), true);
+  let next = act(ready, charge);
+  assert.equal(next.groups[0].conditions.find(item => item.name === 'charging').acBonus, -2);
+  assert.throws(() => act(next,charge), /Charge is unavailable/);
+  const attack={kind:'attack',actor:'enemy0',target:'player',attackIndex:0,distance:5,dice:[8],damageDice:[[2]]};
+  next = act(next, attack);
+  assert.equal(next.events.at(-1).check.total,14);
+  next = act(next, attack);
+  assert.equal(next.events.at(-1).check.total,12);
+  next = act(next, {kind:'round'});
+  next = act(next, {kind:'startTurn',actor:'enemy0',chargeRoll:51});
+  assert.equal(next.groups[0].conditions.some(item => item.name === 'charging'), false);
+});
+
+test('the rat disease impairs attacks and grants immunity after a successful start-of-turn save', () => {
+  const disease = {name:'diseased',repeatSave:'start',save:{ability:'con',dc:14},attackDisadvantage:true,immuneAfterSave:true};
+  let fight = startD20Fight(combatant('Player',{conditions:[disease]}),encounter([combatant('Overlord')]));
+  fight = act(fight,{kind:'endTurn',actor:'player',conditionDice:[[20]]});
+  assert.equal(fight.player.conditions.length,1);
+  fight = act(fight,{kind:'startTurn',actor:'player',conditionDice:[[1]]});
+  fight = act(fight,{kind:'attack',actor:'player',target:'enemy0',attackIndex:0,distance:5,dice:[19,1]});
+  assert.equal(fight.events.at(-1).check.mode,'disadvantage');
+  fight = act(fight,{kind:'round'});
+  fight = act(fight,{kind:'startTurn',actor:'player',conditionDice:[[20]]});
+  assert.deepEqual(fight.player.conditions,[]);
+  assert.ok(fight.player.conditionImmunities.includes('diseased'));
 });
 
 test('a grapple opening enables a drain that uses only resisted necrotic damage', () => {
@@ -871,4 +1172,82 @@ test('unrelated restraint is not treated as an existing spider web', () => {
   const fight=startD20Fight(combatant('Player',{conditions:[{name:'restrained'}]}),encounter([enemy]));
   const result=act(fight,{kind:'selectAttack',actor:'enemy0',target:'player',distance:10,roll:6});
   assert.equal(result.events.at(-1).selection.attackIndex,0);
+});
+
+test('an attack-specific disadvantage leaves the other attacks unaffected', () => {
+  const enemy = combatant('Goblin boss');
+  enemy.attacks.push({...enemy.attacks[0], name:'Second scimitar swing', disadvantage:true});
+  const fight = startD20Fight(combatant('Player'), encounter([enemy]));
+  const first = act(fight, {kind:'attack', actor:'enemy0', target:'player', attackIndex:0, dice:[18], damageDice:[[1]]});
+  const second = act(first, {kind:'attack', actor:'enemy0', target:'player', attackIndex:1, dice:[2,18]});
+  assert.equal(first.events.at(-1).check.mode, 'normal');
+  assert.equal(second.events.at(-1).check.mode, 'disadvantage');
+  assert.equal(second.events.at(-1).check.natural, 2);
+});
+
+test('magic missile applies both darts without an attack roll or spending attack disadvantage', () => {
+  const wizard = combatant('Wizard', {nextAttackDisadvantage:true, attacks:[{
+    name:'Magic Missile', kind:'automatic', magical:true,
+    damage:[{formula:'1d4+1',type:'force'},{formula:'1d4+1',type:'force'}],
+  }]});
+  const fight = startD20Fight(wizard, encounter([combatant('Armored target', {ac:100})]));
+  const result = act(fight, {kind:'attack', actor:'player', target:'enemy0', attackIndex:0, damageDice:[[1],[4]]});
+  assert.deepEqual(result.events.at(-1).check, {hit:true,critical:false,rolls:[]});
+  assert.equal(result.groups[0].hp,13);
+  assert.equal(result.player.nextAttackDisadvantage,true);
+});
+
+test('companion death saves do not require selecting second-player mode', () => {
+  const opponents = {...encounter([combatant('Opponent')]), contextRules:{deathSavesWithCompanions:true}};
+  const start = startD20Fight(combatant('Downed player',{hp:0}), opponents, [combatant('Sidekick')]);
+  const revived = act(start, {kind:'deathSave', actor:'player', dice:[20]});
+  assert.equal(revived.player.hp, 1);
+  assert.equal(revived.secondPlayer, undefined);
+  const unrelated = startD20Fight(combatant('Downed player',{hp:0}), encounter([combatant('Opponent')]), [combatant('Sidekick')]);
+  assert.throws(() => act(unrelated, {kind:'deathSave', actor:'player', dice:[20]}), /unavailable/);
+});
+
+test('an enemy group can join on the second round while the lead enemy begins immediately', () => {
+  const profiles = [combatant('Brigand'), {...combatant('Goblin'), count:2, arrivalRound:1}];
+  let fight = startD20Fight(combatant('Player'), encounter(profiles));
+  assert.deepEqual(fight.groups.map(enemy => Boolean(enemy.withdrawn)), [false, true, true]);
+  assert.throws(() => act(fight, {kind:'attack',actor:'enemy1',target:'player',attackIndex:0}));
+  fight = act(fight, {kind:'round'});
+  assert.deepEqual(fight.groups.map(enemy => Boolean(enemy.withdrawn)), [false, false, false]);
+  assert.deepEqual(fight.events.at(-1).effects.map(event => event.actor), ['enemy1','enemy2']);
+});
+
+test('the printed change-shape check occurs once and preserves the goblin’s wounds', () => {
+  const goblin = combatant('Screwface', {hp:18,features:{changeShapeAtHp:{
+    threshold:10, chance:50, name:'Screwface (worg)', size:'large',
+    attacks:[{name:'Bite',bonus:5,damage:[{formula:'2d6+3',type:'piercing'}]}],
+  }}});
+  const initial = startD20Fight(combatant('Player'), encounter([goblin]));
+  const strike = {kind:'attack',actor:'player',target:'enemy0',attackIndex:0,dice:[15],damageDice:[[6]]};
+  const changed = d20Action(initial,{...strike,expectedRevision:initial.revision},() => .01);
+  assert.equal(changed.groups[0].hp,10);
+  assert.equal(changed.groups[0].maxHp,20);
+  assert.equal(changed.groups[0].attacks[0].name,'Bite');
+  const stayed = d20Action(initial,{...strike,expectedRevision:initial.revision},() => .99);
+  assert.equal(stayed.groups[0].name,'Screwface');
+  const wounded = d20Action(stayed,{...strike,expectedRevision:stayed.revision,damageDice:[[1]]},() => .01);
+  assert.equal(wounded.groups[0].name,'Screwface');
+});
+
+test('a caged opponent can be targeted and needs its turn action to force the door', () => {
+  const caged = combatant('Caged orc',{features:{cageEscape:{dc:15}}});
+  let fight = startD20Fight(combatant('Player'), {...encounter([caged]),contextRules:{actionAllowance:{base:1}}});
+  const strike = {kind:'attack',actor:'enemy0',target:'player',attackIndex:0,dice:[15],damageDice:[[1]]};
+  assert.throws(() => act(fight,strike), /Unavailable combatant/);
+  fight = act(fight,{kind:'attack',actor:'player',target:'enemy0',attackIndex:0,dice:[15],damageDice:[[1]]});
+  assert.equal(fight.groups[0].hp,17);
+  fight = act(fight,{kind:'escapeCage',actor:'enemy0',dice:[13]});
+  assert.equal(fight.groups[0].caged,true);
+  assert.throws(() => act(fight,{kind:'escapeCage',actor:'enemy0',dice:[14]}), /unavailable/);
+  fight = act(fight,{kind:'round'});
+  fight = act(fight,{kind:'escapeCage',actor:'enemy0',dice:[14]});
+  assert.equal(fight.groups[0].caged,undefined);
+  assert.throws(() => act(fight,strike), /unavailable/);
+  fight = act(fight,{kind:'round'});
+  assert.equal(act(fight,strike).player.hp,17);
 });

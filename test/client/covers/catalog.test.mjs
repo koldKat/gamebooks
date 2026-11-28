@@ -33,7 +33,9 @@ test('shared catalog filters and background preferences retain their behavior', 
       { id: 6, name: 'Coverless book', hasLiveReading: true, totalSections: 100 },
       { id: 7, name: 'Coverless anthology', coverUrl: '  ', isContainer: true },
     ];
-    coversState._allSeriesCovers = [{ id: 'series_10', entityId: 10, name: 'Series', isSeries: true, bookIds: [1, 4] }];
+    coversState._allSeriesCovers = [{
+      id: 'series_10', entityId: 10, name: 'Series', isSeries: true, bookIds: [1, 4], hasLiveReading: true,
+    }];
     coversState._coversSortMode = 'alpha';
     assert.deepEqual(_sortedAllBooks().map(b => b.id), [4, 1, 'series_10', 5]);
     for (const mode of ['all', 'books', 'anthologies', 'favorites']) {
@@ -68,8 +70,13 @@ test('shared catalog filters and background preferences retain their behavior', 
     coversState._coversNotMineOnly = true;
     assert.deepEqual(_visibleCoverItems().map(b => b.id), [4]);
     coversState._coversNotMineOnly = false;
+    coversState._coversLiveReadingOnly = true;
+    coversState._hideCyrillicCovers = false;
+    assert.deepEqual(_visibleCoverItems().map(b => b.id), [1, 5], 'Book available excludes series and includes readable anthologies');
+    coversState._hideCyrillicCovers = true;
+    coversState._coversLiveReadingOnly = false;
     window.innerWidth = 500;
-    assert.deepEqual(_visibleCoverItems().map(b => b.id), [1], 'mobile forces live-reading availability');
+    assert.deepEqual(_visibleCoverItems().map(b => b.id), [1, 'series_10'], 'mobile browsing includes series with a reader');
     assert.deepEqual(_visibleCoverItems({ includeNonReadableOnMobile: true }).map(b => b.id), [1, 4, 'series_10']);
     coversState._coversLiveReadingOnly = true;
     assert.deepEqual(_visibleCoverItems({ includeNonReadableOnMobile: true }).map(b => b.id), [1]);

@@ -489,7 +489,7 @@ function _onGraphTap(sec) {
   if (isSectionMapped(sec)) _previewSection(sec);
 }
 
-function _navigate(sec) {
+function _navigate(sec, fromReference = false) {
   const pt = currentPlaythrough();
   if (!pt) return;
   if (isTerminal(sec)) {
@@ -504,6 +504,15 @@ function _navigate(sec) {
     refreshGraph(sec);
     _showEndScreen(pt.result);
     return;
+  }
+  if (fromReference) {
+    const from = currentSection();
+    if (from === sec) return;
+    const choices = state.graph[from]?.choices || [];
+    if (!choices.includes(sec)) {
+      (state.graph[from] ||= { choices: [] }).manualNavigation = true;
+      _commitChoices(from, [...choices, sec]);
+    }
   }
   pt.path.push(sec);
   const mVisited = _ensureMVisited(pt);
@@ -594,7 +603,7 @@ async function _showExtra(key, readOnly = false) {
         if (readOnly) {
           if (isSectionMapped(dest)) _onGraphTap(dest);
         } else if (run && run === currentPlaythrough() && sec === currentSection()) {
-          _navigate(dest);
+          _navigate(dest, true);
         }
       } else {
         _showExtra(href, readOnly);
@@ -766,7 +775,7 @@ function _showMatter(which) {
       if (readOnly) {
         if (isSectionMapped(dest)) _onGraphTap(dest);
       } else if (run && run === currentPlaythrough() && sec === currentSection()) {
-        _navigate(dest);
+        _navigate(dest, true);
       }
     });
   });

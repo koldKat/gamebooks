@@ -46,7 +46,7 @@ const stubData = {
   '../i18n.js': { t: key => key },
   '../core/util.js': { shortcutLabel() {}, registerPanelShortcut() {}, ALL_PANEL_OVERLAY_IDS: [] },
 };
-const mod = new SourceTextModule(readFileSync(process.argv[1], 'utf8'), { context });
+const mod = new SourceTextModule(readFileSync(process.argv[1], 'utf8') + '\nexport { _onChoiceClick };', { context });
 await mod.link(specifier => {
   if (specifier === './map-entry.js' || specifier === './previous-entry.js' || specifier === './source-flipbook.js' || specifier === './source-sheet.js' || specifier === '../core/section-labels.js') return new SourceTextModule(readFileSync(new URL(specifier, pathToFileURL(process.argv[1])), 'utf8'), { context });
   if (specifier === './liveread-shared.js') return new SourceTextModule(readFileSync(new URL('./liveread-shared.js', pathToFileURL(process.argv[1])), 'utf8'), { context });
@@ -86,6 +86,7 @@ await reader.previewSection(1);
 assert.match(body.innerHTML, /Section 1/);
 assert.equal(requests.length, 2, 'mapped preview uses cached section');
 reader.setLiveReadVisible(false);
+
 assert.equal(active.has('active'), false);
 assert.equal(button.disabled, true);
 assert.deepEqual(suppression, [false]);
@@ -155,3 +156,19 @@ reader.renderLiveRead();
 await settle();
 assert.equal(requests.length, successfulRequests, 'successful section must not start a refetch loop');
 reader.setLiveReadVisible(false);
+
+section = 197;
+run = { path: [120, 197], completed: false };
+graph[197] = { choices: [120] };
+active.add('active');
+reader.renderLiveRead();
+await settle();
+reader._onChoiceClick({
+  target: { closest: () => ({ getAttribute: () => '#section-254' }) },
+  preventDefault() {},
+});
+await settle();
+assert.deepEqual(run.path, [120, 197, 254]);
+assert.deepEqual(graph[197].choices, [120, 254]);
+assert.equal(graph[197].manualNavigation, true);
+assert.deepEqual(suppression.slice(-2), [true, false]);

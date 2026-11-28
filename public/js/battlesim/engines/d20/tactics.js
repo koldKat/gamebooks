@@ -1,20 +1,41 @@
 // Resolve source-defined encounter choices, turn features, and escape attempts.
-import {combatNumber, rollDie, rollCheck} from './dice.js';
+import {combatNumber, rollDamage, rollDie, rollCheck} from './dice.js';
 import {healDamage, isDefeated, mitigateDamage} from './damage.js';
-import {addCondition, cannotAct, hasCondition} from './effects.js';
+import {actorSave, addCondition, cannotAct, hasCondition} from './effects.js';
 
 function die(sides, supplied, random) {
   return supplied == null ? rollDie(sides, random) : combatNumber(supplied, 1, sides);
 }
 
-export function startActorTurn(source, {roll, random = Math.random} = {}) {
+export function startActorTurn(source, {roll, rechargeRolls, conditionDice, random = Math.random} = {}) {
   if (source.pendingCast) throw new RangeError('Resolve the pending spell first');
   const actor = structuredClone(source), events = [];
   actor.conditions = actor.conditions.filter(condition => !condition.expiresAtStart);
+  actor.conditions = actor.conditions.filter((condition, index) => {
+    if (!actor.hp || condition.repeatSave !== 'start') return true;
+    const check = actorSave(actor, condition.save.ability, condition.save.dc,
+      {dice:conditionDice?.[index], magical:condition.magical, random});
+    events.push({kind:'conditionTurn', condition:condition.name, check, ended:check.success});
+    if (check.success && condition.immuneAfterSave) {
+      actor.conditionImmunities = [...new Set([...(actor.conditionImmunities ?? []), condition.name])];
+    }
+    return !check.success;
+  });
+  delete actor.combatChargeAttackBonus;
   actor.turn = combatNumber(actor.turn ?? 0) + 1;
   actor.martialFuryActive = false;
   actor.bonusAttacksPending = 0;
-  actor.movementLostThisTurn = 0;
+  actor.movementLostThisTurn = actor.movementPenaltyNextTurn ?? 0;
+  delete actor.movementPenaltyNextTurn;
+  if (actor.hp && !cannotAct(actor) && actor.spentRechargeAttacks?.length) {
+    actor.spentRechargeAttacks = actor.spentRechargeAttacks.filter(index => {
+      const attack = actor.attacks[index];
+      const rolled = die(6, rechargeRolls?.[index], random);
+      const ready = rolled >= attack.recharge;
+      events.push({kind:ready?'attackRecharged':'attackStillSpent',label:attack.name,roll:rolled});
+      return !ready;
+    });
+  }
   const regeneration = actor.features?.regeneration;
   if (regeneration && !isDefeated(actor)) {
     if (actor.regenerationBlocked) {
@@ -28,6 +49,14 @@ export function startActorTurn(source, {roll, random = Math.random} = {}) {
     }
   }
   const multiattack = actor.features?.multiattack;
+  const secondWind = actor.features?.secondWind;
+  if (secondWind && actor.hp > 0 && actor.hp < actor.maxHp && actor.hp <= secondWind.hp && !actor.secondWindUsed && !cannotAct(actor)) {
+    const roll = rollDamage(secondWind.formula, {random});
+    const healed = healDamage(actor, roll.amount);
+    events.push({kind:'secondWind',amount:healed.hp-actor.hp,roll});
+    actor.hp = healed.hp;
+    actor.secondWindUsed = true;
+  }
   const unavailable = multiattack?.hpThresholds?.filter(hp => actor.hp <= hp).length ?? 0;
   actor.normalAttacksRemaining = Math.max(0, combatNumber(multiattack?.count ?? 1, 1, 20) - unavailable);
   const invisibility = actor.features?.invisibilityRoll;

@@ -13,7 +13,8 @@ export function validateDefenses(defenses = {}) {
     if (!Array.isArray(values) || values.some(type => !DAMAGE_TYPES.includes(type))) throw new RangeError('Invalid damage type');
     result[key] = [...new Set(values)];
   }
-  for (const key of ['nonmagicalPhysicalResistance', 'nonmagicalAttackResistance', 'silverBypassesPhysicalResistance']) {
+  for (const key of ['nonmagicalPhysicalResistance', 'nonmagicalAttackResistance', 'silverBypassesPhysicalResistance',
+    'nonmagicalNonsilveredWeaponImmunity']) {
     if (defenses[key] !== undefined && typeof defenses[key] !== 'boolean') throw new RangeError('Invalid resistance');
     result[key] = defenses[key] ?? false;
   }
@@ -34,7 +35,10 @@ export function mitigateDamage(amount, type, defenses = {}, {magical = false, si
   if (!DAMAGE_TYPES.includes(type) || typeof magical !== 'boolean' || typeof silvered !== 'boolean'
       || typeof attack !== 'boolean' || typeof ranged !== 'boolean') throw new RangeError('Invalid damage');
   const traits = validateDefenses(defenses);
-  if (traits.immunities.includes(type)) return {amount:0, immune:true, resisted:false, vulnerable:false};
+  if (traits.immunities.includes(type) || traits.nonmagicalNonsilveredWeaponImmunity
+      && attack && physical.has(type) && !magical && !silvered) {
+    return {amount:0, immune:true, resisted:false, vulnerable:false};
+  }
   const resisted = traits.resistances.includes(type) || attack && ranged && type === 'piercing' && traits.rangedPiercingResistance
     || attack && !magical && (traits.nonmagicalAttackResistance || traits.nonmagicalTypeResistance?.includes(type)
     || traits.nonmagicalPhysicalResistance && physical.has(type) && !(silvered && traits.silverBypassesPhysicalResistance));

@@ -6,9 +6,10 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../../../public/mobile/js/reader.js', import.meta.url), 'utf8')
   .replace(/^import[\s\S]*?;$/gm, '').replace(/^export /gm, '');
 
-function setup(matterHrefs = ['#section-100', '#section-81']) {
+function setup(matterHrefs = ['#section-100', '#section-81'], { recordGraph = false } = {}) {
   let links = [], run = { path: [94] }, auth = 'one', deferred;
   const requests = [], navigated = [], previewed = [];
+  const state = { graph: { 94: { choices: [81] } } };
   const makeLink = href => ({ id: '', getAttribute: () => href,
     addEventListener(_type, listener) { this.click = () => listener({ preventDefault() {} }); } });
   const element = () => ({ children: [], links: [], append(...children) { this.children.push(...children); },
@@ -26,6 +27,8 @@ function setup(matterHrefs = ['#section-100', '#section-81']) {
       getElementById: id => id === 'm-top' ? top : { addEventListener() {} } },
     currentBookId: 650, getToken: () => auth, currentPlaythrough: () => run,
     currentSection: () => run?.path.at(-1), parseSecId: raw => Number(raw),
+    state, isTerminal: sec => sec === 0 || sec === -1, isValidSecId: sec => sec > 0,
+    saveState() {},
     isSectionMapped: sec => sec === 100, navigated, previewed,
     bindReadingMapEntry() {}, mountReadingSourceSheets() {}, bindReadingSourceFlipbooks() {},
     bindReadingPreviousEntry() {},
@@ -37,13 +40,24 @@ function setup(matterHrefs = ['#section-100', '#section-81']) {
     },
   });
   vm.runInContext(source, context);
-  vm.runInContext('_navigate = sec => navigated.push(sec); _onGraphTap = sec => previewed.push(sec)', context);
+  vm.runInContext('_onGraphTap = sec => previewed.push(sec)', context);
+  vm.runInContext(recordGraph ? '_showSection = sec => navigated.push(sec)' : '_navigate = sec => navigated.push(sec)', context);
   vm.runInContext('_mMatter = { bookId: 650, front: "<p>Rules</p>", back: "<p>Glossary</p>" }', context);
-  return { context, requests, navigated, previewed, show: readOnly => context._showExtra('original-aside', readOnly),
+  return { context, requests, navigated, previewed, state, show: readOnly => context._showExtra('original-aside', readOnly),
     matter: which => context._showMatter(which),
     get links() { return links; }, set run(value) { run = value; }, set auth(value) { auth = value; },
     set deferred(value) { deferred = value; } };
 }
+
+test('following an aside records only the chosen exit on the current story node', async () => {
+  const s = setup(undefined, { recordGraph: true });
+  await s.show(false);
+  assert.deepEqual(s.state.graph[94].choices, [81]);
+  s.links[0].click();
+  assert.deepEqual(s.navigated, [100]);
+  assert.deepEqual(Array.from(s.state.graph[94].choices), [81, 100]);
+  assert.equal(s.state.graph[94].manualNavigation, true);
+});
 
 test('mobile aside links navigate from the active run without mapping the aside', async () => {
   const s = setup();

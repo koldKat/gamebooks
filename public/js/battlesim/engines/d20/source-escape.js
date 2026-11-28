@@ -1,6 +1,7 @@
 // Resolve printed escape checks and their complete opportunity-attack sequences atomically.
 import {combatSkillCheck} from './attack-context.js';
 import {cannotAct} from './effects.js';
+import {spendCombatAction} from './action-allowance.js';
 
 export function sourceEscape(source, action, performAttack, random = Math.random) {
   const index = source.groups.findIndex(actor => actor.hp && actor.features?.encounterEscape);
@@ -13,6 +14,30 @@ export function sourceEscape(source, action, performAttack, random = Math.random
   const bonus = skill => actor.skillBonuses?.[skill] ?? actor.abilities[skill === 'athletics' ? 'str' : 'dex'];
   const skill = action.escapeSkill ?? [...rule.skills].sort((a,b)=>bonus(b)-bonus(a))[0];
   if (!rule.skills.includes(skill)) throw new RangeError('Invalid encounter escape skill');
+  if (rule.mustSucceed) {
+    let fight = structuredClone(source);
+    const escapeActor = () => key === 'player' ? fight.player : fight.companions[Number(key.slice(4))];
+    spendCombatAction(fight,key,escapeActor());
+    const freeAttacks = () => {
+      for (const [enemyIndex, enemy] of fight.groups.entries()) {
+        if (fight.status !== 'fighting' || !escapeActor().hp) break;
+        if (!enemy.hp || enemy.withdrawn || cannotAct(enemy)) continue;
+        fight = performAttack(fight, {kind:'attack',expectedRevision:fight.revision,actor:'enemy'+enemyIndex,
+          target:key,attackIndex:rule.freeAttackIndex,distance:5,opportunity:true});
+      }
+    };
+    if (action.withinOpportunityReach) freeAttacks();
+    if (fight.status !== 'fighting' || !escapeActor().hp) {
+      fight.revision = source.revision + 1;
+      return fight;
+    }
+    const check = combatSkillCheck(escapeActor(),skill,rule.dc,{dice:action.dice,random});
+    if (check.success) { fight.status = 'fled'; fight.phase = 'complete'; }
+    else freeAttacks();
+    fight.events = [...fight.events.slice(-99),{kind:'sourceEscape',actor:key,round:fight.round,check,skill}];
+    fight.revision = source.revision + 1;
+    return fight;
+  }
   const check = combatSkillCheck(actor, skill, rule.dc, {dice:action.dice, random});
   let fight = source;
   if (!check.success) for (const attackIndex of rule.failureOpportunitySequence) {

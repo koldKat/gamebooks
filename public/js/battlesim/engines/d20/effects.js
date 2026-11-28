@@ -6,7 +6,7 @@ const abilities = new Set(['str', 'dex', 'con', 'int', 'wis', 'cha']);
 const conditions = new Set(['blinded', 'charmed', 'deafened', 'exhaustion', 'frightened', 'grappled',
   'incapacitated', 'invisible', 'paralyzed', 'petrified', 'poisoned', 'prone', 'restrained',
   'stunned', 'unconscious', 'confused', 'blurred', 'quicksand', 'shielded', 'burning', 'displaced', 'hindered', 'cursed', 'demoralized',
-  'focusedRecovery', 'diseased', 'blessed', 'barkskin']);
+  'focusedRecovery', 'diseased', 'blessed', 'barkskin', 'charging', 'frozenLimb']);
 const disabling = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'];
 const automaticFailure = ['paralyzed', 'petrified', 'stunned', 'unconscious'];
 
@@ -33,12 +33,15 @@ export function validateCondition(source) {
     combatNumber(value.save.dc, 0, 1000);
   }
   if (value.repeatSave && !value.save) throw new RangeError('Missing repeated save');
+  if (value.repeatSave != null && ![true, false, 'start'].includes(value.repeatSave)) throw new RangeError('Invalid repeated save timing');
   if (value.concentrationMinimum != null) combatNumber(value.concentrationMinimum, 0, 1000);
   if (value.acBonus != null) combatNumber(value.acBonus, -100, 100);
   if (value.acCap != null) combatNumber(value.acCap, 0, 1000);
   if (value.acFloor != null) combatNumber(value.acFloor, 0, 1000);
   if (value.expiresAtStart != null && typeof value.expiresAtStart !== 'boolean') throw new RangeError('Invalid condition timing');
-  for (const key of ['endsOnDamage','endsIfIncapacitated','blocksHealing']) if (value[key] != null && typeof value[key] !== 'boolean') throw new RangeError('Invalid condition rule');
+  for (const key of ['endsOnDamage','endsIfIncapacitated','blocksHealing','attackDisadvantage','immuneAfterSave']) {
+    if (value[key] != null && typeof value[key] !== 'boolean') throw new RangeError('Invalid condition rule');
+  }
   if (value.startTurnDamage) {
     damageExpression(value.startTurnDamage.formula);
     if (!DAMAGE_TYPES.includes(value.startTurnDamage.type)) throw new RangeError('Invalid ongoing damage type');
@@ -73,7 +76,8 @@ export function attackConditions(attacker, target, {distance, ignoreInvisibility
     advantage:!ignoreInvisibility && hasCondition(attacker, 'invisible')
       || ['paralyzed', 'petrified', 'stunned', 'unconscious', 'restrained', 'quicksand', 'blinded'].some(key => hasCondition(target, key))
       || hasCondition(target, 'prone') && near,
-    disadvantage:['blinded', 'poisoned', 'prone', 'restrained', 'confused', 'quicksand', 'hindered'].some(key => hasCondition(attacker, key))
+    disadvantage:attacker.conditions?.some(item => item.attackDisadvantage)
+      || ['blinded', 'poisoned', 'prone', 'restrained', 'confused', 'quicksand', 'hindered'].some(key => hasCondition(attacker, key))
       || !ignoreInvisibility && hasCondition(target, 'invisible') || !ignoreBlur && hasCondition(target, 'blurred')
       || hasCondition(target, 'prone') && !near
       || hasCondition(target, 'displaced') && !cannotAct(target) && target.currentSpeed !== 0,
@@ -97,6 +101,7 @@ export function actorSave(actor, ability, dc, options = {}) {
 export function addCondition(actor, source) {
   const condition = validateCondition(source);
   if (actor.conditionImmunities?.includes(condition.name)) return {actor, immune:true};
+  if (condition.immuneAfterSave && hasCondition(actor, condition.name)) return {actor, immune:true};
   // Independently applied effects retain independent durations and saves.
   if ((actor.conditions?.length ?? 0) >= 30) throw new RangeError('Too many active conditions');
   const updated = {...actor, conditions:[...(actor.conditions ?? []), condition]};
@@ -166,15 +171,16 @@ export function drainAbilityScore(actor, ability, amount) {
   return current;
 }
 
-export function resolveHitEffects(target, attack, amount, {dice = [], initialSaveResolved = false, random = Math.random} = {}) {
+export function resolveHitEffects(target, attack, amount, {dice = [], damageSaves = [], initialSaveResolved = false, random = Math.random} = {}) {
   combatNumber(amount);
   let actor = structuredClone(target); const events = [];
   for (const [index, effect] of validateHitEffects(attack.effects).entries()) {
     if (effect.skipTags?.some(tag => actor.tags?.includes(tag))) {
       events.push({kind:effect.kind, exception:true}); continue;
     }
-    const check = effect.save && !(effect.initialSaveAlreadyResolved && initialSaveResolved) ? actorSave(actor, effect.save.ability, effect.save.dc,
-      {dice:dice[index]?.save, magical:effect.magical, condition:effect.condition?.name, random}) : null;
+    const check = effect.damageSaveIndex != null ? damageSaves[effect.damageSaveIndex]
+      : effect.save && !(effect.initialSaveAlreadyResolved && initialSaveResolved) ? actorSave(actor, effect.save.ability, effect.save.dc,
+        {dice:dice[index]?.save, magical:effect.magical, condition:effect.condition?.name, random}) : null;
     if (check?.success) { events.push({kind:effect.kind, check, applied:false}); continue; }
     if (effect.kind === 'maximumHpDrain') {
       actor = reduceMaximumHp(actor, amount); events.push({kind:effect.kind, amount, check, applied:true});
@@ -200,11 +206,12 @@ export function endActorTurn(source, {dice = [], random = Math.random} = {}) {
   const actor = structuredClone(source), events = [], retained = [];
   for (const [index, original] of (actor.conditions ?? []).entries()) {
     const condition = validateCondition(original);
-    const check = condition.repeatSave ? actorSave(actor, condition.save.ability, condition.save.dc,
+    const check = condition.repeatSave === true ? actorSave(actor, condition.save.ability, condition.save.dc,
       {dice:dice[index], magical:condition.magical, random}) : null;
     if (condition.remainingTurns != null) condition.remainingTurns--;
     const ended = Boolean(check?.success || condition.remainingTurns === 0);
-    events.push({kind:'conditionTurn', condition:condition.name, check, ended});
+    events.push({kind:'conditionTurn', condition:condition.name, check, ended,
+      ...(condition.frozenBy && {frozenBy:condition.frozenBy})});
     if (!ended) retained.push(condition);
   }
   actor.conditions = retained;

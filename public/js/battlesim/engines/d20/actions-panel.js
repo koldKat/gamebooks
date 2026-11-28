@@ -1,9 +1,9 @@
 // Present combat actions and atomic spell resolution for the active encounter.
-import {ABILITIES} from './core.js';
+import {ABILITIES, hasDeathSaves, isD20Enemy} from './core.js';
 import {DAMAGE_TYPES, isDefeated} from './damage.js';
 import {createD20ResultForm} from './result-form.js';
 import {renderSourceSpellControls} from './source-spell-controls.js';
-import {combatActionsRemaining, attackAvailable} from './action-allowance.js';
+import {combatActionsRemaining, attackAvailable, canUseWarPriest} from './action-allowance.js';
 
 export function renderD20Actions(parent, ui, fight, {send, memory, onError}) {
   parent.replaceChildren(); if (fight.status !== 'fighting') return;
@@ -47,7 +47,8 @@ export function renderD20Actions(parent, ui, fight, {send, memory, onError}) {
   const actionsRemaining = combatActionsRemaining(fight, memory.actor, actor);
   if (actionsRemaining != null) ui.text(parent, ui.tr('remainingActions')+' '+actionsRemaining);
   if (!targets.some(([key]) => key === memory.target) || memory.target === memory.actor) {
-    memory.target = targets.find(([key]) => key.startsWith('enemy') !== memory.actor.startsWith('enemy'))[0];
+    memory.target = actors.find(([key,value]) => !isDefeated(value) && !value.untrackedStoryAlly
+      && isD20Enemy(key,value) !== isD20Enemy(memory.actor,actor))?.[0] ?? '';
   }
   const target = ui.field(parent, 'target', {entries:targets,value:memory.target});
   const last = fight.events.at(-1);
@@ -56,6 +57,8 @@ export function renderD20Actions(parent, ui, fight, {send, memory, onError}) {
   const mustDrain = actor.features?.abilityDrain && actor.abilityDrainReady !== false;
   const listedAttacks = mustDrain ? [] : actor.attacks.flatMap((value,i) =>
     (openingIndex == null || openingIndex === i) && (value.maxUses == null || (actor.attackUses?.[i] ?? 0) < value.maxUses)
+    && !actor.spentRechargeAttacks?.includes(i)
+    && (value.slotLevel == null || actor.spellSlots?.[value.slotLevel] > 0)
     && (!actor.smothering || actor.features.smother.attackIndices[0] !== i)
     && (!actor.features?.printedTurn || actor.printedTurnRound === fight.round && actor.printedTurnChoice === i)
     && attackAvailable(fight, memory.actor, actor, i) ? [[String(i),value.name]] : []);
@@ -89,6 +92,8 @@ export function renderD20Actions(parent, ui, fight, {send, memory, onError}) {
   }
   const smite = (actor.printedSmiteRemaining ?? actor.features?.meleeSmite?.charges)
     ? ui.checkbox(parent,'usePrintedSmite') : null;
+  const guidedStrike = actor.features?.guidedStrike && !actor.guidedStrikeUsed ? ui.checkbox(parent,'useGuidedStrike') : null;
+  const adjacentAlly = actor.features?.sneakAttackWithAdjacentAlly ? ui.checkbox(parent,'adjacentAlly') : null;
   const opportunity = rules?.showOpportunityAttack || selectedTarget?.features?.retreatOpportunityDisadvantage || selectedTarget?.features?.camouflage
     ? ui.checkbox(parent, 'opportunityAttack') : null;
   const stationary = selectedTarget?.features?.camouflage ? ui.checkbox(parent, 'stationaryTarget') : null;
@@ -108,17 +113,34 @@ export function renderD20Actions(parent, ui, fight, {send, memory, onError}) {
     return values;
   };
   const act = (kind, extra = {}) => send({kind,actor:actorField.value,target:target.value,...extra});
-  const attackButton = ui.button(parent, 'attack', safely(() => {
-    const values=manual(); act('attack',{attackIndex:Number(attack.value),distance:ui.number(distance),
+  if (actor.features?.hexbladeCurse && !actor.hexbladeCurseUsed) {
+    const curse = ui.button(parent,'hexbladeCurse',safely(() => act('hexbladeCurse',{distance:ui.number(distance)})));
+    curse.disabled = !selectedTarget || selectedTarget.hp === 0
+      || memory.target.startsWith('enemy') === memory.actor.startsWith('enemy');
+  }
+  if (actor.features?.actionSurge && !actor.actionSurgeUsed) {
+    ui.button(parent,'actionSurge',safely(() => act('actionSurge')));
+  }
+  const performAttack = (attackIndex, warPriest = false) => {
+    const values=manual(); act('attack',{attackIndex,distance:ui.number(distance),
       dice:values,saveDice:values,advantage:advantage.checked,disadvantage:disadvantage.checked,useAdvantageCharge:charge?.checked??false,
       rangedAttack:ranged?.checked,rollEnemyDamage:rolledDamage?.checked,
       useArmorReaction:defend?.checked,reactionDistance:reactionDistance && defend.checked ? ui.number(reactionDistance) : undefined,
-      usePrintedSmite:smite?.checked,
-      opportunity:opportunity?.checked??false,targetStationary:stationary?.checked??false,
+      usePrintedSmite:smite?.checked,useGuidedStrike:guidedStrike?.checked,adjacentAlly:adjacentAlly?.checked,
+      opportunity:!warPriest && (opportunity?.checked??false),warPriest,targetStationary:stationary?.checked??false,
       attemptWildShot:wildShot?.checked??false,awarenessSkill:awareness?.value,metalWeapon:metal?.checked??false});
-  }));
-  attackButton.disabled = (!actor.hp && actor.zeroRecoveryTurn == null) || !listedAttacks.length || actor.sourceMergedUntilRound != null
+  };
+  const attackButton = ui.button(parent, 'attack', safely(() => performAttack(Number(attack.value))));
+  attackButton.disabled = (!actor.hp && actor.zeroRecoveryTurn == null) || actor.caged || !selectedTarget || isDefeated(selectedTarget)
+    || isD20Enemy(memory.actor, actor) === isD20Enemy(memory.target, selectedTarget)
+    || !listedAttacks.length || actor.sourceMergedUntilRound != null
     || selectedTarget?.sourceMergedUntilRound != null || selectedTarget?.features?.protectedWhilePlayerActive && fight.player.hp > 0;
+  const warPriestAttack = actor.attacks.findIndex(candidate => canUseWarPriest(fight,actor,candidate));
+  if (warPriestAttack >= 0) {
+    const bonusAttack = ui.button(parent,'warPriest',safely(() => performAttack(warPriestAttack,true)));
+    bonusAttack.disabled = !selectedTarget || isDefeated(selectedTarget)
+      || memory.target.startsWith('enemy') === memory.actor.startsWith('enemy');
+  }
   if (mustDrain) {
     const scores = ABILITIES.filter(key => selectedTarget?.abilityScores?.[key] > 0);
     const ability = ui.field(parent, 'drainAbility', {entries:scores.map(key => [key,ui.tr('abilityScore.'+key)])});
@@ -176,6 +198,11 @@ export function renderD20Actions(parent, ui, fight, {send, memory, onError}) {
     const laugh = ui.button(parent,'demoralizingLaugh',safely(() => act('demoralizingLaugh',{distance:ui.number(distance),dice:manual()})));
     laugh.disabled = bonusSpent;
   }
+  if (actor.features?.combatCharge) {
+    const charge = ui.button(parent,'combatCharge',safely(() => act('combatCharge',{distance:ui.number(distance),dice:manual()})));
+    charge.disabled = !selectedTarget || isDefeated(selectedTarget) || actor.combatChargeTurn === (actor.turn ?? 0)
+      || actor.features.combatCharge.chance != null && !actor.combatChargeReady;
+  }
   const escapingSmother = selectedTarget?.smothering?.target === memory.actor;
   if (actor.features?.smother || escapingSmother) {
     const ability = ui.field(parent,'escapeAbility',{entries:['str','dex'].map(key => [key,ui.tr('abilityScore.'+key)])});
@@ -200,7 +227,11 @@ export function renderD20Actions(parent, ui, fight, {send, memory, onError}) {
   const escapeRule = fight.groups.find(value => value.hp && value.features?.encounterEscape)?.features.encounterEscape;
   if (escapeRule && !memory.actor.startsWith('enemy')) {
     const skill = ui.field(parent,'escapeSkill',{entries:escapeRule.skills.map(key=>[key,ui.tr(key)])});
-    ui.button(parent,'tryFlee',safely(()=>act('flee',{escapeSkill:skill.value,dice:manual()})));
+    const closeToEnemy = escapeRule.mustSucceed ? ui.checkbox(parent,'withinOpportunityReach') : null;
+    const flee = ui.button(parent,'tryFlee',safely(()=>act('flee',{
+      escapeSkill:skill.value,dice:manual(),withinOpportunityReach:closeToEnemy?.checked,
+    })));
+    if (escapeRule.mustSucceed) flee.disabled = actionsRemaining === 0;
   } else if (fight.opponent.contextRules?.retreat === 'opportunity' && !fight.opponent.options?.noRetreat
       && !memory.actor.startsWith('enemy')) {
     const closeToEnemy = ui.checkbox(parent,'withinOpportunityReach');
@@ -216,11 +247,23 @@ export function renderD20Actions(parent, ui, fight, {send, memory, onError}) {
       heal.disabled = actionsRemaining === 0;
     }
   }
+  const stench = !actor.features?.stench && !actor.stenchImmune && fight.groups.some(
+    enemy => enemy.hp && !enemy.withdrawn && enemy.features?.stench)
+    ? ui.checkbox(parent,'nearStench') : null;
   for (const kind of ['initiative','startTurn','endTurn','round']) {
-    const button=ui.button(parent,kind,safely(() => act(kind,kind === 'startTurn' && terrain ? {naturalTerrain:terrain.checked} : {})));
+    const button=ui.button(parent,kind,safely(() => act(kind,kind === 'startTurn'
+      ? {naturalTerrain:terrain?.checked,nearStench:stench?.checked} : {})));
     button.disabled=Boolean(opening && ['initiative','startTurn','round'].includes(kind)) ||
       kind === 'startTurn' && (rules?.actionAllowance || actor.features?.zeroHpRecovery || actor.features?.abilityDrain || actor.features?.turnInvisibility || memory.actor === 'player' && fight.opponent.options?.attackPenaltySave)
       && actor.sourceStartRound === fight.round;
+  }
+  if (memory.actor === 'player' && fight.hasSummoningToken && !fight.summoningBondBroken) {
+    const outside = ui.checkbox(parent, 'outsideSummoningSilence');
+    const breakBond = ui.button(parent, 'breakSummoningBond',
+      safely(() => act('breakSummoningBond', {outsideSilence:outside.checked})));
+    const available = !opening && actor.hp > 0 && (actor.actionRound !== fight.round || !actor.actionsSpent);
+    breakBond.disabled = true;
+    outside.addEventListener('change', () => { breakBond.disabled = !outside.checked || !available; });
   }
   if (memory.actor === 'player' && fight.opponent.options?.attackPenaltySave) {
     const penalty = actor.encounterAttackPenalty;
@@ -230,7 +273,7 @@ export function renderD20Actions(parent, ui, fight, {send, memory, onError}) {
       button.disabled = !!penalty && (actor.turn ?? 0) < penalty.retryTurn;
     }
   }
-  if (fight.secondPlayer) {
+  if (hasDeathSaves(fight)) {
     const pending = actors.slice(0, 1 + fight.companions.length).filter(([, value]) =>
       !value.hp && value.maxHp && !value.dead && !value.features?.protectedWhilePlayerActive && value.deathSaves?.successes !== 3);
     if (pending.length) {
@@ -240,6 +283,10 @@ export function renderD20Actions(parent, ui, fight, {send, memory, onError}) {
   }
   if (actor.features?.consumeLife) ui.button(parent,'consumeLife',safely(() => act('consumeLife',{distance:ui.number(distance),dice:manual()})));
   const escapes=actor.conditions.flatMap((value,i) => value.escape?[[String(i),ui.tr('condition.'+value.name)]]:[]);
+  if (actor.caged) {
+    const escape = ui.button(parent,'escapeCage',safely(() => act('escapeCage',{dice:manual()})));
+    escape.disabled = actionsRemaining === 0;
+  }
   if (escapes.length) {
     const selected=ui.field(parent,'condition',{entries:escapes}); ui.button(parent,'escape',safely(() => act('escape',{index:Number(selected.value),dice:manual()})));
   }

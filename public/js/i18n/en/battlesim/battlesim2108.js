@@ -1,0 +1,35 @@
+import labels from './d20.js';
+
+const messages = {
+  ...labels,
+  title:'Drums at Daggerford',
+  rules:'Pick an encounter or enter your own opponents. Use the battle map to place combatants and apply cover and terrain.',
+  starterCompanions:'Starting companions',
+  partySize:'Player characters',
+  deathSaveTarget:'Downed character',
+  deathSave:'Death saving throw',
+  stable:'Stable',
+  'event.deathSave':'Death saving throw',
+  'event.attackRecharged':'Attack recharged',
+  'event.attackStillSpent':'Recharge failed',
+  'event.reinforcement':'Reinforcements arrive',
+  'event.sourceShapeChanged':'Changes into a worg',
+  'event.sourceShapeStayed':'Stays in goblin form',
+  escapeCage:'Force open the cage',
+  'event.escapeCage':'Cage escape check',
+  'abilityScore.str':'Strength',
+  'abilityScore.dex':'Dexterity',
+  'abilityScore.con':'Constitution',
+  'abilityScore.int':'Intelligence',
+  'abilityScore.wis':'Wisdom',
+  'abilityScore.cha':'Charisma',
+  creatureSize:'Creature size',
+  'size.tiny':'Tiny',
+  'size.small':'Small',
+  'size.medium':'Medium',
+  'size.large':'Large',
+  'size.huge':'Huge',
+  'size.gargantuan':'Gargantuan',
+};
+
+export default Object.fromEntries(Object.entries(messages).map(([key, value]) => ['battlesim2108.' + key, value]));

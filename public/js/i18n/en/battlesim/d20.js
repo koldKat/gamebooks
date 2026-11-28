@@ -77,11 +77,20 @@ Object.assign(labels, {priorEnemyDamage:'Damage already dealt to the first oppon
   'event.shiftingDarkness':'Shifting darkness','event.emergeDistance':'Emerged (distance in squares)','event.ignited':'Caught fire',
   'event.weaponCorrosion':'Weapon corrosion','event.mergedIntoFire':'Merged into the fire','event.douse':'Fire doused',
   'event.touchFire':'Touched fire','event.enterFireSpace':'Entered an occupied space','event.water':'Water damage','event.reappear':'Reappeared (distance in squares)'});
+Object.assign(labels, {
+  combatCharge:'Charge', 'condition.charging':'Charging: reduced armor class',
+  'abilityScore.str':'Strength', 'abilityScore.dex':'Dexterity', 'abilityScore.con':'Constitution',
+  'abilityScore.int':'Intelligence', 'abilityScore.wis':'Wisdom', 'abilityScore.cha':'Charisma',
+  creatureSize:'Creature size',
+  'size.tiny':'Tiny', 'size.small':'Small', 'size.medium':'Medium',
+  'size.large':'Large', 'size.huge':'Huge', 'size.gargantuan':'Gargantuan',
+});
 const events={attack:'Attack',save:'Saving throw',check:'Ability check',condition:'Condition applied',removeCondition:'Condition removed',
   damage:'Damage',heal:'Healing',maximumHp:'Maximum-Hp drain',cast:'Spell prepared',resolveCast:'Spell resolved',cancelCast:'Spell cancelled',
   startTurn:'Turn started',endTurn:'Turn ended',selectAttack:'Printed attack choice',escape:'Escape attempt',webDamage:'Web damage',
   arenaGore:'Arena hazard',boneFloor:'Bone-floor movement',consumeLife:'Consume Life',initiative:'Initiative',round:'New round',
   cancel:'Encounter canceled',flee:'Escaped',fortitude:'Undead Fortitude',concentration:'Concentration',maximumHpDrain:'Life drain',
-  strengthDrain:'Strength drain',conditionTurn:'Condition at turn end',invisibilityRoll:'Invisibility',martialFury:'Martial Fury',martialFuryRoll:'Martial Fury roll'};
+  strengthDrain:'Strength drain',conditionTurn:'Condition at turn end',invisibilityRoll:'Invisibility',martialFury:'Martial Fury',
+  martialFuryRoll:'Martial Fury roll',combatCharge:'Charge',combatChargeRoll:'Charge roll'};
 for(const [key,value]of Object.entries(events))labels['event.'+key]=value;
 export default labels;

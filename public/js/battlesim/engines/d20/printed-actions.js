@@ -28,6 +28,15 @@ export function printedArmorReaction(fight, action, hit, ranged, ac, target) {
   return {kind:'armorReaction',actor:reactorKey,amount:rule.amount,label:rule.name,blocked:!hit.hit};
 }
 
+export function printedDamageShield(target, amount) {
+  const rule = target.features?.damageShield;
+  if (!rule || amount < rule.minimumDamage || !target.spellSlots?.[rule.slotLevel]
+      || cannotAct(target) || hasCondition(target,'shielded')) return null;
+  target.spellSlots[rule.slotLevel]--;
+  target.conditions = addCondition(target,{name:'shielded',acFloor:rule.ac,expiresAtStart:true}).actor.conditions;
+  return {kind:'damageShield', amount};
+}
+
 export function refreshPrintedDefense(actor, action, random) {
   const rule = actor.features?.armorReaction;
   if (!rule?.recharge || actor.armorReactionReady !== false) return [];

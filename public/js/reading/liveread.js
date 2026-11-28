@@ -290,7 +290,19 @@ function _onChoiceClick(e) {
       return;
     }
     if (!currentPlaythrough()) return;
-    navigate(sec);
+    const from = currentSection();
+    const choices = state.graph[from]?.choices || [];
+    if (from !== sec && !isTerminal(sec) && !choices.includes(sec)) {
+      // An exit from a reference sheet is discovered only when it is chosen.
+      suppressAutoNav(true);
+      try {
+        (state.graph[from] ||= { choices: [] }).manualNavigation = true;
+        commitChoices(from, [...choices, sec]);
+        navigate(sec);
+      } finally { suppressAutoNav(false); }
+    } else {
+      navigate(sec);
+    }
     // Show the destination only if navigation actually moved the run.
     if (isTerminal(sec) || currentSection() === sec) _showSection(sec);
     return;

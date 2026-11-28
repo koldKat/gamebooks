@@ -271,7 +271,9 @@ Encounter options also support Skill loss on wounds, ally damage and item costs 
 
 Pending actions validate account, book, run identity, and state revision before saving. Combat resources belong to that encounter or its explicit continuation. Campaign travel, narrative choices, and story inventory stay outside the combat engine.
 
-The d20 engine reads encounter-specific rules and combatant profiles from the database. The data can define shared initiative, group sizes, attack schedules and limited uses, saving throws for individual damage components, item-based spellcasting, starting conditions, and reinforcements. The simulator records combat state on the active run and offers manual controls for tactical rulings from the source rules.
+The shared d20 catalog loader fetches encounter rules and combatant profiles together. The data can define shared initiative for selected groups, party-size variants, attack schedules and limited uses, and reinforcements with chance and arrival timing. Damage components and conditions can use the same saving throw. The simulator records combat state on the active run and offers manual controls for tactical rulings from the source rules.
+
+The Eternal Champions engine keeps player and opponent turns separate. Encounter data controls side initiative, sequential or simultaneous opponents, and individual retreat thresholds.
 
 The Dark Eye solo engine resolves threshold rolls for attack and defense, then applies damage after protection. Encounter presets can set opening attacks, defense restrictions, transformed combat profiles, damage thresholds, and round limits.
 

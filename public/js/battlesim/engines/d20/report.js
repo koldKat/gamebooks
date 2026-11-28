@@ -12,10 +12,13 @@ export function renderD20Report(parent, ui, state) {
   const name=key=>{const actor=actors.find(([id])=>id===key)?.[1];return actor?actor.name+(key==='player'?'':' '+(Number(key.match(/\d+/)[0])+1)):key??'';};
   if (fight.openingAttacks.length) ui.text(parent,ui.tr('opening')+': '+fight.openingAttacks.map(name).join(', '));
   for(const [key,actor]of actors){
-    if(actor.awaitingReinforcement)continue;
+    if(actor.awaitingReinforcement || actor.arrivalRound != null)continue;
     const ac=armorClass(actor);
     ui.text(parent,actor.untrackedStoryAlly ? name(key)+' · '+ui.tr('storyAlly')
       : name(key)+' · '+ui.tr('hp')+' '+actor.hp+'/'+actor.maxHp+' · AC '+ac);
+    if(actor.friendlyToParty)ui.text(parent,ui.tr('summonedAlly'));
+    const frozenLimbs = actor.conditions.filter(condition=>condition.name==='frozenLimb').length;
+    if(frozenLimbs)ui.text(parent,ui.tr('frozenLimbMovement')+' '+5*frozenLimbs+' ft.');
     if(actor.encounterAdvantageCharges)ui.text(parent,ui.tr('boonRemaining')+': '+actor.encounterAdvantageCharges);
     if(actor.bonusAttacksPending)ui.text(parent,ui.tr('bonusAttacks')+': '+actor.bonusAttacksPending);
     if(actor.encounterAttackPenalty)ui.text(parent,ui.tr('encounterAttackPenalty')+' −'+actor.encounterAttackPenalty.amount);
