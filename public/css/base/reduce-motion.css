@@ -163,10 +163,21 @@ body.books-searching #books-search-close {
   grid-column: 1 / -1;
   grid-row: 1;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: space-between;
   align-items: center;
   gap: 0.25rem;
+}
+
+.books-currencies > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: inherit;
+}
+
+.books-coins {
+  justify-content: flex-end;
 }
 
 .books-header .profile-btn {
@@ -188,9 +199,6 @@ body.books-searching #books-search-close {
   }
   .books-currencies {
     gap: 0.15rem;
-  }
-  .books-header-right :is(.minor-coins-display, .shop-btn, .diamonds-display, .rubies-display) {
-    padding-inline: 0.25rem;
   }
 }
 

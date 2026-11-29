@@ -14,6 +14,7 @@ const { getJobTitle } = require('./job-xp');
 const { advanceHeartbeatCoins } = require('./heartbeat-coins');
 const { recordCappedActivityGems } = require('./capped-activity-gems');
 const { getCompanionProgression } = require('./companion-progression');
+const { nonEarningGold, nonEarningGoldByUser, marketSpendByUser, goldShopSpent } = require('./coin-statistics');
 const { seasonalXpMultiplier } = require('../seasonal-events');
 const { withPartyXpContext } = require('../seasonal-party-context');
 const { recordSeasonParticipation } = require('./season-participation');
@@ -564,10 +565,10 @@ function getUserXpInfo(userId) {
     COALESCE((SELECT heartbeat_count FROM user_heartbeat_coins WHERE user_id=users.id),0) AS heartbeat_count
     FROM users WHERE id = ?`).get(userId);
   const bonusGcClaimed = db.prepare("SELECT COALESCE(SUM(amount), 0) AS n FROM coin_events WHERE user_id = ? AND event = 'bonus_gc_claim'").get(userId).n;
-  const info = userXpInfoFromRow(row, bonusGcClaimed);
+  const info = userXpInfoFromRow(row, bonusGcClaimed, nonEarningGold(db, userId));
   const heartbeats = row?.heartbeat_count || 0;
   const companions = getCompanionProgression(db);
-  return { ...info, companionSlots: companions?.slotInfo(userId),
+  return { ...info, shopCoinsSpent: goldShopSpent(db, userId), companionSlots: companions?.slotInfo(userId),
     companionRewards: companions?.rewardSnapshot(userId),
     eventXp: row?.event_xp || 0, jobXp: row?.job_xp || 0, jobLevelCap: row?.job_level_cap || 0,
     jobLevel: computeLevel(row?.job_xp || 0),
@@ -580,19 +581,25 @@ function getUserXpInfo(userId) {
 function getAllUsersXpInfo() {
   const claims = new Map(db.prepare(`SELECT user_id, SUM(amount) AS n FROM coin_events
     WHERE event = 'bonus_gc_claim' GROUP BY user_id`).all().map(row => [row.user_id, row.n]));
+  const nonEarnings = nonEarningGoldByUser(db);
+  const marketPurchases = marketSpendByUser(db);
   return new Map(db.prepare(`SELECT id, xp, coins_spent, xp_boost_pct, bonus_undos,
     bonus_fast_travels, bonus_heartbeat_xp, bonus_coins, admin_gifted_coins,
     xp_from_boost, bonus_gc_chance_purchased, bonus_gc_mint_purchased, pending_bonus_gc,
     COALESCE((SELECT xp FROM user_job_xp WHERE user_id=users.id),0) AS job_xp,
     COALESCE((SELECT level_cap FROM job_xp_limits),0) AS job_level_cap
-    FROM users`).all().map(row => [row.id, userXpInfoFromRow(row, claims.get(row.id) || 0)]));
+    FROM users`).all().map(row => [row.id, {
+      ...userXpInfoFromRow(row, claims.get(row.id) || 0, nonEarnings.get(row.id) || 0),
+      nonTradeCoinsSpent: Math.max(0, row.coins_spent - (marketPurchases.get(row.id) || 0)),
+    }]));
 }
 
-function userXpInfoFromRow(row, bonusGcClaimed) {
+function userXpInfoFromRow(row, bonusGcClaimed, nonEarnings) {
   const xp   = row?.xp || 0;
   const level = computeLevel(xp);
-  const coinsEarned  = coinsFromXp(xp, row?.bonus_gc_mint_purchased) + (row?.bonus_coins || 0);
-  const coinsBalance = coinsEarned - (row?.coins_spent || 0);
+  const coinCredits = coinsFromXp(xp, row?.bonus_gc_mint_purchased) + (row?.bonus_coins || 0);
+  const coinsEarned = coinCredits - nonEarnings;
+  const coinsBalance = coinCredits - (row?.coins_spent || 0);
   return {
     xp,
     level,
@@ -604,6 +611,7 @@ function userXpInfoFromRow(row, bonusGcClaimed) {
     levelXp:           xpForLevel(level),
     nextLevelXp:       level < 100 ? xpForLevel(level + 1) : null,
     coinsEarned,
+    coinCredits,
     coinsBalance,
     coinXpUntilNext:    xpUntilNextCoin(xp, row?.bonus_gc_mint_purchased),
     coinsSpent:        row?.coins_spent          || 0,
@@ -825,14 +833,14 @@ SIM_HISTORY_KEYS.push('sim1621');
 SIM_HISTORY_KEYS.push('sim1751');
 SIM_HISTORY_KEYS.push('sim1808', 'sim1885', 'sim1886', 'sim1926', 'sim1927');
 SIM_HISTORY_KEYS.push('sim1982');
-SIM_HISTORY_KEYS.push('sim1915', 'sim2107', 'sim2108', 'sim2109', 'sim2110', 'sim2111', 'sim2112', 'sim2120');
+SIM_HISTORY_KEYS.push('sim1915', 'sim2107', 'sim2108', 'sim2109', 'sim2110', 'sim2111', 'sim2112', 'sim2120', 'sim2162', 'sim611', 'sim612', 'sim613');
 SIM_HISTORY_KEYS.push('sim1622');
 SIM_HISTORY_KEYS.push('sim388', 'sim390', 'sim391', 'sim409', 'sim410');
 SIM_HISTORY_KEYS.push('sim1649');
 SIM_HISTORY_KEYS.push('sim1609', 'sim1610', 'sim1650', 'sim1651', 'sim1652', 'sim1655', 'sim1686');
 SIM_HISTORY_KEYS.push('sim261', 'sim262', 'sim281', 'sim282', 'sim283', 'sim284', 'sim310', 'sim311', 'sim312', 'sim313', 'sim314', 'sim315', 'sim326', 'sim327', 'sim328', 'sim329', 'sim330', 'sim331', 'sim332', 'sim333', 'sim334', 'sim335', 'sim336', 'sim337');
+SIM_HISTORY_KEYS.push('sim2121', 'sim3558');
 const RETIRED_SIM_HISTORY_KEYS = ['sim758', 'sim2116'];
-SIM_HISTORY_KEYS.push('sim3558');
 const CUSTOM_NODE_SHAPES = new Set(['roundedSquare', 'hexagon', 'triangle', 'octagon', 'trapezoid']);
 
 function processStateXp(userId, bookId, oldState, newState, totalSections) {

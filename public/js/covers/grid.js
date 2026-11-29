@@ -119,7 +119,7 @@ function _scheduleLazyRefill() {
   });
 }
 
-// Keep just one extra row beyond the viewport; previously browsed rows keep their positions.
+// Give fast scroll gestures room to continue before the next animation frame adds rows.
 export function _refillLazyIfShort() {
   const panel = document.getElementById('covers-panel');
   const grid = coversState._lazyGrid;
@@ -128,9 +128,16 @@ export function _refillLazyIfShort() {
   const rowHeight = grid.firstElementChild?.getBoundingClientRect().height;
   if (!rowHeight) return;
   const gap = parseFloat(getComputedStyle(grid).rowGap) || 0;
+  const rowStep = rowHeight + gap;
   const gridTop = grid.getBoundingClientRect().top;
   const viewportBottom = panel.getBoundingClientRect().top + panel.clientHeight;
-  const rows = Math.max(1, Math.ceil((viewportBottom - gridTop + gap) / (rowHeight + gap)) + 1);
+  const visibleExtent = viewportBottom - gridTop + gap;
+  const renderedExtent = Math.ceil(coversState._lazyOffset / COVER_COLUMNS) * rowStep;
+  const refillThreshold = Math.max(panel.clientHeight * 0.75, rowStep * 2);
+  if (renderedExtent - visibleExtent >= refillThreshold) return;
+
+  const buffer = Math.max(panel.clientHeight * 1.5, rowStep * 4);
+  const rows = Math.max(1, Math.ceil((visibleExtent + buffer) / rowStep));
   _appendLazyCovers(rows * COVER_COLUMNS);
 }
 

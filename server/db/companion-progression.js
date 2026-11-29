@@ -22,7 +22,7 @@ function shuffled(values, pick) {
 }
 
 function initializeCompanionProgression(db, xpConfig, {
-  computeLevel, xpForLevel, coinBalance, pick = randomInt,
+  computeLevel, xpForLevel, coinBalance, recordSlotPurchase, pick = randomInt,
 }) {
   if (stores.has(db)) return stores.get(db);
   db.exec(`
@@ -142,6 +142,7 @@ function initializeCompanionProgression(db, xpConfig, {
     if (!slotPurchaseAvailable) return failure('cap_reached');
     if (coinBalance(user) < nextSlotCost) return failure('insufficient_coins');
     spend.run(nextSlotCost, userId);
+    recordSlotPurchase?.(userId, nextSlotCost);
     addSlot.run(userId, slots + 1);
     return { ok: true };
   });

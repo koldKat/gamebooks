@@ -1030,8 +1030,10 @@ module.exports = {
 // Run after catalog, reading and XP migrations. The backfill is transactional and runs once.
 require('./db/rubies').initializeRubies(db);
 require('./db/collectibles').initializeCollectibles(db);
+const { initializeGoldShopSpending, recordGoldShopPurchase } = require('./db/coin-statistics');
 require('./db/companion-progression').initializeCompanionProgression(db, getXpConfig(), {
   computeLevel, xpForLevel, coinBalance,
+  recordSlotPurchase: (userId, cost) => recordGoldShopPurchase(db, userId, cost),
 });
 require('./db/companion-market').initializeCompanionMarket(db);
 require('./db/gem-notifications').initializeGemNotifications(db);
@@ -1040,6 +1042,7 @@ require('./db/vote-gems').initializeVoteGems(db);
 require('./db/notification-policy').initializeNotificationPolicy(db);
 require('./db/gem-rebrand').retireExchangeUpgrade(db);
 require('./db/job-digging').migrateJobDigging(db, coinBalance);
+initializeGoldShopSpending(db);
 require('./db/rubies').backfillRubies(db);
 require('./db/job-level-rubies').initializeJobLevelRubies(db);
 require('./db/completed-run-gems').initializeCompletedRunGems(db);

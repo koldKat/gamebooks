@@ -76,13 +76,19 @@
   white-space: nowrap;
   cursor: default;
 }
-.books-header-right :is(.minor-coins-display, .shop-btn, .diamonds-display, .rubies-display) {
+.books-currencies :is(.minor-coins-display, .shop-btn, .diamonds-display, .rubies-display) {
   font-family: inherit;
   font-size: 0.75rem;
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: 0.03em;
   padding: 0.2rem 0.45rem;
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .books-currencies :is(.minor-coins-display, .shop-btn, .diamonds-display, .rubies-display) {
+    padding-inline: 0.25rem;
+  }
 }
 .bronze-display {
   color: #e8b582;

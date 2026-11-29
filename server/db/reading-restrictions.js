@@ -12,6 +12,8 @@ const restrictedAuthors = new Set([
   'Алан Шарп',
   'Allen Sharp',
   'Върджил Дриймънд',
+  'Георги Караджов',
+  'Georgi Karadzhov',
 ].map(normalizeAuthor));
 
 function createReadingRestrictions(db) {

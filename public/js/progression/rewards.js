@@ -310,7 +310,7 @@ export function _processRewardSnapshot(data, opts = {}) {
   if (Number.isSafeInteger(diamondsEarned)) _lastDiamondsEarned = diamondsEarned;
   if (cache) saveRewardCache(data);
   const prevXp = _lastRewardXp;
-  const coinsEarned = Number(data.coinsEarned);
+  const coinsEarned = Number(data.coinCredits ?? data.coinsEarned);
   const coinsGained = !showCoins ? 0 : Number.isFinite(coinsEarned) && _lastCoinsEarned !== null
     ? Math.max(0,coinsEarned-_lastCoinsEarned) : Math.max(0,coins-(_lastRewardCoins??coins));
   _lastCoinsEarned = Number.isFinite(coinsEarned) ? coinsEarned : null;

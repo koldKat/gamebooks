@@ -10,7 +10,14 @@ function setup(size = 2000) {
   const items = Array.from({ length: size }, (_, i) => ({ id: i + 1, coverUrl: `/covers/${i + 1}.jpg` }));
   let thumbs = [];
   const frames = [], requests = [], built = [];
-  const panel = { clientHeight: 360, classList: { add() {}, remove() {}, contains: () => false } };
+  const listeners = new Map();
+  const panel = {
+    clientHeight: 360, scrollTop: 0,
+    classList: { add() {}, remove() {}, contains: () => false },
+    getBoundingClientRect: () => ({ top: 0 }),
+    addEventListener: (type, fn) => listeners.set(type, fn),
+    removeEventListener: type => listeners.delete(type),
+  };
   const count = {}, total = {};
   const thumb = id => ({
     dataset: { bookId: String(id) }, img: {}, bar: {},
@@ -18,27 +25,52 @@ function setup(size = 2000) {
     querySelector(selector) { return selector === 'img' ? this.img : this.bar; },
     remove() { thumbs.splice(thumbs.indexOf(this), 1); },
   });
+  const parseThumbs = html => [...html.matchAll(/<thumb (\d+)>/g)].map(match => thumb(Number(match[1])));
   const grid = {
-    set innerHTML(html) { thumbs = [...html.matchAll(/<thumb (\d+)>/g)].map(match => thumb(Number(match[1]))); },
+    set innerHTML(html) { thumbs = parseThumbs(html); },
+    get firstElementChild() { return thumbs[0]; },
+    getBoundingClientRect: () => ({ top: 40 - panel.scrollTop }),
+    appendChild: fragment => thumbs.push(...fragment.children),
     querySelectorAll: () => thumbs.slice(),
     insertAdjacentHTML(position, html) { thumbs.push(thumb(Number(html.match(/\d+/)[0]))); },
   };
   const state = { _coversPanelGen: 0, _coversSortMode: 'random' };
   const context = {
     coversState: state,
-    document: { getElementById: id => ({ 'covers-panel': panel, 'covers-grid': grid, 'covers-count': count, 'covers-total': total })[id] },
+    document: {
+      getElementById: id => ({ 'covers-panel': panel, 'covers-grid': grid, 'covers-count': count, 'covers-total': total })[id],
+      createElement: () => ({ set innerHTML(html) { this.content = { children: parseThumbs(html) }; } }),
+    },
     requestAnimationFrame: fn => frames.push(fn),
-    getComputedStyle: () => ({ paddingTop: '0', paddingBottom: '0', gap: '8' }),
+    ResizeObserver: class { observe() {} disconnect() {} },
+    getComputedStyle: () => ({ paddingTop: '0', paddingBottom: '0', gap: '8', rowGap: '8' }),
     _makeCoverThumbHTML: item => { built.push(item.id); return `<thumb ${item.id}>`; },
     _enqueueCoverLoad: (url, img) => { img._coverLoadVersion = 1; requests.push(url); },
+    _ensureThumbVisibilityObserver: () => null,
     _visibleCoverItems: () => items,
     _randomizedCoverItems: () => items,
     _isNotInMyBooks: item => item.id !== 2,
   };
-  runInNewContext(source + '\nglobalThis.api = { _refreshCoversDisplay, _trimCoversToFit, _stopLazy, _syncCoverLibraryMembership };', context);
+  runInNewContext(source + '\nglobalThis.api = { _refreshCoversDisplay, _trimCoversToFit, _stopLazy, _syncCoverLibraryMembership, _startLazy };', context);
   return { api: context.api, state, items, panel, frames, requests, built, count, total, thumbs: () => thumbs,
+    scrollTo(top) { panel.scrollTop = top; listeners.get('scroll')?.(); },
     flush() { while (frames.length) frames.shift()(); } };
 }
+
+test('scrolling covers buffer several rows and refill before a short panel reaches the end', () => {
+  const view = setup();
+  view.panel.clientHeight = 180;
+  view.api._startLazy(view.items);
+  assert.equal(view.thumbs().length, 24);
+  view.scrollTo(160);
+  view.flush();
+  assert.equal(view.thumbs().length, 24, 'small scrolls reuse the existing runway');
+  view.scrollTo(310);
+  view.flush();
+  assert.equal(view.thumbs().length, 36, 'next batch appears before reaching the existing bottom');
+  assert.deepEqual(view.built, Array.from({ length: 36 }, (_, i) => i + 1));
+  assert.equal(view.requests.length, 0, 'building an offscreen row does not fetch its images');
+});
 
 test('random mode builds and fetches only the visible sample of a large catalog', () => {
   const view = setup();

@@ -99,12 +99,12 @@ test('a late shop response from another account cannot display private upgrade d
 
 test('shop opens synchronously from the current reward snapshot and keeps it during a failed refresh', async () => {
   const h = setup();
-  h.render({ level: 10, coinsBalance: 25, xpBoostPurchased: 3, coinsSpent: 9 });
+  h.render({ level: 10, coinsBalance: 25, xpBoostPurchased: 3, coinsSpent: 900, shopCoinsSpent: 9 });
   h.get('shop-items').innerHTML = '';
   const opening = h.context.openShopModal();
   assert.match(h.get('shop-items').innerHTML, /data-item="xp_boost"/);
   assert.doesNotMatch(h.get('shop-items').innerHTML, /shop-loading/);
-  assert.match(h.get('shop-spent').textContent, /9/);
+  assert.equal(h.get('shop-spent').textContent, '9 spent');
   // Refresh stays shared and debounced, never blocking the first paint.
   h.context.refreshCoinsDisplay();
   await new Promise(resolve => setTimeout(resolve, 330));

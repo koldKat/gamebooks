@@ -70,12 +70,13 @@ test('future reader imports by restricted authors inherit the policy and badge',
         (1002, 'English edition', 99, 1, 'Allen Sharp'),
         (1003, 'Different author', 99, 1, 'Luke Sharp'),
         (1004, 'Older spelling', 99, 1, 'Алан Шарп'),
-        (1005, 'Restored access', 99, 1, 'Георги Караджов');
+        (1005, 'Restricted coauthor', 99, 1, 'Another Author; Георги Караджов'),
+        (1006, 'Restricted transliteration', 99, 1, 'Georgi Karadzhov');
       INSERT INTO reading_unlocks (user_id, book_id, cost_gc) VALUES (1, 1001, 0);`);
     assert.equal(access.deniedBookIds(null).has(1001), false);
     db.exec('UPDATE books SET has_live_reading = 1 WHERE id = 1001');
 
-    const expected = [1001, 1002, 1004];
+    const expected = [1001, 1002, 1004, 1005, 1006];
     for (const viewer of [null, 1]) {
       assert.deepEqual([...access.deniedBookIds(viewer)], expected);
       assert.equal(access.badgeBookIds(viewer).size, 0);
@@ -90,7 +91,6 @@ test('future reader imports by restricted authors inherit the policy and badge',
     assert.equal(access.deniedBookIds(2).size, 0);
     assert.deepEqual([...access.badgeBookIds(2)], expected);
     assert.equal(access.getAccess(1, 1003).bookId, 1003);
-    assert.equal(access.getAccess(1, 1005).bookId, 1005);
   } finally {
     db.close();
   }

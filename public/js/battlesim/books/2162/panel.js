@@ -1,0 +1,19 @@
+import {apiFetch, currentBookId, currentPlaythrough, isReadOnlySimulator, saveState} from '../../run-context.js';
+import {getPlayBtnRow} from '../../../play/charsheet.js';
+import {showAlert, showConfirm} from '../../../ui-helpers/confirm.js';
+import {registerPanelShortcut, shortcutLabel, ALL_PANEL_OVERLAY_IDS} from '../../../core/util.js';
+import {t} from '../../../i18n.js';
+import {createFantomPanel} from '../../engines/fantom/panel.js';
+import {definition, getCatalog, loadRoster} from './definition.js';
+
+const panel = createFantomPanel({
+  document, definition, t, getCatalog, getRun: currentPlaythrough, getBookId: () => currentBookId,
+  isReadOnly: isReadOnlySimulator, saveState, getButtonRow: getPlayBtnRow, showAlert, showConfirm,
+  registerShortcut({button, overlay, open, close}) {
+    button.innerHTML = shortcutLabel(t('battlesim.title'));
+    registerPanelShortcut('KeyS', {getButton: () => button, getOverlay: () => overlay,
+      otherOverlayIds: ALL_PANEL_OVERLAY_IDS.filter(id => id !== overlay.id), open, close});
+  },
+});
+export const loadData = () => loadRoster(apiFetch);
+export const {init, render, setVisible} = panel;

@@ -155,9 +155,12 @@ const otherSprite=otherCard.querySelector('.season-cursor-preview').firstElement
 let unrelatedChanges=0;
 const unrelatedUpdates=new MutationObserver(records=>{unrelatedChanges+=records.length;});
 unrelatedUpdates.observe(otherCard.querySelector('.collectible-details'),{subtree:true,childList:true,attributes:true});
+const upgradeSize=upgrade.getBoundingClientRect();
 upgrade.click();
 await openCollectibles();
 await until(()=>upgrade.textContent==='Max'&&price.textContent==='2');
+const maxSize=upgrade.getBoundingClientRect();
+check(maxSize.width===upgradeSize.width&&maxSize.height===upgradeSize.height,'Upgrade and Max have the same dimensions');
 check(otherCard.isConnected&&otherCard.querySelector('.season-cursor-preview').firstElementChild===otherSprite,'upgrading keeps other cards and sprites mounted');
 check(unrelatedChanges+unrelatedUpdates.takeRecords().length===0,'upgrading does not rewrite unrelated companion details');
 unrelatedUpdates.disconnect();

@@ -19,6 +19,7 @@ test('stats preserves community, hardware and runtime metrics without code or st
     escapeHtml, bindCountryTooltip() {}, t: key => messages[key] || key,
     fetchPublic: async () => ({ ok: true, json: async () => ({ ratingsTotal: 10, squires: 7,
       diamondsMined: 123, rubiesMined: 7, appJobLevel: 2, appJobTitle: '<Sifter>', totalJobXp: 9000,
+      companions: { players: 5, collected: 23, equipped: 6, bonusXp: 1248 },
       heartbeatMinutes: (365 + 2) * 1440 + 3 * 60 + 27,
       avgPlayMinutesPerPlayer: 2 * 1440 + 3 * 60 + 27,
       linesOfCode: 1001, linesOfCodeBreakdown: { frontend: 401, backend: 300, battleSims: 300 },
@@ -47,13 +48,17 @@ test('stats preserves community, hardware and runtime metrics without code or st
   const columns = body.innerHTML.split('<div class="stats-column">').slice(1);
   const columnSections = columns.map(column => [...column.matchAll(/stats-section--([\w-]+)/g)].map(match => match[1]));
   assert.deepEqual(columnSections, [
-    ['players', 'xp-progression', 'parties', 'crystals', 'gold-coins-shop'],
-    ['ratings', 'gameplay', 'battle-sims', 'open-world'],
-    ['books', 'forum', 'the-app', 'server'],
+    ['players', 'xp-progression', 'companions', 'parties', 'crystals', 'open-world'],
+    ['books', 'ratings', 'battle-sims'],
+    ['gameplay', 'gold-coins-shop', 'forum', 'the-app', 'server'],
   ]);
-  assert.equal((body.innerHTML.match(/class="stats-section stats-section--/g) || []).length, 13);
+  assert.equal((body.innerHTML.match(/class="stats-section stats-section--/g) || []).length, 14);
   assert.match(columns[0], /Rubies mined<\/td><td class="stats-val"><span class="stats-diamonds">123<\/span>/);
   assert.match(columns[0], /Diamonds mined<\/td><td class="stats-val"><span class="stats-rubies">7<\/span>/);
+  assert.match(columns[0], /Players with companions<\/td><td class="stats-val">5<\/td>/);
+  assert.match(columns[0], /Companions collected<\/td><td class="stats-val">23<\/td>/);
+  assert.match(columns[0], /Companions equipped<\/td><td class="stats-val">6<\/td>/);
+  assert.match(columns[0], /Bonus XP contributed<\/td><td class="stats-val">1,248<\/td>/);
   assert.match(body.innerHTML, /Age<\/td><td class="stats-val">1y 52d<\/td>/);
   assert.match(body.innerHTML,/App Job Level<\/td><td class="stats-val">2 - &lt;Sifter&gt;/);
   assert.doesNotMatch(body.innerHTML,/Total Job EV/);

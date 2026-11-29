@@ -265,6 +265,8 @@ body.reduce-motion #collectibles-dialog .collectible-item--new {
   color: #b7cbb4;
 }
 .collectible-actions .collectible-upgrade {
+  box-sizing: border-box;
+  flex: none;
   inline-size: 6em;
   font-weight: 600;
   white-space: nowrap;
@@ -287,6 +289,7 @@ body.reduce-motion #collectibles-dialog .collectible-item--new {
 }
 .collectible-cost {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 2px;
   color: #dbc080;

@@ -9198,6 +9198,121 @@ for(const id of BOOK_IDS){
       Math.random = savedRandom;
     }
   }
+  if (id === 611 && !PRESENTATION_ONLY) {
+    const field = key => overlay.querySelector('[data-field="' + key + '"]');
+    const action = key => overlay.querySelector('[data-action="' + key + '"]');
+    const encounter = field('encounter');
+    const run = app.currentPlaythrough();
+    check(requestedRosters.has(id) && encounter.options.length === 13, 'Jailbreak loads 12 printed encounters and a custom battle');
+    encounter.value = '102';
+    encounter.dispatchEvent(new Event('change'));
+    field('count').value = '2';
+    field('skill').value = '100';
+    action('start').click();
+    check(encounter.disabled && run.sim611.fight.opponents.length === 2 && !field('target'),
+      'Jailbreak locks setup and fights the skeletons in sequence');
+    for (let round = 0; round < 6; round++) action('roll').click();
+    check(run.sim611.history.length === 1 && right.textContent.includes('131') &&
+      right.querySelector('[data-bsim-outcome-icon]') && run.path.join(',') === '1',
+      'Jailbreak records a victory and displays the printed destination while preserving the reader path');
+  }
+  if (id === 612 && !PRESENTATION_ONLY) {
+    const field = key => overlay.querySelector('[data-field="' + key + '"]');
+    const action = key => overlay.querySelector('[data-action="' + key + '"]');
+    const encounter = field('encounter');
+    const run = app.currentPlaythrough();
+    const choose = section => {
+      encounter.value = String(section);
+      encounter.dispatchEvent(new Event('change'));
+    };
+    check(requestedRosters.has(id) && encounter.options.length === 14, 'Hunted loads all printed combat presets');
+    choose(201);
+    const opponent = overlay.querySelector('[data-stat="endurance"]');
+    check(opponent.value === '' && !field('roundLimit').closest('label').hidden, 'Hunted prompts for current pursuit stats');
+    opponent.value = '4';
+    field('fortune').value = '12';
+    action('start').click();
+    check(encounter.disabled && run.sim612.fight.opponents[0].endurance === 4 && run.sim612.fight.player.fortune === 11,
+      'Hunted applies the opening Fortune test and preserves supplied Endurance');
+    const savedRandom = Math.random;
+    try {
+      const values = [0.99, 0.99, 0, 0];
+      Math.random = () => values.shift() ?? 0;
+      action('roll').click();
+    } finally {
+      Math.random = savedRandom;
+    }
+    check(run.sim612.history.length === 1 && right.textContent.includes('the previous passage') &&
+      right.querySelector('[data-bsim-outcome-icon]') && run.path.join(',') === '1',
+      'Hunted ends the fight at two Endurance and leaves navigation to the player');
+  }
+  if (id === 613 && !PRESENTATION_ONLY) {
+    const field = key => overlay.querySelector('[data-field="' + key + '"]');
+    const action = key => overlay.querySelector('[data-action="' + key + '"]');
+    const encounter = field('encounter');
+    const choose = section => {
+      encounter.value = String(section);
+      encounter.dispatchEvent(new Event('change'));
+    };
+    check(requestedRosters.has(id) && encounter.options.length === 49, 'Heroes loads all 48 encounter presets');
+    choose(399);
+    check(!field('fireEndurance').closest('details').hidden &&
+      field('enemyMountAggression').closest('label').hidden, 'Bael shows elemental setup');
+    choose(384);
+    const boss = field('remainingBoss');
+    boss.value = '1';
+    boss.dispatchEvent(new Event('change'));
+    check(overlay.querySelector('[data-stat="endurance"]').value === '15', 'Communion selects the printed alternate boss');
+    choose(2);
+    check(!field('playerMountAggression').closest('label').hidden &&
+      field('enemyMountEndurance').value === '17', 'Heroes prompts for current horse stats');
+    field('playerMountAggression').value = '20';
+    field('playerMountEndurance').value = '16';
+    field('enemyMountEndurance').value = '2';
+    action('start').click();
+    const run = app.currentPlaythrough();
+    check(run.sim613?.fight.player.mount.aggression === 20 && encounter.disabled, 'Heroes locks mounted setup');
+    const savedRandom = Math.random;
+    try {
+      const values = [0.99, 0.99, 0, 0, 0.99];
+      Math.random = () => values.shift() ?? 0;
+      action('roll').click();
+    } finally {
+      Math.random = savedRandom;
+    }
+    check(run.sim613.fight.outcome === 'dismounted' && right.textContent.includes('192') &&
+      run.sim613.fight.opponents[0].endurance === 15 && run.path.join(',') === '1',
+      'Heroes records the printed dismount route and leaves navigation to the player');
+  }
+  if (id === 2162 && !PRESENTATION_ONLY) {
+    const field = key => overlay.querySelector('[data-field="' + key + '"]');
+    const action = key => overlay.querySelector('[data-action="' + key + '"]');
+    const choose = section => {
+      field('encounter').value = String(section);
+      field('encounter').dispatchEvent(new Event('change'));
+    };
+    const attack = value => {
+      field('manualRoll').value = String(value);
+      action('roll').click();
+    };
+    const run = app.currentPlaythrough();
+    check(requestedRosters.has(id) && field('encounter').options.length === 64, 'Fantom loads all 63 database encounters and the custom fight');
+    choose(104);
+    check(field('weapon').value === 'club' && overlay.textContent.includes('taking 6 Constitution'), 'Fantom applies section 104’s printed setup');
+    action('start').click();
+    check(field('encounter').disabled && run.sim2162.fight.opponents[0].hp === 40, 'Fantom locks setup while a fight is in progress');
+    attack(1);
+    attack(10);
+    attack(1);
+    check(run.sim2162.fight.status === 'win' && run.sim2162.fight.opponents[0].hp === 32,
+      'Fantom stops when the Count is subdued without killing him');
+    check(run.sim2162.history.length === 1 && run.path.join(',') === '1' && right.querySelector('[data-bsim-outcome-icon]'),
+      'Fantom records a themed victory without moving the reader');
+    choose(495);
+    check(overlay.querySelectorAll('.bsim-opponent-row').length === 3, 'All three guards are visible before combat');
+    action('start').click();
+    check(run.sim2162.fight.waveSize === 1 && !field('targetOpponent'), 'Fantom fights the guards one at a time');
+  }
   const before=JSON.stringify(app.currentPlaythrough());module.render();
   await Promise.resolve();
   for(const wrapper of overlay.querySelectorAll('.bsim-number-control'))

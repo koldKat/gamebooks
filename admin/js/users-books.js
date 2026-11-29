@@ -460,7 +460,7 @@ export async function loadUsers() {
     const users = await api('GET', '/api/admin/users');
     for (const u of users) {
       u.days_inactive = u.last_active ? Math.floor((now - u.last_active) / 86400) : null;
-      u.coinsSpent    = (u.coinsEarned || 0) - (u.coinsBalance || 0);
+      u.coinsSpent    = u.nonTradeCoinsSpent ?? u.coinsSpent ?? 0;
     }
     meta.textContent = `${users.length} player${users.length !== 1 ? 's' : ''}`;
     storeData('users', users);

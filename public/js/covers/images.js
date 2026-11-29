@@ -49,7 +49,7 @@ export function _ensureThumbVisibilityObserver() {
         }
       }
     }
-  }, { root: panel, rootMargin: '100px 0px', threshold: 0 });
+  }, { root: panel, rootMargin: '140px 0px 320px', threshold: 0 });
   return coversState._thumbVisibilityObserver;
 }
 

@@ -17,7 +17,7 @@ const scratch = fs.mkdtempSync(path.join(root, 'mobile-banner-'));
 
 (async () => {
   try {
-    const css = ['base/app', 'layouts/landing', 'base/reduce-motion', 'components/feedback', 'components/profile', 'layouts/responsive', 'components/collectibles'].map(name =>
+    const css = ['base/app', 'layouts/landing', 'base/reduce-motion', 'components/feedback', 'components/profile', 'layouts/responsive', 'components/collectibles', 'components/shop'].map(name =>
       `<link rel="stylesheet" href="file://${repo}/public/css/${name}.css">`).join('');
     const script = `
       const check=(ok,label)=>{if(!ok)throw Error(label);};
@@ -94,6 +94,18 @@ const scratch = fs.mkdtempSync(path.join(root, 'mobile-banner-'));
         state.setUsername('Trailkeeper with a very long username');
         const booksHeader=document.querySelector('.books-header');
         check(booksHeader.scrollWidth<=booksHeader.clientWidth+1,'long username remains inside the My Books header');
+        const {initLibraryCurrencyLayout}=await import('file://${repo}/public/js/boot/library-currencies.js');
+        initLibraryCurrencyLayout();
+        for(const id of ['bronze-display','silver-display','coins-display','diamonds-display','rubies-display']){
+          const balance=document.getElementById(id);
+          balance.hidden=false;
+          balance.textContent='1,234';
+        }
+        const currencyRow=document.querySelector('.books-currencies').getBoundingClientRect();
+        const crystals=document.querySelector('.books-crystals').getBoundingClientRect();
+        const coins=document.querySelector('.books-coins').getBoundingClientRect();
+        check(Math.abs(crystals.left-currencyRow.left)<1&&Math.abs(coins.right-currencyRow.right)<1,'crystals align left and coins align right');
+        check(crystals.right<=coins.left&&booksHeader.scrollWidth<=booksHeader.clientWidth+1,'currency groups fit without overlapping');
         document.body.classList.add('books-searching');
         const currencies=document.querySelector('.books-currencies').getBoundingClientRect();
         const search=document.getElementById('books-search-inline').getBoundingClientRect();

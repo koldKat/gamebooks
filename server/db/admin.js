@@ -2,6 +2,7 @@
 
 // Admin content management, statistics, settings, and shop economy.
 const { getShopPurchaseTotals, getShopRefundRows } = require('./shop-purchases');
+const { nonEarningGold, marketSpend, goldShopSpent, recordGoldShopPurchase, recordGoldShopRefund } = require('./coin-statistics');
 
 const { db, _naturalCompareByName, _getPdfSize } = require('./connection');
 const { computeLevel, getTitleForLevel, getUserXpInfo, getAllUsersXpInfo, getXpAmount, awardXp, processStateXp, coinBalance, _insertNotif, SIM_HISTORY_KEYS, RETIRED_SIM_HISTORY_KEYS = [] } = require('./xp');
@@ -751,9 +752,11 @@ function adminGetStats(gameplayExtras) {
   const dbSize    = pageCount * pageSize;
 
   const feedbackUnread = db.prepare('SELECT COALESCE(SUM(admin_unread), 0) AS n FROM feedback WHERE deleted_by_admin = 0').get()?.n ?? 0;
-  const totalCoinsEarned = userTotals.earned || 0;
-  const totalCoinsSpent = userTotals.spent || 0;
-  const totalCoinsAvailable = totalCoinsEarned - totalCoinsSpent;
+  const totalCoinCredits = userTotals.earned || 0;
+  const totalWalletSpending = userTotals.spent || 0;
+  const totalCoinsEarned = totalCoinCredits - nonEarningGold(db);
+  const totalCoinsSpent = Math.max(0, totalWalletSpending - marketSpend(db));
+  const totalCoinsAvailable = totalCoinCredits - totalWalletSpending;
   const pdfCount = catalog.pdfCount || 0;
   const luckyGcGenerated = userTotals.luckyGcGenerated || 0;
   const luckyGcClaimed   = db.prepare("SELECT COALESCE(SUM(amount), 0) AS n FROM coin_events WHERE event = 'bonus_gc_claim'").get().n;
@@ -797,6 +800,14 @@ function getSiteStats() {
   const { undosTotal, fastTravelsTotal } = gameplayExtras;
   const publicProfiles = db.prepare('SELECT COUNT(*) AS n FROM users WHERE public_profile = 1').get().n;
   const avatarUsers    = db.prepare('SELECT COUNT(*) AS n FROM users WHERE avatar_path IS NOT NULL').get().n;
+  const companions = db.prepare(`
+    SELECT
+      (SELECT COUNT(DISTINCT user_id) FROM user_collectibles WHERE quantity > 0) AS players,
+      (SELECT COUNT(*) FROM user_collectible_occurrences) AS collected,
+      (SELECT COUNT(*) FROM user_companion_progress p JOIN user_collectibles c USING(user_id, item_id)
+        WHERE p.equipped = 1 AND c.quantity > 0) AS equipped,
+      (SELECT COALESCE(SUM(xp_contributed), 0) FROM user_companion_progress) AS bonusXp
+  `).get();
 
   // Books: unique books in DB vs total user-library entries
   const uniqueBooks  = base.books; // COUNT(*) FROM standalone books
@@ -973,12 +984,12 @@ function getSiteStats() {
     // Count actual simulator outcomes, distinct from scripted battle-death run results.
     battleSims: base.battleSims, battlesFought: base.battlesFought,
     battlesWon: base.battlesWon, battlesLost: base.battlesLost, battleWinRate: base.battleWinRate,
-    heartbeatMinutes, avgPlayMinutesPerPlayer,
+    heartbeatMinutes, avgPlayMinutesPerPlayer, companions,
     // XP & progression
     totalXp, appLevel, appTitle, appJobLevel: appJob.jobLevel, appJobTitle: appJob.jobTitle, totalJobXp: appJob.jobXp,
     avgLevel, avgTitle, levelUps, xpEvents, xpEventTypes, booksFullyVisited, booksFullyDiscovered,
     // Coins & shop
-    totalCoinsEarned: base.totalCoinsEarned, totalCoinsSpent: base.totalCoinsSpent, totalCoinsAvailable: base.totalCoinsAvailable,
+    totalCoinsEarned: base.totalCoinsEarned, totalCoinsSpent: goldShopSpent(db), totalCoinsAvailable: base.totalCoinsAvailable,
     totalUpgrades, upgradeUndos, upgradeFastTravels, upgradeHeartbeatXp, upgradeGcChance, upgradeGcMint, upgradeXpBoosts, upgradeDiamondDig, upgradeDiamondExchange,
     // Newly generated crystals only; exchanging existing stock does not mine more.
     diamondsMined: base.diamondsEarned + base.marketDiamondsMined,
@@ -1484,6 +1495,7 @@ const _purchaseShopItemTx = db.transaction((userId, item) => {
   if (balance < cost) return { error: 'insufficient_coins' };
   db.prepare(`UPDATE users SET coins_spent = coins_spent + ?, ${def.col} = ${def.col} + ? WHERE id = ?`)
     .run(cost, def.delta, userId);
+  recordGoldShopPurchase(db, userId, cost);
   const after = db.prepare('SELECT xp, coins_spent, bonus_coins, bonus_gc_mint_purchased FROM users WHERE id = ?').get(userId);
   const newBalance = coinBalance(after);
   const mintBonus = newBalance - (balance - cost);
@@ -1531,6 +1543,7 @@ const _adminRefundShopItemTx = db.transaction((userId, item, all) => {
       .run(refund, def.delta, userId);
   }
   const after = db.prepare('SELECT xp, coins_spent, bonus_coins, bonus_gc_mint_purchased FROM users WHERE id = ?').get(userId);
+  recordGoldShopRefund(db, userId, refund);
   const newBalance = coinBalance(after), netCoins = newBalance - beforeBalance;
   // Removing Coin Mint also removes its retroactive balance bonus.
   if (netCoins > 0) {

@@ -157,6 +157,15 @@ export async function openStatsModal() {
         ],
       },
       {
+        cls: 'companions', label: t('stats.sec.companions'),
+        rows: [
+          [t('stats.companion_players'), fmt(s.companions?.players)],
+          [t('stats.companions_collected'), fmt(s.companions?.collected)],
+          [t('stats.companions_equipped'), fmt(s.companions?.equipped)],
+          [t('stats.companion_bonus_xp'), fmt(s.companions?.bonusXp)],
+        ],
+      },
+      {
         cls: 'battle-sims', label: t('stats.sec.battle_sims'),
         rows: [
           [t('stats.battle_sims_available'), fmt(s.battleSims)],
@@ -269,7 +278,7 @@ export async function openStatsModal() {
       </div>`;
     const byClass = new Map(sections.map(sec => [sec.cls, sec]));
     const columns = [
-      ['players', 'xp-progression', 'parties', 'crystals', 'open-world'],
+      ['players', 'xp-progression', 'companions', 'parties', 'crystals', 'open-world'],
       ['books', 'ratings', 'battle-sims'],
       ['gameplay', 'gold-coins-shop', 'forum', 'the-app', 'server'],
     ];
