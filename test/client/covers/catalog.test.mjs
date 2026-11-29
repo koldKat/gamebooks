@@ -76,8 +76,8 @@ test('shared catalog filters and background preferences retain their behavior', 
     coversState._hideCyrillicCovers = true;
     coversState._coversLiveReadingOnly = false;
     window.innerWidth = 500;
-    assert.deepEqual(_visibleCoverItems().map(b => b.id), [1, 'series_10'], 'mobile browsing includes series with a reader');
-    assert.deepEqual(_visibleCoverItems({ includeNonReadableOnMobile: true }).map(b => b.id), [1, 4, 'series_10']);
+    assert.deepEqual(_visibleCoverItems().map(b => b.id), [1], 'mobile Add Book excludes series with a reader');
+    assert.deepEqual(_visibleCoverItems({ includeNonReadableOnMobile: true }).map(b => b.id), [1, 4]);
     coversState._coversLiveReadingOnly = true;
     assert.deepEqual(_visibleCoverItems({ includeNonReadableOnMobile: true }).map(b => b.id), [1]);
     coversState._coversLiveReadingOnly = false;

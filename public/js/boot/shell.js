@@ -2,7 +2,7 @@ import { bootState } from './state.js';
 import { setToken, retryStateSaves, hasUnsavedStateSaves } from '../core/state.js';
 import { setTranslationOverride } from '../i18n.js';
 import { _setLandingPanelCollapsed, _toggleAllLandingPanelsCollapsed, _setPlayPanelCollapsed, _toggleAllPlayPanelsCollapsed, initBooksXpPanels, restoreCachedPanelVisibility } from '../ui-helpers/prefs.js';
-import { _toggleCoverTooltipSettings, initCoversPanel, _refillLazyIfShort } from '../covers.js';
+import { _toggleCoverTooltipSettings, initCoversPanel, _refreshCoversDisplay } from '../covers.js';
 import { _setupCtxSubmenuFlip } from '../play/bg.js';
 import { setAdminUsername } from '../account/user.js';
 import { fetchPublic as publicFetch } from '../core/util.js';
@@ -98,8 +98,8 @@ export function initShell() {
     // Open the mobile catalog full-screen instead of using the desktop side panel.
     document.getElementById('mobile-addbook-btn').addEventListener('click', () => {
       _openMobilePanel('addbook');
-      // Fill the revealed panel after layout; hidden panels report zero available height.
-      requestAnimationFrame(() => requestAnimationFrame(_refillLazyIfShort));
+      // Apply mobile filters to any cached results when showing the panel.
+      _refreshCoversDisplay();
     });
     document.getElementById('mobile-addbook-close-btn').addEventListener('click', () => history.back());
   }
