@@ -58,6 +58,19 @@ test('private diamond upgrades sit after Coin Mint and before Extra Undo with es
   assert.doesNotMatch(h.render({ level: 10, coinsBalance: 55 }), /data-item="diamond_/);
 });
 
+test('companion slots show the next coin price even when all owned types already fit', () => {
+  const h = setup();
+  const config = { level: 10, coinsBalance: 55 };
+  const html = h.render({ ...config, companionSlots: { slots: 3, nextSlotCost: 4, slotPurchaseAvailable: false } });
+  const item = html.slice(html.indexOf('Companion Slot'));
+  assert.match(item, /shop-item-cost"><svg class="coin-icon"><\/svg><span>4<\/span>/);
+  assert.match(item, /data-item="companion_slot" disabled/);
+  const unlocked = h.render({ ...config, companionSlots: { slots: 3, nextSlotCost: 4, slotPurchaseAvailable: true } });
+  assert.match(unlocked, /data-item="companion_slot">Buy/);
+  const expensive = h.render({ ...config, companionSlots: { slots: 12, nextSlotCost: 2048, slotPurchaseAvailable: true } });
+  assert.match(expensive.slice(expensive.indexOf('Companion Slot')), /<span>2,048<\/span>/);
+});
+
 test('buying a diamond upgrade refreshes the shop and its next price from the server snapshot', async () => {
   const h = setup();
   h.render({ level: 10, jobLevel: 1, coinsBalance: 55, diamondsBalance: 1, diamondDigPurchased: 0 });

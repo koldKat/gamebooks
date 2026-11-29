@@ -34,17 +34,18 @@ body.reduce-motion .choices-input--pulse {
 }
 
 .books-header {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
   align-items: center;
-  gap: 0.5rem;
-  flex-wrap: nowrap;
+  gap: 0.25rem;
   overflow: hidden;
   /* Reserve avatar-row height so opening search does not shift the content below. */
   min-height: 36px;
 }
 
 .books-header-left {
+  grid-row: 2;
+  grid-column: 1;
   display: flex;
   align-items: center;
   gap: 0.45rem;
@@ -57,7 +58,9 @@ body.reduce-motion .choices-input--pulse {
   color: #f5a623;
   font-weight: 700;
   white-space: nowrap;
-  flex-shrink: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .books-search-toggle {
@@ -79,6 +82,8 @@ body.reduce-motion .choices-input--pulse {
 }
 
 .books-search-inline {
+  grid-row: 2;
+  grid-column: 1 / -1;
   display: none;
   align-items: center;
   gap: 0;
@@ -128,7 +133,7 @@ body.reduce-motion .choices-input--pulse {
 }
 
 body.books-searching .books-header-left,
-body.books-searching .books-header-right {
+body.books-searching .books-header .profile-btn {
   display: none;
 }
 
@@ -151,77 +156,38 @@ body.books-searching #books-search-close {
 }
 
 .books-header-right {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  flex-wrap: nowrap;
-  flex-shrink: 0;
-}
-
-.books-currencies {
   display: contents;
 }
 
-@media (max-width: 1366px) {
-  .books-header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.25rem;
-  }
+.books-currencies {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.25rem;
+}
 
-  .books-header-left,
-  #books-search-inline {
-    grid-row: 2;
-    grid-column: 1;
-  }
+.books-header .profile-btn {
+  grid-area: 2 / 2;
+  align-items: center;
+  justify-self: end;
+  min-width: 0;
+  max-width: 12rem;
+  gap: 0.25rem;
+}
 
-  .books-header-right {
-    display: contents;
-  }
-
-  .books-currencies {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 0.25rem;
-  }
-
-  #profile-btn {
-    grid-row: 2;
-    grid-column: 2;
-  }
-
-  body.books-searching .books-header-right,
-  body.books-searching .books-currencies {
-    display: none;
-  }
+.books-header #profile-btn {
+  display: inline-flex;
 }
 
 @media (max-width: 520px) {
-  .books-header {
-    gap: 0.25rem;
-  }
   .books-header-left {
     gap: 0.25rem;
   }
-  .books-header h2 {
-    flex-shrink: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .books-header-right {
-    min-width: 0;
-    max-width: calc(100% - 2rem);
-    flex-shrink: 1;
-    overflow-x: auto;
+  .books-currencies {
     gap: 0.15rem;
-  }
-  .books-header-right > * {
-    flex-shrink: 0;
   }
   .books-header-right :is(.minor-coins-display, .shop-btn, .diamonds-display, .rubies-display) {
     padding-inline: 0.25rem;

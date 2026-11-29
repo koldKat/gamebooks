@@ -40,6 +40,9 @@ const messages = {
   hitLog: 'Round {round} · {name} rolls {roll} and hits {target} for {damage}.',
   missLog: 'Round {round} · {name} rolls {roll} and misses {target}.',
   healLog: 'Round {round} · {name} restores {amount} Life Points.',
+  shieldRule: 'The shield absorbs {absorption} damage from each hit.',
+  assistRule: '{name} finishes the fight after {afterRounds} rounds if you survive.',
+  assistLog: 'Round {round} · {name} finishes off {target}.',
   historyRow: '{enemy} · {result} · Rounds {rounds}',
   invalid: 'Check the Life Points, opponent names, and available special moves.',
 };

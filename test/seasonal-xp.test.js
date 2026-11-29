@@ -114,6 +114,7 @@ function fixture(t) {
   initializeSeasonParticipation(db, new Date('2026-02-01T12:00:00Z'));
   let date = new Date('2026-10-31T12:00:00Z'), impersonating = false;
   const context = vm.createContext({db, Math, require:require('node:module').createRequire(require.resolve('../server/db/xp')),
+    getCompanionProgression:require('../server/db/companion-progression').getCompanionProgression,
     _appXpHook:null, _xpFeedHook:null,
     recordCappedActivityGems:require('../server/db/capped-activity-gems').recordCappedActivityGems,
     recordSeasonParticipation:(db,id,event,_date,ref)=>recordSeasonParticipation(db,id,event,date,ref),
@@ -131,6 +132,27 @@ function fixture(t) {
     xp:()=>db.prepare('SELECT xp FROM users WHERE id=1').get().xp,
     date:value=>{date=new Date(value);},impersonate:()=>{impersonating=true;}};
 }
+
+test('a boosted seasonal award grants final XP to companions exactly once', t => {
+  const f = fixture(t);
+  const { initializeCollectibles } = require('../server/db/collectibles');
+  const { initializeCompanionProgression } = require('../server/db/companion-progression');
+  initializeCollectibles(f.db);
+  const store = initializeCompanionProgression(f.db, [{ event: 'win_run', amount: 20 }], {
+    computeLevel: f.context.computeLevel, xpForLevel: f.context.xpForLevel, coinBalance: f.context.coinBalance,
+  });
+  const id = f.db.prepare("SELECT item_id FROM companion_event_assignments WHERE event='win_run'").get().item_id;
+  f.db.prepare('INSERT INTO user_collectibles(user_id,item_id,seen_at) VALUES(1,?,0)').run(id);
+  store.grant(1, 55000);
+  store.setEquipment(1, id, true);
+  f.db.prepare('UPDATE users SET xp_boost_pct=200 WHERE id=1').run();
+  f.date('2026-11-08T12:00:00Z');
+  assert.equal(f.award('win_run', 'companion-test', 200), true);
+  assert.equal(f.award('win_run', 'companion-test', 200), false);
+  assert.equal(f.xp(), 1212, '1,000 seasonal XP + 200 player boost XP + 12 companion boost XP');
+  assert.equal(store.snapshot(1).companions[id].xp, 56212);
+  assert.deepEqual(store.rewardSnapshot(1), { [id]: { xp: 12, level: 10, heartbeat: false } });
+});
 
 test('Friday the 13th pays five times for losses and twice for surviving, with normal wins and no duplicate awards', t => {
   const f = fixture(t); f.date('2026-11-12T12:00:00Z');

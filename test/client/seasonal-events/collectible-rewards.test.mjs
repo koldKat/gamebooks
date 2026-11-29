@@ -27,6 +27,45 @@ test('survival floaties isolate heartbeat XP from simultaneous awards and stop o
  assert.equal(chips.at(-1)[1],'survival-green','Halloween uses its own heartbeat color');
 });
 
+test('companion XP is split from regular and seasonal XP, and level-ups include names and static icons',()=>{
+ const chips=[],timers=[],art=[];
+ const noop=()=>{};
+ const design=(id,label)=>({id,label,create:options=>art.push(options)});
+ const context=vm.createContext({
+  rewardFloaterTypeEnabled,window:{addEventListener:noop},floatiesEnabled:()=>true,
+  activeSeasonalEvents:()=>[{heartbeatFloater:'survival'}],waitForCameraIdle:()=>false,
+  getUsername:()=> 'player',updateShopSnapshot:noop,updateCoinsDisplay:noop,
+  updateHeartbeatCoinsDisplay:noop,renderBooksXpSummary:noop,saveRewardCache:noop,
+  _broadcastLiveEvent:noop,_scheduleLiveUiRefresh:noop,escapeHtml:text=>text,
+  cursorDesigns:{halloween:[design('pumpkin','Pumpkin'),design('mummy','Mummy')]},
+  document:{createElement:()=>({setAttribute:noop})},
+  t:(_, {name,level})=>`${name} reached lvl ${level}!`,
+  enqueueRewardFloater:(...args)=>chips.push(args),setTimeout:fn=>{timers.push(fn);return timers.length;},
+  clearTimeout:noop,
+ });
+ vm.runInContext(fs.readFileSync('public/js/progression/rewards.js','utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,''),context);
+ const base={xp:100,coinsBalance:1,level:1,heartbeatXpEarned:20};
+ context._processRewardSnapshot(base);
+ const preexisting={pumpkin:{xp:5,level:1,heartbeat:true}};
+ context._processRewardSnapshot({...base,companionRewards:preexisting});
+ assert.equal(timers.length,0,'an older cached snapshot does not replay preexisting companion levels');
+ const latest={...base,xp:115,heartbeatXpEarned:26,companionRewards:{
+  pumpkin:{xp:6,level:1,heartbeat:true}, mummy:{xp:0,level:1,heartbeat:false},
+ }};
+ context._processRewardSnapshot(latest);timers.shift()();
+ assert.deepEqual(chips.map(chip=>chip[1]),['xp','survival','companion-xp','companion-level']);
+ assert.equal(chips[0][2],'<span>+9 XP</span>');
+ assert.match(chips[1][2],/\+5 XP/);
+ assert.equal(chips[2][2],'<span>+1 XP</span>');
+ assert.equal(chips[3][2],'<span>Mummy reached lvl 1!</span>');
+ assert.equal(art.length,0,'queued floaties do not create sprites before display');
+ for(const chip of chips.slice(2))chip[3]({prepend:noop});
+ assert.equal(art.length,2);
+ assert.ok(art.every(options=>options.staticIcon));
+ context._processRewardSnapshot(latest);
+ assert.equal(timers.length,0,'duplicate snapshots do not repeat companion rewards');
+});
+
 test('disabled personal floaties skip preparation and geometry while reward balances keep updating',()=>{
  let coins=0,summary=0;
  const forbidden=()=>{throw Error('Disabled floatie preparation ran');};

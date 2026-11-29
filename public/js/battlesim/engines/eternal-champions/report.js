@@ -26,6 +26,10 @@ export function renderEternalReport(parent, ui, state) {
     const log = ui.text(parent, '', 'div');
     log.className = 'bsim-log';
     for (const event of fight.events.toReversed()) {
+      if (event.kind === 'assist') {
+        ui.text(log, ui.tr('assistLog', event)).className = 'bsim-log-success';
+        continue;
+      }
       if (event.kind !== 'attack') {
         ui.text(log, ui.tr('healLog', {...event, name: ui.tr(event.kind)})).className = 'bsim-log-success';
         continue;

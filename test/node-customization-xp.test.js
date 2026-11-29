@@ -27,6 +27,7 @@ test('node color and shape each award matching XP once per player/book/node, inc
   const defaults=vm.runInNewContext(source.slice(source.indexOf('const _xpDefaults ='),source.indexOf('db.transaction(() => {'))+'\n_xpDefaults;');
   assert.equal(defaults.set_color,2);assert.equal(defaults.set_shape,defaults.set_color);
   const context=vm.createContext({db, Math, _appXpHook:null, _xpFeedHook:null,
+    getCompanionProgression:require('../server/db/companion-progression').getCompanionProgression,
     recordCappedActivityGems:require('../server/db/capped-activity-gems').recordCappedActivityGems,
     _insertNotif:db.prepare('INSERT INTO notifications VALUES(?,?,?)'),
     isImpersonatingContext:()=>false, seasonalContributionEligible:require('../server/db/seasonal-contributions').seasonalContributionEligible,seasonalXpMultiplier:()=>1, recordSeasonParticipation:()=>{},

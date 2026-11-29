@@ -258,6 +258,8 @@ Simulator panels access runs through `battlesim/run-context.js`. With no active 
 
 Shared engine families live under `engines/`. Engines own combat calculations, phases, actions, validation, and reusable panel behavior. Book adapters supply identity, application wiring, source-language strings, and declarative options. Opponents, charts, encounter exceptions, and printed combat notes remain in the database.
 
+The Quahnarren engine stores a separate Battle Box for each opponent in the saved fight. Its panel uses encounter data to select combat order and apply opening modifiers or encounter-specific objectives.
+
 The percentile combat panel in `engines/cthulhu-solo/` is shared by its book adapters. Encounter data can load investigator and weapon presets, specify per-round attacks and escape rules, and select the corresponding percentile rules. Classic encounters use resistance-table checks and explicitly defined opening volleys. Other variants can enable review of skill rolls before applying damage.
 Party encounters can define opening fire, reinforcement checks, damage allocation and opponent retreat conditions. The shared panel keeps these actions in the current fight and leaves section navigation to the reader.
 
@@ -273,7 +275,7 @@ Pending actions validate account, book, run identity, and state revision before 
 
 The shared d20 catalog loader fetches encounter rules and combatant profiles together. The data can define shared initiative for selected groups, party-size variants, attack schedules and limited uses, and reinforcements with chance and arrival timing. Damage components and conditions can use the same saving throw. The simulator records combat state on the active run and offers manual controls for tactical rulings from the source rules.
 
-The Eternal Champions engine keeps player and opponent turns separate. Encounter data controls side initiative, sequential or simultaneous opponents, and individual retreat thresholds.
+The Eternal Champions engine keeps player and opponent turns separate. Encounter data controls initiative, opponent grouping, retreat thresholds, damage absorption, and assists after a completed round.
 
 The Dark Eye solo engine resolves threshold rolls for attack and defense, then applies damage after protection. Encounter presets can set opening attacks, defense restrictions, transformed combat profiles, damage thresholds, and round limits.
 

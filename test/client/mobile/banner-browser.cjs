@@ -10,14 +10,14 @@ const start = source.indexOf('<div id="app-banner">');
 const end = source.indexOf('<div id="books-tip-bar"', start);
 if (start < 0 || end < 0) throw Error('Banner markup not found');
 const markup = source.slice(start, end);
-const profileStart = source.indexOf('<button id="profile-btn"');
-const profileMarkup = source.slice(profileStart, source.indexOf('</button>', profileStart) + 9);
+const booksStart = source.indexOf('<div class="books-header">');
+const booksMarkup = source.slice(booksStart, source.indexOf('<div id="party-invites-section">', booksStart));
 const inboxMarkup = source.slice(source.indexOf('<div id="inbox-modal-overlay"'), source.indexOf('<div id="confirm-overlay"'));
 const scratch = fs.mkdtempSync(path.join(root, 'mobile-banner-'));
 
 (async () => {
   try {
-    const css = ['base/app', 'layouts/landing', 'components/feedback', 'components/profile', 'layouts/responsive'].map(name =>
+    const css = ['base/app', 'layouts/landing', 'base/reduce-motion', 'components/feedback', 'components/profile', 'layouts/responsive', 'components/collectibles'].map(name =>
       `<link rel="stylesheet" href="file://${repo}/public/css/${name}.css">`).join('');
     const script = `
       const check=(ok,label)=>{if(!ok)throw Error(label);};
@@ -53,7 +53,7 @@ const scratch = fs.mkdtempSync(path.join(root, 'mobile-banner-'));
               check(bounds.left>=dockBounds.left&&bounds.right<=dockBounds.right,'dock encloses every button');
             }
             check(tool.textContent.trim()||tool.getAttribute('aria-label'),'accessible utility name');
-            if(!['notif-btn','display-settings-btn','profile-btn'].includes(tool.id)){
+            if(!['notif-btn','collectibles-btn','display-settings-btn','profile-btn'].includes(tool.id)){
               const icon=getComputedStyle(tool,'::before');
               check(icon.width==='18px'&&icon.maskImage.includes('svg'),'SVG utility icon');
             }
@@ -63,12 +63,12 @@ const scratch = fs.mkdtempSync(path.join(root, 'mobile-banner-'));
             check(Math.abs(parseFloat(style.height)-27.2)<.1&&parseFloat(style.fontSize)>13,'primary button styling retained');
             check(style.animationName!=='none','primary navigation pulse retained');
           }
-          const topIds=['mobile-addbook-btn','mobile-books-btn','bonus-gc-btn','notif-btn','display-settings-btn','profile-btn'];
+          const topIds=['mobile-addbook-btn','mobile-books-btn','bonus-gc-btn','notif-btn','collectibles-btn','display-settings-btn','profile-btn'];
           const centers=topIds.map(id=>{const r=document.getElementById(id).getBoundingClientRect();return (r.top+r.bottom)/2;});
           check(Math.max(...centers)-Math.min(...centers)<1,'single top button row');
-          const iconIds=['bonus-gc-btn','notif-btn','display-settings-btn','profile-btn'];
+          const iconIds=['bonus-gc-btn','notif-btn','collectibles-btn','display-settings-btn','profile-btn'];
           const bounds=iconIds.map(id=>document.getElementById(id).getBoundingClientRect());
-          check(bounds.every(r=>r.width===30&&r.height===30),'four matching utility buttons');
+          check(bounds.every(r=>r.width===30&&r.height===30),'matching utility buttons');
           check(bounds.every((r,i)=>!i||r.left>bounds[i-1].right),'utility button order');
           check(Math.abs(bounds.at(-1).right-buttons.getBoundingClientRect().right)<1,'utilities aligned right '+JSON.stringify({width:innerWidth,last:bounds.at(-1).right,row:buttons.getBoundingClientRect().right}));
           check(document.getElementById('profile-btn').previousElementSibling.id==='display-settings-btn','profile follows settings');
@@ -76,10 +76,35 @@ const scratch = fs.mkdtempSync(path.join(root, 'mobile-banner-'));
           check(getComputedStyle(document.getElementById('profile-btn')).display==='none','guest profile hidden');
           document.body.classList.remove('guest-browsing');
         }else{
-          check(document.getElementById('profile-btn').parentElement.id==='desktop-profile','desktop profile location retained');
+          check(document.getElementById('profile-btn').parentElement.classList.contains('books-header-right'),'desktop profile location retained');
           check(getComputedStyle(banner).display==='flex','desktop layout unchanged');
         }
         const state=await import('file://${repo}/public/js/core/state.js');
+        const profileControl=document.getElementById(mobile?'mobile-books-profile-btn':'profile-btn');
+        const accountName=profileControl.querySelector('.profile-button-username');
+        const avatar=profileControl.querySelector('.avatar-circle');
+        state.setToken('isolated-banner-test');
+        state.setUsername('Trailkeeper');
+        check(accountName.textContent==='Trailkeeper','signed-in username shown beside the avatar');
+        if(mobile)document.body.classList.add('mobile-books-open');
+        const nameBounds=accountName.getBoundingClientRect();
+        const avatarBounds=avatar.getBoundingClientRect();
+        check(nameBounds.width>24&&nameBounds.right<avatarBounds.left,'readable username fits left of the avatar');
+        check(document.querySelector('.books-currencies').getBoundingClientRect().bottom<=avatarBounds.top,'currency row stays above the username');
+        state.setUsername('Trailkeeper with a very long username');
+        const booksHeader=document.querySelector('.books-header');
+        check(booksHeader.scrollWidth<=booksHeader.clientWidth+1,'long username remains inside the My Books header');
+        document.body.classList.add('books-searching');
+        const currencies=document.querySelector('.books-currencies').getBoundingClientRect();
+        const search=document.getElementById('books-search-inline').getBoundingClientRect();
+        check(currencies.height>0&&search.height>0&&currencies.bottom<=search.top,'search keeps currencies visible above the field');
+        document.body.classList.remove('books-searching');
+        if(mobile){
+          check(getComputedStyle(document.querySelector('#app-banner #profile-btn .profile-button-username')).display==='none','mobile feed retains its icon-only profile button');
+          document.body.classList.remove('mobile-books-open');
+        }else check(getComputedStyle(document.getElementById('mobile-books-profile-btn')).display==='none','desktop shows only one profile button');
+        state.clearToken();
+        check(accountName.textContent==='','signed-out banner clears the username');
         const notif=await import('file://${repo}/public/js/community/notif.js');
         const notificationButton=document.getElementById('notif-btn');
         notif._openNotifDropdown(notificationButton,{unseen:0,items:[]});
@@ -129,8 +154,8 @@ const scratch = fs.mkdtempSync(path.join(root, 'mobile-banner-'));
         document.body.dataset.test=JSON.stringify({width:innerWidth,mobile,sameRow:Math.abs(t.top-b.top)<10});
       }).catch(error=>{document.body.dataset.failure=error.message;});`;
     const file = path.join(scratch, 'banner.html');
-    fs.writeFileSync(file, `<!doctype html><meta charset="utf-8">${css}<body style="padding:0 12px"><script>addEventListener('error',e=>document.body.dataset.failure=e.message)</script>${markup}<div id="desktop-profile">${profileMarkup}</div><div id="notif-dropdown" style="display:none"><div id="notif-list"></div><div id="notif-empty"></div></div>${inboxMarkup}<script>${script}</script>`);
-    for (const width of [320, 360, 390, 768, 1100]) {
+    fs.writeFileSync(file, `<!doctype html><meta charset="utf-8">${css}<body style="padding:0 12px"><script>addEventListener('error',e=>document.body.dataset.failure=e.message)</script>${markup}<div style="max-width:24rem">${booksMarkup}</div><div id="notif-dropdown" style="display:none"><div id="notif-list"></div><div id="notif-empty"></div></div>${inboxMarkup}<script>${script}</script>`);
+    for (const width of [320, 360, 390, 768, 1100, 1366, 1920]) {
       console.log(JSON.stringify(await checkBrowser({ file, root, width,
         profile: path.join(scratch, 'profile-' + width), chromium: process.env.CHROMIUM })));
     }

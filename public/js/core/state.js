@@ -64,8 +64,15 @@ export const bookClientId = globalThis.crypto?.randomUUID?.() || `${Date.now()}-
 export function setToken(token)   { localStorage.setItem('gamebook_auth_token', token); window.dispatchEvent(new Event('auth-token-change')); }
 export function clearToken()      { localStorage.removeItem('gamebook_auth_token'); window.dispatchEvent(new Event('auth-token-change')); }
 export function getUsername()     { return localStorage.getItem('gamebook_username'); }
-export function setUsername(name) { localStorage.setItem('gamebook_username', name); }
-export function clearUsername()   { localStorage.removeItem('gamebook_username'); }
+export function setUsername(name) {
+  if (getUsername() === name) return;
+  localStorage.setItem('gamebook_username', name);
+  window.dispatchEvent(new Event('username-change'));
+}
+export function clearUsername() {
+  localStorage.removeItem('gamebook_username');
+  window.dispatchEvent(new Event('username-change'));
+}
 
 export async function apiFetch(urlPath, options = {}) {
   const token   = getToken();

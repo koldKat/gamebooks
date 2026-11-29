@@ -16,6 +16,8 @@ import { rewardFloaterTypeEnabled } from './floater-policy.js';
 import { enqueueRewardFloater, clearRewardFloaters } from './floater-queue.js';
 import { waitForCameraIdle } from '../graph/camera-motion.js';
 import { activeSeasonalEvents } from '../seasonal-events/calendar.js';
+import { cursorDesigns } from '../seasonal-events/cursor-designs.js';
+import { t } from '../i18n.js';
 
 // ── State ─────────────────────────────────────────────────────────────────────
 let _lastRewardXp        = null;
@@ -24,7 +26,11 @@ let _lastCoinsEarned     = null;
 let _lastRewardLevel     = null;
 let _lastHeartbeatGold   = null;
 let _lastHeartbeatXp = null;
+let _hasCompanionRewards = false;
 const _rewardAccumSurvival = new Map();
+const _lastCompanionRewards = new Map();
+const _rewardAccumCompanionXp = new Map();
+const _rewardAccumCompanionLevels = new Map();
 const survivalPhrases = ['Surviving', 'Running', 'Hiding', 'Escaping', 'Fleeing', 'Sneaking', 'Dodging', 'Cowering', 'Trembling', 'Scrambling'];
 let _lastDiamondsEarned  = null;
 let _lastRubiesEarned = null;
@@ -57,6 +63,28 @@ function updateRewardSummary(data,opts={}) {
   if (!waitForCameraIdle(flushRewardSummary)) flushRewardSummary();
 }
 
+function readCompanionRewards(rewards, xpDelta, baseline = false) {
+  const bonuses = [];
+  const levels = [];
+  if (!rewards || typeof rewards !== 'object') return { bonuses, levels };
+  baseline ||= !_hasCompanionRewards;
+  _hasCompanionRewards = true;
+  let remaining = Math.max(0, xpDelta);
+  for (const [id, reward] of Object.entries(rewards)) {
+    const { xp, level, heartbeat } = reward || {};
+    if (!Number.isSafeInteger(xp) || xp < 0 || !Number.isSafeInteger(level) || level < 0) continue;
+    const last = _lastCompanionRewards.get(id) || { xp: 0, level: 0 };
+    const amount = baseline ? 0 : Math.min(remaining, Math.max(0, xp - last.xp));
+    if (amount > 0) bonuses.push({ id, amount, heartbeat: heartbeat === true });
+    if (!baseline && level > last.level) levels.push({ id, level });
+    if (xp > last.xp || level > last.level) {
+      _lastCompanionRewards.set(id, { xp: Math.max(last.xp, xp), level: Math.max(last.level, level) });
+    }
+    remaining -= amount;
+  }
+  return { bonuses, levels };
+}
+
 window.addEventListener('floaties-change', () => {
   if (floatiesEnabled()) { _positionRewardLayer(); return; }
   _rewardLayoutObserver?.disconnect(); _rewardLayoutObserver = null;
@@ -64,6 +92,7 @@ window.addEventListener('floaties-change', () => {
   document.removeEventListener('transitionend', rewardAnchorTransition);
   clearRewardFloaters('personal');
   _rewardAccumXp = 0; _rewardAccumCoins = 0; _rewardAccumSurvival.clear();
+  _rewardAccumCompanionXp.clear(); _rewardAccumCompanionLevels.clear();
   clearTimeout(_rewardFlushTimer); _rewardFlushTimer = null;
 });
 
@@ -152,28 +181,55 @@ export function _positionRewardLayer() {
   }
 }
 
-function _spawnRewardFloater(type, html) {
+function _spawnRewardFloater(type, html, decorate) {
   if (!floatiesEnabled() || !rewardFloaterTypeEnabled('personal', type)) return;
-  enqueueRewardFloater('personal', type, html);
+  enqueueRewardFloater('personal', type, html, decorate);
 }
 
-function _queueRewardFloater(xpDelta = 0, coinDelta = 0, survivalDelta = 0, survivalType = 'survival') {
+function _spawnCompanionFloater(type, id, text) {
+  const design = Object.values(cursorDesigns).flat().find(item => item.id === id);
+  if (!design) return;
+  _spawnRewardFloater(type, `<span>${escapeHtml(text(design.label))}</span>`, chip => {
+    const icon = document.createElement('span');
+    icon.className = 'companion-reward-icon';
+    icon.setAttribute('role', 'img');
+    icon.setAttribute('aria-label', design.label);
+    design.create({ host: icon, staticIcon: true });
+    chip.prepend(icon);
+  });
+}
+
+function _queueRewardFloater(xpDelta, coinDelta, survivalDelta, survivalType, { bonuses, levels }) {
   if (!floatiesEnabled()) return;
   if (!rewardFloaterTypeEnabled('personal', 'coins')) coinDelta = 0;
-  if (xpDelta <= 0 && coinDelta <= 0 && survivalDelta <= 0) return;
+  if (xpDelta <= 0 && coinDelta <= 0 && survivalDelta <= 0 && !bonuses.length && !levels.length) return;
   if (xpDelta > 0) _rewardAccumXp += xpDelta;
   if (coinDelta > 0) _rewardAccumCoins += coinDelta;
   if (survivalDelta > 0) _rewardAccumSurvival.set(survivalType, (_rewardAccumSurvival.get(survivalType) || 0) + survivalDelta);
+  for (const { id, amount } of bonuses) {
+    _rewardAccumCompanionXp.set(id, (_rewardAccumCompanionXp.get(id) || 0) + amount);
+  }
+  for (const { id, level } of levels) _rewardAccumCompanionLevels.set(id, level);
   if (_rewardFlushTimer) return;
   _rewardFlushTimer = setTimeout(() => {
     const xp = _rewardAccumXp; const coins = _rewardAccumCoins;
     const survival = [..._rewardAccumSurvival];
+    const companions = [..._rewardAccumCompanionXp];
+    const reachedLevels = [..._rewardAccumCompanionLevels];
     _rewardAccumSurvival.clear();
+    _rewardAccumCompanionXp.clear();
+    _rewardAccumCompanionLevels.clear();
     _rewardAccumXp = 0; _rewardAccumCoins = 0; _rewardFlushTimer = null;
     if (xp > 0)    _spawnRewardFloater('xp',    `<span>+${xp.toLocaleString()} XP</span>`);
     for (const [type, amount] of survival) {
       const phrase = survivalPhrases[Math.floor(Math.random() * survivalPhrases.length)];
       _spawnRewardFloater(type, `<span>+${amount.toLocaleString()} XP for ${phrase.toLowerCase()}</span>`);
+    }
+    for (const [id, amount] of companions) {
+      _spawnCompanionFloater('companion-xp', id, () => `+${amount.toLocaleString()} XP`);
+    }
+    for (const [id, level] of reachedLevels) {
+      _spawnCompanionFloater('companion-level', id, name => t('companions.level_floater', { name, level }));
     }
     if (coins > 0 && rewardFloaterTypeEnabled('personal', 'coins')) _spawnRewardFloater('coins', `${COIN_SVG}<span>+${coins.toLocaleString()}</span>`);
   }, 750);
@@ -193,6 +249,8 @@ export function _resetRewardSnapshotState() {
   updateHeartbeatCoinsDisplay(null);
   _lastHeartbeatGold = null;
   _lastHeartbeatXp = null; _rewardAccumSurvival.clear();
+  _hasCompanionRewards = false;
+  _lastCompanionRewards.clear(); _rewardAccumCompanionXp.clear(); _rewardAccumCompanionLevels.clear();
   _lastDiamondsEarned = null;
   _lastDiamondsBought = null;
   _lastRewardXp = null; _lastRewardCoins = null; _lastRewardLevel = null;
@@ -257,6 +315,7 @@ export function _processRewardSnapshot(data, opts = {}) {
     ? Math.max(0,coinsEarned-_lastCoinsEarned) : Math.max(0,coins-(_lastRewardCoins??coins));
   _lastCoinsEarned = Number.isFinite(coinsEarned) ? coinsEarned : null;
   if (_lastRewardXp === null || _lastRewardCoins === null || _lastRewardLevel === null) {
+    readCompanionRewards(data.companionRewards, 0, true);
     _lastRewardUserKey = rewardUserKey; _lastRewardXp = xp; _lastRewardCoins = coins;
     _lastRewardLevel = level;
     updateRewardSummary(data);
@@ -269,11 +328,15 @@ export function _processRewardSnapshot(data, opts = {}) {
   updateRewardSummary(data, { fromXp: prevXp });
   if (broadcast) _broadcastLiveEvent('reward_snapshot', data);
   if (coinDelta > 0 || levelDelta > 0) _scheduleLiveUiRefresh({ notif: true }, 60);
+  const companionRewards = readCompanionRewards(data.companionRewards, xpDelta);
   if (!floatiesEnabled()) return { xpDelta, coinDelta, levelDelta };
+  const companionTotal = companionRewards.bonuses.reduce((total, bonus) => total + bonus.amount, 0);
+  const companionHeartbeat = companionRewards.bonuses.reduce((total, bonus) => total + (bonus.heartbeat ? bonus.amount : 0), 0);
   const survivalType = heartbeatDelta > 0 && activeSeasonalEvents().find(event => event.heartbeatFloater)?.heartbeatFloater;
   const survival = survivalType
-    ? Math.min(Math.max(0, xpDelta), heartbeatDelta) : 0;
-  if (xpDelta > 0 || coinsGained > silentGold) _queueRewardFloater(Math.max(0, xpDelta - survival), Math.max(0, coinsGained - silentGold), survival, survivalType);
+    ? Math.min(Math.max(0, xpDelta - companionTotal), Math.max(0, heartbeatDelta - companionHeartbeat)) : 0;
+  if (xpDelta > 0 || coinsGained > silentGold || companionRewards.levels.length) _queueRewardFloater(
+    Math.max(0, xpDelta - survival - companionTotal), Math.max(0, coinsGained - silentGold), survival, survivalType, companionRewards);
   if (rubyDelta > 0) _spawnRewardFloater('rubies', `${RUBY_SVG}<span>+${rubyDelta.toLocaleString()}</span>`);
   if (diamondDelta > 0) _spawnRewardFloater('diamonds', `${DIAMOND_SVG}<span>+${diamondDelta.toLocaleString()}</span>`);
   if (levelDelta > 0 && rewardFloaterTypeEnabled('personal', 'level')) {

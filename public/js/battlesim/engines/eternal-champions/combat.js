@@ -16,6 +16,7 @@ function normalizeOpponent(opponent) {
     power: integer(opponent.power, 0, 5),
     defence: integer(opponent.defence, 0, 5),
     retreatAt: integer(opponent.retreatAt ?? 0, 0, hp - 1),
+    ...(opponent.damageAbsorption && {damageAbsorption: integer(opponent.damageAbsorption)}),
   };
 }
 
@@ -33,6 +34,10 @@ export function startEternalFight(stats, encounter) {
   if (!['player', 'enemy'].includes(encounter.initiative)) throw new RangeError('Invalid initiative');
   if (!['simultaneous', 'sequential'].includes(encounter.mode)) throw new RangeError('Invalid group mode');
   if (!encounter.opponents.length) throw new RangeError('At least one opponent is required');
+  const assist = encounter.assist;
+  if (assist && (encounter.opponents.length !== 1 || !assist.name?.trim())) {
+    throw new RangeError('An assisted encounter requires one opponent and a named ally');
+  }
   const maxHp = integer(stats.maxHp, 1);
   return {
     rulesVersion: 1,
@@ -41,6 +46,7 @@ export function startEternalFight(stats, encounter) {
     initiative: encounter.initiative,
     turn: encounter.initiative,
     mode: encounter.mode,
+    ...(assist && {assist: {name: assist.name, afterRounds: integer(assist.afterRounds, 1)}}),
     player: {
       hp: integer(stats.hp, 1, maxHp), maxHp,
       power: integer(stats.power, 0, 5),
@@ -59,12 +65,22 @@ export function startEternalFight(stats, encounter) {
 function attack(fight, attacker, defender, roll, bonus, extraDamage, detail) {
   const die = integer(roll(), 1, 6);
   const hit = die + bonus > defender.defence;
-  const damage = hit ? Math.min(defender.hp, attacker.power + extraDamage) : 0;
+  const damage = hit
+    ? Math.min(defender.hp, Math.max(0, attacker.power + extraDamage - (defender.damageAbsorption ?? 0)))
+    : 0;
   defender.hp -= damage;
   fight.events.push({kind: 'attack', round: fight.round, die, bonus, hit, damage, ...detail});
 }
 
 function nextRound(fight) {
+  if (fight.assist?.afterRounds === fight.round) {
+    const [opponent] = fight.opponents;
+    opponent.hp = 0;
+    fight.events.push({kind: 'assist', round: fight.round, name: fight.assist.name, target: opponent.name});
+    fight.status = 'win';
+    fight.turn = null;
+    return;
+  }
   fight.round++;
   fight.turn = fight.initiative;
 }

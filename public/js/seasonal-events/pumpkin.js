@@ -1,6 +1,6 @@
 // A decorative pumpkin beside the mouse, with occasional creepy facial animations.
 import { cursorPosition } from './cursor-position.js';
-export function createPumpkin({ random = Math.random, host = null } = {}) {
+export function createPumpkin({ random = Math.random, host = null, staticIcon = false } = {}) {
   const pumpkin = document.createElement('div');
   pumpkin.className = 'seasonal-pumpkin';
   pumpkin.setAttribute('aria-hidden', 'true');
@@ -36,11 +36,13 @@ export function createPumpkin({ random = Math.random, host = null } = {}) {
     </g>
   </g></svg>`;
   (host||document.body).append(pumpkin);
+  if (staticIcon) return Object.assign(() => pumpkin.remove(), { node: pumpkin });
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const hostPending=new Set(host?['mouth','clack','drool']:[]);
   let blinkTimer, openTimer, glanceTimer, mouthTimer, closeMouthTimer, droolTimer, droolEndTimer, frame, point;
   let clackTimer, clackEndTimer;
   const animate = () => !motion.matches;
+  const specialActive = () => pumpkin.matches('.is-gaping, .is-clacking, .is-drooling');
   function clearAnimation() {
     clearTimeout(blinkTimer); clearTimeout(openTimer); clearTimeout(glanceTimer);
     clearTimeout(mouthTimer); clearTimeout(closeMouthTimer);
@@ -73,7 +75,7 @@ export function createPumpkin({ random = Math.random, host = null } = {}) {
   function scheduleMouth() {
     mouthTimer = setTimeout(() => {
       if (pumpkin.hidden || !animate()) return;
-      if (pumpkin.classList.contains('is-clacking')) { scheduleMouth(); return; }
+      if (specialActive()) { scheduleMouth(); return; }
       pumpkin.classList.add('is-gaping');hostPending.delete('mouth');
       closeMouthTimer = setTimeout(() => pumpkin.classList.remove('is-gaping'), 1500);
       scheduleMouth();
@@ -88,7 +90,7 @@ export function createPumpkin({ random = Math.random, host = null } = {}) {
   function scheduleClack() {
     clackTimer = setTimeout(() => {
       if (pumpkin.hidden || !animate()) return;
-      if (!pumpkin.classList.contains('is-gaping')) {
+      if (!specialActive()) {
         pumpkin.classList.add('is-clacking');hostPending.delete('clack');
         clackEndTimer = setTimeout(() => pumpkin.classList.remove('is-clacking'), 1200);
       }
@@ -98,8 +100,10 @@ export function createPumpkin({ random = Math.random, host = null } = {}) {
   function scheduleDrool() {
     droolTimer = setTimeout(() => {
       if (pumpkin.hidden || !animate()) return;
-      pumpkin.classList.add('is-drooling');hostPending.delete('drool');
-      droolEndTimer = setTimeout(() => pumpkin.classList.remove('is-drooling'), 2300);
+      if (!specialActive()) {
+        pumpkin.classList.add('is-drooling');hostPending.delete('drool');
+        droolEndTimer = setTimeout(() => pumpkin.classList.remove('is-drooling'), 2300);
+      }
       scheduleDrool();
     }, host ? (hostPending.has('drool')?16000:26000) + random() * 1500 : 120000 + random() * 90000);
   }
@@ -121,13 +125,7 @@ export function createPumpkin({ random = Math.random, host = null } = {}) {
     });
   }
   function pointerDown(event) { if (event.pointerType !== 'mouse') hide(); }
-  let lastMotion = animate();
-  function motionChanged() {
-    const next = animate();
-    if (next !== lastMotion) { lastMotion = next; updateAnimation(); }
-  }
-  const prefsObserver = new MutationObserver(motionChanged);
-  prefsObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  motion.addEventListener('change', updateAnimation);
   if(!host){
   document.addEventListener('pointermove', move, { passive: true });
   document.addEventListener('pointerdown', pointerDown, { passive: true });
@@ -136,10 +134,9 @@ export function createPumpkin({ random = Math.random, host = null } = {}) {
   window.addEventListener('resize', hide);
   document.addEventListener('visibilitychange', hide);
   document.addEventListener('pointerlockchange', hide);
-  motion.addEventListener('change', motionChanged);
   }else updateAnimation();
   const dispose = () => {
-    hide(); prefsObserver.disconnect();
+    hide();
     document.removeEventListener('pointermove', move);
     document.removeEventListener('pointerdown', pointerDown);
     document.documentElement.removeEventListener('pointerleave', hide);
@@ -147,7 +144,7 @@ export function createPumpkin({ random = Math.random, host = null } = {}) {
     window.removeEventListener('resize', hide);
     document.removeEventListener('visibilitychange', hide);
     document.removeEventListener('pointerlockchange', hide);
-    motion.removeEventListener('change', motionChanged);
+    motion.removeEventListener('change', updateAnimation);
     pumpkin.remove();
   };
   return Object.assign(dispose,{node:pumpkin,move,hide});

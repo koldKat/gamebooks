@@ -9097,6 +9097,74 @@ for(const id of BOOK_IDS){
     action('blessed').click();
     check(app.currentPlaythrough().sim2112.fight.player.conditions.some(item=>item.name==='blessed'),'Iacob can bless the player from the normal panel');
   }
+  if (id === 1915 && !PRESENTATION_ONLY) {
+    const field = key => overlay.querySelector('[data-field="' + key + '"]');
+    const action = key => overlay.querySelector('[data-action="' + key + '"]');
+    const run = app.currentPlaythrough();
+    const savedRandom = Math.random;
+    try {
+      check(field('encounter').options.length === 59, 'Quahnarren provides 58 encounters plus free battle');
+      field('encounter').value = '8';
+      field('encounter').dispatchEvent(new Event('change'));
+      check(overlay.querySelectorAll('.bsim-opponent-row').length === 2, 'The forest brigands each have a Battle Box');
+      action('start').click();
+      check(run.sim1915.fight.alternate && field('encounter').disabled, 'The preset alternates and locks setup');
+      const rolls = Array.from({length: 6}, () => [0, 0, 0.99, 0.99, 0.99, 0.99]).flat();
+      Math.random = () => rolls.shift() ?? 0.99;
+      action('roll').click();
+      check(run.sim1915.fight.active === 1 && run.sim1915.fight.opponents[0].health === 19, 'Rounds alternate after the first hit');
+      action('roll').click();
+      check(run.sim1915.fight.active === 0 && run.sim1915.fight.opponents[1].health === 13, 'The second hit affects only the second box');
+      action('roll').click();action('roll').click();action('roll').click();
+      check(action('heavy').textContent.includes('3d6'), 'A Strike Set offers a three-die heavy attack');
+      action('charge').click();
+      check(run.sim1915.fight.active === 1 && run.sim1915.fight.opponents[0].charging, 'Charging preserves the first box while moving on');
+      action('roll').click();action('heavy').click();
+      check(run.sim1915.fight.opponents[1].health === 0 && run.sim1915.fight.active === 0, 'Defeated opponents leave the rotation');
+      Math.random = (()=>{let r=[0,0,0.99,0.99,0.99,0.99];return()=>r.shift()??0.99;})();
+      action('roll').click();
+      check(action('heavy').textContent.includes('4d6'), 'The charge gained another die in its own box');
+      action('heavy').click();
+      check(run.sim1915.fight.status === 'win' && run.sim1915.history.length === 1, 'Victory is saved exactly once');
+      check(right.querySelector('[data-bsim-outcome-icon]') && run.path.join(',') === '1', 'Outcome uses the common icon and leaves the run path intact');
+      field('encounter').value = '';
+      field('encounter').dispatchEvent(new Event('change'));
+      const health = overlay.querySelector('.bsim-opponent-row input[data-stat="health"]');
+      check(!health.disabled, 'Free battle allows custom opponent health without selecting a preset');
+      health.value = '9';
+      action('start').click();
+      check(run.sim1915.fight.opponents[0].health === 9 && run.sim1915.history.length === 1, 'Free battle starts independently of the saved result');
+    } finally {
+      Math.random = savedRandom;
+    }
+  }
+  if (id === 2121 && !PRESENTATION_ONLY) {
+    const field = key => overlay.querySelector('[data-field="' + key + '"]');
+    const action = key => overlay.querySelector('[data-action="' + key + '"]');
+    check(field('encounter').options.length === 7, 'Citadel has its six encounters and free battle');
+    check(!field('medkitUses') && !field('eagleClaw'), 'Citadel excludes Cyber Warriors recovery and moves');
+    field('encounter').value = '182';
+    field('encounter').dispatchEvent(new Event('change'));
+    check(overlay.textContent.includes('Trident') && overlay.textContent.includes('shield absorbs 1'), 'Citadel shows the selected encounter rules');
+    const originalRandom = Math.random;
+    try {
+      action('start').click();
+      const run = app.currentPlaythrough();
+      for (let round = 1; round <= 3; round++) {
+        Math.random = () => 0.99;
+        action('attack').click();
+        check(run.sim2121.fight.opponents[0].hp === 9 - 2 * round, 'Shield applies on round ' + round);
+        check(run.sim2121.fight.status === 'fighting', 'Trident waits for the opponent’s turn');
+        Math.random = () => 0;
+        action('enemyAttack').click();
+      }
+      check(run.sim2121.fight.status === 'win' && run.sim2121.history.length === 1, 'Citadel saves one assisted win');
+      check(right.textContent.includes('Trident finishes off') && right.textContent.includes('§288'), 'Citadel shows the assist and reader destination');
+      check(run.path.join(',') === '1', 'Citadel leaves reader progress to the player');
+    } finally {
+      Math.random = originalRandom;
+    }
+  }
   if (id === 2120 && !PRESENTATION_ONLY) {
     const field = key => overlay.querySelector('[data-field="' + key + '"]');
     const action = key => overlay.querySelector('[data-action="' + key + '"]');

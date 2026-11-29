@@ -39,6 +39,7 @@ function drainFloaters() {
     const prefix = item.channel === 'admin' ? 'app-reward-float' : 'reward-float';
     chip.className = `${prefix} ${prefix}--${item.type}`;
     chip.innerHTML = item.html;
+    item.decorate?.(chip);
     addSurvivalDrips(chip, item.type);
     layer.appendChild(chip);
     const timer = setTimeout(() => {
@@ -50,9 +51,9 @@ function drainFloaters() {
   }
 }
 
-export function enqueueRewardFloater(channel, type, html) {
+export function enqueueRewardFloater(channel, type, html, decorate) {
   if (!floatiesEnabled() || !rewardFloaterTypeEnabled(channel, type)) return;
-  pendingFloaters.push({ channel, type, html });
+  pendingFloaters.push({ channel, type, html, decorate });
   drainFloaters();
 }
 

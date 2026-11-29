@@ -13,6 +13,7 @@ let _discoveryRubyChecker;
 const { getJobTitle } = require('./job-xp');
 const { advanceHeartbeatCoins } = require('./heartbeat-coins');
 const { recordCappedActivityGems } = require('./capped-activity-gems');
+const { getCompanionProgression } = require('./companion-progression');
 const { seasonalXpMultiplier } = require('../seasonal-events');
 const { withPartyXpContext } = require('../seasonal-party-context');
 const { recordSeasonParticipation } = require('./season-participation');
@@ -410,12 +411,26 @@ const _awardXpTx = db.transaction((userId, event, ref, amount, seasonalEligible 
     extraWhole = Math.min(extraWhole, Math.max(0, boosted - baseWhole));
     newCarry = carry;
   }
+  const companions = getCompanionProgression(db);
+  // Apply the companion rate after the player's boost for this award. Prior
+  // fractional carry belongs to earlier awards and keeps its original attribution.
+  const companionBonus = frozen || boosted >= normalRoom
+    ? null : companions?.bonus(userId, event, baseAmount + rawExtra);
+  const companionXp = companionBonus ? Math.min(companionBonus.xp, normalRoom - boosted) : 0;
+  if (companionBonus) {
+    boosted += companionXp;
+    extraWhole += companionXp;
+  }
   const r = db.prepare(
     'INSERT OR IGNORE INTO xp_events (user_id, event, ref) VALUES (?, ?, ?)'
   ).run(userId, event, ref);
-  if (r.changes > 0) _rollBonusGc(userId, beforeXp, before?.pending_bonus_gc, before?.bonus_gc_chance_purchased);
+  if (r.changes > 0) {
+    _rollBonusGc(userId, beforeXp, before?.pending_bonus_gc, before?.bonus_gc_chance_purchased);
+    if (companionBonus) companions.recordBonus(userId, companionBonus, companionXp, boosted < normalRoom);
+  }
   if (r.changes > 0 && boosted > 0) {
     db.prepare('UPDATE users SET xp = xp + ?, xp_from_boost = xp_from_boost + ?, xp_boost_carry = ? WHERE id = ?').run(boosted, extraWhole, newCarry, userId);
+    companions?.grant(userId, boosted);
     if (event === 'idle_heartbeat') db.prepare('UPDATE users SET heartbeat_xp_earned = heartbeat_xp_earned + ? WHERE id = ?').run(boosted, userId);
     recordSeasonParticipation(db, userId, event, undefined, ref);
     try { _appXpHook?.({ userId, xpDelta: boosted }); } catch (_) {}
@@ -502,6 +517,7 @@ function awardIdleHeartbeatXp(userId) {
       * seasonalXpMultiplier('idle_heartbeat')), room);
     if (add > 0) db.transaction(() => {
       db.prepare('UPDATE users SET xp = xp + ? WHERE id = ?').run(add, userId);
+      getCompanionProgression(db)?.grant(userId, add);
       db.prepare('UPDATE users SET heartbeat_xp_earned = heartbeat_xp_earned + ? WHERE id = ?').run(add, userId);
       recordSeasonParticipation(db, userId, 'idle_heartbeat');
     })();
@@ -550,7 +566,10 @@ function getUserXpInfo(userId) {
   const bonusGcClaimed = db.prepare("SELECT COALESCE(SUM(amount), 0) AS n FROM coin_events WHERE user_id = ? AND event = 'bonus_gc_claim'").get(userId).n;
   const info = userXpInfoFromRow(row, bonusGcClaimed);
   const heartbeats = row?.heartbeat_count || 0;
-  return { ...info, eventXp: row?.event_xp || 0, jobXp: row?.job_xp || 0, jobLevelCap: row?.job_level_cap || 0,
+  const companions = getCompanionProgression(db);
+  return { ...info, companionSlots: companions?.slotInfo(userId),
+    companionRewards: companions?.rewardSnapshot(userId),
+    eventXp: row?.event_xp || 0, jobXp: row?.job_xp || 0, jobLevelCap: row?.job_level_cap || 0,
     jobLevel: computeLevel(row?.job_xp || 0),
     bronzeBalance: heartbeats % 100, silverBalance: Math.floor(heartbeats / 100) % 100,
     heartbeatXpEarned: row?.heartbeat_xp_earned || 0,
@@ -806,7 +825,7 @@ SIM_HISTORY_KEYS.push('sim1621');
 SIM_HISTORY_KEYS.push('sim1751');
 SIM_HISTORY_KEYS.push('sim1808', 'sim1885', 'sim1886', 'sim1926', 'sim1927');
 SIM_HISTORY_KEYS.push('sim1982');
-SIM_HISTORY_KEYS.push('sim2107', 'sim2108', 'sim2109', 'sim2110', 'sim2111', 'sim2112', 'sim2120');
+SIM_HISTORY_KEYS.push('sim1915', 'sim2107', 'sim2108', 'sim2109', 'sim2110', 'sim2111', 'sim2112', 'sim2120');
 SIM_HISTORY_KEYS.push('sim1622');
 SIM_HISTORY_KEYS.push('sim388', 'sim390', 'sim391', 'sim409', 'sim410');
 SIM_HISTORY_KEYS.push('sim1649');

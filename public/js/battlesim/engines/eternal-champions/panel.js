@@ -52,7 +52,11 @@ export function createEternalPanel({
     initiative.value = preset?.initiative ?? saved?.initiative ?? 'player';
     editor.fixCount(Boolean(preset));
     editor.set(preset?.opponents ?? saved?.opponents ?? [example]);
-    note.textContent = preset?.note ?? '';
+    const absorption = preset?.opponents[0]?.damageAbsorption;
+    note.textContent = [preset?.note,
+      absorption && ui.tr('shieldRule', {absorption}),
+      preset?.assist && ui.tr('assistRule', preset.assist),
+    ].filter(Boolean).join(' ');
     note.hidden = !note.textContent;
   }
 
@@ -68,6 +72,7 @@ export function createEternalPanel({
       player, opponents, initiative: initiative.value, mode: mode.value,
       section: preset?.section ?? null, name: preset?.name ?? ui.tr('freeBattle'),
       winSections: preset?.winSections ?? [],
+      ...(preset?.assist && {assist: preset.assist}),
     };
   }
 
@@ -193,12 +198,13 @@ export function createEternalPanel({
       innerStrength: [0, Number.MAX_SAFE_INTEGER], medkitUses: [0, 2],
     };
     for (const [key, [min, max]] of Object.entries(limits)) {
+      if (key === 'medkitUses' && definition.medkit === false) continue;
       fields[key] = ui.field(playerGroup, key, {type: 'number', min, max, value: defaults[key]});
     }
     fields.move = ui.field(playerGroup, 'move', {
       entries: ['powerStrike', 'monkeyHeart', 'revitalize'].map(key => [key, ui.tr(key)]),
     });
-    fields.eagleClaw = ui.checkbox(playerGroup, 'eagleClaw');
+    if (definition.eagleClaw !== false) fields.eagleClaw = ui.checkbox(playerGroup, 'eagleClaw');
     editor = createOpponentEditor({
       document, id, t,
       presets: getRoster().flatMap(row => row.opponents),

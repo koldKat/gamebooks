@@ -90,6 +90,40 @@ test('a lethal enemy-first strike ends the battle with no player attack', () => 
   assert.throws(() => hit(next, 6), /No active battle/);
 });
 
+test('the force shield absorbs one point from each hit including boosted attacks', () => {
+  const captain = {...ninja, hp: 9, damageAbsorption: 1};
+  const ordinary = hit(start({opponents: [captain]}), 6);
+  const boosted = hit(start({opponents: [captain]}), 6, {move: true});
+  const absorbed = hit(start({opponents: [captain], stats: {power: 1}}), 6);
+  assert.equal(ordinary.events[0].damage, 2);
+  assert.equal(boosted.events[0].damage, 4);
+  assert.equal(absorbed.events[0].damage, 0);
+  assert.equal(absorbed.opponents[0].hp, 9);
+});
+
+test('Trident intervenes after three complete rounds only if the champion survives', () => {
+  const captain = {...ninja, hp: 9, damageAbsorption: 1};
+  const setup = {opponents: [captain], assist: {name: 'Trident', afterRounds: 3}};
+  let fight = start(setup);
+  for (let round = 1; round <= 2; round++) {
+    fight = hit(fight, 6);
+    fight = advanceEternalFight(fight, {kind: 'enemy'}, () => 1);
+    assert.equal(fight.status, 'fighting');
+    assert.equal(fight.round, round + 1);
+  }
+  fight = hit(fight, 6);
+  assert.equal(fight.status, 'fighting');
+  assert.equal(fight.turn, 'enemy');
+  const assisted = advanceEternalFight(fight, {kind: 'enemy'}, () => 1);
+  assert.equal(assisted.status, 'win');
+  assert.equal(assisted.round, 3);
+  assert.equal(assisted.opponents[0].hp, 0);
+  assert.equal(assisted.events.at(-1).name, 'Trident');
+  const defeated = advanceEternalFight({...fight, player: {...fight.player, hp: 3}}, {kind: 'enemy'}, () => 6);
+  assert.equal(defeated.status, 'loss');
+  assert.equal(defeated.events.at(-1).kind, 'attack');
+});
+
 test('Revitalize and the two-use medical kit restore only lost Life Points', () => {
   const fight = start({stats: {hp: 2, recovery: 4, move: 'revitalize', medkitUses: 2}});
   const revitalized = advanceEternalFight(fight, {kind: 'revitalize'});

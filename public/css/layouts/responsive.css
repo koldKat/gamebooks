@@ -303,6 +303,16 @@
     background: #111827;
     border: 1px solid #374151;
   }
+  #app-banner-btns .profile-button-username {
+    display: none;
+  }
+  body.mobile-books-open .books-header #mobile-books-profile-btn {
+    display: inline-flex;
+  }
+  #mobile-books-profile-avatar {
+    width: 27px;
+    height: 27px;
+  }
   #app-banner-btns #bonus-gc-btn {
     margin-left: auto;
   }
@@ -321,6 +331,17 @@
   }
   #app-banner-btns :is(#mobile-addbook-btn, #mobile-books-btn) {
     padding-inline: 0.2rem;
+  }
+  @media (max-width: 350px) {
+    #app-banner {
+      padding-inline: 0.35rem;
+    }
+    #app-banner-btns {
+      gap: 0.1rem;
+    }
+    #app-banner-btns :is(#mobile-addbook-btn, #mobile-books-btn) {
+      padding-inline: 0.05rem;
+    }
   }
   #app-banner-community > :is(button, a) {
     width: 36px;
@@ -483,13 +504,33 @@ body.sidebar-collapsed {
   z-index: 3200;
 }
 
-.reward-float--xp {
+.reward-float--xp,
+.reward-float--companion-xp {
   border-color: rgba(103, 232, 249, 0.55);
   background: rgba(8, 47, 73, 0.94);
   color: #67e8f9;
   box-shadow:
     0 10px 24px rgba(0, 0, 0, 0.38),
     0 0 18px rgba(34, 211, 238, 0.18);
+}
+
+.companion-reward-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.45em;
+  height: 1.45em;
+}
+.companion-reward-icon :is(.seasonal-pumpkin, .seasonal-companion) {
+  position: static !important;
+  inset: auto !important;
+  width: 100%;
+  height: 100%;
+  transform: none !important;
+}
+.companion-reward-icon :is(div, svg, svg *) {
+  animation: none !important;
+  transition: none !important;
 }
 
 .reward-float--coins {
@@ -501,7 +542,8 @@ body.sidebar-collapsed {
     0 0 18px rgba(245, 158, 11, 0.22);
 }
 
-.reward-float--level {
+.reward-float--level,
+.reward-float--companion-level {
   gap: 0.55rem;
   padding-inline: 0.9rem;
   border-color: rgba(245, 158, 11, 0.62);

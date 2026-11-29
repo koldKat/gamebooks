@@ -6,15 +6,27 @@ const db = require('../db');
 const { exchangeRubies } = require('../db/ruby-exchange');
 const { exchangeDiamonds } = require('../db/diamond-exchange');
 const { userBadgePush } = require('../sse');
-const { authenticate, send, readBody } = require('../request-helpers');
+const { authenticate, send, readBody, isRequestImpersonating } = require('../request-helpers');
+const { db: connection } = require('../db/connection');
+const { getCompanionProgression } = require('../db/companion-progression');
 
 async function handleShopPurchase(req, res) {
   const userId = await authenticate(req, res);
   if (userId === null) return;
-  const { item } = await readBody(req);
+  const { item, expectedSlots } = (await readBody(req)) || {};
   let result;
   try {
-    result = db.purchaseShopItem(userId, item);
+    if (item === 'companion_slot') {
+      if (isRequestImpersonating(req)) return send(res, 403, { error: 'Not available' });
+      const progression = getCompanionProgression(connection);
+      result = progression.buySlot(userId, expectedSlots);
+      if (result.error === 'invalid_request') return send(res, 400, { error: 'Invalid purchase request' });
+      if (result.error === 'price_changed' || result.error === 'cap_reached') {
+        return send(res, 409, { error: result.error, ...db.getUserXpInfo(userId) });
+      }
+    } else {
+      result = db.purchaseShopItem(userId, item);
+    }
   } catch (error) {
     if (!/^SQLITE_BUSY(?:_|$)/.test(error.code || '')) throw error;
     res.setHeader('Retry-After', '2');
@@ -35,7 +47,8 @@ async function handleShopPurchase(req, res) {
     return send(res, 403, { error: (labels[result.item] || 'Cap reached') + '. Level up to increase the cap.' });
   }
   if (result.error === 'not_found')           return send(res, 404, { error: 'Not found' });
-  send(res, 200, { ok: true, newBalance: result.newBalance, ...db.getUserXpInfo(userId) });
+  const profile = db.getUserXpInfo(userId);
+  send(res, 200, { ok: true, newBalance: result.newBalance ?? profile.coinsBalance, ...profile });
   userBadgePush(userId);
 }
 

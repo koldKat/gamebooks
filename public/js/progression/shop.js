@@ -95,6 +95,15 @@ const SHOP_ITEMS = [
     totalLabel: d => { const base = _undoFtBase(d.level); const bought = d.bonusFastTravels || 0; return t('shop.item.fast_travel.total', { total: base + bought, base, bought }); },
     atCap:     d => (d.bonusFastTravels || 0) >= _undoFastTravelCap(d.level || 0),
   },
+  {
+    id: 'companion_slot',
+    requiresCompanionSlots: true,
+    label: () => t('shop.item.companion_slot.label'),
+    desc: () => t('shop.item.companion_slot.desc'),
+    totalLabel: d => t('shop.item.companion_slot.total', { slots: d.companionSlots.slots }),
+    costFn: d => d.companionSlots.nextSlotCost,
+    atCap: d => d.companionSlots.slotPurchaseAvailable === false || d.companionSlots.nextSlotCost === null,
+  },
 ];
 
 let _shopData = null;
@@ -115,11 +124,13 @@ export function updateShopSnapshot(data) {
   if (!['level', 'coinsBalance', 'xpBoostPurchased', 'bonusHeartbeatXp',
     'bonusGcChancePurchased', 'bonusGcMintPurchased', 'bonusUndos', 'bonusFastTravels']
     .every(key => Number.isFinite(data[key]))) return;
+  const previousXp = _shopData?.xp;
   _shopData = data;
   _shopToken = getToken();
   ++_shopSnapshotRevision;
   updateSpentDisplay(data.coinsSpent || 0);
   updateBonusGcIndicator(data.pendingBonusGc);
+  if (data.xp !== previousXp) window.dispatchEvent(new Event('companion-xp-changed'));
   if (document.getElementById('shop-modal-overlay')?.classList.contains('active')) renderShopItems();
 }
 let _rewardProfileFetchPromise = null;
@@ -129,7 +140,9 @@ let _rewardProfilePendingResolvers = [];
 const REWARD_PROFILE_DEBOUNCE_MS = 300;
 
 function _visibleShopItems() {
-  return SHOP_ITEMS.filter(item => !item.requiresDiamondBalance || Number.isFinite(_shopData?.diamondsBalance));
+  return SHOP_ITEMS.filter(item =>
+    (!item.requiresDiamondBalance || Number.isFinite(_shopData?.diamondsBalance))
+    && (!item.requiresCompanionSlots || _shopData?.companionSlots));
 }
 
 function _shopHasAffordable(balance) {
@@ -245,22 +258,30 @@ function renderShopItems() {
         <div class="shop-item-owned">${escapeHtml(item.totalLabel(_shopData))}${effect ? ` <span class="shop-item-effect">${effect}</span>` : ''}</div>
       </div>
       <div class="shop-item-buy">
-        <div class="shop-item-cost">${COIN_SVG}<span>${cost}</span></div>
+        <div class="shop-item-cost">${cost === null ? '' : COIN_SVG + '<span>' + cost.toLocaleString('en-US') + '</span>'}</div>
         <button class="shop-buy-btn${canBuy ? '' : ' shop-buy-btn--disabled'}" data-item="${item.id}"${canBuy ? '' : ' disabled'}>${btnLabel}</button>
       </div>
     </div>`;
   }).join('');
 
   list.querySelectorAll('.shop-buy-btn:not([disabled])').forEach(btn => {
+    const item = btn.dataset.item;
+    const expectedSlots = item === 'companion_slot' ? _shopData.companionSlots.slots : undefined;
     btn.addEventListener('click', async () => {
       const sessionToken = getToken();
       btn.disabled = true;
       // Keep the label's width while the purchase is pending.
       try {
-        const res  = await apiFetch('/api/shop/purchase', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item: btn.dataset.item }) });
+        const res  = await apiFetch('/api/shop/purchase', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item, expectedSlots }) });
         const data = await res.json();
         if (getToken() !== sessionToken) return;
         if (!res.ok) {
+          if (item === 'companion_slot' && data.companionSlots) {
+            const message = data.error === 'cap_reached' ? 'companions.error.slot_cap' : 'companions.error.price_changed';
+            updateShopSnapshot(data);
+            showShopError(t(message));
+            return;
+          }
           if (data.error?.includes('cap') || res.status === 403) { renderShopItems(); return; }
           btn.disabled = false; btn.textContent = t('shop.btn.buy'); showShopError(data.error || t('msg.error')); return;
         }
@@ -271,6 +292,7 @@ function renderShopItems() {
         updateCoinsDisplay(data.coinsBalance || 0);
         updateSpentDisplay(data.coinsSpent || 0);
         updateBonusGcIndicator(data.pendingBonusGc);
+        if (item === 'companion_slot') window.dispatchEvent(new Event('companion-xp-changed'));
       } catch (_) { btn.disabled = false; btn.textContent = t('shop.btn.buy'); showShopError(t('shop.request_failed')); }
     });
   });

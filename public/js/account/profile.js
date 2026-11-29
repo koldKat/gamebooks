@@ -8,6 +8,7 @@ import { updateDiamondsDisplay } from '../progression/diamonds.js';
 import { escapeHtml, compressToBlob } from '../core/util.js';
 import { waitForCameraIdle } from '../graph/camera-motion.js';
 import { profileStatsHtml } from './profile-stats.js';
+import { playerXpAnimationDuration, XP_ANIM_MS_PER_LEVEL } from '../progression/xp-animation.js';
 
 let _hooks = {};
 let _profileModalGeneration = 0;
@@ -28,6 +29,7 @@ function setAvatarCircle(el, url) {
 
 export function updateAvatarUI(avatarUrl) {
   setAvatarCircle(document.getElementById('profile-avatar'), avatarUrl);
+  setAvatarCircle(document.getElementById('mobile-books-profile-avatar'), avatarUrl);
   setAvatarCircle(document.getElementById('profile-modal-avatar'), avatarUrl);
 }
 
@@ -85,7 +87,6 @@ let _latestXpData = null;
 let _animQueue    = []; // pending {toXp, toBoostXp, data} segments, played back to back
 let _animRunning  = false;
 let _animGen      = 0; // bumped only on a hard reset (see _xpApply's else branch), to invalidate in-flight rAF closures
-const XP_ANIM_MS_PER_LEVEL = 100; // e.g. lvl 37 -> 3.7s; low levels earn less XP, so near-instant is fine
 
 // Queue XP animation segments; new snapshots must not interrupt the current tween.
 function _runAnimQueue(gen) {
@@ -96,7 +97,7 @@ function _runAnimQueue(gen) {
   const { toXp, toBoostXp, data } = next;
   const fromXp      = _displayedXp != null ? _displayedXp : toXp;
   const fromBoostXp = _displayedBoostXp != null ? _displayedBoostXp : toBoostXp;
-  const durationMs = Math.max(0, Number(data?.level) || 0) * XP_ANIM_MS_PER_LEVEL;
+  const durationMs = playerXpAnimationDuration(data?.level);
   const finish = () => {
     _displayedXp = toXp;
     _displayedBoostXp = toBoostXp;
@@ -500,6 +501,19 @@ async function saveProfile() {
 
 export function initProfile() {
   const profileButton = document.getElementById('profile-btn');
+  const profileUsernames = document.querySelectorAll('.profile-button-username');
+  if (profileUsernames.length) {
+    const updateUsername = () => {
+      const username = getToken() ? getUsername() || '' : '';
+      for (const element of profileUsernames) element.textContent = username;
+    };
+    window.addEventListener('username-change', updateUsername);
+    window.addEventListener('auth-token-change', updateUsername);
+    window.addEventListener('storage', event => {
+      if (event.key === null || event.key === 'gamebook_username' || event.key === 'gamebook_auth_token') updateUsername();
+    });
+    updateUsername();
+  }
   const bannerTools = document.getElementById('app-banner-tools');
   if (profileButton && bannerTools && window.matchMedia) {
     const desktopParent = profileButton.parentNode;
@@ -513,6 +527,7 @@ export function initProfile() {
     placeProfileButton();
   }
   document.getElementById('profile-btn')?.addEventListener('click', openProfileModal);
+  document.getElementById('mobile-books-profile-btn')?.addEventListener('click', openProfileModal);
   document.getElementById('profile-cancel-btn')?.addEventListener('click', closeProfileModal);
   document.getElementById('profile-modal-close')?.addEventListener('click', closeProfileModal);
   document.getElementById('profile-modal-overlay')?.addEventListener('click', e => {

@@ -37,6 +37,19 @@
 .profile-btn:hover {
   opacity: 0.75;
 }
+#mobile-books-profile-btn {
+  display: none;
+}
+.profile-button-username {
+  min-width: 0;
+  overflow: hidden;
+  color: #d1d5db;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* ── Profile modal ────────────────────────────────────────────── */
 

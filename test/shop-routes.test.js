@@ -11,6 +11,8 @@ function fixture(purchase) {
     if (name === '../db') return { purchaseShopItem: purchase };
     if (name === '../db/ruby-exchange') return {};
     if (name === '../db/diamond-exchange') return {};
+    if (name === '../db/connection') return {};
+    if (name === '../db/companion-progression') return {};
     if (name === '../sse') return { userBadgePush() { badges++; } };
     if (name === '../request-helpers') return {
       authenticate: async () => 17, readBody: async () => ({ item: 'gc_mint' }),

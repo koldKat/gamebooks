@@ -1,6 +1,6 @@
 // Allow personal reward feedback; the shared floaties preference controls display.
 const personalTypes = Object.freeze({
-  xp:true, survival:true, 'survival-green':true,
+  xp:true, 'companion-xp':true, 'companion-level':true, survival:true, 'survival-green':true,
   coins:true, rubies:true, diamonds:true, level:true,
 });
 

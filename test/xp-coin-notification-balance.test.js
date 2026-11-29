@@ -29,6 +29,7 @@ function fixture({ xp = 495999, purchased = 16, bonus = 393, spent = 899 } = {})
     .run(xp, purchased, bonus, spent);
   const math = Object.create(Math); math.random = () => 1;
   const context = vm.createContext({ db, Math: math,
+    getCompanionProgression:require('../server/db/companion-progression').getCompanionProgression,
     require: name => require('../server/db/' + name),
     isImpersonatingContext: () => false, seasonalContributionEligible:require('../server/db/seasonal-contributions').seasonalContributionEligible,seasonalXpMultiplier: () => 1,
     recordSeasonParticipation: () => {},

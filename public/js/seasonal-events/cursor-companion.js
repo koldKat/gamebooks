@@ -1,8 +1,9 @@
 // Manage decorative mouse companion motion, timed actions and complete lifecycle cleanup.
 import { cursorPosition } from './cursor-position.js';
-export function createCursorCompanion({name,svg,actions,face=false,random=Math.random,preview=false,host=null}) {
+export function createCursorCompanion({name,svg,actions,face=false,random=Math.random,preview=false,host=null,staticIcon=false}) {
   const node=document.createElement('div');node.className='seasonal-companion seasonal-'+name;node.hidden=!host;
   node.setAttribute('aria-hidden','true');node.innerHTML='<svg viewBox="0 0 48 48" focusable="false">'+svg+'</svg>';(host||document.body).append(node);
+  if(staticIcon)return Object.assign(()=>node.remove(),{node});
   const motion=matchMedia('(prefers-reduced-motion: reduce)'),timers=new Set(),pending=new Set(preview?actions.map(a=>a.name):[]);
   let frame,point,currentAction;
   const animate=()=>!motion.matches;
@@ -28,17 +29,14 @@ export function createCursorCompanion({name,svg,actions,face=false,random=Math.r
     });
   }
   function down(event){if(event.pointerType!=='mouse')hide();}
-  let previousMotion=animate();
-  function changed(){const next=animate();if(next!==previousMotion){previousMotion=next;start();}}
-  const observer=new MutationObserver(changed);observer.observe(document.body,{attributes:true,attributeFilter:['class']});
-  motion.addEventListener('change',changed);
+  motion.addEventListener('change',start);
   if(!host){
   document.addEventListener('pointermove',move,{passive:true});document.addEventListener('pointerdown',down,{passive:true});
   document.documentElement.addEventListener('pointerleave',hide);
   for(const type of ['blur','resize'])window.addEventListener(type,hide);
   for(const type of ['visibilitychange','pointerlockchange'])document.addEventListener(type,hide);
   }else start();
-  const dispose=()=>{hide();observer.disconnect();motion.removeEventListener('change',changed);
+  const dispose=()=>{hide();motion.removeEventListener('change',start);
     document.removeEventListener('pointermove',move);document.removeEventListener('pointerdown',down);
     document.documentElement.removeEventListener('pointerleave',hide);
     for(const type of ['blur','resize'])window.removeEventListener(type,hide);

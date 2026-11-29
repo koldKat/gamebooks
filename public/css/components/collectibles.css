@@ -97,16 +97,36 @@ body.reduce-motion [data-open-collectibles].collectibles-btn--new {
 }
 #collectibles-dialog .season-cursor-gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
 }
-#collectibles-dialog .collectible-item {
-  position: relative;
+#collectibles-dialog .collectible-card {
+  display: grid;
+  grid-template-columns: 94px minmax(0, 1fr);
+  align-items: center;
   min-width: 0;
-  padding: 0 0 5px;
   border: 1px solid #303b49;
   border-radius: 8px;
   background: #1d2733;
+}
+#collectibles-dialog .collectible-card--equipped {
+  border-color: #53685c;
+  background: #242e2b;
+}
+#collectibles-dialog .collectible-art {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 3px;
+}
+#collectibles-dialog .collectible-item {
+  grid-area: 1 / 1;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
   color: inherit;
   font: inherit;
   text-align: center;
@@ -122,7 +142,7 @@ body.reduce-motion #collectibles-dialog .collectible-item--new {
   box-shadow: inset 0 0 0 1px #4ade8040;
 }
 #collectibles-dialog .season-cursor-preview {
-  height: 60px;
+  height: 48px;
   display: grid;
   place-items: center;
   contain: layout style paint;
@@ -137,16 +157,18 @@ body.reduce-motion #collectibles-dialog .collectible-item--new {
   width: 44px !important;
   height: 44px !important;
   z-index: auto !important;
+  filter: none;
 }
-#collectibles-dialog .collectible-item span {
-  display: block;
+#collectibles-dialog .collectible-name {
+  grid-area: 2 / 1;
+  text-align: center;
   font-size: 0.65rem;
   line-height: 1.15;
 }
-#collectibles-dialog .collectible-item .collectible-quantity {
-  position: absolute;
-  right: 3px;
-  top: 2px;
+#collectibles-dialog .collectible-quantity {
+  grid-area: 1 / 1;
+  justify-self: end;
+  align-self: end;
   padding: 1px 3px;
   border-radius: 3px;
   background: #19212ce8;
@@ -154,4 +176,108 @@ body.reduce-motion #collectibles-dialog .collectible-item--new {
   font-size: 0.6rem;
   line-height: 1;
   pointer-events: none;
+}
+.collectible-slots,
+.collectible-error {
+  margin: 0 0 5px;
+}
+.collectible-slots {
+  color: #c6b48e;
+}
+.collectible-slot-hint {
+  color: #e5ad51;
+}
+.collectible-error {
+  color: #f1a5ab;
+}
+.collectible-details {
+  display: grid;
+  gap: 4px;
+  padding: 5px 8px 5px 5px;
+  font-size: 0.72rem;
+}
+.collectible-stats {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  font-weight: 600;
+}
+.collectible-xp-contributed {
+  margin-left: auto;
+  max-width: 100%;
+  text-align: right;
+  color: #8bd5df;
+}
+.collectible-xp {
+  height: 5px;
+  border-radius: 4px;
+  background: #121822;
+  overflow: hidden;
+}
+.collectible-xp-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: #bd9b57;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.collectible-boost {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  color: #bab8ae;
+  overflow-wrap: anywhere;
+}
+.collectible-boost-rate {
+  flex-shrink: 0;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.collectible-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+}
+.collectible-actions button {
+  border: 1px solid #46505d;
+  border-radius: 4px;
+  padding: 3px 5px;
+  background: #252f3d;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.collectible-actions button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.collectible-actions .collectible-equip {
+  border-color: #536273;
+  background: #283543;
+  color: #bac9d9;
+}
+.collectible-actions .collectible-equip[aria-pressed="true"] {
+  border-color: #617662;
+  background: #344337;
+  color: #b7cbb4;
+}
+.collectible-upgrade-offer {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+.collectible-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: #dbc080;
+  white-space: nowrap;
+}
+.collectible-cost svg {
+  width: 0.8em;
+  height: 0.8em;
 }
