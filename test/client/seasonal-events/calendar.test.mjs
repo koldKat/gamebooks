@@ -20,7 +20,7 @@ test('winter events activate and expire at Sofia midnight across the year bounda
   for(const year of [2026,2027,2035,2050]) {
     assert.deepEqual(seasonWindow(christmas,year),{start:year+'-12-22',end:year+'-12-28',center:year+'-12-25'});
     assert.deepEqual(seasonWindow(newYear,year),{start:year+'-12-29',end:(year+1)+'-01-04',center:(year+1)+'-01-01'});
-    for(const [date,id]of [[year+'-12-21T21:59:59Z',undefined],[year+'-12-21T22:00:00Z','christmas'],[year+'-12-28T21:59:59Z','christmas'],[year+'-12-28T22:00:00Z','new-year'],[(year+1)+'-01-04T21:59:59Z','new-year'],[(year+1)+'-01-04T22:00:00Z',undefined]])
+    for(const [date,id]of [[year+'-12-21T21:59:59Z',undefined],[year+'-12-21T22:00:00Z','christmas'],[year+'-12-28T21:59:59Z','christmas'],[year+'-12-28T22:00:00Z','new-year'],[(year+1)+'-01-04T21:59:59Z','new-year'],[(year+1)+'-01-04T22:00:00Z','three-kings-day']])
       assert.equal(activeSeasonalEvent(new Date(date))?.id,id,date);
   }
 });
@@ -69,10 +69,26 @@ test('the next event uses activation windows, moving dates and the next year', (
   const next = nextSeasonalEvent(new Date('2026-11-03T22:00:00Z'));
   assert.equal(next.id, 'diwali'); assert.equal(next.window.start, '2026-11-05');
   assert.equal(nextSeasonalEvent(new Date('2026-11-11T22:00:00Z')).id, 'thanksgiving');
-  assert.equal(nextSeasonalEvent(new Date('2027-01-04T22:00:00Z')).id, 'friday-13');
+  assert.equal(nextSeasonalEvent(new Date('2027-01-04T21:59:59Z')).id, 'three-kings-day');
+  assert.equal(nextSeasonalEvent(new Date('2027-01-04T22:00:00Z')).id, 'surova');
   assert.equal(nextSeasonalEvent(new Date('2034-11-14T22:00:00Z')).id, 'thanksgiving');
   const winter = seasonalEvents.filter(e => e.id === 'new-year');
   assert.equal(nextSeason(winter, new Date('2027-01-05T12:00:00Z')).window.start, '2027-12-29');
+});
+
+test('winter festivals use their own dates, including a moving Lunar New Year', () => {
+  for (const [id, start, end, center] of [
+    ['three-kings-day', '2027-01-05', '2027-01-07', '2027-01-06'],
+    ['surova', '2027-01-13', '2027-01-14', '2027-01-14'],
+    ['sinulog', '2027-01-16', '2027-01-18', '2027-01-17'],
+    ['lunar-new-year', '2027-02-03', '2027-02-09', '2027-02-06'],
+    ['sinulog', '2028-01-15', '2028-01-17', '2028-01-16'],
+    ['lunar-new-year', '2028-01-23', '2028-01-29', '2028-01-26'],
+  ]) {
+    const active = activeSeasonalEvent(new Date(center + 'T12:00:00Z'));
+    assert.equal(active?.id, id);
+    assert.deepEqual(active.window, { start, end, center });
+  }
 });
 
 test('new calendar entries participate without event-specific code or a fixed year horizon', () => {

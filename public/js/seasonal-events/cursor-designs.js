@@ -6,15 +6,41 @@ import {createCursorCompanion} from './cursor-companion.js';
 import {variantArtwork} from './variant-artwork.js';
 import {lateAutumnArtwork} from './late-autumn-artwork.js';
 import {fridayArtwork} from './friday-artwork.js';
+import {winterFestivalArtwork} from './winter-festival-artwork.js';
 
 const palettes={thanksgiving:['#bd915e','#a66c42','#8b9b62','#d8b778'],'st-nicholas':['#ad665b','#d8bd81','#91a17c','#d9d3bc'],'st-lucia':['#e6d7b2','#b7c18b','#c7a15f','#b77c73'],halloween:['#d38a38','#789961','#d8ceb0','#a66d79'],diwali:['#d8b779','#a37597','#789b75','#c1a169'],christmas:['#c4d0cc','#b77369','#a88860','#e0c28b'],'new-year':['#d7bb7d','#789dac','#a685b7','#648d6f']};
+Object.assign(palettes, {
+ 'three-kings-day':['#bc9862','#a47891','#8299ad','#ddbe84'],
+ surova:['#bc8658','#a05d55','#7f987b','#e2b075'],
+ sinulog:['#ba7991','#7f9b8e','#c38e6c','#e3b67d'],
+ 'lunar-new-year':['#bd706a','#d7af69','#9b895f','#8e9d72'],
+});
 function variant(id,label,effects,durations,season){
  const actions=effects.map((name,i)=>({name,delay:[70000,90000,120000][Math.min(i,2)],spread:[60000,70000,90000][Math.min(i,2)],duration:durations[i],previewDelay:[4500,10000,16000,22000][i]}));
  return {id,label,colors:palettes[season]||['#897c91','#ba7772','#aaa391','#6c727e'],actions:effects,create:options=>{
-  const stop=createCursorCompanion({...options,name:id,svg:variantArtwork[id]||lateAutumnArtwork[id]||fridayArtwork[id],face:true,actions});stop.node.classList.add('seasonal-variant');return stop;
+  const stop=createCursorCompanion({...options,name:id,svg:variantArtwork[id]||lateAutumnArtwork[id]||fridayArtwork[id]||winterFestivalArtwork[id],face:true,actions});stop.node.classList.add('seasonal-variant');return stop;
  }};
 }
+function festivalVariant(id,label,season){
+ return variant(id,label,['is-festival-bobbing','is-festival-sparking','is-festival-whirling'],[2200,2400,2600],season);
+}
 export const cursorDesigns={
+ 'three-kings-day':[
+  festivalVariant('magi-crown','Magi crown','three-kings-day'),
+  festivalVariant('rosca','Rosca de Reyes','three-kings-day'),
+  festivalVariant('kings-shoe','Kings’ shoe','three-kings-day')],
+ surova:[
+  festivalVariant('survakar-mask','Survakar mask','surova'),
+  festivalVariant('surva-bell','Copper bell','surova'),
+  festivalVariant('surva-bonfire','Bonfire','surova')],
+ sinulog:[
+  festivalVariant('sinulog-fan','Festival fan','sinulog'),
+  festivalVariant('sinulog-drum','Festival drum','sinulog'),
+  festivalVariant('sinulog-headdress','Parade headdress','sinulog')],
+ 'lunar-new-year':[
+  festivalVariant('red-envelope','Red envelope','lunar-new-year'),
+  festivalVariant('lunar-lion','Lion dancer','lunar-new-year'),
+  festivalVariant('mandarin','Mandarin orange','lunar-new-year')],
  'friday-13':[
   variant('black-cat','Black cat',['is-hissing','is-startled','is-shadowing'],[2400,2000,2800],'friday-13'),
   variant('cracked-mirror','Cracked mirror',['is-cracking','is-haunted','is-shuddering'],[2400,3000,1800],'friday-13'),

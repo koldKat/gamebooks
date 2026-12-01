@@ -1,6 +1,7 @@
 @import url('./winter.css');
 @import url('./cursor-variants.css');
 @import url('./late-autumn.css');
+@import url('./winter-festivals.css');
 /* Cursor companions stay below hover previews (9999) and shared tooltips (10001). */
 .seasonal-pumpkin {
   position: fixed;

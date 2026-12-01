@@ -17,14 +17,17 @@ test('every Friday the 13th has exactly the day before and after, at Sofia midni
   }
 });
 
-test('any overlap skips the entire occurrence, including newly plugged-in events', () => {
-  for (const day of [12,13,14]) {
-    const other = {id:'future-event',start:1100+day,end:1100+day};
-    const events = [friday, other];
-    assert.equal(availableSeasonWindows(events,friday,2026).some(w=>w.center==='2026-11-13'),false);
-    for(const d of [12,13,14]) assert.equal(activeSeasons(events,new Date(`2026-11-${d}T12:00:00Z`)).some(e=>e.id===friday.id),false);
-    assert.notEqual(nextSeason(events,new Date('2026-11-01T12:00:00Z'))?.id,friday.id);
-  }
+test('Friday the 13th hands over to a later festival on its main day', () => {
+  const other = {id:'future-event',start:1112,end:1117,day:1114};
+  const events = [friday, other];
+  assert.equal(nextSeason(events,new Date('2026-11-01T12:00:00Z'))?.id,friday.id);
+  assert.deepEqual(availableSeasonWindows(events,friday,2026).find(w=>w.center==='2026-11-13'),
+    {start:'2026-11-12',end:'2026-11-13',center:'2026-11-13'});
+  assert.deepEqual(activeSeasons(events,new Date('2026-11-14T12:00:00Z')).map(e=>e.id),[other.id]);
+});
+
+test('a same-day festival takes priority over Friday the 13th', () => {
   assert.equal(availableSeasonWindows(seasonalEvents,friday,2026).some(w=>w.center==='2026-11-13'),true);
   assert.equal(availableSeasonWindows(seasonalEvents,friday,2030).some(w=>w.center==='2030-12-13'),false);
+  assert.deepEqual(activeSeasons(seasonalEvents,new Date('2030-12-13T12:00:00Z')).map(e=>e.id),['st-lucia']);
 });

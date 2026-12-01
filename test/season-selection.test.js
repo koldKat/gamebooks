@@ -11,8 +11,8 @@ test('Diwali hands over to Halloween on its main day, including XP', () => {
   assert.deepEqual(window('diwali'), {start:'2027-10-26',end:'2027-10-30',center:'2027-10-29'});
   assert.deepEqual(window('halloween'), {start:'2027-10-31',end:'2027-11-03',center:'2027-10-31'});
   for (const [stamp,id,win,death] of [
-    ['2027-10-30T20:59:59Z','diwali',2,1],
-    ['2027-10-30T21:00:00Z','halloween',1,2],
+    ['2027-10-30T20:59:59Z','diwali',5,1],
+    ['2027-10-30T21:00:00Z','halloween',1,5],
   ]) {
     const date = new Date(stamp);
     assert.deepEqual(liveSeasons(date).map(e=>e.id),[id]);

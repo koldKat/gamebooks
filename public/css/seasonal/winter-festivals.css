@@ -1,0 +1,60 @@
+.seasonal-variant .festival-detail {
+  transform-origin: 24px 24px;
+}
+
+.is-festival-bobbing .festival-detail {
+  animation: festival-bob 2.2s ease-in-out both;
+}
+
+.is-festival-sparking .festival-stars {
+  transform-origin: 24px 24px;
+  animation: festival-spark 2.4s ease-out both;
+}
+
+.is-festival-whirling .festival-trails {
+  transform-origin: 24px 24px;
+  animation: festival-whirl 2.6s ease-in-out both;
+}
+
+@keyframes festival-bob {
+  0%, 100% { transform: none; }
+  25%, 65% { transform: translateY(-2px) rotate(7deg); }
+  45%, 80% { transform: rotate(-5deg); }
+}
+
+@keyframes festival-spark {
+  0%, 100% { opacity: 0; }
+  20%, 55% { opacity: 1; }
+  0% { transform: scale(0.7); }
+  100% { transform: scale(1.2) translateY(-3px); }
+}
+
+@keyframes festival-whirl {
+  0%, 100% { opacity: 0; }
+  25%, 65% { opacity: 0.85; }
+  0% { transform: rotate(-20deg); }
+  100% { transform: rotate(95deg) scale(1.1); }
+}
+.seasonal-event-notice[data-season='three-kings-day'] {
+  background: rgb(36 31 40 / 50%);
+  border-color: #67566c;
+  border-left-color: #c1a06c;
+}
+
+.seasonal-event-notice[data-season='surova'] {
+  background: rgb(41 31 28 / 50%);
+  border-color: #77534b;
+  border-left-color: #bf8d63;
+}
+
+.seasonal-event-notice[data-season='sinulog'] {
+  background: rgb(35 31 39 / 50%);
+  border-color: #76596b;
+  border-left-color: #b6829a;
+}
+
+.seasonal-event-notice[data-season='lunar-new-year'] {
+  background: rgb(41 29 30 / 50%);
+  border-color: #7a4e4e;
+  border-left-color: #c5a366;
+}

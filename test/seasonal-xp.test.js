@@ -9,6 +9,21 @@ const { initializeSeasonParticipation, recordSeasonParticipation } = require('..
 const { withPartyXpContext } = require('../server/seasonal-party-context');
 const WIN_XP_EVENTS = ['win_run', 'first_win', 'first_win_ow', 'battlesim_win', 'won_all_series', 'won_all_anthology'];
 
+test('winter festival boosts apply only to their configured actions', () => {
+  for (const [day, bonuses] of [
+    ['2027-01-06', { share_run: 2, rate_book: 2, rate_series: 2 }],
+    ['2027-01-14', { mark_battle: 5, set_color: 2, set_shape: 2 }],
+    ['2027-01-17', { run_depth: 2, create_party: 2, join_party: 2 }],
+    ['2027-02-06', { lucky_coin_claim: 5, add_to_library: 2 }],
+  ]) {
+    const date = new Date(day + 'T12:00:00Z');
+    for (const [event, multiplier] of Object.entries(bonuses)) {
+      assert.equal(seasonalXpMultiplier(event, date), multiplier, event);
+    }
+    assert.equal(seasonalXpMultiplier('idle_heartbeat', date), 1);
+  }
+});
+
 test('Thanksgiving pays five times for ratings and doubles other eligible awards', t => {
   const f = fixture(t), date = new Date('2026-11-26T12:00:00Z');
   f.date(date);

@@ -41,10 +41,12 @@ export function seasonWindows(season, year) {
 export function availableSeasonWindows(events, event, year) {
   const windows = seasonWindows(event, year);
   const others = events.filter(other => other.id !== event.id).flatMap(other =>
-    [year-1,year,year+1].flatMap(y => seasonWindows(other,y)));
+    [year-1,year,year+1].flatMap(y => seasonWindows(other,y))
+      .map(window => ({...window, skipOverlaps: other.skipOverlaps})));
   // Keep the earlier celebration until the later main day, unless its own
   // window ends sooner. Equal main dates remain an administrator's choice.
-  return windows.map(window => {
+  return windows.filter(window => !event.skipOverlaps ||
+    !others.some(other => other.center === window.center && !other.skipOverlaps)).map(window => {
     let { start, end } = window;
     for (const other of others) {
       if (window.start > other.end || other.start > window.end || window.center === other.center) continue;
@@ -55,7 +57,7 @@ export function availableSeasonWindows(events, event, year) {
       else start = start > iso(handoff) ? start : iso(handoff);
     }
     return { ...window, start, end };
-  });
+  }).filter(window => window.start <= window.end);
 }
 export function activeSeasons(events, date = new Date()) {
   const today = seasonalDay(date), key = iso(today), year = new Date(today).getUTCFullYear();
