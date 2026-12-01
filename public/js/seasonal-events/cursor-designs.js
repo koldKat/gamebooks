@@ -27,19 +27,21 @@ function festivalVariant(id,label,season){
 export const cursorDesigns={
  'three-kings-day':[
   festivalVariant('magi-crown','Magi crown','three-kings-day'),
-  festivalVariant('rosca','Rosca de Reyes','three-kings-day'),
-  festivalVariant('kings-shoe','Kings’ shoe','three-kings-day')],
+  festivalVariant('rosca','Roscón de Reyes','three-kings-day'),
+  // Keep the original collectible ID and its progression assignment.
+  festivalVariant('kings-shoe','Procession star','three-kings-day')],
  surova:[
-  festivalVariant('survakar-mask','Survakar mask','surova'),
-  festivalVariant('surva-bell','Copper bell','surova'),
-  festivalVariant('surva-bonfire','Bonfire','surova')],
+  festivalVariant('survakar-mask','Horned Survakar mask','surova'),
+  festivalVariant('surva-bell','Shaggy Survakar mask','surova'),
+  festivalVariant('surva-bonfire','Bird-beaked Survakar mask','surova')],
  sinulog:[
-  festivalVariant('sinulog-fan','Festival fan','sinulog'),
+  // Keep the original collectible ID so its progression assignment stays intact.
+  festivalVariant('sinulog-fan','Procession candle','sinulog'),
   festivalVariant('sinulog-drum','Festival drum','sinulog'),
   festivalVariant('sinulog-headdress','Parade headdress','sinulog')],
  'lunar-new-year':[
   festivalVariant('red-envelope','Red envelope','lunar-new-year'),
-  festivalVariant('lunar-lion','Lion dancer','lunar-new-year'),
+  festivalVariant('lunar-lion','Lion dance head','lunar-new-year'),
   festivalVariant('mandarin','Mandarin orange','lunar-new-year')],
  'friday-13':[
   variant('black-cat','Black cat',['is-hissing','is-startled','is-shadowing'],[2400,2000,2800],'friday-13'),
@@ -52,11 +54,11 @@ export const cursorDesigns={
  'st-nicholas':[
   variant('nicholas','St. Nicholas',['is-blessing','is-bellringing','is-mitrelift'],[2600,2400,2600],'st-nicholas'),
   variant('ribbon-gift','Ribboned gift',['is-opening','is-bowbounce','is-ribbonwave'],[3000,2400,2600],'st-nicholas'),
-  variant('treat-boot','Treat boot',['is-treatpop','is-candywave','is-snowpuff'],[3000,2400,2800],'st-nicholas')],
+  variant('treat-boot','Sinterklaas shoe',['is-treatpop','is-candywave','is-snowpuff'],[3000,2400,2800],'st-nicholas')],
  'st-lucia':[
-  variant('lucia-candle','Lucia candle',['is-flaring','is-embers','is-waxdrip'],[2600,2400,3000],'st-lucia'),
+  variant('lucia-candle','Lucia star boy',['is-starbow','is-embers','is-starwand'],[2600,2400,3000],'st-lucia'),
   variant('saffron-bun','Saffron bun',['is-steaming','is-uncoiling','is-sugarsparkle'],[2800,2600,2400],'st-lucia'),
-  variant('candle-crown','Candle crown',['is-brightening','is-candledance','is-starlight'],[2600,2800,2400],'st-lucia')],
+  variant('candle-crown','Lucia wreath',['is-brightening','is-candledance','is-starlight'],[2600,2800,2400],'st-lucia')],
  halloween:[{id:'pumpkin',label:'Pumpkin',actions:['is-gaping','is-clacking','is-drooling'],colors:palettes.halloween,create:createPumpkin},
   variant('mummy','Mummy',['is-unwrapping','is-dusting','is-runes'],[3400,2100,2400],'halloween'),
   variant('zombie','Zombie',['is-exploding','is-screaming','is-flies','is-vomiting'],[3000,2000,2600,3400],'halloween')],
@@ -68,5 +70,5 @@ export const cursorDesigns={
   variant('reindeer','Reindeer',['is-antlers','is-nose','is-breath'],[2000,2000,2400],'christmas')],
  'new-year':[{id:'champagne',label:'Champagne',actions:['is-popping','is-toasting','is-fireworks'],colors:palettes['new-year'],create:createNewYearChampagne},
   variant('partyhat','Party hat',['is-horn','is-confetti','is-wiggling'],[2400,2200,2200],'new-year'),
-  variant('star','Celebration star',['is-comet','is-sparkling','is-rainbow'],[2600,2200,2400],'new-year')],
+  variant('star','Midnight ball',['is-comet','is-sparkling','is-rainbow'],[2600,2200,2400],'new-year')],
 };

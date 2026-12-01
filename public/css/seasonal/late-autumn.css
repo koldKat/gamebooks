@@ -71,13 +71,13 @@
   transform-origin: 24px 20px;
   animation: autumn-wag 0.6s ease-in-out 4;
 }
-.seasonal-lucia-candle.is-flaring .candle-fire {
-  transform-origin: 24px 13px;
-  animation: autumn-flare 2.6s ease-in-out both;
+.seasonal-lucia-candle.is-starbow .variant-main {
+  transform-origin: 24px 43px;
+  animation: autumn-starbow 2.6s ease-in-out both;
 }
-.seasonal-lucia-candle.is-waxdrip .candle-wax {
-  transform-origin: 24px 19px;
-  animation: autumn-wax 3s ease-in-out both;
+.seasonal-lucia-candle.is-starwand .lucia-star-wand {
+  transform-origin: 38px 43px;
+  animation: autumn-wag 600ms ease-in-out 5;
 }
 .seasonal-saffron-bun.is-uncoiling .bun-coil {
   transform-origin: 24px 24px;
@@ -273,23 +273,14 @@
     transform: translateY(-5px);
   }
 }
-@keyframes autumn-flare {
+@keyframes autumn-starbow {
   0%,
   100% {
-    transform: scale(1);
+    transform: none;
   }
   35%,
-  65% {
-    transform: scale(1.18, 1.45);
-  }
-}
-@keyframes autumn-wax {
-  0%,
-  100% {
-    transform: scaleY(1);
-  }
-  65% {
-    transform: scaleY(1.65);
+  58% {
+    transform: translateY(2px) rotate(-8deg) scaleY(.95);
   }
 }
 @keyframes autumn-uncoil {

@@ -6,6 +6,123 @@
   animation: festival-bob 2.2s ease-in-out both;
 }
 
+.is-festival-bobbing .festival-reveal {
+  animation: festival-reveal 2.2s ease-in-out both;
+}
+
+.seasonal-kings-shoe.is-festival-whirling .magi-star-ribbons {
+  transform-origin: 24px 37px;
+  animation: festival-bell-swing 430ms ease-in-out 6;
+}
+
+.seasonal-kings-shoe.is-festival-sparking .magi-parade-sweets {
+  animation: festival-parade-sweets 2.4s ease-out both;
+}
+
+.seasonal-kings-shoe.is-festival-sparking .festival-stars,
+.seasonal-red-envelope.is-festival-sparking .festival-stars,
+.seasonal-sinulog-fan.is-festival-sparking .festival-stars,
+.seasonal-sinulog-headdress.is-festival-sparking .festival-stars,
+.seasonal-mandarin.is-festival-sparking .festival-stars,
+:is(.seasonal-survakar-mask, .seasonal-surva-bell, .seasonal-surva-bonfire) .festival-stars {
+  animation: none;
+}
+
+.seasonal-survakar-mask:is(.is-festival-sparking, .is-festival-whirling) .surova-embers {
+  animation: festival-surova-embers 2.4s ease-out both;
+}
+
+.seasonal-surva-bell.is-festival-sparking .surova-bells {
+  transform-origin: 24px 35px;
+  animation: festival-bell-swing 400ms ease-in-out 6;
+}
+
+.seasonal-surva-bell:is(.is-festival-bobbing, .is-festival-sparking) .surova-bell-rings {
+  animation: festival-surova-rings 600ms ease-out 4;
+}
+
+.seasonal-surva-bonfire.is-festival-whirling .surova-feather-fan {
+  transform-origin: 24px 22px;
+  animation: festival-bell-swing 430ms ease-in-out 6;
+}
+
+.seasonal-surva-bell:is(.is-festival-bobbing, .is-festival-whirling) .surova-bells {
+  transform-origin: 24px 35px;
+  animation: festival-bell-swing 430ms ease-in-out 6;
+}
+
+.seasonal-sinulog-fan.is-festival-sparking .sinulog-candle-glow {
+  transform-origin: 24px 12px;
+  animation: festival-spark 2.4s ease-out both;
+}
+
+.seasonal-surva-bonfire.is-festival-sparking .surova-beak-jaw {
+  transform-origin: 24px 36px;
+  animation: festival-beak-clack 400ms ease-in-out 6;
+}
+
+.seasonal-reindeer.is-antlers .reindeer-bell {
+  transform-origin: 24px 41px;
+  animation: festival-bell-swing 400ms ease-in-out 5;
+}
+
+.seasonal-star.is-sparkling .star-light-panels {
+  animation: festival-ball-lights 550ms ease-in-out 4;
+}
+
+.seasonal-sinulog-fan.is-festival-whirling .sinulog-candle-flame {
+  transform-origin: 24px 17px;
+  animation: festival-bell-swing 430ms ease-in-out 6;
+}
+
+.seasonal-sinulog-drum:is(.is-festival-bobbing, .is-festival-sparking) .sinulog-drumsticks {
+  animation: festival-sinulog-beat 1.2s ease-out 2;
+}
+
+.seasonal-sinulog-drum.is-festival-sparking .sinulog-drum-rhythm {
+  --sinulog-beat-rest: 0;
+  animation: festival-sinulog-beat 1.2s ease-out 2;
+}
+
+.seasonal-sinulog-headdress.is-festival-whirling .sinulog-beads {
+  transform-origin: 24px 25px;
+  animation: festival-bell-swing 430ms ease-in-out 6;
+}
+
+.seasonal-sinulog-headdress.is-festival-sparking .sinulog-ribbon-sweep {
+  transform-origin: 24px 29px;
+  animation: festival-whirl 2.4s ease-out both;
+}
+
+.seasonal-mandarin.is-festival-sparking .mandarin-pair {
+  transform-origin: 24px 20px;
+  animation: festival-mandarin-exchange 2.4s ease-in-out both;
+}
+
+.seasonal-lunar-lion.is-festival-bobbing .variant-main {
+  animation: festival-lion-step 2.2s ease-in-out both;
+}
+
+.seasonal-lunar-lion:is(.is-festival-bobbing, .is-festival-sparking) .lunar-lion-jaw {
+  animation: festival-drumbeat 550ms ease-in-out 4;
+}
+
+.seasonal-lunar-lion.is-festival-whirling .lunar-lion-envelope {
+  animation: festival-lion-feed 2.6s ease-in-out both;
+}
+
+.seasonal-lunar-lion.is-festival-whirling .lunar-lion-jaw {
+  animation: festival-drumbeat 650ms ease-in-out 4;
+}
+
+.seasonal-red-envelope:is(.is-festival-bobbing, .is-festival-sparking) .lunar-envelope-coin {
+  animation: festival-coin-flip 2.2s ease-out both;
+}
+
+.seasonal-red-envelope:is(.is-festival-bobbing, .is-festival-sparking) .red-envelope-flap {
+  animation: festival-envelope-open 2.2s ease-in-out both;
+}
+
 .is-festival-sparking .festival-stars {
   transform-origin: 24px 24px;
   animation: festival-spark 2.4s ease-out both;
@@ -16,10 +133,134 @@
   animation: festival-whirl 2.6s ease-in-out both;
 }
 
+:is(.seasonal-survakar-mask, .seasonal-surva-bell, .seasonal-surva-bonfire).is-festival-bobbing .variant-main {
+  animation: festival-mask-shake 2.2s ease-in-out both;
+}
+
+:is(.seasonal-sinulog-fan, .seasonal-sinulog-drum, .seasonal-sinulog-headdress).is-festival-bobbing .variant-main {
+  animation: festival-sinulog-step 2.2s ease-in-out both;
+}
+
+.seasonal-star .variant-main {
+  animation: none;
+}
+
+.seasonal-star .star-ball {
+  transform-origin: 24px 27px;
+  animation: variant-breathe 6s ease-in-out infinite;
+}
+
+.seasonal-star.is-comet .star-ball {
+  animation: festival-midnight-drop 2.6s ease-in-out both;
+}
+
+@keyframes festival-parade-sweets {
+  0%, 100% { opacity: 0; }
+  15%, 50% { opacity: 1; }
+  0% { transform: translateY(-5px); }
+  100% { transform: translateY(14px); }
+}
+
+@keyframes festival-surova-embers {
+  0%, 100% { opacity: 0; }
+  20%, 55% { opacity: 1; }
+  0% { transform: translateY(4px); }
+  100% { transform: translateY(-10px); }
+}
+
+@keyframes festival-surova-rings {
+  0%, 100% { opacity: 0; }
+  30% { opacity: 1; }
+}
+
+@keyframes festival-beak-clack {
+  0%, 100% { transform: none; }
+  45% { transform: rotate(-24deg); }
+}
+
+@keyframes festival-envelope-open {
+  0%, 100% { transform: none; }
+  22%, 62% { transform: translateY(-3px) scaleY(.65); }
+}
+
+@keyframes festival-coin-flip {
+  0%, 100% { opacity: 0; }
+  18%, 65% { opacity: 1; }
+  0% { transform: translateY(9px); }
+  45% { transform: translateY(-5px); }
+  100% { transform: translateY(8px); }
+}
+
+@keyframes festival-midnight-drop {
+  0%, 100% { transform: none; }
+  20% { transform: translateY(-4px); }
+  64%, 75% { transform: translateY(4px); }
+}
+
+@keyframes festival-mask-shake {
+  0%, 100% { transform: none; }
+  20%, 57% { transform: translateY(-2px) rotate(-8deg); }
+  37%, 75% { transform: translateY(-1px) rotate(8deg); }
+}
+
+@keyframes festival-ball-lights {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .3; }
+}
+
+@keyframes festival-sinulog-step {
+  0%, 100% { transform: none; }
+  12% { transform: translate(1px, -2px) rotate(3deg); }
+  24%, 29% { transform: translateX(2px); }
+  41% { transform: translate(3px, -2px) rotate(5deg); }
+  53%, 58% { transform: translateX(4px); }
+  70% { transform: translate(3px, -2px) rotate(-3deg); }
+  82%, 88% { transform: translateX(2px); }
+}
+
+@keyframes festival-mandarin-exchange {
+  0%, 100% { opacity: 0; transform: translateY(6px) scale(.7); }
+  30% { opacity: 1; transform: translateY(-2px) scale(1); }
+  65% { opacity: 1; transform: translateY(1px) scale(.92); }
+}
+
 @keyframes festival-bob {
   0%, 100% { transform: none; }
   25%, 65% { transform: translateY(-2px) rotate(7deg); }
   45%, 80% { transform: rotate(-5deg); }
+}
+
+@keyframes festival-reveal {
+  0%, 100% { opacity: 0; transform: translateY(3px); }
+  30%, 72% { opacity: 1; transform: translateY(-4px); }
+}
+
+@keyframes festival-bell-swing {
+  0%, 100% { transform: none; }
+  25% { transform: rotate(-12deg); }
+  75% { transform: rotate(12deg); }
+}
+
+@keyframes festival-drumbeat {
+  0%, 50%, 100% { transform: none; }
+  25%, 75% { transform: translateY(2.5px); }
+}
+
+@keyframes festival-sinulog-beat {
+  0%, 28%, 60%, 100% { transform: none; opacity: var(--sinulog-beat-rest, 1); }
+  12%, 42%, 78% { transform: translateY(2px); opacity: 1; }
+}
+
+@keyframes festival-lion-step {
+  0%, 100% { transform: none; }
+  20%, 63% { transform: translateY(-4px) rotate(-5deg); }
+  39%, 82% { transform: translateY(1px) rotate(4deg); }
+}
+
+@keyframes festival-lion-feed {
+  0% { opacity: 0; transform: translate(11px, 4px) rotate(12deg); }
+  18%, 55% { opacity: 1; }
+  60%, 100% { opacity: 0; transform: translateY(-2px); }
 }
 
 @keyframes festival-spark {
