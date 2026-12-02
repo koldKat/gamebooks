@@ -8,7 +8,7 @@ import { network, setLightweightRestabilize } from '../graph.js';
 import { t } from '../i18n.js';
 import { shortcutLabel, registerPanelShortcut, ALL_PANEL_OVERLAY_IDS } from '../core/util.js';
 import { TROPHY_SVG, BROKEN_SHIELD_SVG, terminalHeadingKey } from './liveread-shared.js';
-import { showReadingGate, closeReadingGate } from './access.js';
+import { showReadingGate, closeReadingGate, externalReaderLabel, renderExternalReaderNotice } from './access.js';
 import { renderReadingMatter } from './content.js';
 import { bindReadingMapEntry, isReadingMapSection, readingChoices } from './map-entry.js';
 import { bindReadingPreviousEntry } from './previous-entry.js';
@@ -362,7 +362,7 @@ function _returnToCurrent() {
   _close();
 }
 
-function setReadingSourceLink(url, kind) {
+function setReadingSourceLink(url, kind, language) {
   const link = document.getElementById('liveread-source-link');
   if (!link) return;
   const label = document.getElementById('liveread-source-label');
@@ -371,7 +371,8 @@ function setReadingSourceLink(url, kind) {
   if (url) {
     link.href = url;
     const name = new URL(url).hostname;
-    label.textContent = t(kind === 'play' ? 'liveread.play_online' : kind === 'download' ? 'liveread.download_book' : 'liveread.get_book');
+    label.textContent = kind === 'play' ? externalReaderLabel(language)
+      : t(kind === 'download' ? 'liveread.download_book' : 'liveread.get_book');
     host.textContent = name;
     link.dataset.tooltip = name;
   } else {
@@ -395,6 +396,7 @@ async function _open() {
   _accessLocked = false;
   const body = document.getElementById('liveread-body');
   let entrySection = 1;
+  let externalAccess;
   const begin = (unlocked = false) => {
     suppressAutoNav(true);
     setLightweightRestabilize(true);
@@ -414,12 +416,19 @@ async function _open() {
   try {
     const locked = await showReadingGate(body, bookId, {
       isCurrent, onUnlock: () => begin(true), onCancel: _close, onStartSection: section => { entrySection = section; },
-      onAccess: access => setReadingSourceLink(access.sourceLink, access.sourceKind),
+      onAccess: access => {
+        if (access.externalOnly) externalAccess = access;
+        setReadingSourceLink(access.sourceLink, access.sourceKind, access.sourceLanguage);
+      },
     });
     if (!isCurrent()) return;
     _accessPending = false;
-    _accessLocked = locked;
-    if (!locked) begin();
+    _accessLocked = locked || !!externalAccess;
+    if (externalAccess) {
+      document.getElementById('liveread-heading').textContent = t('liveread.title');
+      renderExternalReaderNotice(body, externalAccess);
+      panel.classList.add('active', 'liveread-external');
+    } else if (!locked) begin();
   } catch (_) {
     if (!isCurrent()) return;
     _accessPending = false;
@@ -443,7 +452,7 @@ function _close() {
   // Clear the section guard on close; the same ID may belong to another book on reopen.
   _shownSec = undefined;
   _isFirstShowSinceOpen = true;
-  document.getElementById('liveread-panel')?.classList.remove('active');
+  document.getElementById('liveread-panel')?.classList.remove('active', 'liveread-external');
 }
 
 function _toggle() {

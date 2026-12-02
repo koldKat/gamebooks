@@ -15,6 +15,7 @@ const { advanceHeartbeatCoins } = require('./heartbeat-coins');
 const { recordCappedActivityGems } = require('./capped-activity-gems');
 const { getCompanionProgression } = require('./companion-progression');
 const { nonEarningGold, nonEarningGoldByUser, marketSpendByUser, goldShopSpent } = require('./coin-statistics');
+const { luckyCoinClaimXp } = require('./lucky-coin-xp');
 const { seasonalXpMultiplier } = require('../seasonal-events');
 const { withPartyXpContext } = require('../seasonal-party-context');
 const { recordSeasonParticipation } = require('./season-participation');
@@ -342,12 +343,14 @@ const _claimBonusGcTx = db.transaction((userId) => {
     ? db.prepare('SELECT diamonds_earned FROM user_diamonds WHERE user_id=?').get(userId)?.diamonds_earned || 0 : null;
   const beforeRubies = _appXpHook
     ? db.prepare('SELECT rubies_earned FROM user_rubies WHERE user_id=?').get(userId)?.rubies_earned || 0 : null;
+  if (!awardCoins(userId, 'bonus_gc_claim', Date.now(), 1)) return { error: 'nothing_to_claim' };
   db.prepare('UPDATE users SET pending_bonus_gc = 0 WHERE id = ?').run(userId);
-  awardCoins(userId, 'bonus_gc_claim', Date.now(), 1);
   const afterDiamonds = beforeDiamonds === null ? 0
     : db.prepare('SELECT diamonds_earned FROM user_diamonds WHERE user_id=?').get(userId)?.diamonds_earned || 0;
   const afterRubies = beforeRubies === null ? 0
     : db.prepare('SELECT rubies_earned FROM user_rubies WHERE user_id=?').get(userId)?.rubies_earned || 0;
+  const claims = db.prepare('SELECT lucky_coins_claimed FROM user_diamonds WHERE user_id = ?').get(userId).lucky_coins_claimed;
+  awardXp(userId, 'lucky_coin_claim', claims, luckyCoinClaimXp(claims));
   return { ok: true, diamondDelta: beforeDiamonds === null ? 0 : afterDiamonds - beforeDiamonds,
     rubyDelta: beforeRubies === null ? 0 : afterRubies - beforeRubies };
 });
@@ -362,7 +365,12 @@ function claimBonusGc(userId) {
   return result;
 }
 
+function notifyCompanionJobChanged(userId) {
+  try { _appXpHook?.({ userId, companionJobChanged: true }); } catch (_) {}
+}
+
 const _awardXpTx = db.transaction((userId, event, ref, amount, seasonalEligible = true) => {
+  const retroactiveLuckyCoin = event === 'lucky_coin_xp_backfill';
   // A corrected premature announcement already received its XP and mining credit.
   // Publish it when mapping actually finishes without paying for it a second time.
   if (event === 'visit_all' && db.prepare(`UPDATE xp_events SET event='visit_all',
@@ -386,10 +394,14 @@ const _awardXpTx = db.transaction((userId, event, ref, amount, seasonalEligible 
   const userCount   = _liveUserCount();
   const frozen      = userCount <= level;
   const normalRoom  = Math.max(0, xpForLevel(Math.max(level, userCount) + 1) - 1 - beforeXp);
-  const jobRoom     = Math.max(0, before.job_xp_max - before.job_xp);
+  // A falling App Level still leaves room to buffer within a Job Level already earned.
+  const jobMax      = Math.max(before.job_xp_max, xpForLevel(computeLevel(before.job_xp) + 1) - 1);
+  const jobRoom     = Math.max(0, jobMax - before.job_xp);
+  const companions = retroactiveLuckyCoin ? null : getCompanionProgression(db);
   if (!(normalRoom > 0 && (amount > 0 || event === 'idle_heartbeat'))
-    && !(event !== 'idle_heartbeat' && jobRoom > 0)) {
+    && !(event !== 'idle_heartbeat' && !retroactiveLuckyCoin && jobRoom > 0)) {
     recordCappedActivityGems(db, userId, event, ref);
+    if (companions?.recordJobEvent(userId, event, { ref, capped: true })) notifyCompanionJobChanged(userId);
     return false;
   }
   if (!seasonalEligible) {
@@ -400,8 +412,8 @@ const _awardXpTx = db.transaction((userId, event, ref, amount, seasonalEligible 
   const baseWhole   = Math.floor(baseAmount);
   const rawExtra    = baseAmount > 0 ? baseAmount * (boost / 1000) : 0;
   const totalExtra  = rawExtra + carry;
-  let   extraWhole  = Math.floor(totalExtra);
-  let   newCarry    = totalExtra - extraWhole;
+  let   extraWhole  = retroactiveLuckyCoin ? 0 : Math.floor(totalExtra);
+  let   newCarry    = retroactiveLuckyCoin ? carry : totalExtra - extraWhole;
   let   boosted     = baseWhole + extraWhole;
   if (frozen) {
     boosted    = Math.min(baseWhole, Math.max(0, xpForLevel(level + 1) - 1 - beforeXp));
@@ -412,7 +424,6 @@ const _awardXpTx = db.transaction((userId, event, ref, amount, seasonalEligible 
     extraWhole = Math.min(extraWhole, Math.max(0, boosted - baseWhole));
     newCarry = carry;
   }
-  const companions = getCompanionProgression(db);
   // Apply the companion rate after the player's boost for this award. Prior
   // fractional carry belongs to earlier awards and keeps its original attribution.
   const companionBonus = frozen || boosted >= normalRoom
@@ -425,15 +436,19 @@ const _awardXpTx = db.transaction((userId, event, ref, amount, seasonalEligible 
   const r = db.prepare(
     'INSERT OR IGNORE INTO xp_events (user_id, event, ref) VALUES (?, ?, ?)'
   ).run(userId, event, ref);
+  let companionJobChanged = false;
   if (r.changes > 0) {
-    _rollBonusGc(userId, beforeXp, before?.pending_bonus_gc, before?.bonus_gc_chance_purchased);
+    companionJobChanged = companions?.recordJobEvent(userId, event, { ref }) ?? false;
+    if (!retroactiveLuckyCoin && event !== 'lucky_coin_claim') {
+      _rollBonusGc(userId, beforeXp, before?.pending_bonus_gc, before?.bonus_gc_chance_purchased);
+    }
     if (companionBonus) companions.recordBonus(userId, companionBonus, companionXp, boosted < normalRoom);
   }
   if (r.changes > 0 && boosted > 0) {
     db.prepare('UPDATE users SET xp = xp + ?, xp_from_boost = xp_from_boost + ?, xp_boost_carry = ? WHERE id = ?').run(boosted, extraWhole, newCarry, userId);
     companions?.grant(userId, boosted);
     if (event === 'idle_heartbeat') db.prepare('UPDATE users SET heartbeat_xp_earned = heartbeat_xp_earned + ? WHERE id = ?').run(boosted, userId);
-    recordSeasonParticipation(db, userId, event, undefined, ref);
+    if (!retroactiveLuckyCoin) recordSeasonParticipation(db, userId, event, undefined, ref);
     try { _appXpHook?.({ userId, xpDelta: boosted }); } catch (_) {}
     const after    = db.prepare('SELECT xp FROM users WHERE id = ?').get(userId)?.xp ?? 0;
     const lvBefore = computeLevel(beforeXp);
@@ -442,7 +457,9 @@ const _awardXpTx = db.transaction((userId, event, ref, amount, seasonalEligible 
     const _tmplRow = db.prepare('SELECT id FROM level_up_templates WHERE active = 1 ORDER BY RANDOM() LIMIT 1');
     for (let lv = lvBefore + 1; lv <= lvAfter; lv++) {
       const tmplId = _tmplRow.get()?.id ?? null;
-      ins.run(userId, 'level_up', String(lv), tmplId);
+      if (ins.run(userId, 'level_up', String(lv), tmplId).changes && companions?.recordJobEvent(userId, 'level_up', { ref: String(lv) })) {
+        companionJobChanged = true;
+      }
       _insertNotif.run(userId, 'level_up', JSON.stringify({ level: lv, title: getTitleForLevel(lv) }));
       awardCoins(userId, 'level_up_coin', lv, 1);
     }
@@ -461,23 +478,28 @@ const _awardXpTx = db.transaction((userId, event, ref, amount, seasonalEligible 
     }
   }
   if (!seasonalEligible) db.prepare('UPDATE user_job_xp SET seasonal_bonus_eligible=1 WHERE user_id=?').run(userId);
+  if (companionJobChanged) notifyCompanionJobChanged(userId);
   return r.changes > 0;
 });
+
+function getProgressionSnapshot(userId) {
+  return db.prepare(`SELECT
+    COALESCE((SELECT diamonds_earned FROM user_diamonds WHERE user_id=?),0) AS earned,
+    COALESCE((SELECT rubies_earned FROM user_rubies WHERE user_id=?),0) AS completionEarned,
+    COALESCE((SELECT xp FROM user_job_xp WHERE user_id=?),0) AS jobXp,
+    COALESCE((SELECT xp FROM users WHERE id=?),0) AS normalXp`).get(userId, userId, userId, userId);
+}
 
 // Same central safety net as awardCoins above.
 function awardXp(userId, event, ref, amountOverride = null) {
   if (isImpersonatingContext()) return false;
   // Seasonal rewards are independent of cosmetic preferences. Apply before normal
   // boosts/caps and retain the same event/ref, so retries cannot earn a second award.
-  const amount = (amountOverride ?? getXpAmount(event)) * seasonalXpMultiplier(event, undefined, { db, ref, userId });
+  const multiplier = event === 'lucky_coin_xp_backfill' ? 1 : seasonalXpMultiplier(event, undefined, { db, ref, userId });
+  const amount = (amountOverride ?? getXpAmount(event)) * multiplier;
   // Reuse the mining snapshot for feed changes, including a main level-up event
   // awarded during a heartbeat. Job events themselves never award XP or coins.
-  const snapshot = () => db.prepare(`SELECT
-    COALESCE((SELECT diamonds_earned FROM user_diamonds WHERE user_id=?),0) AS earned,
-    COALESCE((SELECT rubies_earned FROM user_rubies WHERE user_id=?),0) AS completionEarned,
-    COALESCE((SELECT xp FROM user_job_xp WHERE user_id=?),0) AS jobXp,
-    COALESCE((SELECT xp FROM users WHERE id=?),0) AS normalXp`).get(userId, userId, userId, userId);
-  const before = (_xpFeedHook || (_appXpHook && event !== 'idle_heartbeat')) ? snapshot() : null;
+  const before = (_xpFeedHook || (_appXpHook && event !== 'idle_heartbeat')) ? getProgressionSnapshot(userId) : null;
   const awarded = _awardXpTx(userId, event, String(ref), amount, seasonalContributionEligible(db, event, ref));
   // These milestones appear in the feed without starting or ending a run.
   // Notify immediately even when neither player nor Job Level changes.
@@ -485,7 +507,7 @@ function awardXp(userId, event, ref, amountOverride = null) {
     try { _xpFeedHook?.({ type: 'feed_changed', entity: 'book', action: event, id: ref }); } catch (_) {}
   }
   if (before) {
-    const after = snapshot();
+    const after = getProgressionSnapshot(userId);
     if (event !== 'idle_heartbeat' && after.normalXp === before.normalXp && after.jobXp > before.jobXp) {
       try { _appXpHook?.({ userId, jobXpDelta: after.jobXp - before.jobXp }); } catch (_) {}
     }
@@ -512,16 +534,22 @@ function awardIdleHeartbeatXp(userId) {
   // level, and keep the Lucky Coin roll ticking.
   const curXp    = row?.xp || 0;
   const curLevel = computeLevel(curXp);
+  const minuteRef = String(Math.floor(Date.now() / 60_000));
   if (!isImpersonatingContext() && _liveUserCount() <= curLevel) {
     const room       = Math.max(0, xpForLevel(curLevel + 1) - 1 - curXp);
     const add        = Math.min(Math.floor((base * curLevel * 0.1 + (row?.bonus_heartbeat_xp ?? 0) * 0.1)
       * seasonalXpMultiplier('idle_heartbeat')), room);
-    if (add > 0) db.transaction(() => {
+    const companions = getCompanionProgression(db);
+    const jobChanged = db.transaction(() => {
+      const changed = companions?.recordJobEvent(userId, 'idle_heartbeat', { ref: minuteRef, capped: true });
+      if (add <= 0) return changed;
       db.prepare('UPDATE users SET xp = xp + ? WHERE id = ?').run(add, userId);
-      getCompanionProgression(db)?.grant(userId, add);
+      companions?.grant(userId, add);
       db.prepare('UPDATE users SET heartbeat_xp_earned = heartbeat_xp_earned + ? WHERE id = ?').run(add, userId);
       recordSeasonParticipation(db, userId, 'idle_heartbeat');
+      return changed;
     })();
+    if (jobChanged) notifyCompanionJobChanged(userId);
     _rollBonusGc(userId, curXp, row?.pending_bonus_gc, row?.bonus_gc_chance_purchased);
     const pendingAfter = db.prepare('SELECT pending_bonus_gc FROM users WHERE id = ?').get(userId)?.pending_bonus_gc;
     return { awarded: add > 0, coinRolled: !row?.pending_bonus_gc && !!pendingAfter, heartbeatCoinsAwarded };
@@ -533,7 +561,6 @@ function awardIdleHeartbeatXp(userId) {
   const total       = Math.round((rawAmount + carry) * 1e10) / 1e10;
   const wholeAmount = Math.floor(total);
   const newCarry    = total - wholeAmount;
-  const minuteRef   = String(Math.floor(Date.now() / 60_000));
   const awarded = awardXp(userId, 'idle_heartbeat', minuteRef, wholeAmount);
   if (awarded) db.prepare('UPDATE users SET heartbeat_carry = ? WHERE id = ?').run(newCarry, userId);
   let coinRolled = false;
@@ -806,7 +833,7 @@ SIM_HISTORY_KEYS.push('sim1291');
 SIM_HISTORY_KEYS.push('sim1292');
 SIM_HISTORY_KEYS.push('sim1293');
 SIM_HISTORY_KEYS.push('sim1294', 'sim1295', 'sim1296', 'sim1297', 'sim1298', 'sim1299', 'sim1300', 'sim1301', 'sim1302', 'sim1303');
-SIM_HISTORY_KEYS.push('sim1362', 'sim1436', 'sim1437', 'sim1438', 'sim1439', 'sim1440', 'sim1441', 'sim1442', 'sim1444', 'sim1445', 'sim1449', 'sim1453', 'sim1454', 'sim1455', 'sim1456', 'sim1457', 'sim1467', 'sim1468', 'sim1469', 'sim1470', 'sim1471', 'sim1472');
+SIM_HISTORY_KEYS.push('sim1362', 'sim1436', 'sim1437', 'sim1438', 'sim1439', 'sim1440', 'sim1441', 'sim1442', 'sim1444', 'sim1445', 'sim1449', 'sim3909', 'sim3910', 'sim1453', 'sim1454', 'sim1455', 'sim1456', 'sim1457', 'sim1467', 'sim1468', 'sim1469', 'sim1470', 'sim1471', 'sim1472');
 SIM_HISTORY_KEYS.push('sim1474');
 SIM_HISTORY_KEYS.push('sim1475');
 SIM_HISTORY_KEYS.push('sim1476');
@@ -840,6 +867,7 @@ SIM_HISTORY_KEYS.push('sim1649');
 SIM_HISTORY_KEYS.push('sim1609', 'sim1610', 'sim1650', 'sim1651', 'sim1652', 'sim1655', 'sim1686');
 SIM_HISTORY_KEYS.push('sim261', 'sim262', 'sim281', 'sim282', 'sim283', 'sim284', 'sim310', 'sim311', 'sim312', 'sim313', 'sim314', 'sim315', 'sim326', 'sim327', 'sim328', 'sim329', 'sim330', 'sim331', 'sim332', 'sim333', 'sim334', 'sim335', 'sim336', 'sim337');
 SIM_HISTORY_KEYS.push('sim2121', 'sim3558');
+SIM_HISTORY_KEYS.push('sim2309', 'sim2310', 'sim2311', 'sim2312');
 const RETIRED_SIM_HISTORY_KEYS = ['sim758', 'sim2116'];
 const CUSTOM_NODE_SHAPES = new Set(['roundedSquare', 'hexagon', 'triangle', 'octagon', 'trapezoid']);
 
@@ -1204,7 +1232,7 @@ module.exports = {
   getXpAmount, getXpConfig, setXpAmount,
   TITLES, computeLevel, xpForLevel, getTitleForLevel,
   coinMintPct, coinsFromXp, coinBalance,
-  setXpFeedHook, setAppXpHook, reportGemReward,
+  setXpFeedHook, setAppXpHook, reportGemReward, getProgressionSnapshot,
   awardCoins, awardXp, awardIdleHeartbeatXp, getUserXpInfo, getAllUsersXpInfo, claimBonusGc,
   getBookCreator, getBookIdentifiers,
   _discoveredSet, _visitedSet, _mappedSet, _permanentVisitedCount,

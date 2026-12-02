@@ -80,6 +80,8 @@ The admin series selector searches the global catalog. Selecting **Part of antho
 
 Book Access for downloads is separate from Live Reading availability. Tools lets you set the registered-user threshold for paid in-app reading (482 by default). Reading costs 1 GC per full 100 sections; shorter books stay free. Gamemasters, Lorekeepers, and designated testers pay before the threshold. Existing runs with reading available are permanently unlocked when charging begins. Paid unlock proceeds enter the admin gold pool.
 
+In **Book Sources**, choose **Regular**, **Play at source**, or **Disabled** on a book row. **Play at source** lets you set the exact play URL, the language, and the message shown in the reader. To change it later, click **Edit** beside the reading mode. Use a language code such as `bg`, `en`, `fr`, or `pt-BR`. Bulgarian and English have default messages. Enter your own message for other languages. A white icon marks these books, and the **Play at source** filter lists them together. **Disabled** switches off the in-app reader.
+
 ### Other actions
 
 | Action | Effect |

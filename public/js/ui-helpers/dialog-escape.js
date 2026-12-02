@@ -50,7 +50,7 @@ export function installEscapeHandling(win = window) {
       }
     } catch { /* Older browsers do not expose native select popup state. */ }
     const overlay = topmost(doc.querySelectorAll(overlays));
-    const dropdown = topmost((overlay || doc).querySelectorAll('.autocomplete-dropdown.open, .party-invite-dropdown'));
+    const dropdown = topmost((overlay || doc).querySelectorAll('.autocomplete-dropdown.open'));
     if (!dropdown && !overlay) return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -63,7 +63,6 @@ export function installEscapeHandling(win = window) {
         input.setAttribute('aria-expanded', 'false');
         input.removeAttribute('aria-activedescendant');
       }
-      if (dropdown.classList.contains('party-invite-dropdown')) dropdown.remove();
       dropdown.dispatchEvent(new win.Event('autocomplete-dismiss'));
       return;
     }

@@ -4,7 +4,7 @@ import { _containerIdsFor } from './groups.js';
 import { _patchCachedBook } from './data.js';
 import { t } from '../i18n.js';
 import { escapeHtml } from '../core/util.js';
-import { liveReadingBadge, publicNsfwTag } from '../covers/badges.js';
+import { combinedReadingBadge, liveReadingBadge, publicBookTags } from '../covers/badges.js';
 
 // ── Star rating helpers ───────────────────────────────────────────────────────
 export function _starsHtml(rating) {
@@ -128,7 +128,7 @@ export function _bookItemHtml(b, isChild, containerExpanded, childCount, aggrSta
     ? `<span class="book-battlesim-badge" data-tooltip="${escapeHtml(t('covers.has_battle_sim'))}"><svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="4" x2="20" y2="20"/><line x1="20" y1="4" x2="4" y2="20"/><line x1="4" y1="4" x2="8" y2="4"/><line x1="4" y1="4" x2="4" y2="8"/><line x1="20" y1="4" x2="16" y2="4"/><line x1="20" y1="4" x2="20" y2="8"/></svg></span>`
     : '';
   const readers = readingMembers(b);
-  const readingBadge = readers.length ? liveReadingBadge(readers.every(book => book.restrictedReadingBadge)) : '';
+  const readingBadge = readers.length ? liveReadingBadge(combinedReadingBadge(readers)) : '';
   const canShowFiles = booksState._hooks.getHasPdfAccess?.() ?? false;
   const pdfBadge = _pdfBadgeHtml(b.pdf_path, canShowFiles);
   let cardStyle      = bg;
@@ -148,7 +148,7 @@ export function _bookItemHtml(b, isChild, containerExpanded, childCount, aggrSta
     `<div class="book-info">` +
       `<div class="book-name-row">` +
         `<span class="book-name-text" data-id="${b.id}" data-name="${escapeHtml(b.name)}" data-tooltip="${escapeHtml(b.name)}">${escapeHtml(b.name)}</span>` +
-        publicNsfwTag(b) + openWorldBadge + battleSimBadge + readingBadge + pdfBadge +
+        publicBookTags(b) + openWorldBadge + battleSimBadge + readingBadge + pdfBadge +
         activeBadge +
       `</div>` +
       subtitle +

@@ -19,13 +19,13 @@ test('market round trips leave earnings and shop spending unchanged', t => {
     CREATE TABLE ruby_exchanges (user_id INTEGER, direction TEXT, gold_coins INTEGER);
     CREATE TABLE companion_listings (buyer_id INTEGER, status TEXT, price INTEGER);
     CREATE TABLE reading_unlocks (user_id INTEGER, cost_gc INTEGER);
-    CREATE TABLE user_companion_progress (user_id INTEGER, upgrades INTEGER);
+    CREATE TABLE user_companion_progress (user_id INTEGER, upgrades INTEGER, dig_upgrades INTEGER DEFAULT 0);
     INSERT INTO users VALUES (1, 185), (2, 0);
     INSERT INTO diamond_exchanges VALUES (1,'buy',100), (1,'sell',110);
     INSERT INTO ruby_exchanges VALUES (1,'buy',22), (1,'sell',30);
     INSERT INTO companion_listings VALUES (1,'sold',10), (1,'cancelled',11);
     INSERT INTO reading_unlocks VALUES (1,4);
-    INSERT INTO user_companion_progress VALUES (1,3);
+    INSERT INTO user_companion_progress (user_id,upgrades) VALUES (1,3);
     INSERT INTO coin_events VALUES (1,'diamond_exchange',110), (1,'ruby_exchange',30),
       (1,'gem_sale_adjustment',-5), (1,'shop_refund',5), (1,'bonus_gc_claim',12),
       (2,'companion_sale',10);

@@ -16,11 +16,12 @@ import { openNotebook } from './notebook.js';
 import { openMobileItems, closeMobileItems, refreshMobileItems } from './items/panel.js';
 import { hasSim, openSimForBook } from './battlesim-dispatch.js';
 import { showToast } from './toast.js';
+import { floatiesEnabled } from '../../js/progression/floaties.js';
 import { openNodeContextMenu, hideNodeContextMenu } from './context-menu.js';
 import { openFastTravelDialog } from './fast-travel-dialog.js';
 import { t } from '../../js/i18n.js';
 import { TROPHY_SVG, BROKEN_SHIELD_SVG, terminalHeadingKey } from '../../js/reading/liveread-shared.js';
-import { showReadingGate } from '../../js/reading/access.js';
+import { showReadingGate, externalReaderLabel, renderExternalReaderNotice } from '../../js/reading/access.js';
 import { renderReadingMatter } from '../../js/reading/content.js';
 import { bindReadingMapEntry, isReadingMapSection, readingChoices } from '../../js/reading/map-entry.js';
 import { bindReadingPreviousEntry } from '../../js/reading/previous-entry.js';
@@ -52,6 +53,7 @@ function _checkXpReward() {
       if (typeof xp === 'number' && xp > _lastKnownXp) {
         const delta = xp - _lastKnownXp;
         _lastKnownXp = xp;
+        if (!floatiesEnabled()) return;
         const now = Date.now();
         _xpToastPending = (now < _xpToastVisibleUntil) ? _xpToastPending + delta : delta;
         _xpToastVisibleUntil = now + 2200; // matches toast.js's own display duration
@@ -60,6 +62,12 @@ function _checkXpReward() {
     } catch (_) {}
   }, 750);
 }
+
+window.addEventListener('floaties-change', () => {
+  if (floatiesEnabled()) return;
+  _xpToastPending = 0;
+  _xpToastVisibleUntil = 0;
+});
 
 function _escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -213,12 +221,27 @@ export async function renderReader(mount, book, onBack, { startAtOne = false } =
   };
   let entrySection = 1;
   let sourceLink;
+  let externalAccess;
   const locked = await showReadingGate(gateBody, book.id, {
     isCurrent, onUnlock: resume, onCancel: leave, onStartSection: section => { entrySection = section; },
-    onAccess: access => { sourceLink = access.sourceLink; },
+    onAccess: access => {
+      sourceLink = access.sourceLink;
+      if (access.externalOnly) externalAccess = access;
+    },
   });
   if (!isCurrent() || locked) return;
   _sectionCache.clear();
+  if (externalAccess) {
+    const link = document.createElement('a');
+    link.className = 'm-book-title';
+    link.href = sourceLink;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = externalReaderLabel(externalAccess.sourceLanguage);
+    back.after(link);
+    renderExternalReaderNotice(gateBody, externalAccess);
+    return;
+  }
   mount.innerHTML = `
     <div class="m-topbar">
       <button id="m-back-btn">${t('mobile.back_home')}</button>

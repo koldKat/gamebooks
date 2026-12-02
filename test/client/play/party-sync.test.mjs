@@ -21,7 +21,7 @@ function setup({ party = { members: [] } } = {}) {
     const context = vm.createContext({
       console, URL, Date, AbortController,
       localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
-      window: { dispatchEvent() {} }, CustomEvent: class {},
+      window: { location: { pathname: '/' }, innerWidth: 1280, dispatchEvent() {} }, CustomEvent: class {},
       document: { getElementById: id => id === 'party-btn' ? button : null },
       setTimeout: (fn, ms) => { const id = Symbol(); timers.set(id, { fn, ms }); return id; },
       clearTimeout: id => timers.delete(id),

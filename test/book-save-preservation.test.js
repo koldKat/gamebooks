@@ -2,29 +2,45 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const { reconcileRunEndings } = require('../server/db/run-endings');
 
 const source = fs.readFileSync(require('node:path').join(__dirname, '../server/routes/books.js'), 'utf8');
 const handler = source.slice(source.indexOf('async function handleSaveState('), source.indexOf('async function handleResetBookProgress('));
 const existing = { graph: { 1: { choices: [2] } }, playthroughs: [{ startedAt: 1, path: [1, 2] }], activePtIndex: 0 };
-async function save(oldState, incoming) {
+async function save(oldState, incoming, { partyMembers = [], rewarded = [], impersonating = false } = {}) {
   let response, writes = 0, fanouts = 0, saved;
   const deviceEvents = [];
+  const rewardEvents = [];
+  const credited = new Set();
   const context = vm.createContext({
-    authenticate: async () => 1, isRequestImpersonating: () => false,
+    reconcileRunEndings,
+    authenticate: async () => 1, isRequestImpersonating: () => impersonating,
     readBody: async () => incoming, send: (_res, status, body) => { response = { status, body }; },
     db: {
       getBookState: () => oldState,
       saveBookState: (_user, _book, value) => { writes++; saved = value; return true; },
-      getBookContainerFields: () => null, processStateXp() {},
-      getPartyForBook: () => ({ partyId: 13 }), getPartyMemberIds: () => [],
+      getBookContainerFields: () => null,
+      processStateXp(userId) { if (rewarded.includes(userId)) credited.add(userId); },
+      getProgressionSnapshot: userId => ({ normalXp: credited.has(userId) ? 10 : 0 }),
+      getPartyForBook: () => ({ partyId: 13 }), getPartyMemberIds: () => partyMembers,
       fanOutState: () => { fanouts++; return [17]; },
     },
     ssePush() {}, feedPush() {}, bookStreamPush: (...args) => deviceEvents.push(args),
+    userBadgePush: (id, payload) => rewardEvents.push([id, payload.type, payload.partyRewards]),
   });
   vm.runInContext(handler, context);
   await context.handleSaveState({ headers: { 'x-book-client': 'desktop' } }, {}, 868);
-  return { response, writes, fanouts, saved, deviceEvents };
+  return { response, writes, fanouts, saved, deviceEvents, rewardEvents };
 }
+
+test('party rewards notify only recipients whose progression changed', async () => {
+  const options = { partyMembers: [17, 18], rewarded: [1, 17] };
+  const incoming = { ...existing, graph: { ...existing.graph, 2: {} } };
+  const result = await save(existing, incoming, options);
+  assert.deepEqual(result.rewardEvents, [[17, 'badge_state_changed', true]]);
+  const impersonated = await save(existing, incoming, { ...options, impersonating: true });
+  assert.deepEqual(impersonated.rewardEvents, []);
+});
 
 test('failed-load empty saves cannot erase existing runs or fan out to a partner', async () => {
   for (const incoming of [{}, { graph: {}, playthroughs: [], positions: { 1: { x: 0, y: 0 } } }]) {

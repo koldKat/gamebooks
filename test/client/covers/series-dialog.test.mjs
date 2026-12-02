@@ -22,7 +22,7 @@ function render({ moderator = true, admin = false, isPublic = true, loggedIn = t
     document: { getElementById: id => id === 'pub-modal-body' ? body : id === 'pub-modal-title' ? title : { style: {} } },
     getToken: () => loggedIn ? 'token' : null, escapeHtml: String, t: key => key, publicEntryLinks: () => '',
     _seriesRowBadges: () => '',
-    publicNsfwTag: item => (item.isSeries ? nsfwSeries : nsfwBooks.includes(item.id)) ? '<span class="pub-nsfw-tag">NSFW</span>' : '',
+    publicBookTags: item => (item.isSeries ? nsfwSeries : nsfwBooks.includes(item.id)) ? '<span class="pub-nsfw-tag">NSFW</span>' : '',
     openSeriesActivity: (...values) => refreshes.push(values),
     coversState: { _hooks: { getIsModerator: () => moderator, getIsAdmin: () => admin,
       getCachedAllSeries: () => [], openEditSeriesModal: (...values) => { args = values; } } },

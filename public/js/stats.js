@@ -163,6 +163,7 @@ export async function openStatsModal() {
           [t('stats.companions_collected'), fmt(s.companions?.collected)],
           [t('stats.companions_equipped'), fmt(s.companions?.equipped)],
           [t('stats.companion_bonus_xp'), fmt(s.companions?.bonusXp)],
+          [t('stats.companion_bonus_rubies'), fmt(s.companions?.bonusRubies)],
         ],
       },
       {

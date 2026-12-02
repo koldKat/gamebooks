@@ -1,4 +1,4 @@
-import { _sortedByName, _isMobile, _shuffle } from './helpers.js';
+import { _sortedByName, _isMobile, _shuffle, _hasCyrillic } from './helpers.js';
 import { coversState } from './state.js';
 import { getToken } from '../core/state.js';
 import { isHiddenNsfwBook } from '../content/nsfw.js';
@@ -27,8 +27,8 @@ export function _effectiveCoversKindMode() {
   return coversState._coversKindMode;
 }
 
-export function _hasCyrillic(text) {
-  return /[Ѐ-ӿ]/.test(String(text || ''));
+export function hideCyrillicCovers() {
+  return getToken() ? coversState._hideCyrillicCovers : coversState._hideGuestCyrillicCovers;
 }
 
 export function _coverTooltipTitlePercent() {
@@ -68,10 +68,11 @@ export function _isNotInMyBooks(item) {
 }
 
 export function _visibleCoverItems({ includeNonReadableOnMobile = false } = {}) {
+  const hideCyrillic = hideCyrillicCovers();
   const base = [...coversState._allBooks, ...coversState._allSeriesCovers].filter(item =>
     !isHiddenNsfwBook(item) &&
     (item.isSeries || !!item.coverUrl?.trim()) &&
-    (!coversState._hideCyrillicCovers || !_hasCyrillic(item.name)));
+    (!hideCyrillic || !_hasCyrillic(item.name)));
   const mode = _effectiveCoversKindMode();
   let items;
   if (mode === 'books') items = base.filter(b => !b.isSeries && !b.isContainer);
@@ -79,6 +80,10 @@ export function _visibleCoverItems({ includeNonReadableOnMobile = false } = {}) 
   else if (mode === 'series') items = base.filter(b => !!b.isSeries);
   else if (mode === 'favorites') items = base.filter(_isFavoriteCoverItem);
   else items = base;
+  if (hideCyrillic) {
+    items = items.map(item => item.isSeries && item.nonCyrillicCoverSources
+      ? { ...item, coverSources: item.nonCyrillicCoverSources } : item);
+  }
   // Exclude series covers from battle-sim filters; they do not represent one simulator.
   if (coversState._coversBattleSimOnly) items = items.filter(_hasBattleSim);
   const isMobile = _isMobile();

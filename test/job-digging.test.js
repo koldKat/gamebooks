@@ -8,6 +8,7 @@ const { initializeDiamondBalances, diamondInfoForUser } = require('../server/db/
 const { initializeJobXp } = require('../server/db/job-xp');
 const { migrateJobDigging } = require('../server/db/job-digging');
 const { getShopRefundRows } = require('../server/db/shop-purchases');
+const { recordGoldShopPurchase, recordGoldShopRefund } = require('../server/db/coin-statistics');
 
 function fixture(t) {
   const db = new Database(':memory:'); t.after(() => db.close()); db.pragma('foreign_keys=ON');
@@ -19,11 +20,12 @@ function fixture(t) {
     CREATE TABLE xp_events(user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,event TEXT,ref TEXT,UNIQUE(user_id,event,ref));
     CREATE TABLE notifications(user_id INTEGER,type TEXT,payload TEXT);
     CREATE TABLE shop_items(id TEXT PRIMARY KEY,step_cost INTEGER);
+    CREATE TABLE user_gold_shop_spending(user_id INTEGER PRIMARY KEY, gold_spent INTEGER NOT NULL);
     INSERT INTO shop_items VALUES('diamond_dig',NULL);`);
   for (let id = 1; id <= 30; id++) db.prepare('INSERT INTO users(id,username) VALUES(?,?)').run(id, 'Player' + id);
   initializeDiamondBalances(db); initializeJobXp(db);
   const xpSource = fs.readFileSync(require.resolve('../server/db/xp'), 'utf8');
-  const context = vm.createContext({ db, hasDiamondAccess: () => true,
+  const context = vm.createContext({ db, recordGoldShopPurchase, recordGoldShopRefund, hasDiamondAccess: () => true,
     _shopItemsCache: new Map([['diamond_dig',{cost:0,stepCost:10,col:'bonus_diamond_dig_purchased',delta:1}]]),
     _insertNotif: db.prepare('INSERT INTO notifications VALUES(?,?,?)') });
   vm.runInContext(xpSource.match(/function computeLevel\(xp\) \{[\s\S]*?\n\}/)[0] + '\n' +

@@ -4,6 +4,7 @@ import { getToken, getUsername, apiFetch } from '../core/state.js';
 import { setTrailCollapsed, setChoicesRecordedCount, CHOICES_PULSE_THRESHOLD } from '../play.js';
 import { setCoversPrefsState, _updateLandingBgDragUi } from '../covers.js';
 import { setExpandedPrefs, renderBooksList, getCachedBooks, getCachedAllSeries, getCachedStashes } from '../books.js';
+import { applyTrackerDisplayPreference } from './tracker-display.js';
 
 let _hooks = {};
 export function setPrefsHooks(h) { _hooks = h || {}; }
@@ -12,15 +13,17 @@ export function setPrefsHooks(h) { _hooks = h || {}; }
 const accountDisplayDefaults = {
   coverTooltipTitlePct: '100', coverTooltipTitleBold: '0', hideCyrillicCovers: '0',
   hideNsfwBooks: '1', feedDayCovers: '1', feedGlassCards: '1', landingCoverSource: 'public',
-  disableFloaties: '0', seasonalEvents: '1', reduceMotion: '0',
+  disableFloaties: '0', simplifyTracker: '0', seasonalEvents: '1', reduceMotion: '0',
 };
 
 const booksXpPanels = {
   booksXpCollapsed: ['books-xp-summary', 'books-xp-toggle'],
   booksAppXpCollapsed: ['books-app-xp-panel', 'books-app-xp-toggle'],
 };
+const booksXpCollapsed = new Map();
 
 function applyBooksXpCollapsed(key, collapsed) {
+  booksXpCollapsed.set(key, collapsed);
   const [panelId, buttonId] = booksXpPanels[key];
   document.getElementById(panelId)?.classList.toggle('books-xp-collapsed', collapsed);
   document.getElementById(buttonId)?.setAttribute?.('aria-expanded', String(!collapsed));
@@ -31,13 +34,19 @@ function applyBooksXpCollapsed(key, collapsed) {
 }
 
 export function initBooksXpPanels() {
-  for (const [key, [panelId, buttonId]] of Object.entries(booksXpPanels)) {
-    document.getElementById(buttonId)?.addEventListener('click', () => {
+  document.addEventListener('click', event => {
+    const button = event.target.closest?.('.books-xp-toggle');
+    if (!button) return;
+    for (const [key, [panelId, buttonId]] of Object.entries(booksXpPanels)) {
+      if (button.id !== buttonId) continue;
       const collapsed = !document.getElementById(panelId)?.classList.contains('books-xp-collapsed');
       applyBooksXpCollapsed(key, collapsed);
       savePrefs({ [key]: collapsed ? '1' : '0' });
-    });
-  }
+    }
+  });
+  window.addEventListener('tracker-display-change', () => {
+    for (const [key, collapsed] of booksXpCollapsed) applyBooksXpCollapsed(key, collapsed);
+  });
 }
 
 let _pendingPrefWrites = new Set();
@@ -79,6 +88,7 @@ export function savePrefs(patch) {
 }
 
 export function applyPrefs(p, { renderBooks = true } = {}) {
+  if ('simplifyTracker' in p) applyTrackerDisplayPreference(p.simplifyTracker);
   for (const key of Object.keys(booksXpPanels)) applyBooksXpCollapsed(key, p[key] === '1');
   _hooks.applyFeedFilterPrefs?.(p.feedFilters);
   setCoversPrefsState(p);
@@ -282,12 +292,14 @@ export function _setPlayPanelCollapsed(prefKey, collapsed) {
 }
 
 export function _toggleAllPlayPanelsCollapsed() {
+  const playXpCollapsed = document.getElementById('play-xp-summary')?.classList.contains('play-xp-collapsed')
+    ?? localStorage.getItem('playXpCollapsed') === '1';
   const allCollapsed =
     document.body.classList.contains('sidebar-collapsed') &&
     document.getElementById('legend')?.classList.contains('legend-collapsed') &&
     document.getElementById('dice-roller')?.classList.contains('dice-collapsed') &&
     document.getElementById('run-trail-float')?.classList.contains('trail-collapsed') &&
-    document.getElementById('play-xp-summary')?.classList.contains('play-xp-collapsed');
+    playXpCollapsed;
   if (allCollapsed) {
     const restore = _playPanelRestoreState || {
       'sidebar-collapsed': '0',
@@ -309,7 +321,7 @@ export function _toggleAllPlayPanelsCollapsed() {
     legendCollapsed:     document.getElementById('legend')?.classList.contains('legend-collapsed') ? '1' : '0',
     diceRollerCollapsed: document.getElementById('dice-roller')?.classList.contains('dice-collapsed') ? '1' : '0',
     trailCollapsed:      document.getElementById('run-trail-float')?.classList.contains('trail-collapsed') ? '1' : '0',
-    playXpCollapsed:     document.getElementById('play-xp-summary')?.classList.contains('play-xp-collapsed') ? '1' : '0',
+    playXpCollapsed:     playXpCollapsed ? '1' : '0',
   };
   _setPlayPanelCollapsed('sidebar-collapsed', true);
   _setPlayPanelCollapsed('legendCollapsed', true);

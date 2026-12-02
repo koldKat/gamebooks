@@ -4,12 +4,19 @@
 const database = require('../db');
 const { db } = require('../db/connection');
 const { getNsfwCatalog } = require('../db/nsfw');
+const { getPublicTranslationIds, getPublicTranslationSeriesIds } = require('../db/custom-book-translations');
+const { getPublicAdaptationIds } = require('../db/reader-adaptations');
 const { authenticate, requireLocalhost, send, readBody } = require('../request-helpers');
 const { publicCatalogPush, feedPush, userBadgePush } = require('../sse');
 
 function handleNsfwCatalog(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  return send(res, 200, getNsfwCatalog(db));
+  return send(res, 200, {
+    ...getNsfwCatalog(db),
+    fanTranslationIds: getPublicTranslationIds(),
+    fanTranslationSeriesIds: getPublicTranslationSeriesIds(),
+    adaptationIds: getPublicAdaptationIds(db),
+  });
 }
 
 async function handleSetBookNsfw(req, res, bookId) {

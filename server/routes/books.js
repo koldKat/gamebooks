@@ -26,11 +26,10 @@ const { visibleReadingBook } = require('../reading-availability');
 async function handleGetBooks(req, res) {
   const userId = await authenticate(req, res);
   if (userId === null) return;
-  const denied = db.readingAccess.deniedBookIds(userId);
-  const marked = db.readingAccess.badgeBookIds(userId);
+  const { denied, badges } = db.readingAccess.view(userId);
   const hasPdfAccess = db.getUserById(userId)?.pdf_access === 1;
   const books = db.getBooks(userId, hasPdfAccess);
-  send(res, 200, denied.size || marked.size ? books.map(book => visibleReadingBook(book, denied, marked)) : books);
+  send(res, 200, denied.size || badges.size ? books.map(book => visibleReadingBook(book, denied, badges)) : books);
 }
 
 async function handleGetStashes(req, res) {
@@ -62,6 +61,7 @@ async function handleUpdateStash(req, res, stashId) {
   const result = db.updateStash(userId, stashId, name, book_ids || [], series_ids || [], excluded_book_ids || []);
   if (!result?.ok) return send(res, result?.error === 'not found' ? 404 : 400, { error: result?.error || 'invalid stash' });
   send(res, 200, { ok: true });
+  userBadgePush(userId, { type: 'library_changed' });
 }
 
 async function handleGetSeries(req, res) {
@@ -222,6 +222,8 @@ async function handleCreateSeries(req, res) {
   if (!result.existed) db.awardXp(userId, 'create_series', result.id);
   if (!result.existed && description?.trim()) db.awardXp(userId, 'add_series_description', result.id);
   if (!result.existed && is_public === true) db.awardXp(userId, 'make_series_public', result.id);
+  userBadgePush(userId, { type: 'library_changed' });
+  if (!result.existed && is_public === true) publicCatalogPush({ type: 'public_catalog_changed', entity: 'series', id: result.id, action: 'create' });
   if (!result.existed) feedPush({ type: 'feed_changed', entity: 'series', action: 'create', id: result.id });
 }
 
@@ -243,6 +245,7 @@ async function handleAddSeriesToLibrary(req, res, seriesId, query) {
     }
   }
   send(res, 200, { ok: true, added });
+  userBadgePush(userId, { type: 'library_changed' });
   feedPush({ type: 'feed_changed', entity: 'series', action: 'library_add', id: seriesId });
 }
 
@@ -252,9 +255,8 @@ async function handleGetPublicSeriesInfo(req, res, seriesId) {
   const hasPdfAccess = user?.pdf_access === 1;
   const data = db.getPublicSeriesInfo(seriesId, hasPdfAccess, userId);
   if (!data) return send(res, 404, { error: 'not found' });
-  const denied = db.readingAccess.deniedBookIds(userId);
-  const marked = db.readingAccess.badgeBookIds(userId);
-  if (denied.size || marked.size) data.books = data.books.map(book => visibleReadingBook(book, denied, marked));
+  const { denied, badges } = db.readingAccess.view(userId);
+  if (denied.size || badges.size) data.books = data.books.map(book => visibleReadingBook(book, denied, badges));
   send(res, 200, data);
 }
 
@@ -474,6 +476,10 @@ async function handleUpdateBook(req, res, bookId) {
   if ((!cur?.series_number || cur.series_number === '') && seriesId && resolvedSeriesNumber) db.awardXp(userId, 'add_series_number', bookId);
   if (!cur?.parent_book_id && resolvedParentBookId) db.awardXp(userId, 'add_book_to_anthology', bookId);
   if (cur?.book_order == null && resolvedParentBookId && resolvedBookOrder != null) db.awardXp(userId, 'add_anthology_order', bookId);
+  if (cur?.series_id !== savedBook.series_id || cur?.series_number !== savedBook.series_number ||
+      cur?.parent_book_id !== savedBook.parent_book_id || cur?.book_order !== savedBook.book_order) {
+    userBadgePush(userId, { type: 'library_changed' });
+  }
   if (old?.is_public || is_public === true) publicCatalogPush({ type: 'public_catalog_changed', entity: 'book', id: bookId, action: 'update' });
   feedPush({ type: 'feed_changed', entity: 'book', action: 'update', id: bookId });
 }
@@ -545,6 +551,7 @@ async function handleAddBookToLibrary(req, res, bookId) {
     return send(res, 404, { error: 'Book not found or not public' });
   }
   send(res, 200, { ok: true });
+  userBadgePush(userId, { type: 'library_changed' });
   feedPush({ type: 'feed_changed', entity: 'book', action: 'library_add', id: bookId });
 }
 
@@ -681,7 +688,7 @@ async function handleGetBookSection(req, res, bookId, sectionId) {
   catch { return send(res, 400, { error: 'Invalid section ID' }); }
   if (!db._canLiveRead(userId)) return send(res, 403, { error: 'forbidden' });
   const access = db.readingAccess.getAccess(userId, bookId, false);
-  if (!access) return send(res, 404, { error: 'not found' });
+  if (!access || access.externalOnly) return send(res, 404, { error: 'not found' });
   if (access.locked) return send(res, 403, { error: 'reading_locked' });
   const section = db.getBookSection(bookId, sectionId);
   if (!section) return send(res, 404, { error: 'not found' });
@@ -750,7 +757,13 @@ async function handleSaveState(req, res, bookId) {
     // Impersonated actions must not award other party members either.
     if (!impersonating) {
       for (const { id, old } of memberOldStates) {
-        if (old) db.processStateXp(id, bookId, old, stateObj, stateObj.totalSections || 0);
+        if (!old) continue;
+        const before = db.getProgressionSnapshot(id);
+        db.processStateXp(id, bookId, old, stateObj, stateObj.totalSections || 0);
+        const after = db.getProgressionSnapshot(id);
+        if (Object.keys(before).some(key => before[key] !== after[key])) {
+          userBadgePush(id, { type: 'badge_state_changed', partyRewards: true });
+        }
       }
     }
     if (updatedIds.length) ssePush(party.partyId, userId, { type: 'state_updated', by: userId, bookId });
@@ -839,19 +852,35 @@ async function handleCreateParty(req, res, bookId) {
   const userId = await authenticate(req, res);
   if (userId === null) return;
   const { usernames } = await readBody(req);
-  if (!Array.isArray(usernames) || usernames.length === 0) return send(res, 400, { error: 'usernames required' });
+  if (!Array.isArray(usernames) || usernames.length === 0 ||
+      usernames.some(username => typeof username !== 'string' || !username.trim())) {
+    return send(res, 400, { error: 'usernames required' });
+  }
+  if (db.createParty(bookId, userId, { validateOnly: true }).error === 'not_tracking') {
+    return send(res, 404, { error: 'Book not in your library' });
+  }
+
+  const errors = [];
+  const recipients = [];
+  for (const username of usernames) {
+    const profile = db.getUserByUsername(username.trim());
+    if (!profile) errors.push({ username, error: 'user_not_found' });
+    else if (profile.id === userId) errors.push({ username, error: 'cannot_invite_self' });
+    else recipients.push({ username, id: profile.id });
+  }
+  if (!recipients.length) {
+    const error = errors[0].error;
+    return send(res, error === 'user_not_found' ? 404 : 400, { error, errors });
+  }
 
   const result = db.createParty(bookId, userId);
   if (result.error === 'not_tracking') return send(res, 404, { error: 'Book not in your library' });
   if (result.error) return send(res, 400, { error: result.error });
 
-  const errors = [];
-  for (const username of usernames) {
-    const profile = db.getUserByUsername(username);
-    if (!profile) { errors.push({ username, error: 'user_not_found' }); continue; }
-    const inv = db.inviteToParty(result.partyId, userId, profile.id);
+  for (const { username, id } of recipients) {
+    const inv = db.inviteToParty(result.partyId, userId, id);
     if (inv.error) errors.push({ username, error: inv.error });
-    else userBadgePush(profile.id);
+    else userBadgePush(id);
   }
   send(res, 200, { ok: true, partyId: result.partyId, errors });
 }
@@ -862,12 +891,12 @@ async function handleInviteToParty(req, res, bookId) {
   const party = db.getPartyForBook(userId, bookId);
   if (!party) return send(res, 404, { error: 'Not in a party for this book' });
   const { username } = await readBody(req);
-  if (!username) return send(res, 400, { error: 'username required' });
-  const profile = db.getUserByUsername(username);
-  if (!profile) return send(res, 404, { error: 'Player not found' });
+  if (typeof username !== 'string' || !username.trim()) return send(res, 400, { error: 'username required' });
+  const profile = db.getUserByUsername(username.trim());
+  if (!profile) return send(res, 404, { error: 'user_not_found' });
   const result = db.inviteToParty(party.partyId, userId, profile.id);
   if (result.error === 'already_tracking') return send(res, 409, { error: 'Player already tracking this book independently' });
-  if (result.error === 'already_invited')  return send(res, 409, { error: 'Player already has a pending invite' });
+  if (result.error === 'already_invited')  return send(res, 409, { error: 'already_invited' });
   if (result.error) return send(res, 400, { error: result.error });
   send(res, 200, { ok: true });
   userBadgePush(profile.id);
@@ -919,14 +948,6 @@ async function handleGetPendingInvites(req, res) {
   send(res, 200, { invites: db.getPendingInvites(userId) });
 }
 
-async function handleSearchUsers(req, res) {
-  const userId = await authenticate(req, res);
-  if (userId === null) return;
-  const q = new URL(req.url, 'https://x').searchParams.get('q') || '';
-  if (q.length < 1) return send(res, 200, { users: [] });
-  send(res, 200, { users: db.searchUsers(q, userId) });
-}
-
 module.exports = {
   handleSavePositions,
   handleAcceptPartyInvite,
@@ -972,7 +993,6 @@ module.exports = {
   handleResetSeriesForUser,
   handleSaveSeriesCharacter,
   handleSaveState,
-  handleSearchUsers,
   handleSetBookBgPref,
   handleSetBookRating,
   handleSetNotebook,

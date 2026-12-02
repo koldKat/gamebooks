@@ -11,6 +11,8 @@ const { getPlayerRatingStats } = require('./rating-stats');
 const { getSimulatorBattleStats } = require('./gameplay-stats');
 const { addBookProgress, collectedCount } = require('./profile-progress');
 const { markNsfwFeedEntries } = require('./nsfw');
+const { getPublicTranslationIds, getPublicTranslationSeriesIds } = require('./custom-book-translations');
+const { getPublicAdaptationIds } = require('./reader-adaptations');
 const { readingAvailability } = require('../reading-availability');
 
 // ── Activity feed ─────────────────────────────────────────────────────────────
@@ -931,6 +933,14 @@ function getFeed() {
 
   const merged = entries.filter(e => !toRemove.has(e));
   markNsfwFeedEntries(db, merged);
+  const fanTranslations = new Set(getPublicTranslationIds());
+  const translationSeries = new Set(getPublicTranslationSeriesIds());
+  const adaptations = new Set(getPublicAdaptationIds(db));
+  for (const entry of merged) {
+    if (fanTranslations.has(Number(entry.bookId))
+      || (entry.bookId == null && translationSeries.has(Number(entry.seriesId)))) entry.isFanTranslation = true;
+    if (adaptations.has(Number(entry.bookId))) entry.isAdaptation = true;
+  }
   merged.sort((a, b) => b.completedAt - a.completedAt);
   return merged;
 }
@@ -979,7 +989,7 @@ function getFeedVersion() {
     jobs.n, jobs.m, xe.n, xe.m, us.n, us.m, us.p, sr.n, sr.s, sr.c,
     ub.n, ub.m, ub.r, ub.v, ub.scores, us.r, us.v, us.scores, uu.n, uu.m, an.n, an.m, an.u, pin?.id ?? 0,
     // Invalidate cached feeds when the public feed format or ordering changes.
-    new Date().toISOString().slice(0, 10), _squireRevision, 'collection-context-nsfw-4',
+    new Date().toISOString().slice(0, 10), _squireRevision, 'collection-context-book-labels-7',
   ].join(':');
 }
 
@@ -1245,13 +1255,14 @@ function getPublicBookMeta(bookId) {
 }
 
 function getAllPublicBooks(hasPdfAccess = false, deniedReading = new Set(), markedReading = new Set()) {
+  const externalIds = JSON.stringify([...markedReading.keys()].filter(id => markedReading.get?.(id) === 'external'));
   const rows = db.prepare(
-    `WITH readable_members AS (
+    `WITH online_books AS (SELECT value AS id FROM json_each(?)), readable_members AS (
        SELECT parent_book_id AS anthology_id, id FROM books
-         WHERE is_public = 1 AND has_live_reading = 1 AND parent_book_id IS NOT NULL
+         WHERE is_public = 1 AND parent_book_id IS NOT NULL AND (has_live_reading = 1 OR id IN online_books)
        UNION
        SELECT m.anthology_id, b.id FROM book_anthology_memberships m
-         JOIN books b ON b.id = m.book_id WHERE b.is_public = 1 AND b.has_live_reading = 1
+         JOIN books b ON b.id = m.book_id WHERE b.is_public = 1 AND (b.has_live_reading = 1 OR b.id IN online_books)
      ), reader_stats AS (
        SELECT anthology_id, GROUP_CONCAT(id) AS ids FROM readable_members GROUP BY anthology_id
      ), child_stats AS (
@@ -1280,10 +1291,10 @@ function getAllPublicBooks(hasPdfAccess = false, deniedReading = new Set(), mark
      LEFT JOIN library_stats ub ON ub.book_id = b.id
      WHERE (b.parent_book_id IS NULL OR b.parent_book_id = 0)
        AND b.is_public = 1`
-  ).all();
+  ).all(externalIds);
   return rows.map(r => {
     const readerIds = r.readable_child_ids?.split(',').map(Number) ?? [];
-    if (r.has_live_reading) readerIds.push(r.id);
+    if (r.has_live_reading || markedReading.get?.(r.id) === 'external') readerIds.push(r.id);
     const reading = readingAvailability(readerIds, deniedReading, markedReading);
     return {
       id: r.id, name: r.name,

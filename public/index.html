@@ -260,7 +260,9 @@
             <button id="mobile-addbook-btn" style="display:none" data-i18n="mobile.add_book" data-tooltip="Add a book" data-i18n-tooltip="header.tip.add_book">Add Book</button>
             <button id="mobile-books-btn" style="display:none" data-i18n="books.title" data-tooltip="Your book collection" data-i18n-tooltip="header.tip.my_books">My Books</button>
             <button id="mobile-login-btn" style="display:none" data-i18n="auth.login" data-tooltip="Log in to your account" data-i18n-tooltip="header.tip.login">Log In</button>
-            <button id="bonus-gc-btn" data-tooltip="No lucky coin waiting" data-i18n-tooltip="bonus_gc.tooltip_empty" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.5" fill="#f59e0b" stroke="#92400e" stroke-width="0.75"/><circle cx="8" cy="8" r="5.5" fill="none" stroke="#fde68a" stroke-width="1"/><text x="8" y="8" text-anchor="middle" dominant-baseline="central" font-size="7" font-weight="bold" fill="#78350f" font-family="serif">G</text></svg></button>
+            <template data-tracker-panel="lucky-coin">
+              <button id="bonus-gc-btn" data-tooltip="No lucky coin waiting" data-i18n-tooltip="bonus_gc.tooltip_empty" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.5" fill="#f59e0b" stroke="#92400e" stroke-width="0.75"/><circle cx="8" cy="8" r="5.5" fill="none" stroke="#fde68a" stroke-width="1"/><text x="8" y="8" text-anchor="middle" dominant-baseline="central" font-size="7" font-weight="bold" fill="#78350f" font-family="serif">G</text></svg></button>
+            </template>
             <button id="app-banner-f1-btn" data-tooltip="Keyboard shortcuts" data-i18n-tooltip="title.f1_shortcuts">F1</button>
             <div id="app-banner-tools">
               <div id="app-banner-community">
@@ -570,92 +572,96 @@
       <!-- ── Books screen ─────────────────────────────────────────── -->
       <div id="books-screen" style="display:none">
         <div class="books-container">
-          <div id="books-app-xp-panel" class="books-xp-panel" hidden>
-            <button id="books-app-xp-toggle" class="books-xp-toggle" type="button" aria-expanded="true" aria-controls="books-app-xp-body">
-              <span class="books-xp-kicker">App</span>
-              <span class="books-xp-mini-bars" aria-hidden="true">
-                <span class="books-xp-mini-track"><span id="books-app-mini-average-fill"></span></span>
-                <span class="books-xp-mini-track"><span id="books-app-mini-level-fill"></span></span>
-                <span id="books-app-mini-job" class="books-xp-mini-track" hidden><span id="books-app-mini-job-fill"></span></span>
-              </span>
-              <span class="books-xp-arrow" aria-hidden="true">▾</span>
-            </button>
-            <div id="books-app-xp-body" class="books-xp-body">
-          <div id="avg-lvl-summary" hidden aria-live="polite">
-            <div id="avg-lvl-level-row">
-              <span id="avg-lvl-level">Lvl 0</span>
-              <span id="avg-lvl-title"></span>
-              <span id="avg-lvl-users"></span>
+          <template data-tracker-panel="app-xp">
+            <div id="books-app-xp-panel" class="books-xp-panel" hidden>
+              <button id="books-app-xp-toggle" class="books-xp-toggle" type="button" aria-expanded="true" aria-controls="books-app-xp-body">
+                <span class="books-xp-kicker">App</span>
+                <span class="books-xp-mini-bars" aria-hidden="true">
+                  <span class="books-xp-mini-track"><span id="books-app-mini-average-fill"></span></span>
+                  <span class="books-xp-mini-track"><span id="books-app-mini-level-fill"></span></span>
+                  <span id="books-app-mini-job" class="books-xp-mini-track" hidden><span id="books-app-mini-job-fill"></span></span>
+                </span>
+                <span class="books-xp-arrow" aria-hidden="true">▾</span>
+              </button>
+              <div id="books-app-xp-body" class="books-xp-body">
+            <div id="avg-lvl-summary" hidden aria-live="polite">
+              <div id="avg-lvl-level-row">
+                <span id="avg-lvl-level">Lvl 0</span>
+                <span id="avg-lvl-title"></span>
+                <span id="avg-lvl-users"></span>
+              </div>
+              <div id="avg-lvl-bar">
+                <div id="avg-lvl-bar-fill"></div>
+              </div>
+              <div id="avg-lvl-sub-row">
+                <div id="avg-lvl-text"></div>
+                <div id="avg-lvl-range"></div>
+              </div>
             </div>
-            <div id="avg-lvl-bar">
-              <div id="avg-lvl-bar-fill"></div>
+            <div id="app-xp-summary" hidden aria-live="polite">
+              <div id="app-xp-level-row">
+                <span id="app-xp-level">App Lvl 0</span>
+                <span id="app-xp-title"></span>
+                <span id="app-xp-hb-rate"></span>
+              </div>
+              <div id="app-xp-bar">
+                <div id="app-xp-bar-fill"></div>
+              </div>
+              <div id="app-xp-sub-row">
+                <div id="app-xp-text">0 XP</div>
+                <div id="app-xp-boost"></div>
+              </div>
             </div>
-            <div id="avg-lvl-sub-row">
-              <div id="avg-lvl-text"></div>
-              <div id="avg-lvl-range"></div>
-            </div>
-          </div>
-          <div id="app-xp-summary" hidden aria-live="polite">
-            <div id="app-xp-level-row">
-              <span id="app-xp-level">App Lvl 0</span>
-              <span id="app-xp-title"></span>
-              <span id="app-xp-hb-rate"></span>
-            </div>
-            <div id="app-xp-bar">
-              <div id="app-xp-bar-fill"></div>
-            </div>
-            <div id="app-xp-sub-row">
-              <div id="app-xp-text">0 XP</div>
-              <div id="app-xp-boost"></div>
-            </div>
-          </div>
-          <div id="app-job-xp-summary" class="job-xp-summary" hidden aria-live="polite">
-            <div class="job-xp-level-row">
-              <span id="app-job-xp-level" class="job-xp-level"></span>
-              <span id="app-job-xp-title"></span>
-              <span id="app-job-xp-next-ruby" hidden></span>
-            </div>
-            <div id="app-job-xp-bar" class="job-xp-bar"><div id="app-job-xp-fill"></div></div>
-            <div class="job-xp-sub-row"><span id="app-job-xp-label"></span><span id="app-job-xp-ruby-cost" hidden></span></div>
-          </div>
-            </div>
-          </div>
-          <div id="books-xp-summary" class="books-xp-panel" aria-live="polite">
-            <button id="books-xp-toggle" class="books-xp-toggle" type="button" aria-expanded="true" aria-controls="books-xp-body">
-              <span id="books-xp-kicker" class="books-xp-kicker">Progress</span>
-              <span class="books-xp-mini-bars" aria-hidden="true">
-                <span class="books-xp-mini-track"><span id="books-xp-mini-level-fill"></span></span>
-                <span id="books-xp-mini-job" class="books-xp-mini-track" hidden><span id="books-xp-mini-job-fill"></span></span>
-              </span>
-              <span class="books-xp-arrow" aria-hidden="true">▾</span>
-            </button>
-            <div id="books-xp-body" class="books-xp-body">
-            <div id="books-xp-level-row">
-              <span id="books-xp-level">Lvl 0</span>
-              <span id="books-xp-title"></span>
-              <span id="books-xp-hb-rate"></span>
-            </div>
-            <div id="books-xp-bar">
-              <div id="books-xp-bar-fill"></div>
-            </div>
-            <div id="books-xp-sub-row">
-              <div id="books-xp-text">0 XP</div>
-              <div id="books-xp-boost"></div>
-            </div>
-            <div id="books-job-xp" class="job-xp-summary" hidden>
+            <div id="app-job-xp-summary" class="job-xp-summary" hidden aria-live="polite">
               <div class="job-xp-level-row">
-                <span id="books-job-xp-level" class="job-xp-level"></span>
-                <span id="books-job-xp-title"></span>
-                <span id="books-job-xp-next-ruby" hidden></span>
+                <span id="app-job-xp-level" class="job-xp-level"></span>
+                <span id="app-job-xp-title"></span>
+                <span id="app-job-xp-next-ruby" hidden></span>
               </div>
-              <div id="books-job-xp-bar" class="job-xp-bar"><div id="books-job-xp-fill"></div></div>
-              <div class="job-xp-sub-row">
-                <span id="books-job-xp-label"></span>
-                <span id="books-job-xp-ruby-cost" hidden></span>
+              <div id="app-job-xp-bar" class="job-xp-bar"><div id="app-job-xp-fill"></div></div>
+              <div class="job-xp-sub-row"><span id="app-job-xp-label"></span><span id="app-job-xp-ruby-cost" hidden></span></div>
+            </div>
               </div>
             </div>
+          </template>
+          <template data-tracker-panel="books-xp">
+            <div id="books-xp-summary" class="books-xp-panel" aria-live="polite">
+              <button id="books-xp-toggle" class="books-xp-toggle" type="button" aria-expanded="true" aria-controls="books-xp-body">
+                <span id="books-xp-kicker" class="books-xp-kicker">Progress</span>
+                <span class="books-xp-mini-bars" aria-hidden="true">
+                  <span class="books-xp-mini-track"><span id="books-xp-mini-level-fill"></span></span>
+                  <span id="books-xp-mini-job" class="books-xp-mini-track" hidden><span id="books-xp-mini-job-fill"></span></span>
+                </span>
+                <span class="books-xp-arrow" aria-hidden="true">▾</span>
+              </button>
+              <div id="books-xp-body" class="books-xp-body">
+              <div id="books-xp-level-row">
+                <span id="books-xp-level">Lvl 0</span>
+                <span id="books-xp-title"></span>
+                <span id="books-xp-hb-rate"></span>
+              </div>
+              <div id="books-xp-bar">
+                <div id="books-xp-bar-fill"></div>
+              </div>
+              <div id="books-xp-sub-row">
+                <div id="books-xp-text">0 XP</div>
+                <div id="books-xp-boost"></div>
+              </div>
+              <div id="books-job-xp" class="job-xp-summary" hidden>
+                <div class="job-xp-level-row">
+                  <span id="books-job-xp-level" class="job-xp-level"></span>
+                  <span id="books-job-xp-title"></span>
+                  <span id="books-job-xp-next-ruby" hidden></span>
+                </div>
+                <div id="books-job-xp-bar" class="job-xp-bar"><div id="books-job-xp-fill"></div></div>
+                <div class="job-xp-sub-row">
+                  <span id="books-job-xp-label"></span>
+                  <span id="books-job-xp-ruby-cost" hidden></span>
+                </div>
+              </div>
+              </div>
             </div>
-          </div>
+          </template>
           <div class="books-header">
             <div class="books-header-left">
               <h2 data-i18n="books.title">My Books</h2>
@@ -666,18 +672,20 @@
               <button id="books-search-close" type="button" aria-label="Clear search">✕</button>
             </div>
             <div class="books-header-right">
-              <div class="books-currencies">
-                <div class="books-crystals">
-                  <button id="diamonds-display" class="diamonds-display" type="button" data-tooltip="Black Market: Rubies" hidden></button>
-                  <button id="rubies-display" class="rubies-display" type="button" data-tooltip="Black Market: Diamonds" hidden></button>
-                  <button id="companions-shop-btn" class="rubies-display companions-display" type="button" data-tooltip="Companions Shop" aria-label="Companions Shop" hidden></button>
+              <template data-tracker-panel="currencies">
+                <div class="books-currencies">
+                  <div class="books-crystals">
+                    <button id="diamonds-display" class="diamonds-display" type="button" data-tooltip="Black Market: Rubies" hidden></button>
+                    <button id="rubies-display" class="rubies-display" type="button" data-tooltip="Black Market: Diamonds" hidden></button>
+                    <button id="companions-shop-btn" class="rubies-display companions-display" type="button" data-tooltip="Companions Shop" aria-label="Companions Shop" hidden></button>
+                  </div>
+                  <div class="books-coins">
+                    <span id="bronze-display" class="minor-coins-display bronze-display" data-tooltip="Bronze coins: 1 per heartbeat. 100 bronze becomes 1 silver." hidden></span>
+                    <span id="silver-display" class="minor-coins-display silver-display" data-tooltip="Silver coins: 100 silver becomes 1 gold coin." hidden></span>
+                    <button id="shop-btn" class="shop-btn" data-tooltip="Gold Coins Shop"><span id="coins-display">…</span></button>
+                  </div>
                 </div>
-                <div class="books-coins">
-                  <span id="bronze-display" class="minor-coins-display bronze-display" data-tooltip="Bronze coins: 1 per heartbeat. 100 bronze becomes 1 silver." hidden></span>
-                  <span id="silver-display" class="minor-coins-display silver-display" data-tooltip="Silver coins: 100 silver becomes 1 gold coin." hidden></span>
-                  <button id="shop-btn" class="shop-btn" data-tooltip="Gold Coins Shop"><span id="coins-display">…</span></button>
-                </div>
-              </div>
+              </template>
               <button id="profile-btn" class="profile-btn" data-tooltip="Edit profile" aria-label="Edit profile">
                 <span class="profile-button-username" aria-hidden="true"></span>
                 <span id="profile-avatar" class="avatar-circle"></span>
@@ -769,42 +777,44 @@
         <button id="liveread-btn" disabled data-tooltip="Not available for this book" data-i18n-tooltip="liveread.not_available">Read Book</button>
         <button id="notebook-btn">Notebook</button>
       </div>
-      <div id="play-xp-summary" aria-live="polite">
-        <div id="play-xp-header">
-          <span class="play-xp-kicker">Player</span>
-          <div class="play-xp-mini-bars" aria-hidden="true">
-            <div class="play-xp-mini-track"><div id="play-xp-mini-level-fill"></div></div>
-            <div id="play-xp-mini-job" class="play-xp-mini-track" hidden><div id="play-xp-mini-job-fill"></div></div>
-          </div>
-          <button class="play-xp-collapse-btn" aria-label="Toggle XP panel">▾</button>
-        </div>
-        <div id="play-xp-body">
-          <div id="play-xp-level-row">
-            <span id="play-xp-level"></span>
-            <span id="play-xp-title"></span>
-            <span id="play-xp-hb-rate"></span>
-          </div>
-          <div id="play-xp-bar">
-            <div id="play-xp-bar-fill"></div>
-          </div>
-          <div id="play-xp-sub-row">
-            <span id="play-xp-text"></span>
-            <span id="play-xp-boost"></span>
-          </div>
-          <div id="play-job-xp" class="job-xp-summary" hidden>
-            <div class="job-xp-level-row">
-              <span id="play-job-xp-level" class="job-xp-level"></span>
-              <span id="play-job-xp-title"></span>
-              <span id="play-job-xp-next-ruby" hidden></span>
+      <template data-tracker-panel="play-xp">
+        <div id="play-xp-summary" aria-live="polite">
+          <div id="play-xp-header">
+            <span class="play-xp-kicker">Player</span>
+            <div class="play-xp-mini-bars" aria-hidden="true">
+              <div class="play-xp-mini-track"><div id="play-xp-mini-level-fill"></div></div>
+              <div id="play-xp-mini-job" class="play-xp-mini-track" hidden><div id="play-xp-mini-job-fill"></div></div>
             </div>
-            <div id="play-job-xp-bar" class="job-xp-bar"><div id="play-job-xp-fill"></div></div>
-            <div class="job-xp-sub-row">
-              <span id="play-job-xp-label"></span>
-              <span id="play-job-xp-ruby-cost" hidden></span>
+            <button class="play-xp-collapse-btn" aria-label="Toggle XP panel">▾</button>
+          </div>
+          <div id="play-xp-body">
+            <div id="play-xp-level-row">
+              <span id="play-xp-level"></span>
+              <span id="play-xp-title"></span>
+              <span id="play-xp-hb-rate"></span>
+            </div>
+            <div id="play-xp-bar">
+              <div id="play-xp-bar-fill"></div>
+            </div>
+            <div id="play-xp-sub-row">
+              <span id="play-xp-text"></span>
+              <span id="play-xp-boost"></span>
+            </div>
+            <div id="play-job-xp" class="job-xp-summary" hidden>
+              <div class="job-xp-level-row">
+                <span id="play-job-xp-level" class="job-xp-level"></span>
+                <span id="play-job-xp-title"></span>
+                <span id="play-job-xp-next-ruby" hidden></span>
+              </div>
+              <div id="play-job-xp-bar" class="job-xp-bar"><div id="play-job-xp-fill"></div></div>
+              <div class="job-xp-sub-row">
+                <span id="play-job-xp-label"></span>
+                <span id="play-job-xp-ruby-cost" hidden></span>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      </template>
     </div>
 
     <!-- ── Party modal ─────────────────────────────────────────────── -->
@@ -1172,6 +1182,7 @@
         <div class="shortcuts-row"><span class="shortcuts-key">F1</span><span class="shortcuts-desc" data-i18n="shortcuts.f1">Show this list of keyboard shortcuts, or close it again.</span></div>
         <div class="shortcuts-row"><span class="shortcuts-key">Ctrl+X</span><span class="shortcuts-desc" data-i18n="shortcuts.ctrlx">Hide or restore all panels around your current screen.</span></div>
         <div class="shortcuts-row"><span class="shortcuts-key">Ctrl+Y</span><span class="shortcuts-desc" data-i18n="shortcuts.ctrly">Adjust covers, backgrounds, animations and display options.</span></div>
+        <div class="shortcuts-row"><span class="shortcuts-key">Space</span><span class="shortcuts-desc" data-i18n="shortcuts.space">Jump straight to the section entry field while playing.</span></div>
         <div class="shortcuts-row"><span class="shortcuts-key">I</span><span class="shortcuts-desc" data-i18n="shortcuts.inventory">Open or close your inventory while playing the current book.</span></div>
         <div class="shortcuts-row"><span class="shortcuts-key">C</span><span class="shortcuts-desc" data-i18n="shortcuts.charsheet">Open or close your character sheet for the current book.</span></div>
         <div class="shortcuts-row"><span class="shortcuts-key">E</span><span class="shortcuts-desc" data-i18n="shortcuts.equipment">Open or close your equipment while playing the current book.</span></div>
@@ -1249,6 +1260,13 @@
         <input type="checkbox" id="reduce-motion-cb">
         <span data-i18n="settings.reduce_animations">Reduce animations</span>
       </label>
+      <div class="tracker-setting-row">
+        <label class="cover-tooltip-settings-row" data-i18n-tooltip="settings.simplify_tracker_tip" data-tooltip-wrap="wide">
+          <input type="checkbox" id="simplify-tracker-cb">
+          <span data-i18n="settings.simplify_tracker">Simplify the tracker</span>
+        </label>
+        <button type="button" class="tracker-setting-help" aria-label="About simplified tracker mode" aria-expanded="false" data-tooltip-tap data-tooltip-wrap="wide" data-i18n-tooltip="settings.simplify_tracker_tip">?</button>
+      </div>
       <div class="cover-tooltip-settings-hint" data-i18n="settings.shortcut_hint">Ctrl+Y to toggle this</div>
     </div>
   </div>
@@ -1335,30 +1353,32 @@
       </div>
 
       <div id="profile-xp-block">
-        <div id="profile-level-row">
-          <span id="profile-level-badge"></span>
-          <span id="profile-title-text"></span>
-          <span id="profile-xp-hb-rate"></span>
-        </div>
-        <div id="profile-xp-bar">
-          <div id="profile-xp-bar-fill"></div>
-        </div>
-        <div id="profile-xp-sub-row">
-          <div id="profile-xp-text"></div>
-          <div id="profile-xp-boost-earned"></div>
-        </div>
-        <div id="profile-job-xp" class="job-xp-summary" hidden>
-          <div class="job-xp-level-row">
-            <span id="profile-job-xp-level" class="job-xp-level"></span>
-            <span id="profile-job-xp-title"></span>
-            <span id="profile-job-xp-next-ruby" hidden></span>
+        <template data-tracker-panel="profile-xp">
+          <div id="profile-level-row">
+            <span id="profile-level-badge"></span>
+            <span id="profile-title-text"></span>
+            <span id="profile-xp-hb-rate"></span>
           </div>
-          <div id="profile-job-xp-bar" class="job-xp-bar"><div id="profile-job-xp-fill"></div></div>
-          <div class="job-xp-sub-row">
-            <span id="profile-job-xp-label"></span>
-            <span id="profile-job-xp-ruby-cost" hidden></span>
+          <div id="profile-xp-bar">
+            <div id="profile-xp-bar-fill"></div>
           </div>
-        </div>
+          <div id="profile-xp-sub-row">
+            <div id="profile-xp-text"></div>
+            <div id="profile-xp-boost-earned"></div>
+          </div>
+          <div id="profile-job-xp" class="job-xp-summary" hidden>
+            <div class="job-xp-level-row">
+              <span id="profile-job-xp-level" class="job-xp-level"></span>
+              <span id="profile-job-xp-title"></span>
+              <span id="profile-job-xp-next-ruby" hidden></span>
+            </div>
+            <div id="profile-job-xp-bar" class="job-xp-bar"><div id="profile-job-xp-fill"></div></div>
+            <div class="job-xp-sub-row">
+              <span id="profile-job-xp-label"></span>
+              <span id="profile-job-xp-ruby-cost" hidden></span>
+            </div>
+          </div>
+        </template>
         <div id="profile-own-stats"></div>
       </div>
 

@@ -1,7 +1,7 @@
 import { _buildSeriesCoverEntries } from './series.js';
 import { _effectiveCoversKindMode, _visibleCoverItems } from './filters.js';
 import { _refreshCoversDisplay, _stopLazy } from './grid.js';
-import { _resetLandingCoverQueue, _startLandingCoverRotation } from './background.js';
+import { _resetLandingCoverQueue, _startLandingCoverRotation, refreshLandingCoverVisibility } from './background.js';
 import { coversState } from './state.js';
 import { getToken } from '../core/state.js';
 import { naturalCompare } from '../core/sort.js';
@@ -79,7 +79,7 @@ export function _coversFingerprint(covers, books, series) {
       b.pdfPath || '', b.authors || '', b.seriesName || '', b.seriesNumber || '',
       !!b.hasPdf,
       b.childNames || [], b.childIds || [], b.totalSections || 0,
-      !!b.hasBattleSim, !!b.hasLiveReading, !!b.restrictedReadingBadge,
+      !!b.hasBattleSim, !!b.hasLiveReading, b.restrictedReadingBadge || false,
     ])),
     series: sortRows((Array.isArray(series) ? series : []).map(s => [
       s.id, s.name, s.description || '', !!s.is_open_world,
@@ -119,6 +119,9 @@ export async function loadCovers({ force = true } = {}) {
       return;
     }
     if (![covers, publicBooks, publicSeries].every(Array.isArray)) throw new Error('Invalid catalog response');
+    const hideGuestCyrillic = coversRes.headers.get('X-Hide-Cyrillic-Covers') !== '0';
+    const guestVisibilityChanged = !requestToken && hideGuestCyrillic !== coversState._hideGuestCyrillicCovers;
+    coversState._hideGuestCyrillicCovers = hideGuestCyrillic;
     const nextFingerprint = _coversFingerprint(covers, publicBooks, publicSeries);
     // Empty caches must be populated even if their fingerprint matches.
     // Commit the fingerprint only after applying data to a visible landing
@@ -131,6 +134,10 @@ export async function loadCovers({ force = true } = {}) {
       if (_isLandingBooksViewVisible() && (covers.length || coversState._allBooks.length || coversState._allSeriesCovers.length)) {
         panel.classList.add('active');
         document.getElementById('covers-toggle')?.classList.add('visible');
+        if (guestVisibilityChanged) {
+          _refreshCoversDisplay();
+          refreshLandingCoverVisibility();
+        }
       }
       return;
     }
@@ -162,7 +169,8 @@ export async function loadCovers({ force = true } = {}) {
     _refreshCoversDisplay();
     _coversDataFingerprint = nextFingerprint;
     if (dataChanged) _resetLandingCoverQueue();
-    _startLandingCoverRotation();
+    if (guestVisibilityChanged) refreshLandingCoverVisibility();
+    else _startLandingCoverRotation();
   } catch (_) {
     if (!coversState._allBooks.length && !coversState._allCovers.length && !coversState._allSeriesCovers.length) panel.classList.remove('active');
   } finally {

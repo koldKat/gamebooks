@@ -4,6 +4,19 @@ import { openReadingUnlock } from './unlock-dialog.js';
 
 const gates = new WeakMap();
 export function closeReadingGate(mount) { gates.get(mount)?.close(); }
+
+export function externalReaderLabel(language) {
+  return t(language?.split('-')[0] === 'bg' ? 'liveread.play_online_bg' : 'liveread.play_online');
+}
+
+export function renderExternalReaderNotice(mount, { sourceLanguage: language, externalNotice }) {
+  const notice = document.createElement('p');
+  notice.className = 'liveread-empty';
+  notice.dir = 'auto';
+  if (language) notice.lang = language;
+  notice.textContent = externalNotice || t(language?.split('-')[0] === 'bg' ? 'liveread.external_notice_bg' : 'liveread.external_notice');
+  mount.replaceChildren(notice);
+}
 let balanceEventsInstalled = false;
 function installBalanceEvents() {
   if (balanceEventsInstalled) return;

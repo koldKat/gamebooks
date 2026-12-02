@@ -52,6 +52,8 @@ function setup() {
   const feed = load('feed', { './connection': connection, './xp': {}, './job-xp': { getJobTitle() {} }, './content': {}, './books': books,
     './rating-stats': { getPlayerRatingStats() {} }, './gameplay-stats': { getSimulatorBattleStats() {} },
     './nsfw': require('../server/db/nsfw'),
+    './custom-book-translations': {getPublicTranslationIds: () => [], getPublicTranslationSeriesIds: () => []},
+    './reader-adaptations': {getPublicAdaptationIds: () => []},
     '../reading-availability': require('../server/reading-availability'),
     './profile-progress': { addBookProgress() {}, collectedCount() {} } });
   return { db, books, feed, deletedFiles };
@@ -362,7 +364,7 @@ test('adding a series by ID rejects a private series before any mutation or even
     if (name === '../db') return { getSeriesById: () => ({ id: 1, is_public: isPublic, created_by: 1 }),
       addSeriesToLibrary: () => mutations++, awardXp: () => mutations++ };
     if (name === '../request-helpers') return { authenticate: async () => 2, send: (_res, code) => { status = code; } };
-    if (name === '../sse') return { feedPush: () => mutations++ };
+    if (name === '../sse') return { feedPush: () => mutations++, userBadgePush: () => mutations++ };
     return {};
   } });
   vm.runInContext(fs.readFileSync(require.resolve('../server/routes/books'), 'utf8'), context);
@@ -370,7 +372,7 @@ test('adding a series by ID rejects a private series before any mutation or even
   assert.equal(status, 404); assert.equal(mutations, 0);
   isPublic = 1;
   await context.module.exports.handleAddSeriesToLibrary({}, {}, 1);
-  assert.equal(status, 200); assert.equal(mutations, 3);
+  assert.equal(status, 200); assert.equal(mutations, 4);
 });
 
 test('failed schema migration rolls back completely and restores foreign key enforcement', () => {
@@ -410,7 +412,7 @@ function editRoutes(db, books, options) {
     if (name === '../db') return api;
     if (name === '../request-helpers') return { isLocalhost: () => false, authenticate: async () => options.userId,
       readBody: async () => options.body, send: (_res, code, body) => { status = code; response = body; } };
-    if (name === '../sse') return { feedPush() {}, publicCatalogPush() {} };
+    if (name === '../sse') return { feedPush() {}, publicCatalogPush() {}, userBadgePush() {} };
     return {};
   } });
   vm.runInContext(fs.readFileSync(require.resolve('../server/routes/books'), 'utf8'), context);
@@ -579,7 +581,7 @@ test('suffixed map locations preserve the printed numeric maximum when editing m
   } finally { db.close(); }
 });
 
-test('empty container creation does not publish a covers refresh, but ordinary children still do', async () => {
+test('publishing a series refreshes its public entry, while an anthology waits for a child', async () => {
   let body, status;
   const catalog = [], feed = [], rewards = [];
   const context = vm.createContext({ module: { exports: {} }, require(name) {
@@ -596,17 +598,18 @@ test('empty container creation does not publish a covers refresh, but ordinary c
   body = { name: 'Empty series', is_public: true };
   await context.module.exports.handleCreateSeries({}, {});
   assert.equal(status, 200);
-  assert.equal(catalog.length, 0);
+  assert.deepEqual(catalog.map(event => [event.entity, event.id, event.action]), [['series', 10, 'create']]);
   assert.ok(rewards.some(row => row[1] === 'create_series'));
   body = { name: 'Empty anthology', is_public: true, is_container: 1 };
   await context.module.exports.handleCreateBook({}, {});
   assert.equal(status, 200);
-  assert.equal(catalog.length, 0);
+  assert.equal(catalog.length, 1);
   assert.equal(feed.length, 2, 'library/feed events remain unchanged');
   body = { name: 'First child', total_sections: 10, is_public: true, parent_book_id: 11 };
   await context.module.exports.handleCreateBook({}, {});
-  assert.equal(catalog.length, 1, 'adding the first public child publishes the catalog change');
-  assert.equal(catalog[0].action, 'create');
+  assert.equal(catalog.length, 2, 'adding the first public child publishes the catalog change');
+  assert.equal(catalog[1].entity, 'book');
+  assert.equal(catalog[1].action, 'create');
 });
 
 test('create route accepts a separate maximum and rejects invalid values before creating a series', async () => {

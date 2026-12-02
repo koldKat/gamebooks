@@ -4,14 +4,14 @@ import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 
 function setup() {
-  const nodes=new Map(),requests=[],snapshots=[],confirmations=[]; let token='owner',sequence=0,direction='sell';
+  const nodes=new Map(),requests=[],snapshots=[],confirmations=[],documentHandlers={}; let token='owner',sequence=0,direction='sell';
   const get=id=>{
     if(!nodes.has(id)){const classes=new Set(),attrs=new Map();nodes.set(id,{value:'',disabled:false,innerHTML:'',textContent:'',dataset:{},handlers:{},attrs,
       classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k),toggle:(k,on)=>on?classes.add(k):classes.delete(k)},
       setAttribute:(k,v)=>attrs.set(k,v),addEventListener(k,fn){this.handlers[k]=fn;},focus(){}});}
     return nodes.get(id);
   };
-  const context=createContext({document:{getElementById:get,addEventListener(){}},getToken:()=>token,
+  const context=createContext({document:{getElementById:get,addEventListener(event,fn){documentHandlers[event]=fn;}},getToken:()=>token,
     COIN_SVG:'<svg class="coin-icon"></svg>',DIAMOND_SVG:'<svg class="diamond-icon"></svg>',RUBY_SVG:'<svg class="ruby-icon"></svg>',
     loadingHtml: label => '<div class="app-loading">'+(label || 'Loading…')+'</div>',
     crypto:{randomUUID:()=>`exchange-request-${++sequence}`},
@@ -20,7 +20,8 @@ function setup() {
   });
   runInContext(readFileSync(new URL('../../../public/js/progression/exchange-shop.js',import.meta.url),'utf8').replace(/^import .*;$/gm,'').replace(/^export /gm,''),context);
   context.initBlackMarket({onRewardSnapshot:data=>snapshots.push(data)});
-  return{context,requests,snapshots,confirmations,use(side){direction=side;},get:name=>get('exchange-shop-'+(name==='panel'?'form':['amount','max','dec','inc','submit','rate','receive','form'].includes(name)?direction+'-'+name:name)),getNode:get,switchAccount(){token='other';}};
+  return{context,requests,snapshots,confirmations,use(side){direction=side;},get:name=>get('exchange-shop-'+(name==='panel'?'form':['amount','max','dec','inc','submit','rate','receive','form'].includes(name)?direction+'-'+name:name)),getNode:get,
+   clickWallet:id=>documentHandlers.click({target:{closest:selector=>selector==='#'+id?get(id):null}}),switchAccount(){token='other';}};
 }
 const profile={diamondsBalance:5,diamondsExchanged:2,diamondsBought:1,coinsBalance:60,diamondExchangeRate:13,diamondBuyRate:20,diamondPurchaseStock:5};
 test('cached Black Market opens immediately and its refresh preserves entered quantities', async () => {
@@ -151,7 +152,7 @@ test('buying displays shared stock and limits Max by both stock and available go
 const wholeWallet = {...profile, rubiesBalance: 3, rubiesExchanged: 4, rubiesBought: 2, rubyExchangeRate: 70, rubyBuyRate: 70, rubyPurchaseStock: 2};
 test('My Books currency buttons open the matching Black Market tab and switching reuses one wallet', async () => {
   const h=setup();
-  let pending=h.getNode('rubies-display').handlers.click();
+  let pending=h.clickWallet('rubies-display');
   h.requests.shift().resolve({ok:true,json:async()=>wholeWallet});await pending;
   assert.equal(h.get('ruby-tab').attrs.get('aria-selected'),'true');
   assert.equal(h.get('panel').attrs.get('aria-labelledby'),'exchange-shop-ruby-tab');
@@ -159,7 +160,7 @@ test('My Books currency buttons open the matching Black Market tab and switching
   h.get('diamond-tab').handlers.click();assert.equal(h.requests.length,0);
   assert.equal(h.get('diamond-tab').attrs.get('aria-selected'),'true');assert.equal(h.get('total').textContent,'3 exchanged');
   assert.equal(h.get('submit').textContent,'Sell');
-  pending=h.getNode('diamonds-display').handlers.click();
+  pending=h.clickWallet('diamonds-display');
   h.requests.shift().resolve({ok:true,json:async()=>wholeWallet});await pending;
   assert.equal(h.get('modal-overlay').classList.contains('active'),true);
   assert.equal(h.get('diamond-tab').attrs.get('aria-selected'),'true');

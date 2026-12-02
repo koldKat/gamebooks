@@ -9,6 +9,7 @@ function setup() {
   for(const prefix of ['books','play','profile'])for(const suffix of ['','-bar','-fill','-level','-title','-label','-next-ruby','-ruby-cost'])elements.set(`${prefix}-job-xp${suffix}`,{style:{},setAttribute(name,value){this[name]=value;},removeAttribute(name){delete this[name];}});
   for(const prefix of ['books','play'])for(const suffix of ['','-fill'])elements.set(`${prefix}-xp-mini-job${suffix}`,{style:{}});
   const context=vm.createContext({document:{getElementById:id=>elements.get(id)},getToken:()=>token,
+    isTrackerSimplified:()=>false,window:{addEventListener(){}},waitForCameraIdle:()=>false,
     t:key=>key,XP_ANIM_MS_PER_LEVEL:100,performance:{now:()=>now},
     requestAnimationFrame:fn=>{frames.set(++id,fn);return id;},cancelAnimationFrame:id=>frames.delete(id)});
   vm.runInContext(source.slice(source.indexOf('function _xpLevelBounds'),source.indexOf('function _xpLabelParts'))+

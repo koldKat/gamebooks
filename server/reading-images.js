@@ -43,7 +43,7 @@ async function handleReadingImage(req, res, bookId, filename) {
     if (userId === null) return;
     if (!books._canLiveRead(userId)) return send(res, 403, { error: 'forbidden' });
     const access = books.readingAccess.getAccess(userId, bookId, false);
-    if (!access) return send(res, 404, { error: 'not found' });
+    if (!access || access.externalOnly) return send(res, 404, { error: 'not found' });
     locked = access.locked;
   }
   const source = `/api/books/${bookId}/reading-images/${filename}`;

@@ -19,7 +19,7 @@ test('stats preserves community, hardware and runtime metrics without code or st
     escapeHtml, bindCountryTooltip() {}, t: key => messages[key] || key,
     fetchPublic: async () => ({ ok: true, json: async () => ({ ratingsTotal: 10, squires: 7,
       diamondsMined: 123, rubiesMined: 7, appJobLevel: 2, appJobTitle: '<Sifter>', totalJobXp: 9000,
-      companions: { players: 5, collected: 23, equipped: 6, bonusXp: 1248 },
+      companions: { players: 5, collected: 23, equipped: 6, bonusXp: 1248, bonusRubies: 1201 },
       heartbeatMinutes: (365 + 2) * 1440 + 3 * 60 + 27,
       avgPlayMinutesPerPlayer: 2 * 1440 + 3 * 60 + 27,
       linesOfCode: 1001, linesOfCodeBreakdown: { frontend: 401, backend: 300, battleSims: 300 },
@@ -37,7 +37,7 @@ test('stats preserves community, hardware and runtime metrics without code or st
   assert.doesNotMatch(body.innerHTML, /stats-val--players/);
   assert.doesNotMatch(body.innerHTML, /JS modules|Total lines of code|DB size|Traffic in|Traffic out/);
   assert.match(body.innerHTML, /Average CPU<\/td><td class="stats-val">1\.2%/);
-  assert.match(body.innerHTML, /Average heap used \/ allocated<\/td><td class="stats-val">64\.0 MB \/ 128\.0 MB/);
+  assert.match(body.innerHTML, /Avg\. heap used \/ alloc\.<\/td><td class="stats-val">64\.0 MB \/ 128\.0 MB/);
   assert.match(body.innerHTML, /Average process RAM<\/td><td class="stats-val">200\.0 MB/);
   assert.match(body.innerHTML, /Example &lt;CPU&gt;/);
   assert.match(body.innerHTML, /Total RAM<\/td><td class="stats-val">8\.0 GB/);
@@ -59,6 +59,7 @@ test('stats preserves community, hardware and runtime metrics without code or st
   assert.match(columns[0], /Companions collected<\/td><td class="stats-val">23<\/td>/);
   assert.match(columns[0], /Companions equipped<\/td><td class="stats-val">6<\/td>/);
   assert.match(columns[0], /Bonus XP contributed<\/td><td class="stats-val">1,248<\/td>/);
+  assert.match(columns[0], /Bonus rubies contributed<\/td><td class="stats-val">1,201<\/td>/);
   assert.match(body.innerHTML, /Age<\/td><td class="stats-val">1y 52d<\/td>/);
   assert.match(body.innerHTML,/App Job Level<\/td><td class="stats-val">2 - &lt;Sifter&gt;/);
   assert.doesNotMatch(body.innerHTML,/Total Job EV/);

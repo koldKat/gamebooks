@@ -93,6 +93,7 @@ test('country defaults and one-time backfill preserve other preferences and late
   db.prepare('UPDATE users SET active_country = ?, last_country = ? WHERE id = ?')
     .run('DE', 'BG', foreign.id);
   db.prepare('UPDATE users SET last_country = ? WHERE id = ?').run('BG', local.id);
+  db.prepare('INSERT INTO admin_settings (key, value) VALUES (?, ?)').run('hide_cyrillic_covers_country_backfill', '1');
   auth.setUserPrefs(foreign.id, { hideCyrillicCovers: '0', feedFilters: { news: false } });
   assert.equal(coverPrefs.backfillCyrillicCoverPreference(db), 1);
   assert.equal(auth.getUserPrefs(foreign.id).hideCyrillicCovers, '1');

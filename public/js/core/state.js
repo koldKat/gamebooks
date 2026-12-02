@@ -77,7 +77,13 @@ export function clearUsername() {
 export async function apiFetch(urlPath, options = {}) {
   const token   = getToken();
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-  if (token) headers['Authorization'] = `Bearer ${token}`;
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+    if (document.visibilityState !== 'hidden') {
+      const mobile = window.location.pathname.startsWith('/mobile/') || window.innerWidth <= 768;
+      headers['X-Client-Platform'] = mobile ? 'mobile' : 'desktop';
+    }
+  }
   const method = String(options.method || 'GET').toUpperCase();
   if (method !== 'GET' && /\/api\/books\/[^/]+\/(?:state|reset)$/.test(urlPath)) headers['X-Book-Client'] = bookClientId;
   const res = await fetch(urlPath, {

@@ -305,6 +305,10 @@ function _applyFollowerLiveEvent(type, payload = null) {
     window.dispatchEvent(new Event('companion-market-updated'));
     return;
   }
+  if (type === 'companion_job_changed') {
+    window.dispatchEvent(new Event('companion-xp-changed'));
+    return;
+  }
   if (type === 'coins_changed') {
     _coinsDirty = true;
     if (document.visibilityState === 'visible' && getToken()) {
@@ -341,7 +345,15 @@ function _connectPublicCatalogSSE() {
       _broadcastLiveEvent('covers_changed');
     };
     _publicCatalogSource = _subscribeLive('catalog', {
-      enabled: () => _isLiveLeader, onMessage: refresh, onReconnect: refresh,
+      enabled: () => _isLiveLeader,
+      onMessage: event => {
+        refresh();
+        if (getToken() && JSON.parse(event.data).action === 'reading_updated') {
+          _refreshVisibleLibrary();
+          _broadcastLiveEvent('library_changed');
+        }
+      },
+      onReconnect: refresh,
     });
   } catch (_) {}
 }
@@ -400,6 +412,17 @@ export function _connectUserBadgeSSE() {
       if (event?.data) {
         try {
           const payload = JSON.parse(event.data);
+          if (payload.companionJobChanged) {
+            window.dispatchEvent(new Event('companion-xp-changed'));
+            _broadcastLiveEvent('companion_job_changed');
+            _hooks.scheduleRewardProfileRefresh?.(150);
+            return;
+          }
+          if (payload.partyRewards) {
+            // The leader's reward snapshot also updates its follower tabs.
+            _hooks.scheduleRewardProfileRefresh?.(150);
+            return;
+          }
           if (payload.type === 'library_changed') {
             _refreshVisibleLibrary();
             _broadcastLiveEvent('library_changed');

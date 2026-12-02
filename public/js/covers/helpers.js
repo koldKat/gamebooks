@@ -1,5 +1,9 @@
 import { naturalCompareByName } from '../core/sort.js';
 
+export function _hasCyrillic(text) {
+  return /[Ѐ-ӿ]/.test(String(text || ''));
+}
+
 // Keep public destinations crawlable while ordinary clicks retain modal navigation.
 export function publicEntryLinks(body) {
   body.querySelectorAll('button.book-modal-parent-btn, button.book-modal-series-btn, button.book-modal-child-row').forEach(button => {

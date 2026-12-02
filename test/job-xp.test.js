@@ -66,16 +66,20 @@ test('cap buffers to one below next level; discarded events are not banked behin
   h.init(); assert.equal(h.xp(), 6000, 'restart does not backfill discarded events again');
 });
 
-test('falling App Level preserves existing levels and freezes further Job XP', t => {
+test('falling App Level keeps buffering Job XP within an already earned level', t => {
   const h = fixture(t, 30);
   h.db.exec('UPDATE users SET xp=6000');
   h.add('visit_node', 6000); h.init();
   h.db.exec('INSERT INTO users(id,xp) VALUES(31,0)'); assert.equal(h.cap(), 2);
   assert.equal(h.xp(), 6000);
-  h.add('add_note', 5000); assert.equal(h.xp(), 6000);
-  h.init(); assert.equal(h.xp(), 6000);
-  h.db.exec('DELETE FROM users WHERE id=31'); assert.equal(h.cap(), 3);
-  h.add('set_color', 1); assert.equal(h.xp(), 6001);
+  h.add('add_note', 1); assert.equal(h.xp(), 6001);
+  h.db.exec('UPDATE users SET xp=1000'); assert.equal(h.cap(), 1);
+  h.add('set_color', 5000); assert.equal(h.xp(), 9999);
+  h.init(); assert.equal(h.xp(), 9999);
+  h.db.exec('UPDATE users SET xp=6000'); assert.equal(h.cap(), 3);
+  h.add('set_priority', 1); assert.equal(h.xp(), 9999);
+  h.db.exec('UPDATE users SET xp=10000'); assert.equal(h.cap(), 4);
+  h.add('set_shape', 1); assert.equal(h.xp(), 10000);
 });
 
 test('new-account first event, failed transactions, cleanup and account deletion preserve counter semantics', t => {

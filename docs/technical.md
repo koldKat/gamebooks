@@ -254,6 +254,8 @@ public/js/battlesim/
 
 Desktop and mobile load simulator modules and translations lazily. Launcher registration, the database availability flag, and XP-history registration must agree. `scripts/check-battlesim-registration.js` checks installed registration.
 
+The Combat Heroes family keeps ground and aerial rules separate. The aerial roster supplies a firing grid and critical-hit charts for each ship. The panel resolves combat and records damage on the active run while players select their printed picture-views in the reader.
+
 Simulator panels access runs through `battlesim/run-context.js`. With no active run, it supplies an isolated display copy and blocks saves and mutating requests. The shared layout disables editing controls while preserving close controls and expandable reports.
 
 Shared engine families live under `engines/`. Engines own combat calculations, phases, actions, validation, and reusable panel behavior. Book adapters supply identity, application wiring, source-language strings, and declarative options. Opponents, charts, encounter exceptions, and printed combat notes remain in the database.

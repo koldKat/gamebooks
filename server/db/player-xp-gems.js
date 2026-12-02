@@ -72,4 +72,4 @@ function initializePlayerXpGems(db) {
   }).immediate();
 }
 
-module.exports = { initializePlayerXpGems };
+module.exports = { initializePlayerXpGems, RUBY_INTERVAL, DIAMOND_INTERVAL };

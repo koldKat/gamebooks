@@ -1,0 +1,72 @@
+localStorage.setItem('gamebook_lang', 'LANGUAGE');
+const app = await import('REPO/public/js/core/state.js');
+const desktop = await import('REPO/public/js/battlesim/loader.js');
+const mobile = await import('REPO/public/mobile/js/battlesim-dispatch.js');
+const assert = (ok, message) => { if (!ok) throw Error(message); };
+const rosters = ROSTER_SEEDS;
+window.fetch = async (url, options = {}) => {
+  const id = String(url).match(/\/api\/books\/(\d+)\/enemies$/)?.[1];
+  return new Response(JSON.stringify(id ? rosters[id] : {}), {
+    headers: { 'Content-Type': 'application/json' },
+  });
+};
+console.warn = (_message, error) => { if (error instanceof Error) throw error; };
+
+const bookIds = BOOK_IDS;
+for (const id of bookIds) {
+  const black = id === 2310;
+  const name = black ? 'Black Baron' : 'White Warlord';
+  const enemyName = black ? 'White Warlord' : 'Black Baron';
+  const key = 'sim' + id;
+  const startSection = black ? 3 : 7;
+  const run = { startedAt: 123, path: [startSection] };
+  app.setCurrentBookId(id);
+  app.state.playthroughs = [run];
+  app.state.activePtIndex = 0;
+  const open = async () => {
+    if ('MODE' === 'mobile') await mobile.openSimForBook(id);
+    else {
+      await desktop.showBattleSimForBook(id);
+      document.getElementById(key + '-btn').click();
+    }
+  };
+  await open();
+  const overlay = document.getElementById(key + '-overlay');
+  const action = key => overlay.querySelector('[data-action="' + key + '"]');
+  const fields = key => [...overlay.querySelectorAll('[data-field="' + key + '"]')];
+  assert(overlay.classList.contains('active'), 'duel launcher opens');
+  assert(overlay.querySelector('.inv-modal-title').textContent.startsWith(name), 'duel title loaded');
+  assert(fields('skill')[0].value === '16', 'original combat skill');
+  assert(!overlay.querySelector('.bsim-col-right input'), 'controls remain in the left column');
+  await Promise.resolve();
+  assert(fields('skill')[0].closest('.inv-qty-wrap')?.querySelectorAll('button').length === 2, 'shared stepper');
+  action('start').click();
+  assert(run[key]?.fight?.opponent.name === enemyName, 'roster starts the correct duel');
+  assert(run[key].fight.player.weapon === (black ? 'axe' : 'sword'), 'correct starting weapon');
+  assert(run[key].fight.opponent.weapon === (black ? 'sword' : 'axe'), 'correct opponent weapon');
+  assert(run[key].fight.useCompanionTables, 'both printed datasets loaded');
+  fields('approach')[0].value = 'both';
+  fields('call')[0].value = '1';
+  fields('answer')[0].value = black ? '1' : '3';
+  fields('critical1')[0].value = '1';
+  fields('critical2')[0].value = '1';
+  fields('attack')[1].checked = true;
+  fields('call')[1].value = '1';
+  fields('answer')[1].value = black ? '1' : '3';
+  action('resolve').click();
+  const fight = run[key].fight;
+  assert(fight.log[0]?.injury === (black ? 'Gashed Left Bicep' : 'Dislocated Jaw'), 'defender uses their printed wounds');
+  assert(fight.player.endurance === 28 && fight.opponent.endurance === (black ? 25 : 26), 'both sides use their own attack grid');
+  assert(fight.round === 2 && fight.log.length === 2, 'one saved round');
+  assert(run.path.join(',') === String(startSection), 'combat does not move the reader');
+  overlay.querySelector('.inv-close-btn').click();
+  await open();
+  assert(run[key].fight.opponent.endurance === fight.opponent.endurance, 'reopening restores the duel');
+  app.state.activePtIndex = null;
+  await open();
+  await Promise.resolve();
+  assert(action('start').disabled, 'without a run playback is read-only');
+  assert(run[key].fight.round === 2, 'read-only dialog keeps the saved duel intact');
+}
+document.body.dataset.test = JSON.stringify({ mode: 'MODE', language: 'LANGUAGE', books: bookIds,
+  launch: true, roster: true, stepper: true, pairedCombat: true, readerUnaffected: true, readOnly: true });

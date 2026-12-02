@@ -8,12 +8,14 @@ const { initializeCompanionProgression } = require('../server/db/companion-progr
 const { runInImpersonationContext } = require('../server/impersonation-context');
 const items = require('../public/js/seasonal-events/collectible-items.json');
 
-function fixture(t) {
+function fixture(t, getPlayerCaps) {
   const db = new Database(':memory:');
   t.after(() => db.close());
   db.pragma('foreign_keys=ON');
   db.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY, xp INTEGER DEFAULT 0,
     coins_spent INTEGER DEFAULT 0, bonus_coins INTEGER DEFAULT 10, bonus_gc_mint_purchased INTEGER DEFAULT 0);
+    CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY,rubies_earned INTEGER NOT NULL DEFAULT 0);
     INSERT INTO users(id) VALUES(1),(2);`);
   initializeCollectibles(db);
   const store = initializeCompanionProgression(db, [
@@ -26,6 +28,7 @@ function fixture(t) {
     computeLevel: xp => Math.floor((Math.sqrt(1 + 8 * xp / 1000) - 1) / 2),
     xpForLevel: level => 500 * level * (level + 1),
     coinBalance: user => user.bonus_coins - user.coins_spent,
+    getPlayerCaps,
     pick: () => 0,
   });
   const add = (id, qty = 1) => db.prepare('INSERT INTO user_collectibles(user_id,item_id,seen_at,quantity) VALUES(1,?,0,?)').run(id, qty);
@@ -50,6 +53,63 @@ test('equipped companions get full XP and distinct unequipped types split their 
   assert.equal(store.snapshot(2).equippedCount, 0);
 });
 
+test('regular XP and EV obey separate player-equivalent buffers without reducing earned levels', t => {
+  const caps = { normalLevel: 1, jobMaxXp: 2999 };
+  const { db, store, add } = fixture(t, () => caps);
+  const id = db.prepare("SELECT item_id FROM companion_event_assignments WHERE event='first_win'").pluck().get();
+  add(id);
+  store.grant(1, 2998.5);
+  store.grant(1, 2);
+  assert.equal(store.snapshot(1).companions[id].xp, 2999);
+  caps.normalLevel = 2;
+  store.grant(1, 1);
+  assert.equal(store.snapshot(1).companions[id].level, 2);
+  caps.normalLevel = 0;
+  store.grant(1, 4000);
+  assert.equal(store.snapshot(1).companions[id].xp, 5999);
+  db.prepare('UPDATE user_companion_progress SET job_xp=2998 WHERE user_id=1 AND item_id=?').run(id);
+  assert.equal(store.recordJobEvent(1, 'first_win'), true);
+  assert.equal(store.recordJobEvent(1, 'first_win'), false);
+  assert.equal(store.snapshot(1).companions[id].job.eventsToNext, 1);
+  caps.jobMaxXp = 5999;
+  assert.equal(store.recordJobEvent(1, 'first_win'), true);
+  assert.equal(store.snapshot(1).companions[id].job.level, 2);
+  caps.jobMaxXp = 999;
+  db.prepare('UPDATE user_companion_progress SET job_xp=5998 WHERE user_id=1 AND item_id=?').run(id);
+  assert.equal(store.recordJobEvent(1, 'first_win'), true);
+  assert.equal(store.recordJobEvent(1, 'first_win'), false);
+  assert.equal(store.snapshot(1).companions[id].job.xp, 5999);
+});
+
+test('equipped companions dig and earn milestone rubies only from their own events', t => {
+  const { db, store, add } = fixture(t);
+  const id = db.prepare("SELECT item_id FROM companion_event_assignments WHERE event='first_win'").get().item_id;
+  assert.equal(store.recordJobEvent(1, 'first_win'), false);
+  add(id);
+  assert.deepEqual(store.setEquipment(1, id, true), { ok: true });
+  assert.equal(store.recordJobEvent(1, 'battlesim_win'), false);
+  assert.deepEqual(store.upgrade(1, id, 0, true), { error: 'digging_cap_reached' });
+  for (let i = 0; i < 999; i++) assert.equal(store.recordJobEvent(1, 'first_win'), true);
+  assert.equal(store.snapshot(1).companions[id].job.xp, 999);
+  assert.equal(store.recordJobEvent(1, 'first_win_ow'), true);
+  assert.deepEqual(store.snapshot(1).companions[id].job,
+    { xp: 1000, level: 1, upgrades: 0, progress: 0, eventsToNext: 2000, diggingProgress: 0.000001, nextUpgradeCost: 10 });
+  assert.equal(db.prepare('SELECT diamonds_earned FROM user_diamonds WHERE user_id=1').pluck().get(), 2);
+  assert.deepEqual(db.prepare('SELECT kind FROM companion_ruby_rewards ORDER BY kind').pluck().all(), ['digging', 'job_level']);
+  assert.equal(store.rewardSnapshot(1)[id].rubies, 2);
+  assert.equal(store.snapshot(1).companions[id].rubiesContributed, 2);
+  assert.deepEqual(store.upgrade(1, id, 0, true), { ok: true });
+  assert.equal(store.snapshot(1).coinsBalance, 0);
+  assert.deepEqual(store.upgrade(1, id, 0, true), { error: 'price_changed' });
+  store.recordJobEvent(1, 'first_win');
+  assert.equal(store.snapshot(1).companions[id].job.diggingProgress, 0.001003);
+  assert.deepEqual(store.setEquipment(1, id, false), { ok: true });
+  assert.equal(store.recordJobEvent(1, 'first_win'), true);
+  assert.equal(store.snapshot(1).companions[id].job.xp, 1002);
+  assert.equal(store.snapshot(1).companions[id].job.diggingProgress, 0.001003);
+  assert.deepEqual(store.upgrade(1, id, 1, true), { error: 'not_equipped' });
+});
+
 test('slot and upgrade payments are bounded, atomic and reject stale prices', t => {
   const { store, add } = fixture(t);
   assert.deepEqual(store.slotInfo(1), { slots: 1, nextSlotCost: 1, slotPurchaseAvailable: false });
@@ -57,7 +117,7 @@ test('slot and upgrade payments are bounded, atomic and reject stale prices', t 
   assert.deepEqual(store.buySlot(1, 1), { error: 'cap_reached' });
   assert.equal(store.snapshot(1).coinsBalance, 10);
   add('mummy');
-  assert.deepEqual(store.upgrade(1, 'pumpkin', 0), { error: 'cap_reached' });
+  assert.deepEqual(store.upgrade(1, 'pumpkin', 0), { error: 'not_equipped' });
   assert.deepEqual(store.setEquipment(1, 'pumpkin', true), { ok: true });
   assert.deepEqual(store.setEquipment(1, 'pumpkin', true), { ok: true });
   assert.deepEqual(store.setEquipment(1, 'mummy', true), { error: 'slots_full' });
@@ -69,6 +129,11 @@ test('slot and upgrade payments are bounded, atomic and reject stale prices', t 
   assert.deepEqual(store.setEquipment(1, 'mummy', true), { ok: true });
   store.grant(1, 3000);
   assert.equal(store.snapshot(1).companions.mummy.xp, 3000);
+  assert.deepEqual(store.setEquipment(1, 'pumpkin', false), { ok: true });
+  assert.deepEqual(store.upgrade(1, 'pumpkin', 0), { error: 'not_equipped' });
+  assert.equal(store.snapshot(1).coinsBalance, 9);
+  assert.equal(store.snapshot(1).companions.pumpkin.upgrades, 0);
+  assert.deepEqual(store.setEquipment(1, 'pumpkin', true), { ok: true });
   assert.deepEqual(store.upgrade(1, 'pumpkin', 0), { ok: true });
   assert.deepEqual(store.upgrade(1, 'pumpkin', 0), { error: 'price_changed' });
   assert.deepEqual(store.upgrade(1, 'pumpkin', 1), { ok: true });
@@ -103,4 +168,24 @@ test('events are unique and only the matching equipped type applies its own frac
   assert.deepEqual(store.rewardSnapshot(1), { [id]: { xp: 1, level: 1, heartbeat: false } });
   assert.deepEqual(store.upgrade(1, id, 0), { ok: true });
   assert.deepEqual(store.bonus(1, 'first_win', 1000), { id, xp: 2, carry: 0.5 });
+});
+
+test('regular companion XP awards alternating crystals once per type, including unequipped shares', t => {
+  const { db, store, add } = fixture(t);
+  add('pumpkin');
+  add('mummy');
+  assert.deepEqual(store.setEquipment(1, 'pumpkin', true), { ok: true });
+  store.grant(1, 499999.25);
+  assert.equal(store.snapshot(1).companions.pumpkin.xpToNext > 0, true);
+  assert.equal(store.rewardSnapshot(1).pumpkin.rubies, undefined);
+  store.grant(1, 0.75);
+  assert.equal(store.rewardSnapshot(1).pumpkin.rubies, 1);
+  assert.equal(store.rewardSnapshot(1).mummy.rubies, 1);
+  store.grant(1, 1500000);
+  assert.equal(store.rewardSnapshot(1).pumpkin.diamonds, 2);
+  assert.equal(store.rewardSnapshot(1).mummy.diamonds, 2);
+  assert.equal(db.prepare('SELECT diamonds_earned FROM user_diamonds WHERE user_id=1').pluck().get(), 4);
+  assert.equal(db.prepare('SELECT rubies_earned FROM user_rubies WHERE user_id=1').pluck().get(), 4);
+  db.exec("UPDATE user_companion_progress SET xp=499999 WHERE item_id='pumpkin'; UPDATE user_companion_progress SET xp=2000000 WHERE item_id='pumpkin'");
+  assert.equal(db.prepare('SELECT count(*) FROM companion_xp_gem_rewards').pluck().get(), 8);
 });

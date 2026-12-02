@@ -1,16 +1,22 @@
+import { isTrackerSimplified } from '../ui-helpers/tracker-display.js';
+
 // Apply the shared preference for reward floaties on every app screen.
 let fallbackDisabled = false;
 
-export function floatiesEnabled() {
+function individualFloatiesEnabled() {
   try { return localStorage.getItem('disable-floaties') !== '1'; }
   catch { return !fallbackDisabled; }
+}
+
+export function floatiesEnabled() {
+  return !isTrackerSimplified() && individualFloatiesEnabled();
 }
 
 function syncSetting() {
   const disabled = !floatiesEnabled();
   document.body?.classList.toggle('disable-floaties', disabled);
   const checkbox = document.getElementById('disable-floaties-cb');
-  if (checkbox) checkbox.checked = disabled;
+  if (checkbox) checkbox.checked = !individualFloatiesEnabled();
   if (disabled) document.querySelectorAll('.reward-float, .app-reward-float').forEach(chip => chip.remove());
   window.dispatchEvent(new Event('floaties-change'));
 }
@@ -33,4 +39,5 @@ export function initFloatiesSettings(savePrefs) {
 window.addEventListener('storage', event => {
   if (event.key === 'disable-floaties' || event.key === null) syncSetting();
 });
+window.addEventListener('tracker-display-change', syncSetting);
 syncSetting();

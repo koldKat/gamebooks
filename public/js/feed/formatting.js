@@ -1,8 +1,9 @@
 import { escapeHtml } from '../core/util.js';
 import { t } from '../i18n.js';
+import { nsfwTag as contentNsfwTag } from '../content/book-labels.js';
 
 export function nsfwTag(flagged) {
-  return flagged ? ` <span class="feed-nsfw-tag">${t('feed.nsfw')}</span>` : '';
+  return contentNsfwTag(flagged, 'feed-nsfw-tag');
 }
 
 // Build lightweight run-preview tooltips; create the graph only on click.

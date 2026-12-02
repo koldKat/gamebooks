@@ -260,6 +260,18 @@ if (!baseline) {
   assert.equal(creationGroupCount(keptSeries), 0, 'books in an existing series keep that series heading');
   assert.ok(keptSeries.includes('feed.tmpl.created_in_series') && keptSeries.includes('feed.books_in_batch|n=8'));
   oncePerBook(keptSeries, oneSeriesManyBooks);
+  const multipleSeriesBooks = creations('books', 6).map((e, i) => ({
+    ...e, seriesId: i < 4 ? 44 : 46, seriesName: i < 4 ? 'Existing series' : 'Other existing series',
+    isNsfw: i === 0 || i === 4,
+  }));
+  const manySeries = renderDay(multipleSeriesBooks, 'today');
+  assert.equal(creationGroupCount(manySeries), 1, 'six books across older series share a daily group');
+  assert.ok(manySeries.includes('feed.books_in_series_created_today|n=6'));
+  assert.ok(manySeries.includes('feed.books_in_batch|n=4') && manySeries.includes('feed.books_in_batch|n=2'));
+  assert.equal((manySeries.split('feed-group-body')[0].match(/feed-nsfw-tag/g) || []).length, 0, 'mixed group stays unmarked');
+  oncePerBook(manySeries, multipleSeriesBooks);
+  assert.equal(creationGroupCount(renderDay(multipleSeriesBooks.slice(0, 5), 'today')), 0);
+  assert.equal(creationGroupCount(renderDay(multipleSeriesBooks.map((e, i) => i > 2 ? { ...e, username: 'Other' } : e), 'today')), 0);
   const oneAnthologyManyBooks = creations('books', 8, { parentBookId: 45, parentBookName: 'Existing anthology' }).map((e, i) => ({ ...e, bookId: 5000 + i }));
   const keptAnthology = renderDay(oneAnthologyManyBooks, 'today');
   assert.equal(creationGroupCount(keptAnthology), 0, 'books in an existing anthology keep that anthology heading');

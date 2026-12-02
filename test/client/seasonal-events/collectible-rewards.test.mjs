@@ -39,12 +39,14 @@ test('companion XP is split from regular and seasonal XP, and level-ups include 
   _broadcastLiveEvent:noop,_scheduleLiveUiRefresh:noop,escapeHtml:text=>text,
   cursorDesigns:{halloween:[design('pumpkin','Pumpkin'),design('mummy','Mummy')]},
   document:{createElement:()=>({setAttribute:noop})},
+  RUBY_SVG:'ruby',
+  DIAMOND_SVG:'diamond',
   t:(_, {name,level})=>`${name} reached lvl ${level}!`,
   enqueueRewardFloater:(...args)=>chips.push(args),setTimeout:fn=>{timers.push(fn);return timers.length;},
   clearTimeout:noop,
  });
  vm.runInContext(fs.readFileSync('public/js/progression/rewards.js','utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,''),context);
- const base={xp:100,coinsBalance:1,level:1,heartbeatXpEarned:20};
+ const base={xp:100,coinsBalance:1,level:1,heartbeatXpEarned:20,rubiesEarned:0,diamondsEarned:0};
  context._processRewardSnapshot(base);
  const preexisting={pumpkin:{xp:5,level:1,heartbeat:true}};
  context._processRewardSnapshot({...base,companionRewards:preexisting});
@@ -64,6 +66,18 @@ test('companion XP is split from regular and seasonal XP, and level-ups include 
  assert.ok(art.every(options=>options.staticIcon));
  context._processRewardSnapshot(latest);
  assert.equal(timers.length,0,'duplicate snapshots do not repeat companion rewards');
+ const mined={...latest,rubiesEarned:1,diamondsEarned:3,companionRewards:{...latest.companionRewards,
+  pumpkin:{...latest.companionRewards.pumpkin,rubies:2,diamonds:1}}};
+ context._processRewardSnapshot(mined);
+ assert.deepEqual(chips.slice(4).map(chip=>[chip[1],chip[2]]),[
+  ['rubies','ruby<span>+1</span>'],['diamonds','diamond<span>+2</span>'],['diamonds','diamond<span>+1</span>'],
+ ]);
+ chips[4][3]({prepend:noop});
+ chips[5][3]({prepend:noop});
+ assert.equal(art.length,4);
+ assert.equal(art.at(-1).staticIcon,true);
+ context._processRewardSnapshot(mined);
+ assert.equal(chips.length,7,'a repeated snapshot does not replay companion crystals');
 });
 
 test('disabled personal floaties skip preparation and geometry while reward balances keep updating',()=>{

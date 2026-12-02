@@ -82,6 +82,7 @@ test('unsharing a completed run invalidates the feed, ordinary navigation does n
   ] };
   let next = structuredClone(old), pushes = 0;
   const save = vm.runInNewContext(source.slice(start, end) + '\nhandleSaveState', {
+    reconcileRunEndings: require('../server/db/run-endings').reconcileRunEndings,
     authenticate: async () => 1, isRequestImpersonating: () => false,
     readBody: async () => next, send() {}, bookStreamPush() {},
     feedPush() { pushes++; }, db: {

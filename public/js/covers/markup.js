@@ -1,23 +1,24 @@
 import { _isFavoriteCoverItem, _hasBattleSim, _hasLiveReading, _hasPdf, _bottomLeftBadgeCount } from './filters.js';
-import { liveReadingBadge } from './badges.js';
+import { liveReadingBadge, publicBookTags } from './badges.js';
 import { getToken } from '../core/state.js';
 import { escapeHtml } from '../core/util.js';
 import { t } from '../i18n.js';
 
 // ── Cover thumb HTML ───────────────────────────────────────────────────────────
-export function _makeCoverThumbHTML(c, { deferSeriesImages = false } = {}) {
+export function _makeCoverThumbHTML(c) {
   const cls = c.isSeries ? ' cover-thumb--series' : (c.isContainer ? ' cover-thumb--anthology' : '');
   const isFavorite = _isFavoriteCoverItem(c);
   const favBtn = (getToken())
     ? `<button class="cover-fav-btn${isFavorite ? ' is-favorite' : ''}" type="button" data-fav-type="${c.isSeries ? 'series' : 'book'}" data-fav-id="${c.isSeries ? c.entityId : c.id}" data-tooltip="${escapeHtml(isFavorite ? t('covers.remove_from_favorites') : t('covers.add_to_favorites'))}" aria-label="${isFavorite ? t('covers.remove_from_favorites') : t('covers.add_to_favorites')}">${isFavorite ? '★' : '☆'}</button>`
     : '';
   const useSingleSeriesCover = c.isSeries && c.coverSources?.length && c.coverSources.length < 4;
-  const seriesImageSource = deferSeriesImages ? 'data-src' : 'src';
+  const labels = c.isContainer ? '' : publicBookTags(c);
   const attrs = c.isSeries
     ? ` data-series-id="${c.entityId}" data-series-name="${escapeHtml(c.name)}" data-series-book-count="${Number(c.bookCount) || 0}"${c.coverSources?.length ? ` data-series-cover-sources="${escapeHtml(JSON.stringify(c.coverSources))}"` : ''}`
     : ` data-book-id="${c.id}" data-book-name="${escapeHtml(c.name)}"${c.coverUrl ? ` data-cover-url="${escapeHtml(c.coverUrl)}"` : ''}`;
   return `<div class="cover-thumb${cls}"${attrs}>` +
     favBtn +
+    (labels ? `<div class="cover-content-tags">${labels}</div>` : '') +
     (c.isSeries ? `<span class="cover-series-badge">series</span>` : '') +
     (c.isContainer ? `<span class="cover-anthology-badge">anthology</span>` : '') +
     (c.isOpenWorld ? `<span class="cover-open-world-badge" data-tooltip="${escapeHtml(t('covers.open_world_series'))}"><svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>` : '') +
@@ -29,16 +30,17 @@ export function _makeCoverThumbHTML(c, { deferSeriesImages = false } = {}) {
         c.coverSources?.length
           ? (useSingleSeriesCover
               ? `<div class="cover-series-grid cover-series-grid--single">` +
-                  `<div class="cover-series-cell"><img ${seriesImageSource}="${escapeHtml(c.coverSources[0])}" alt=""></div>` +
+                  `<div class="cover-series-cell"><img data-src="${escapeHtml(c.coverSources[0])}" alt=""></div>` +
                 `</div>`
               : `<div class="cover-series-grid">` +
-                  c.coverSources.map(src => `<div class="cover-series-cell"><img ${seriesImageSource}="${escapeHtml(src)}" alt=""></div>`).join('') +
+                  c.coverSources.map(src => `<div class="cover-series-cell"><img data-src="${escapeHtml(src)}" alt=""></div>`).join('') +
                   Array.from({ length: Math.max(0, 4 - c.coverSources.length) }, () => `<div class="cover-series-cell"></div>`).join('') +
                 `</div>`)
           : `<div class="cover-series-empty">${escapeHtml(c.name)}</div>`
       )
       : (c.coverUrl ? `<div class="cover-load-bar"></div><img alt="${escapeHtml(c.name)}">` : `<div class="cover-no-img">${escapeHtml(c.name)}</div>`)
     ) +
+    (c.isSeries && c.coverSources?.length ? '<div class="cover-load-bar" hidden></div>' : '') +
     `</div>`;
 }
 

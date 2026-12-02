@@ -209,6 +209,8 @@ test('classification endpoint allows only admins and Lorekeepers and validates b
       all:()=>[{ user_id: 2 }, { user_id: 3 }],
     })}},
     '../db/nsfw': {getNsfwCatalog(){}},
+    '../db/custom-book-translations': {getPublicTranslationIds: () => [], getPublicTranslationSeriesIds: () => []},
+    '../db/reader-adaptations': {getPublicAdaptationIds: () => []},
     '../request-helpers': {authenticate:async()=>1,requireLocalhost:()=>local,readBody:async()=>body,send:(res,status,data)=>({status,data})},
     '../sse': {publicCatalogPush:()=>pushes++,feedPush(){},userBadgePush:(id,event)=>ownerUpdates.push([id,event.type])},
   };

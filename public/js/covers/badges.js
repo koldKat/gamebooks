@@ -1,17 +1,26 @@
 import { escapeHtml } from '../core/util.js';
 import { t } from '../i18n.js';
-import { hasNsfwLabel } from '../content/nsfw.js';
+import { hasAdaptationLabel, hasFanTranslationLabel, hasNsfwLabel } from '../content/nsfw.js';
+import { adaptationTag, fanTranslationTag, nsfwTag } from '../content/book-labels.js';
 
-export function publicNsfwTag(item) {
-  return item?.is_nsfw || hasNsfwLabel(item) ? ` <span class="pub-nsfw-tag">${escapeHtml(t('feed.nsfw'))}</span>` : '';
+export function publicBookTags(item) {
+  return nsfwTag(item?.is_nsfw || hasNsfwLabel(item))
+    + fanTranslationTag(item?.is_fan_translation || hasFanTranslationLabel(item))
+    + adaptationTag(item?.is_adaptation || hasAdaptationLabel(item));
+}
+
+export function combinedReadingBadge(readers) {
+  if (!readers.length || readers.some(book => !book.restrictedReadingBadge)) return false;
+  return readers.some(book => book.restrictedReadingBadge === 'external') ? 'external' : true;
 }
 
 export function liveReadingBadge(restricted, { cover = false, offset = false } = {}) {
   const badgeClass = cover ? 'cover-livereading-badge' : 'book-livereading-badge';
-  const status = restricted ? ' data-restricted="1"' : '';
+  const status = restricted === 'external' ? ' data-restricted="external"' : restricted ? ' data-restricted="1"' : '';
   const position = offset ? ' data-badge-offset="1"' : '';
   const size = cover ? 11 : 12;
-  const tooltip = escapeHtml(t(restricted ? 'covers.restricted_live_reading' : 'covers.has_live_reading'));
+  const tooltip = escapeHtml(t(restricted === 'external' ? 'covers.external_live_reading'
+    : restricted ? 'covers.restricted_live_reading' : 'covers.has_live_reading'));
   return `<span class="${badgeClass}"${status}${position} data-tooltip="${tooltip}"><svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H2z"/><path d="M22 4h-7a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h7z"/></svg></span>`;
 }
 

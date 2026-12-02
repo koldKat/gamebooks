@@ -97,6 +97,8 @@ test('shared catalog filters and background preferences retain their behavior', 
     assert.equal(_effectiveLandingCoverSource(), 'public');
     assert.deepEqual(_landingCoverPool().map(b => b.coverUrl), ['/covers/public.jpg']);
     coversState._hideCyrillicCovers = false;
+    assert.deepEqual(_landingCoverPool().map(b => b.coverUrl), ['/covers/public.jpg'], 'guest visibility ignores account preferences');
+    coversState._hideGuestCyrillicCovers = false;
     assert.deepEqual(_landingCoverPool(), coversState._allCovers);
     _persistLandingCoverPos();
     assert.equal(prefs.length, 1, 'logged-out position changes are not saved to an account');

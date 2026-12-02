@@ -77,6 +77,49 @@ test('image cache evicts beyond 24 entries and shares in-flight fetches', async 
     await new Promise(resolve => setImmediate(resolve));
     assert.ok(offscreen.src.startsWith('blob:test-'));
     assert.equal(fetches, beforeReveal, 'revealing the tile reuses the completed blob cache');
+
+    const classes = new Set();
+    const seriesImage = {
+      dataset: { src: '/series-tile.jpg' },
+      naturalWidth: 0,
+      complete: false,
+      hasAttribute(name) { return Object.hasOwn(this, name); },
+      removeAttribute(name) { delete this[name]; },
+      classList: { add: name => classes.add(name), remove: name => classes.delete(name) },
+    };
+    const seriesBar = { hidden: true, style: {} };
+    const seriesImages = [seriesImage, { ...seriesImage, dataset: { src: '/second-tile.jpg' }, classList: { add() {}, remove() {} } }];
+    const seriesThumb = {
+      dataset: { seriesCoverSources: '[]' },
+      querySelectorAll: () => seriesImages,
+      querySelector: () => seriesBar,
+    };
+    observerCallback([{ target: seriesThumb, isIntersecting: true }]);
+    assert.equal(seriesImage.src, '/series-tile.jpg');
+    assert.equal(classes.has('is-loaded'), false);
+    assert.equal(seriesBar.hidden, false);
+    const firstLoad = seriesImage.onload;
+    seriesImage.naturalWidth = 160;
+    seriesImage.complete = true;
+    firstLoad();
+    assert.equal(classes.has('is-loaded'), true);
+    assert.equal(seriesBar.style.width, '50%');
+    seriesImages[1].complete = true;
+    seriesImages[1].onerror();
+    assert.equal(seriesBar.hidden, true, 'a failed image still settles the loading bar');
+    observerCallback([{ target: seriesThumb, isIntersecting: false }]);
+    firstLoad();
+    assert.equal(classes.has('is-loaded'), false, 'an unloaded image stays hidden');
+    assert.equal(seriesImage.hasAttribute('src'), false);
+    assert.equal(seriesBar.hidden, true);
+    seriesImage.naturalWidth = 0;
+    seriesImages.forEach(img => { img.complete = false; });
+    observerCallback([{ target: seriesThumb, isIntersecting: true }]);
+    assert.equal(classes.has('is-loaded'), false, 'scrolling back keeps the cell blank while loading');
+    assert.equal(seriesBar.hidden, false);
+    seriesImage.naturalWidth = 160;
+    seriesImage.onload();
+    assert.equal(classes.has('is-loaded'), true);
   } finally {
     URL.createObjectURL = create;
     URL.revokeObjectURL = revoke;

@@ -9,7 +9,7 @@ test('shared preference module keeps its dependency targets', () => {
   const source = readFileSync(sourceUrl, 'utf8');
   assert.equal(existsSync(new URL('../prefs.js', sourceUrl)), false);
   const imports = [...source.matchAll(/^import .*from '([^']+)';$/gm)].map(match => new URL(match[1], sourceUrl).href);
-  assert.deepEqual(imports, ['core/state.js', 'play.js', 'covers.js', 'books.js'].map(path => new URL('../' + path, sourceUrl).href));
+  assert.deepEqual(imports, ['core/state.js', 'play.js', 'covers.js', 'books.js', 'ui-helpers/tracker-display.js'].map(path => new URL('../' + path, sourceUrl).href));
   for (const path of ['books/prefs.js', 'covers/prefs.js']) assert.ok(existsSync(new URL('../' + path, sourceUrl)));
 });
 

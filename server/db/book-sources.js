@@ -23,7 +23,7 @@ function createBookSources(db) {
     LEFT JOIN books p ON p.id = b.parent_book_id
     JOIN book_sources s ON s.book_id = COALESCE(p.id, b.id)
     WHERE b.id = ?`);
-  const all = db.prepare(`SELECT b.id, b.name, s.url, s.kind, b.has_live_reading AS hasLiveReading,
+  const all = db.prepare(`SELECT b.id, b.name, s.url, s.kind, b.has_live_reading AS hasLiveReading, b.is_container AS isContainer,
       COALESCE(p.id, b.id) AS sourceBookId, COALESCE(p.name, b.name) AS sourceBookName
     FROM books b
     LEFT JOIN books p ON p.id = b.parent_book_id
@@ -70,14 +70,28 @@ function createBookSources(db) {
     return { url: url.href, kind: source.kind };
   }
 
-  function list(restrictedIds) {
+  function list(restrictedIds, external = new Map()) {
     const books = all.all();
     const readers = new Map(books.map(book => [book.id, book.hasLiveReading ? [book.id] : []]));
     for (const { anthologyId, childId } of readableChildren.all()) {
       readers.get(anthologyId)?.push(childId);
     }
     const denied = new Set();
-    for (const book of books) Object.assign(book, readingAvailability(readers.get(book.id), denied, restrictedIds));
+    for (const book of books) {
+      Object.assign(book, readingAvailability(readers.get(book.id), denied, restrictedIds));
+      const online = external.get(book.id);
+      if (online) {
+        book.catalogUrl = book.url;
+        book.catalogKind = book.kind;
+        book.url = online.url;
+        book.kind = 'play';
+        book.restrictedReadingBadge = 'external';
+        book.externalUrl = online.url;
+        book.externalLanguage = online.language;
+        book.externalNotice = online.message || '';
+      }
+      if (!book.isContainer) book.readingMode = online ? 'external' : restrictedIds.has(book.id) ? 'disabled' : 'regular';
+    }
     return books;
   }
 

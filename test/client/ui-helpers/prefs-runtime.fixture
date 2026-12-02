@@ -14,7 +14,7 @@ function classList() {
   } };
 }
 async function harness() {
-  const elements = new Map(), storage = new Map(), requests = [], effects = [], frames = [];
+  const elements = new Map(), storage = new Map(), requests = [], effects = [], frames = [], listeners = {};
   const body = { classList: classList() };
   const el = id => { if (!elements.has(id)) elements.set(id, { classList: classList(), textContent: '', scrollTop: 0,
     attributes: {}, handlers: {}, setAttribute(k,v) { this.attributes[k]=v; },
@@ -27,10 +27,12 @@ async function harness() {
     } },
     '../play.js': { setTrailCollapsed: value => effects.push(['trail', value]), setChoicesRecordedCount: value => effects.push(['choices', value]), CHOICES_PULSE_THRESHOLD: 50 },
     '../covers.js': { setCoversPrefsState: p => effects.push(['cover-prefs', plain(p)]), _updateLandingBgDragUi: () => effects.push(['drag']) },
+    './tracker-display.js': { applyTrackerDisplayPreference: value => effects.push(['simple-tracker', value]) },
     '../books.js': { setExpandedPrefs: (...values) => effects.push(['expanded', ...values]), renderBooksList: (...values) => effects.push(['render', ...values]),
       getCachedBooks: () => state.books, getCachedAllSeries: () => state.series, getCachedStashes: () => state.stashes },
   };
-  const context = createContext({ document: { body, getElementById: el }, localStorage: {
+  const context = createContext({ window: { addEventListener() {} }, document: { body, getElementById: el,
+    addEventListener: (event, handler) => { listeners[event] = handler; } }, localStorage: {
     getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key),
   }, requestAnimationFrame: fn => { frames.push(fn); return frames.length; } });
   let stateModule;
@@ -48,6 +50,7 @@ async function harness() {
   const api = module.namespace;
   api.setPrefsHooks({ refreshDayCovers: () => effects.push(['day-covers']), applyFeedFilterPrefs: prefs => effects.push(['feed-filters', prefs && plain(prefs)]) });
   return { api, state, body, el, storage, requests, effects, frames,
+    clickXp: id => listeners.click({ target: { closest: () => ({ id }) } }),
     respond: fn => { response = fn; },
     frame: () => { for (const fn of frames.splice(0)) fn(); },
   };
@@ -111,8 +114,7 @@ scroll.api._setLandingPanelCollapsed('feed-collapsed', true);
 scroll.el('landing-wrapper').scrollTop = 0;
 scroll.api._setLandingPanelCollapsed('feed-collapsed', true);
 scroll.api._setLandingPanelCollapsed('feed-collapsed', false);
-scroll.frame(); assert.equal(scroll.el('landing-wrapper').scrollTop, 0);
-scroll.frame(); assert.equal(scroll.el('landing-wrapper').scrollTop, 456, 'double-frame scroll restoration preserves original position');
+assert.equal(scroll.el('landing-wrapper').scrollTop, 456, 'expanding restores the saved position before the first paint');
 assert.equal(scroll.requests.length, 0);
 assert.equal(scroll.storage.has('feed-collapsed'), false);
 assert.equal(scroll.el('feed-toggle').textContent, '\u25b4');
@@ -202,7 +204,7 @@ const startup = await harness();
 const displayDefaults = {
   coverTooltipTitlePct: '100', coverTooltipTitleBold: '0', hideCyrillicCovers: '0',
   hideNsfwBooks: '1', feedDayCovers: '1', feedGlassCards: '1', landingCoverSource: 'public',
-  disableFloaties: '0', seasonalEvents: '1', reduceMotion: '0',
+  disableFloaties: '0', simplifyTracker: '0', seasonalEvents: '1', reduceMotion: '0',
 };
 startup.respond(async () => ({ ok: true, json: async () => ({ stashExpanded: { 3: '0' } }) }));
 await startup.api.syncPrefs({ renderBooks: false });
@@ -305,15 +307,15 @@ for (const device of [desktop, phone]) {
   });
   device.api.initBooksXpPanels();
 }
-desktop.el('books-xp-toggle').handlers.click();
+desktop.clickXp('books-xp-toggle');
 assert.equal(accountPrefs.booksXpCollapsed, '1', 'personal collapse is sent to account preferences');
 await desktop.api.syncPrefs(); await phone.api.syncPrefs();
 assert.equal(phone.el('books-xp-summary').classList.contains('books-xp-collapsed'), true);
 assert.equal(phone.el('books-xp-toggle').attributes['aria-expanded'], 'false');
 assert.equal(phone.el('books-xp-kicker').textContent, 'LVL', 'restored collapse uses the short label');
 assert.equal(phone.el('books-app-xp-panel').classList.contains('books-xp-collapsed'), false);
-phone.el('books-app-xp-toggle').handlers.click();
-phone.el('books-xp-toggle').handlers.click();
+phone.clickXp('books-app-xp-toggle');
+phone.clickXp('books-xp-toggle');
 await phone.api.syncPrefs(); await desktop.api.syncPrefs();
 assert.equal(desktop.el('books-app-xp-panel').classList.contains('books-xp-collapsed'), true);
 assert.equal(desktop.el('books-xp-summary').classList.contains('books-xp-collapsed'), false);

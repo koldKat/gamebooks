@@ -47,6 +47,8 @@ function feedFor({ publicRun = true, publicBook = true, hideFirst = true, firstO
     './content': {}, './books': {}, './job-xp': require('../server/db/job-xp'), './rating-stats': {},
     './gameplay-stats': {}, './profile-progress': {},
     './nsfw': require('../server/db/nsfw'),
+    './custom-book-translations': {getPublicTranslationIds: () => [], getPublicTranslationSeriesIds: () => []},
+    './reader-adaptations': {getPublicAdaptationIds: () => []},
   };
   const context = vm.createContext({ module: { exports: {} }, require: name => deps[name], Date });
   vm.runInContext(fs.readFileSync(require.resolve('../server/db/feed'), 'utf8'), context);

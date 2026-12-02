@@ -5,6 +5,9 @@ let pending = null;
 let bookIds = new Set();
 let seriesIds = new Set();
 let coverUrls = new Set();
+let fanTranslationIds = new Set();
+let fanTranslationSeriesIds = new Set();
+let adaptationIds = new Set();
 
 export function hideNsfwBooks() { return hidden; }
 export function nsfwVisibilityKey() { return JSON.stringify(catalog); }
@@ -22,6 +25,9 @@ export async function loadNsfwCatalog({ force = false } = {}) {
       bookIds = new Set(data.bookIds.map(Number));
       seriesIds = new Set(data.seriesIds.map(Number));
       coverUrls = new Set(data.coverUrls);
+      fanTranslationIds = new Set((data.fanTranslationIds || []).map(Number));
+      fanTranslationSeriesIds = new Set((data.fanTranslationSeriesIds || []).map(Number));
+      adaptationIds = new Set((data.adaptationIds || []).map(Number));
       return data;
     } catch {
       // Keep the last valid labels; first-load artwork stays hidden until retry.
@@ -41,6 +47,15 @@ function isNsfwBook(item) {
 export function isHiddenNsfwBook(item) { return hidden && isNsfwBook(item); }
 
 export function hasNsfwLabel(item) { return catalog !== null && isNsfwBook(item); }
+
+export function hasFanTranslationLabel(item) {
+  if (item?.isSeries) return fanTranslationSeriesIds.has(Number(item.entityId ?? item.id));
+  return fanTranslationIds.has(Number(item?.id ?? item));
+}
+
+export function hasAdaptationLabel(item) {
+  return !item?.isSeries && adaptationIds.has(Number(item?.id ?? item));
+}
 
 export function isHiddenNsfwCover(url) {
   return hidden && (!catalog || coverUrls.has(url));

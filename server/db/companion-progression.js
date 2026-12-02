@@ -3,6 +3,7 @@
 const { randomInt } = require('node:crypto');
 const items = require('../../public/js/seasonal-events/collectible-items.json');
 const { isImpersonatingContext } = require('../impersonation-context');
+const { initializeCompanionXpGems } = require('./companion-xp-gems');
 
 const stores = new WeakMap();
 const openWorldEvents = {
@@ -23,6 +24,7 @@ function shuffled(values, pick) {
 
 function initializeCompanionProgression(db, xpConfig, {
   computeLevel, xpForLevel, coinBalance, recordSlotPurchase, pick = randomInt,
+  getPlayerCaps = () => ({ normalLevel: null, jobMaxXp: null }),
 }) {
   if (stores.has(db)) return stores.get(db);
   db.exec(`
@@ -46,9 +48,24 @@ function initializeCompanionProgression(db, xpConfig, {
       FOREIGN KEY(user_id,item_id) REFERENCES user_collectibles(user_id,item_id) ON DELETE CASCADE
     );
   `);
-  if (!db.pragma('table_info(user_companion_progress)').some(column => column.name === 'xp_contributed')) {
-    db.exec('ALTER TABLE user_companion_progress ADD COLUMN xp_contributed INTEGER NOT NULL DEFAULT 0 CHECK(xp_contributed >= 0)');
+  const columns = new Set(db.pragma('table_info(user_companion_progress)').map(column => column.name));
+  for (const column of ['xp_contributed', 'job_xp', 'dig_upgrades', 'dig_progress', 'dig_rubies']) {
+    if (!columns.has(column)) db.exec(`ALTER TABLE user_companion_progress ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0 CHECK(${column} >= 0)`);
   }
+  db.exec(`CREATE TABLE IF NOT EXISTS companion_ruby_rewards (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    item_id TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('job_level','digging')),
+    milestone INTEGER NOT NULL CHECK(milestone > 0),
+    created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+    PRIMARY KEY(user_id,item_id,kind,milestone)
+  );
+  CREATE TABLE IF NOT EXISTS capped_companion_job_events (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    event TEXT NOT NULL,
+    ref TEXT NOT NULL,
+    PRIMARY KEY(user_id,event,ref)
+  ) WITHOUT ROWID;`);
+  initializeCompanionXpGems(db);
   const assignmentRows = db.prepare('SELECT item_id,event FROM companion_event_assignments');
   const assign = db.prepare('INSERT INTO companion_event_assignments(item_id,event) VALUES(?,?)');
   const eligible = new Set(xpConfig.filter(row => row.amount > 0).map(row => companionEvent(row.event)));
@@ -74,7 +91,7 @@ function initializeCompanionProgression(db, xpConfig, {
   const itemIds = Object.keys(items);
   const account = db.prepare('SELECT xp,coins_spent,bonus_coins,bonus_gc_mint_purchased FROM users WHERE id=?');
   const owned = db.prepare('SELECT 1 FROM user_collectibles WHERE user_id=? AND item_id=? AND quantity>0');
-  const progress = db.prepare('SELECT xp,upgrades,equipped FROM user_companion_progress WHERE user_id=? AND item_id=?');
+  const progress = db.prepare('SELECT xp,upgrades,equipped,job_xp,dig_upgrades,dig_progress,dig_rubies FROM user_companion_progress WHERE user_id=? AND item_id=?');
   const equippedCount = db.prepare(`SELECT COUNT(*) AS count
     FROM user_companion_progress p JOIN user_collectibles c USING(user_id,item_id)
     WHERE p.user_id=? AND p.equipped=1 AND c.quantity>0`);
@@ -84,6 +101,8 @@ function initializeCompanionProgression(db, xpConfig, {
   const spend = db.prepare('UPDATE users SET coins_spent=coins_spent+? WHERE id=?');
   const failure = error => ({ error });
   const levelOf = xp => computeLevel(Math.round(xp * 1e6) / 1e6);
+  db.function('companion_xp_room', { deterministic: true }, (xp, cap) =>
+    Math.max(0, xpForLevel(Math.max(levelOf(xp), cap) + 1) - 1 - xp));
 
   const slotsFor = userId => purchasedSlots.get(userId)?.slots ?? 1;
   function slotInfo(userId) {
@@ -94,25 +113,44 @@ function initializeCompanionProgression(db, xpConfig, {
     return { slots, nextSlotCost, slotPurchaseAvailable };
   }
 
-  const list = db.prepare(`SELECT c.item_id,COALESCE(p.xp,0) AS xp,COALESCE(p.upgrades,0) AS upgrades,
+  const companionRewardTotals = `SELECT item_id,SUM(currency='rubies') AS rubies,SUM(currency='diamonds') AS diamonds FROM (
+    SELECT item_id,'rubies' AS currency FROM companion_ruby_rewards WHERE user_id=@userId
+    UNION ALL SELECT item_id,currency FROM companion_xp_gem_rewards WHERE user_id=@userId
+  ) GROUP BY item_id`;
+  const list = db.prepare(`WITH rewards AS (${companionRewardTotals})
+    SELECT c.item_id,COALESCE(p.xp,0) AS xp,COALESCE(p.upgrades,0) AS upgrades,
     COALESCE(p.xp_contributed,0) AS xp_contributed,
+    COALESCE(r.rubies,0) AS rubies,
+    COALESCE(p.job_xp,0) AS job_xp,COALESCE(p.dig_upgrades,0) AS dig_upgrades,
+    COALESCE(p.dig_progress,0) AS dig_progress,
     COALESCE(p.equipped,0) AS equipped FROM user_collectibles c
-    LEFT JOIN user_companion_progress p USING(user_id,item_id)
-    WHERE c.user_id=? AND c.quantity>0`);
+    LEFT JOIN user_companion_progress p ON p.user_id=c.user_id AND p.item_id=c.item_id
+    LEFT JOIN rewards r ON r.item_id=c.item_id
+    WHERE c.user_id=@userId AND c.quantity>0`);
   function snapshot(userId) {
     return {
       ...slotInfo(userId),
       equippedCount: equippedCount.get(userId).count,
       coinsBalance: coinBalance(account.get(userId)),
-      companions: Object.fromEntries(list.all(userId).map(row => {
+      companions: Object.fromEntries(list.all({ userId }).map(row => {
         const level = levelOf(row.xp);
         const levelStart = xpForLevel(level);
         const levelEnd = xpForLevel(level + 1);
+        const jobLevel = computeLevel(row.job_xp);
+        const jobStart = xpForLevel(jobLevel);
+        const jobEnd = xpForLevel(jobLevel + 1);
         return [row.item_id, {
-          xp: row.xp, xpContributed: row.xp_contributed, level, upgrades: row.upgrades, equipped: row.equipped === 1,
+          xp: row.xp, xpContributed: row.xp_contributed, rubiesContributed: row.rubies,
+          level, upgrades: row.upgrades, equipped: row.equipped === 1,
           event: assignments.get(row.item_id) ?? null,
           progress: Math.min(1, Math.max(0, (row.xp - levelStart) / (levelEnd - levelStart))),
+          xpToNext: Math.max(0, Math.ceil(levelEnd - Math.round(row.xp * 1e6) / 1e6)),
           nextUpgradeCost: row.upgrades < level ? row.upgrades + 1 : null,
+          job: { xp: row.job_xp, level: jobLevel, upgrades: row.dig_upgrades,
+            progress: (row.job_xp - jobStart) / (jobEnd - jobStart),
+            eventsToNext: jobEnd - row.job_xp,
+            diggingProgress: row.dig_progress / 1_000_000,
+            nextUpgradeCost: row.dig_upgrades < jobLevel ? 10 * (row.dig_upgrades + 1) : null },
         }];
       })),
     };
@@ -148,20 +186,63 @@ function initializeCompanionProgression(db, xpConfig, {
   });
 
   const increaseUpgrade = db.prepare('UPDATE user_companion_progress SET upgrades=upgrades+1 WHERE user_id=? AND item_id=?');
-  const upgrade = db.transaction((userId, id, expectedUpgrades) => {
+  const increaseDigUpgrade = db.prepare('UPDATE user_companion_progress SET dig_upgrades=dig_upgrades+1 WHERE user_id=? AND item_id=?');
+  const upgrade = db.transaction((userId, id, expectedUpgrades, digging = false) => {
     if (isImpersonatingContext()) return failure('unavailable');
     if (!Number.isSafeInteger(expectedUpgrades) || !Object.hasOwn(items, id)) return failure('invalid_request');
     if (!owned.get(userId, id)) return failure('not_owned');
     const state = progress.get(userId, id);
-    const current = state?.upgrades ?? 0;
+    if (!state?.equipped) return failure('not_equipped');
+    const current = digging ? state.dig_upgrades : state.upgrades;
     if (current !== expectedUpgrades) return failure('price_changed');
-    if (current >= levelOf(state?.xp ?? 0)) return failure('cap_reached');
-    const cost = current + 1;
+    const level = digging ? computeLevel(state.job_xp) : levelOf(state.xp);
+    if (current >= level) return failure(digging ? 'digging_cap_reached' : 'cap_reached');
+    const cost = (current + 1) * (digging ? 10 : 1);
     if (coinBalance(account.get(userId)) < cost) return failure('insufficient_coins');
     spend.run(cost, userId);
-    increaseUpgrade.run(userId, id);
+    (digging ? increaseDigUpgrade : increaseUpgrade).run(userId, id);
     return { ok: true };
   });
+
+  const saveJob = db.prepare(`INSERT INTO user_companion_progress(user_id,item_id,job_xp,dig_progress,dig_rubies) VALUES(?,?,?,?,?)
+    ON CONFLICT(user_id,item_id) DO UPDATE SET job_xp=excluded.job_xp,dig_progress=excluded.dig_progress,dig_rubies=excluded.dig_rubies`);
+  const recordRuby = db.prepare('INSERT OR IGNORE INTO companion_ruby_rewards(user_id,item_id,kind,milestone) VALUES(?,?,?,?)');
+  const wasCreditedAtCap = db.prepare('SELECT 1 FROM capped_companion_job_events WHERE user_id=? AND event=? AND ref=?');
+  let addRubies, recordCapped;
+  function recordJobEvent(userId, event, { ref, capped = false } = {}) {
+    const id = itemByEvent.get(companionEvent(event));
+    if (!id || !owned.get(userId, id)) return false;
+    const state = progress.get(userId, id);
+    const previousXp = state?.job_xp ?? 0;
+    const previousLevel = computeLevel(previousXp);
+    const { jobMaxXp } = getPlayerCaps();
+    const maxXp = jobMaxXp === null ? Infinity : Math.max(jobMaxXp, xpForLevel(previousLevel + 1) - 1);
+    if (previousXp >= maxXp) return false;
+    if (capped) {
+      // Retain only refs that did not enter the player's normal XP event log.
+      recordCapped ||= db.prepare(`INSERT INTO capped_companion_job_events(user_id,event,ref)
+        SELECT @userId,@event,@ref WHERE NOT EXISTS (SELECT 1 FROM xp_events WHERE user_id=@userId AND event=@event AND ref=@ref)
+        ON CONFLICT DO NOTHING`);
+      if (!recordCapped.run({ userId, event, ref }).changes) return false;
+    } else if (ref !== undefined && wasCreditedAtCap.get(userId, event, ref)) return false;
+    const xp = previousXp + 1;
+    const level = computeLevel(xp);
+    const digUnits = state?.equipped ? 1000 + level + Math.min(state.dig_upgrades, level) : 0;
+    const total = (state?.dig_progress ?? 0) + digUnits;
+    const mined = Math.floor(total / 1_000_000);
+    const minedTotal = (state?.dig_rubies ?? 0) + mined;
+    saveJob.run(userId, id, xp, total % 1_000_000, minedTotal);
+    let earned = 0;
+    if (level > previousLevel) earned += recordRuby.run(userId, id, 'job_level', level).changes;
+    if (mined) earned += recordRuby.run(userId, id, 'digging', minedTotal).changes;
+    if (earned) {
+      // The legacy diamond wallet stores the app's displayed rubies.
+      addRubies ||= db.prepare(`INSERT INTO user_diamonds(user_id,diamonds_earned) VALUES(?,?)
+        ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+excluded.diamonds_earned`);
+      addRubies.run(userId, earned);
+    }
+    return true;
+  }
 
   const equippedBonus = db.prepare(`SELECT p.xp,p.upgrades,p.bonus_carry AS carry
     FROM user_companion_progress p JOIN user_collectibles c USING(user_id,item_id)
@@ -179,28 +260,37 @@ function initializeCompanionProgression(db, xpConfig, {
   }
   const saveBonus = db.prepare(`UPDATE user_companion_progress
     SET bonus_carry=COALESCE(?,bonus_carry),xp_contributed=xp_contributed+? WHERE user_id=? AND item_id=?`);
-  const rewardRows = db.prepare(`SELECT item_id,xp,xp_contributed FROM user_companion_progress
-    WHERE user_id=? AND (xp>=? OR xp_contributed>0)`);
+  const rewardRows = db.prepare(`WITH rewards AS (${companionRewardTotals})
+    SELECT item_id,p.xp,p.xp_contributed,COALESCE(r.rubies,0) AS rubies,COALESCE(r.diamonds,0) AS diamonds
+    FROM user_companion_progress p LEFT JOIN rewards r USING(item_id)
+    WHERE p.user_id=@userId AND (p.xp>=@firstLevel OR p.xp_contributed>0 OR r.item_id IS NOT NULL)
+    UNION ALL SELECT item_id,0,0,rubies,diamonds FROM rewards r
+    WHERE NOT EXISTS (SELECT 1 FROM user_companion_progress p WHERE p.user_id=@userId AND p.item_id=r.item_id)`);
   const grant = db.prepare(`WITH held AS (
-    SELECT c.item_id,COALESCE(p.equipped,0) AS equipped FROM user_collectibles c
-    LEFT JOIN user_companion_progress p USING(user_id,item_id) WHERE c.user_id=? AND c.quantity>0
-  ), shares AS (SELECT COUNT(*) AS unequipped FROM held WHERE equipped=0)
-  INSERT INTO user_companion_progress(user_id,item_id,xp)
-    SELECT ?,item_id,CASE WHEN equipped=1 THEN ? ELSE CAST(? AS REAL)/unequipped END
-    FROM held CROSS JOIN shares WHERE 1
+    SELECT c.item_id,COALESCE(p.equipped,0) AS equipped,COALESCE(p.xp,0) AS current_xp
+    FROM user_collectibles c LEFT JOIN user_companion_progress p USING(user_id,item_id)
+    WHERE c.user_id=@userId AND c.quantity>0
+  ), shares AS (SELECT COUNT(*) AS unequipped FROM held WHERE equipped=0), gains AS (
+    SELECT item_id,MIN(CASE WHEN equipped=1 THEN @amount ELSE CAST(@amount AS REAL)/unequipped END,
+      CASE WHEN @cap IS NULL THEN @amount ELSE companion_xp_room(current_xp,@cap) END) AS gained
+    FROM held CROSS JOIN shares
+  ) INSERT INTO user_companion_progress(user_id,item_id,xp)
+    SELECT @userId,item_id,gained FROM gains WHERE gained>0
     ON CONFLICT(user_id,item_id) DO UPDATE SET xp=user_companion_progress.xp+excluded.xp`);
   const store = {
-    snapshot, slotInfo, bonus,
+    snapshot, slotInfo, bonus, recordJobEvent,
     grant(userId, amount) {
-      if (amount > 0) grant.run(userId, userId, amount, amount);
+      if (amount > 0) grant.run({ userId, amount, cap: getPlayerCaps().normalLevel });
     },
     recordBonus(userId, result, credited, keepCarry) {
       saveBonus.run(keepCarry ? result.carry : null, credited, userId, result.id);
     },
     rewardSnapshot(userId) {
-      return Object.fromEntries(rewardRows.all(userId, xpForLevel(1) - 1e-6).map(row => [row.item_id, {
+      return Object.fromEntries(rewardRows.all({ userId, firstLevel: xpForLevel(1) - 1e-6 }).map(row => [row.item_id, {
         xp: row.xp_contributed, heartbeat: assignments.get(row.item_id) === 'idle_heartbeat',
         level: levelOf(row.xp),
+        ...(row.rubies ? { rubies: row.rubies } : {}),
+        ...(row.diamonds ? { diamonds: row.diamonds } : {}),
       }]));
     },
     setEquipment: (...args) => setEquipment.immediate(...args),

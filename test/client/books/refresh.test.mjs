@@ -11,7 +11,7 @@ function setup() {
     renderBooksList: rows => { booksState._cachedBooks = rows; renders.push(rows); } };
   const context = {
     booksState, getToken: () => 'token', _captureExpandedPrefsFromDom() {},
-    waitForCameraIdle: () => false,
+    waitForCameraIdle: () => false, loadNsfwCatalog: async () => {}, nsfwVisibilityKey: () => '',
     naturalCompareByName: (a, b) => a.name.localeCompare(b.name),
     console: { error: (...args) => errors.push(args) },
     apiFetch: async url => {

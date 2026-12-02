@@ -11,7 +11,8 @@ const project=path.resolve('.'),root=fs.mkdtempSync(path.join(process.env.TMPDIR
 const db=new Database(':memory:');
 db.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY,is_admin INTEGER DEFAULT 0,ui_prefs TEXT,
  xp INTEGER DEFAULT 0,coins_spent INTEGER DEFAULT 0,bonus_coins INTEGER DEFAULT 10,bonus_gc_mint_purchased INTEGER DEFAULT 0);
-INSERT INTO users(id,is_admin,ui_prefs) VALUES(1,1,'{}'),(2,0,'{}');`);
+INSERT INTO users(id,is_admin,ui_prefs,bonus_coins) VALUES(1,1,'{}',30),(2,0,'{}',10);
+CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER NOT NULL DEFAULT 0);`);
 initializeRubies(db);initializeCollectibles(db);
 const progression=initializeCompanionProgression(db,[{event:'idle_heartbeat',amount:1}],{
  computeLevel:xp=>Math.floor((Math.sqrt(1+8*xp/1000)-1)/2),
@@ -38,8 +39,10 @@ const indexHtml=fs.readFileSync('public/index.html','utf8');
 const gift=indexHtml.match(/<button id="collectibles-btn"[\s\S]*?<\/button>/)[0];
 if(!indexHtml.includes(gift+'\n              <button id="display-settings-btn"'))throw Error('Gift belongs beside the app header settings');
 const header=indexHtml.slice(indexHtml.indexOf('<div id="app-banner">'),indexHtml.indexOf('<div id="books-tip-bar">'));
+const trackerPanels=[...indexHtml.matchAll(/<template data-tracker-panel="(?!lucky-coin)[^"]+"[\s\S]*?<\/template>/g)].map(match=>match[0]).join('');
+const trackerSetting=indexHtml.match(/<div class="tracker-setting-row">[\s\S]*?<\/div>/)[0];
 const html=`<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/css/layouts/landing.css"><link rel="stylesheet" href="/css/base/reduce-motion.css"><link rel="stylesheet" href="/css/layouts/responsive.css"><link rel="stylesheet" href="/css/seasonal/events.css"><link rel="stylesheet" href="/css/components/collectibles.css"><link rel="stylesheet" href="/css/components/tooltip.css"><style>body{background:#141d29;color:#ccc;font:14px sans-serif;margin:18px}#landing-wrapper{position:static;display:block}#rubies-display{position:fixed;right:18px;bottom:18px}</style>
-<div id="landing-wrapper">${header}</div><button id="rubies-display"></button>
+<div id="landing-wrapper">${header}</div><button id="rubies-display"></button><section hidden>${trackerPanels}</section>${trackerSetting}
 <script>addEventListener('error',e=>document.body.dataset.failure=e.error?.stack||e.message);addEventListener('unhandledrejection',e=>document.body.dataset.failure=e.reason?.stack||String(e.reason));</script>
 <script type="module">
 const check=(v,s)=>{if(!v)throw Error(s);},delay=ms=>new Promise(r=>setTimeout(r,ms));
@@ -83,7 +86,7 @@ check([...document.querySelectorAll('.collectible-quantity')].length===2&&[...do
 check(!document.querySelector('[data-open-collectibles]').classList.contains('collectibles-btn--new'),'opening stops the pulse');
 await until(()=>getComputedStyle(document.querySelector('[data-open-collectibles]')).color===settingsStyle.color);
 check(document.querySelectorAll('.collectible-item--new').length===2,'new items start with highlighted borders');
-check(getComputedStyle(document.querySelector('.collectible-item--new')).animationDuration==='4s','new companion borders pulse at the shared button rate');
+check(getComputedStyle(document.querySelector('.collectible-item--new .collectible-art')).animationDuration==='4s','new companion borders pulse at the shared button rate');
 const hovered=document.querySelector('.collectible-item--new');
 const hoveredId=hovered.querySelector('[data-cursor-preview]').dataset.cursorPreview;
 hovered.dispatchEvent(new PointerEvent('pointerenter',{pointerType:'touch'}));
@@ -103,7 +106,11 @@ check(getComputedStyle(document.querySelector('.collectible-item')).cursor==='de
 const tile=document.querySelector('.collectible-item');
 const pumpkinRow=document.querySelector('[data-cursor-preview="pumpkin"]').closest('.collectible-card');
 const eventName=pumpkinRow.querySelector('.collectible-boost-event'),eventRate=pumpkinRow.querySelector('.collectible-boost-rate');
-check(eventName.textContent==='Heartbeat'&&eventRate.textContent==='+0% XP'&&eventName.getBoundingClientRect().right<eventRate.getBoundingClientRect().left,'the event name and rate are aligned on opposite sides');
+const pumpkinName=pumpkinRow.querySelector('.collectible-name'),toNext=pumpkinRow.querySelector('.collectible-xp-to-next');
+check(eventName.textContent==='Heartbeat'&&eventName.getBoundingClientRect().top>=pumpkinName.getBoundingClientRect().bottom&&
+      getComputedStyle(eventName).color==='rgb(140, 240, 165)','the green event name sits beneath the companion name');
+check(toNext.textContent==='1,000 XP to next level'&&eventRate.textContent==='+0% XP'&&
+      toNext.getBoundingClientRect().right<=eventRate.getBoundingClientRect().left,'XP to next level and boost rate share the former event row');
 const tileRow=tile.closest('.collectible-card');
 const tileName=tileRow.querySelector('.collectible-name');
 check(!tileRow.dataset.tooltip&&!tile.contains(tileName)&&!tileName.closest('[data-tooltip]'),'the tooltip is scoped to the sprite');
@@ -115,17 +122,34 @@ check((await fetch('/api/profile',{headers:{Authorization:'Bearer one'}}).then(r
 const equip=tile.closest('.collectible-card').querySelector('.collectible-equip');
 check(getComputedStyle(equip).opacity==='1'&&getComputedStyle(equip).pointerEvents!=='none','Equip remains visible and interactive without hovering the row');
 const unequippedButtonColor=getComputedStyle(equip).backgroundColor;
-const unequippedCardColor=getComputedStyle(tileRow).backgroundColor;
+const artCard=tile.closest('.collectible-art'),detailsCard=tileRow.querySelector('.collectible-details');
+const unequippedCardColor=getComputedStyle(artCard).backgroundColor;
 equip.click();await until(()=>equip.textContent==='Unequip');
-check(getComputedStyle(equip).backgroundColor!==unequippedButtonColor&&getComputedStyle(tileRow).backgroundColor!==unequippedCardColor,'equipment changes both the button and row colors');
+check(getComputedStyle(equip).backgroundColor!==unequippedButtonColor&&getComputedStyle(artCard).backgroundColor!==unequippedCardColor&&
+      getComputedStyle(artCard).backgroundColor===getComputedStyle(detailsCard).backgroundColor,'equipment tints both matching cards');
+check(artCard.contains(tileName)&&tileName.getBoundingClientRect().top>=tile.getBoundingClientRect().bottom&&
+      artCard.getBoundingClientRect().right<detailsCard.getBoundingClientRect().left,'the caption is under the sprite in its own card');
 check(document.querySelector('.collectible-slots').textContent.startsWith('1 of 1'),'equip refreshes the occupied slot count');
 const slotHint=document.querySelector('.collectible-slot-hint');
 check(slotHint.textContent==='(buy more slots in the Gold Shop)'&&getComputedStyle(slotHint).color!==getComputedStyle(slotHint.parentElement).color,'the Gold Shop hint is tinted separately');
 check([...document.querySelectorAll('.collectible-equip')].some(button=>button!==equip&&button.disabled),'the second companion needs a free slot');
 const xpBar=tile.closest('.collectible-card').querySelector('.collectible-xp');
+const jobBar=tileRow.querySelector('.collectible-job-xp');
+const jobToNext=tileRow.querySelector('.collectible-ev-to-next');
+check(jobToNext.textContent==='1,000 EV to next Job Level'&&jobToNext.getBoundingClientRect().top>=jobBar.getBoundingClientRect().bottom,'the EV counter sits below the Job Level bar');
+const diggingRate=tileRow.querySelector('.collectible-digging-rate');
+const rubyContribs=tileRow.querySelector('.collectible-rubies-contributed');
+check(diggingRate.textContent==='+0% EV'&&diggingRate.getBoundingClientRect().top>=jobBar.getBoundingClientRect().bottom,'the EV rate sits below the Job Level bar');
+check(rubyContribs.textContent==='+0 ruby contribs'&&rubyContribs.getBoundingClientRect().bottom<=jobBar.getBoundingClientRect().top,'ruby contributions sit above the Job Level bar');
+const digUpgrade=tileRow.querySelector('[data-digging] button');
+check(jobBar.getBoundingClientRect().left>=equip.getBoundingClientRect().right&&
+      xpBar.getBoundingClientRect().width===jobBar.getBoundingClientRect().width&&
+      jobBar.getBoundingClientRect().top>xpBar.getBoundingClientRect().top,'both XP bars are stacked to the right of the buttons');
 const xpFill=xpBar.firstElementChild;
 const contributed=tileRow.querySelector('.collectible-xp-contributed');
 check(contributed.textContent==='+0 XP contribs'&&contributed.getBoundingClientRect().bottom<=xpBar.getBoundingClientRect().top,'only contributed XP appears above the bar');
+check(getComputedStyle(rubyContribs).color==='rgb(251, 113, 133)','ruby contributions use the bright red accent');
+check(getComputedStyle(diggingRate).color===getComputedStyle(tileRow.querySelector('.collectible-boost-rate')).color,'both percentage rates use the same color');
 const upgrade=tileRow.querySelector('.collectible-upgrade'),price=tileRow.querySelector('.collectible-price');
 check(upgrade.disabled&&price.textContent==='1'&&price.getBoundingClientRect().right<upgrade.getBoundingClientRect().left,'the next price sits left of Max');
 async function grantXp(amount){
@@ -134,6 +158,7 @@ async function grantXp(amount){
 }
 await grantXp(600);
 await until(()=>xpBar.getAttribute('aria-valuenow')==='60');
+check(toNext.textContent==='400 XP to next level','remaining XP updates when the companion earns XP');
 check(contributed.textContent==='+0 XP contribs','XP earned by the companion does not count as XP credited to the player');
 check(xpFill.getAnimations().length===0,'level 0 updates immediately, matching the player bar');
 await grantXp(600);
@@ -143,6 +168,15 @@ check(levelTween.effect.getTiming().duration===100,'level 1 companion XP uses th
 check(levelTween.effect.getKeyframes().some(frame=>frame.transform==='scaleX(1)'),'level-up fills the old level before advancing');
 await levelTween.finished;
 check(upgrade.textContent==='Upgrade'&&price.textContent==='1'&&!upgrade.disabled,'the price stays next to the unlocked upgrade');
+equip.click();
+await until(()=>equip.textContent==='Equip');
+check(upgrade.textContent==='Upgrade'&&upgrade.disabled,'an unequipped companion cannot upgrade even with XP and gold available');
+const upgradeRect=upgrade.getBoundingClientRect();
+const tooltipTarget=document.elementFromPoint(upgradeRect.left+upgradeRect.width/2,upgradeRect.top+upgradeRect.height/2);
+check(tooltipTarget===upgrade.parentElement&&tooltipTarget.dataset.tooltip==='Equip companion to upgrade','the disabled button exposes a themed hover target');
+equip.click();
+await until(()=>equip.textContent==='Unequip'&&!upgrade.disabled);
+check(!upgrade.parentElement.hasAttribute('data-tooltip'),'equipping clears the upgrade hint');
 document.body.classList.add('reduce-motion');
 await grantXp(200);
 await until(()=>xpBar.getAttribute('aria-valuenow')==='20');
@@ -164,8 +198,18 @@ check(maxSize.width===upgradeSize.width&&maxSize.height===upgradeSize.height,'Up
 check(otherCard.isConnected&&otherCard.querySelector('.season-cursor-preview').firstElementChild===otherSprite,'upgrading keeps other cards and sprites mounted');
 check(unrelatedChanges+unrelatedUpdates.takeRecords().length===0,'upgrading does not rewrite unrelated companion details');
 unrelatedUpdates.disconnect();
+await fetch('/job',{method:'POST'});
+window.dispatchEvent(new Event('companion-xp-changed'));
+await until(()=>tileRow.querySelector('.collectible-job-level').textContent.includes('Job Lvl 1'));
+check(jobToNext.textContent==='2,000 EV to next Job Level','remaining EV resets to the next level threshold');
+check(rubyContribs.textContent==='+2 ruby contribs','the ruby total includes the digging and Job Level rewards');
+check(!digUpgrade.disabled&&tileRow.querySelector('[data-digging] .collectible-price').textContent==='10','Job Level 1 unlocks the 10-gold digging upgrade');
+digUpgrade.click();
+await until(()=>diggingRate.textContent==='+0.2% EV');
+check(digUpgrade.disabled,'digging upgrades stop at the companion Job Level');
 equip.click();await until(()=>equip.textContent==='Equip');
-check(getComputedStyle(equip).backgroundColor===unequippedButtonColor&&getComputedStyle(tileRow).backgroundColor===unequippedCardColor,'unequip restores both neutral colors');
+check(getComputedStyle(equip).backgroundColor===unequippedButtonColor&&getComputedStyle(artCard).backgroundColor===unequippedCardColor&&
+      getComputedStyle(detailsCard).backgroundColor===unequippedCardColor,'unequip restores the neutral colors');
 await until(()=>document.querySelectorAll('.season-cursor-preview > *').length===2);
 document.querySelector('.collectible-item').click();document.querySelector('.collectible-item').click();
 await until(()=>document.getElementById('rubies-display').textContent.trim()==='1');
@@ -191,13 +235,14 @@ check(!document.querySelector('.collectible-quantity'),'regular player has no x1
 await fetch('/advance/2028',{method:'POST'});
 await recordSeenCompanion('pumpkin','halloween:2028-10-31');
 await until(()=>document.querySelector('.collectible-quantity')?.textContent==='x2');
-const badge=document.querySelector('.collectible-quantity'),art=badge.closest('.collectible-art'),card=art.querySelector('.collectible-item');
+const badge=document.querySelector('.collectible-quantity'),preview=badge.closest('.collectible-art'),card=preview.querySelector('.collectible-item');
 check(!card.contains(badge)&&getComputedStyle(badge).pointerEvents==='none','quantity badge has no claim interaction');
-check(badge.getBoundingClientRect().right<=art.getBoundingClientRect().right&&Math.abs(badge.getBoundingClientRect().bottom-card.getBoundingClientRect().bottom)<=5,'quantity fits at the bottom-right of the sprite area');
+const badgeRect=badge.getBoundingClientRect(),previewRect=preview.getBoundingClientRect();
+check(previewRect.right-badgeRect.right<=4&&badgeRect.top-previewRect.top<=4,'quantity fits at the top-right of the animation tile');
 const row=card.closest('.collectible-card'),bar=row.querySelector('.collectible-xp'),boost=row.querySelector('.collectible-boost');
 check(bar.getBoundingClientRect().left>card.getBoundingClientRect().right&&boost.getBoundingClientRect().top>=bar.getBoundingClientRect().bottom,'sprite sits left of the XP bar with the boosted event beneath it');
 clearToken();check(!document.querySelector('dialog').open,'logout closes collection');
-setToken('one');await fetch('/seed',{method:'POST'});await openCollectibles();await until(()=>document.querySelectorAll('.season-cursor-preview > *').length>=6);
+setToken('one');await fetch('/seed',{method:'POST'});await openCollectibles();await until(()=>document.querySelectorAll('.season-cursor-preview > *').length>=4);
 check(document.querySelectorAll('.collectible-item').length===${Object.keys(items).length},'all registered items can be collected');
 check(document.querySelectorAll('.season-cursor-preview > *').length>3&&scheduledTimers.size>15,'all visible collection previews schedule their animations');
 for (const preview of document.querySelectorAll('.collectible-item [data-cursor-preview]')) {
@@ -227,8 +272,42 @@ const runningXp=document.querySelector('.collectible-xp-fill').animate([{transfo
 document.querySelector('[data-dialog-close]').click();check(!document.querySelector('.collectible-item,.season-cursor-preview > *')&&activePreviewObservers===0&&scheduledTimers.size===0,'close immediately unloads every item, timer and observer ('+scheduledTimers.size+' timers, '+activePreviewObservers+' observers)');
 check(runningXp.playState==='idle','close cancels XP animations before removing their elements');
 check(!document.querySelector('dialog #app-tooltip'),'close releases the tooltip immediately');
-await openCollectibles();await until(()=>document.querySelectorAll('.season-cursor-preview > *').length>=6);
+await openCollectibles();await until(()=>document.querySelectorAll('.season-cursor-preview > *').length>=4);
 document.querySelector('.collectible-card:nth-child(4) .collectible-item').click();await until(async()=> (await fetch('/api/profile',{headers:{Authorization:'Bearer one'}}).then(r=>r.json())).rubiesBalance>=3);await delay(250);
+const {initTrackerDisplay,initTrackerDisplaySetting}=await import('/js/ui-helpers/tracker-display.js');
+const {applyTranslations}=await import('/js/i18n.js');
+const {showToast}=await import('/mobile/js/toast.js');
+const {floatiesEnabled}=await import('/js/progression/floaties.js');
+localStorage.setItem('ui_prefs_v1:null',JSON.stringify({simplifyTracker:'1'}));
+initTrackerDisplay();
+const selector='.books-currencies, #books-app-xp-panel, #books-xp-summary, #play-xp-summary, #profile-xp-bar, #bonus-gc-btn';
+check(!document.querySelector(selector),'saved simple mode does not mount tracker panels at startup');
+applyTranslations();
+const simpleSetting=document.getElementById('simplify-tracker-cb');
+const simpleHelp=document.querySelector('.tracker-setting-help');
+simpleHelp.click();
+check(document.querySelector('#app-tooltip').textContent.includes('Progress continues in the background'),'help shows the themed explanation on tap');
+simpleHelp.click();
+let savedMode=null;
+initTrackerDisplaySetting(patch=>{savedMode=patch.simplifyTracker;});
+await until(()=>document.querySelector('#collectibles-dialog.collectibles-simple .collectible-item span'));
+check(document.querySelectorAll('.collectible-item').length===${Object.keys(items).length},'simple grid keeps all companions');
+check(!document.querySelector('.collectible-quantity, .collectible-details, .collectible-slots'),'simple grid creates no quantity or progression nodes');
+const pumpkinXp=async()=> (await fetch('/api/collectibles?progress=1',{headers:{Authorization:'Bearer one'}}).then(r=>r.json())).progression.companions.pumpkin.xp;
+const xpBeforeSimpleReward=await pumpkinXp();
+await grantXp(200);
+check(await pumpkinXp()>xpBeforeSimpleReward,'companion XP continues while the progression controls are unmounted');
+showToast('+10 XP');
+check(!document.querySelector('#m-toast')&&!floatiesEnabled(),'mobile XP toast stays unmounted');
+simpleSetting.click();
+check(savedMode==='0'&&document.querySelectorAll(selector).length===6,'disabling simple mode remounts every panel');
+await until(()=>document.querySelector('.collectible-details'));
+check(floatiesEnabled()&&document.querySelector('.collectible-quantity'),'full companions and floaties return');
+simpleSetting.click();
+check(savedMode==='1'&&!document.querySelector(selector),'enabling simple mode removes the existing panel nodes');
+await until(()=>document.querySelector('#collectibles-dialog.collectibles-simple .collectible-item span'));
+simpleSetting.click();
+await until(()=>document.querySelector('.collectible-details'));
 if(${measureMemory}){
  const checkpoint=async name=>{
   document.body.dataset.memoryCheckpoint=name;
@@ -238,7 +317,7 @@ if(${measureMemory}){
  close();await checkpoint('closed-warm');
  for(let cycle=0;cycle<12;cycle++){
   await openCollectibles();
-  await until(()=>document.querySelectorAll('.season-cursor-preview > *').length>=6);
+  await until(()=>document.querySelectorAll('.season-cursor-preview > *').length>=4);
   const top=document.querySelector('.season-cursor-preview');
   const bottom=document.querySelector('.collectible-card:last-child .season-cursor-preview');
   bottom.scrollIntoView({block:'center',behavior:'instant'});
@@ -258,12 +337,16 @@ const server=http.createServer(async(req,res)=>{
   if(req.url==='/')return res.end(html);
   const xp=req.url.match(/^\/xp\/(200|600)$/);
   if(xp&&req.method==='POST'){progression.grant(1,Number(xp[1]));return res.end('{}');}
+  if(req.url==='/job'&&req.method==='POST'){
+   db.transaction(()=>{for(let i=0;i<1000;i++)progression.recordJobEvent(1,'idle_heartbeat');})();
+   return res.end('{}');
+  }
   const advance=req.url.match(/^\/advance\/(2027|2028)$/);
   if(advance){timestamp=Date.parse(advance[1]+'-10-31T12:00:00Z');return res.end('{}');}
   if(req.url==='/seed'){let order=0;for(const [id,season]of Object.entries(items)){db.prepare('UPDATE users SET ui_prefs=? WHERE id=1').run(JSON.stringify({seasonPreview:season}));store.discover(1,id);db.prepare('UPDATE user_collectibles SET seen_at=? WHERE user_id=1 AND item_id=?').run(Date.parse('2026-10-31T14:30:42Z')+(++order)*1000,id);}return res.end('{}');}
   if(req.url==='/api/profile')return send(res,200,rubyInfoForUser(db,1));
   const url=new URL(req.url,'http://localhost');
-  const match=url.pathname.match(/^\/api\/collectibles\/([a-z-]+)\/(seen|claim|equip|upgrade)$/);
+  const match=url.pathname.match(/^\/api\/collectibles\/([a-z-]+)\/(seen|claim|equip|upgrade|upgrade-digging)$/);
   if(url.pathname==='/api/collectibles'||match)return await route.exports.handleCollectibles(req,res,match?.[1],match?.[2]);
   const file=path.join(project,'public',req.url.split('?')[0]);
   if(!file.startsWith(path.join(project,'public')+path.sep))return send(res,404,{});

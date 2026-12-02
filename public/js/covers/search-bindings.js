@@ -3,7 +3,7 @@ import { _startLazy, _refreshCoversDisplay } from './grid.js';
 import { coversState } from './state.js';
 import { getToken } from '../core/state.js';
 import { foldForSearch, matchesSearch } from '../core/sort.js';
-import { hasNsfwLabel, hideNsfwBooks } from '../content/nsfw.js';
+import { hasNsfwLabel, hideNsfwBooks, isHiddenNsfwBook } from '../content/nsfw.js';
 import { t } from '../i18n.js';
 
 export function _initCoverSearch() {
@@ -13,9 +13,17 @@ export function _initCoverSearch() {
   const coversSearchEl  = document.getElementById('covers-search');
   const coversClearBtn  = document.getElementById('covers-search-clear');
   const coversSearchIcon = document.getElementById('covers-search-icon');
+  let aliasTimer;
+  let aliasRequest;
   document.getElementById('covers-search-form').addEventListener('submit', e => e.preventDefault());
 
+  function cancelAliasLookup() {
+    clearTimeout(aliasTimer);
+    aliasRequest?.abort();
+  }
+
   function _closeCoversSearch() {
+    cancelAliasLookup();
     coversSearchEl.value = '';
     coversClearBtn.style.display = 'none';
     coversPanel2.classList.remove('covers-searching');
@@ -24,6 +32,7 @@ export function _initCoverSearch() {
   }
 
   function _clearCoversSearch() {
+    cancelAliasLookup();
     coversSearchEl.value = '';
     coversClearBtn.style.display = coversHeader.classList.contains('covers-search-open') ? 'block' : 'none';
     coversPanel2.classList.remove('covers-searching');
@@ -37,6 +46,7 @@ export function _initCoverSearch() {
   });
 
   coversSearchEl.addEventListener('input', e => {
+    cancelAliasLookup();
     const q = foldForSearch(e.target.value.trim());
     if (!q) { _clearCoversSearch(); return; }
     coversClearBtn.style.display = 'block';
@@ -59,6 +69,27 @@ export function _initCoverSearch() {
         return searchTerms.every(term => fields.some(value => matchesSearch(value, term)));
       });
     _startLazy(_sortCoverItems(results), isNsfwSearch ? t('covers.nsfw_no_matches') : '');
+    if (!isAnthologySearch && !isSeriesSearch && !isNsfwSearch && /^[a-z0-9]+$/.test(q)) {
+      const controller = new AbortController();
+      aliasRequest = controller;
+      aliasTimer = setTimeout(async () => {
+        try {
+          const response = await fetch(`/api/public/cover-search-alias?q=${encodeURIComponent(q)}`, {
+            signal: controller.signal,
+          });
+          if (!response.ok) return;
+          const ids = await response.json();
+          if (!Array.isArray(ids) || controller.signal.aborted) return;
+          const allowed = new Set(ids);
+          // A named collection is an explicit request to see those covers.
+          const translations = coversState._allBooks.filter(book =>
+            allowed.has(book.id) && book.coverUrl && !isHiddenNsfwBook(book));
+          _startLazy(_sortCoverItems(translations));
+        } catch (_) {
+          // Ordinary title search still works if alias resolution is unavailable.
+        }
+      }, 200);
+    }
   });
 
   coversSearchEl.addEventListener('keydown', e => {

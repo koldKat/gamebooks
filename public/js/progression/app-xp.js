@@ -10,6 +10,7 @@ import { t } from '../i18n.js';
 import { floatiesEnabled } from './floaties.js';
 import { enqueueRewardFloater } from './floater-queue.js';
 import { waitForCameraIdle } from '../graph/camera-motion.js';
+import { isTrackerSimplified } from '../ui-helpers/tracker-display.js';
 
 let _hooks = {};
 export function setAppXpHooks(h) { _hooks = h || {}; }
@@ -92,6 +93,13 @@ let _displayedRubyMineEvents = null;
 let _animQueue    = []; // pending {toXp, toBoostXp, data} segments, played back to back
 let _animRunning  = false;
 let _animGen      = 0; // bumped only on a hard reset (see _render's !data branch)
+
+function resetXpAnimation() {
+  _animGen++;
+  _animQueue = [];
+  _animRunning = false;
+  _displayedXp = _displayedBoostXp = _displayedJobXp = _displayedRubyMineEvents = null;
+}
 const XP_ANIM_MS_PER_LEVEL = 100; // same convention as profile.js: level * 100ms
 // Cap animation duration at level 100, not the app's level.
 const ANIM_DURATION_LEVEL_CAP = 100;
@@ -167,9 +175,7 @@ function _render(data) {
     wrap.hidden = true;
     const jobWrap = document.getElementById('app-job-xp-summary');
     if (jobWrap) jobWrap.hidden = true;
-    _animGen++; // hard reset: invalidate any in-flight animation
-    _animQueue = []; _animRunning = false;
-    _displayedXp = null; _displayedBoostXp = null; _displayedJobXp = null; _displayedRubyMineEvents = null;
+    resetXpAnimation();
     return;
   }
   const { level = 0, title = '', heartbeatRatePerMin = 0 } = data;
@@ -207,6 +213,7 @@ let _appXpPendingResolvers = [];
 const APP_XP_DEBOUNCE_MS = 300;
 
 export function refreshAppXp({ immediate = false } = {}) {
+  if (isTrackerSimplified()) return Promise.resolve();
   const sessionToken = getToken();
   const wrap    = document.getElementById('app-xp-summary');
   const avgWrap = document.getElementById('avg-lvl-summary');
@@ -217,9 +224,7 @@ export function refreshAppXp({ immediate = false } = {}) {
     if (avgWrap) avgWrap.hidden = true;
     const jobWrap = document.getElementById('app-job-xp-summary');
     if (jobWrap) jobWrap.hidden = true;
-    _animGen++; // hard reset: invalidate any in-flight animation
-    _animQueue = []; _animRunning = false;
-    _displayedXp = null; _displayedBoostXp = null; _displayedJobXp = null; _displayedRubyMineEvents = null;
+    resetXpAnimation();
     return Promise.resolve();
   }
   if (_appXpFetchPromise) return _appXpFetchPromise; // a merged fetch is already in flight - join it
@@ -235,7 +240,7 @@ export function refreshAppXp({ immediate = false } = {}) {
           const res = await apiFetch('/api/app-xp');
           if (!res.ok) { _render(null); _renderAvgLevel(null); return; }
           const data = await res.json();
-          if (getToken() !== sessionToken || !_hooks.getCanSeeAppXp?.()) return;
+          if (isTrackerSimplified() || getToken() !== sessionToken || !_hooks.getCanSeeAppXp?.()) return;
           _render(data);
           _renderAvgLevel(data);
         } catch {}
@@ -248,6 +253,17 @@ export function refreshAppXp({ immediate = false } = {}) {
     }, immediate ? 0 : APP_XP_DEBOUNCE_MS);
   });
 }
+
+window.addEventListener('tracker-display-change', () => {
+  if (!isTrackerSimplified()) {
+    refreshAppXp({ immediate: true });
+    return;
+  }
+  resetXpAnimation();
+  clearTimeout(_appXpDebounceTimer);
+  _appXpDebounceTimer = null;
+  for (const resolve of _appXpPendingResolvers.splice(0)) resolve();
+});
 
 // ── "Someone else earned XP/GC" live floaters ────────────────────────────────
 

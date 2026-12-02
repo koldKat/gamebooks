@@ -153,6 +153,8 @@ test('a boosted seasonal award grants final XP to companions exactly once', t =>
   const { initializeCollectibles } = require('../server/db/collectibles');
   const { initializeCompanionProgression } = require('../server/db/companion-progression');
   initializeCollectibles(f.db);
+  f.db.exec(`CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY,rubies_earned INTEGER NOT NULL DEFAULT 0)`);
   const store = initializeCompanionProgression(f.db, [{ event: 'win_run', amount: 20 }], {
     computeLevel: f.context.computeLevel, xpForLevel: f.context.xpForLevel, coinBalance: f.context.coinBalance,
   });
@@ -166,7 +168,38 @@ test('a boosted seasonal award grants final XP to companions exactly once', t =>
   assert.equal(f.award('win_run', 'companion-test', 200), false);
   assert.equal(f.xp(), 1212, '1,000 seasonal XP + 200 player boost XP + 12 companion boost XP');
   assert.equal(store.snapshot(1).companions[id].xp, 56212);
+  assert.equal(store.snapshot(1).companions[id].job.xp, 1, 'only the unique matching action counts despite the seasonal multiplier');
   assert.deepEqual(store.rewardSnapshot(1), { [id]: { xp: 12, level: 10, heartbeat: false } });
+});
+
+test('unequipped companions receive one EV for capped events without adding player XP events', t => {
+  const f = fixture(t);
+  const { initializeCollectibles } = require('../server/db/collectibles');
+  const { initializeCompanionProgression } = require('../server/db/companion-progression');
+  initializeCollectibles(f.db);
+  f.db.exec(`CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY,rubies_earned INTEGER NOT NULL DEFAULT 0)`);
+  const store = initializeCompanionProgression(f.db, [{ event: 'win_run', amount: 20 }, { event:'idle_heartbeat',amount:1 }], {
+    computeLevel: f.context.computeLevel, xpForLevel: f.context.xpForLevel, coinBalance: f.context.coinBalance,
+  });
+  const id = f.db.prepare("SELECT item_id FROM companion_event_assignments WHERE event='win_run'").pluck().get();
+  const heartbeat = f.db.prepare("SELECT item_id FROM companion_event_assignments WHERE event='idle_heartbeat'").pluck().get();
+  for (const item of [id,heartbeat]) f.db.prepare('INSERT INTO user_collectibles(user_id,item_id,seen_at) VALUES(1,?,0)').run(item);
+  f.db.exec('UPDATE users SET xp=999 WHERE id=1; INSERT INTO user_job_xp(user_id,xp) VALUES(1,999)');
+  vm.runInContext('_liveUserCount=()=>0;', f.context);
+  assert.equal(f.award('win_run','at-cap',20), false);
+  assert.equal(f.award('win_run','at-cap',20), false);
+  assert.equal(store.snapshot(1).companions[id].job.xp, 1);
+  assert.equal(store.snapshot(1).companions[id].job.diggingProgress, 0);
+  f.context.awardIdleHeartbeatXp(1);
+  f.context.awardIdleHeartbeatXp(1);
+  assert.equal(store.snapshot(1).companions[heartbeat].job.xp, 1);
+  assert.equal(f.db.prepare('SELECT COUNT(*) FROM xp_events').pluck().get(), 0);
+  vm.runInContext('_liveUserCount=()=>1;', f.context);
+  assert.equal(f.award('win_run','at-cap',20), true);
+  assert.equal(store.snapshot(1).companions[id].job.xp, 1);
+  assert.equal(f.award('win_run','job-only-cap',20), true);
+  assert.equal(store.snapshot(1).companions[id].job.xp, 2);
 });
 
 test('Friday the 13th pays five times for losses and twice for surviving, with normal wins and no duplicate awards', t => {

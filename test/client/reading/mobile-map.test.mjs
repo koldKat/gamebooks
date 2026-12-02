@@ -25,6 +25,7 @@ function setup() {
   const requests = [], saves = [];
   let run = { path: [1], completed: false }, auth = 'one';
   const context = vm.createContext({
+    window: { addEventListener() {} },
     document: { getElementById: id => id === 'm-top' ? top : { style: {}, addEventListener() {} } },
     console, state, sectionLabel, bindReadingPreviousEntry, mountReadingSourceSheets() {}, bindReadingSourceFlipbooks() {}, currentBookId: 570, currentPlaythrough: () => run,
     currentSection: () => run.path.at(-1), getToken: () => auth,

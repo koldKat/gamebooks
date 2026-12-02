@@ -22,13 +22,13 @@ async function handleCollectibles(req,res,itemId,action) {
     });
   }
   if (isRequestImpersonating(req)) return send(res,403,{error:'Not available'});
-  if (action === 'equip' || action === 'upgrade') {
+  if (action === 'equip' || action === 'upgrade' || action === 'upgrade-digging') {
     const body = await readBody(req);
     const result = action === 'equip'
       ? progression.setEquipment(userId, itemId, body?.equipped)
-      : progression.upgrade(userId, itemId, body?.expectedUpgrades);
-    const statuses = { invalid_request: 400, not_owned: 404, slots_full: 409,
-      price_changed: 409, cap_reached: 409, insufficient_coins: 402, unavailable: 403 };
+      : progression.upgrade(userId, itemId, body?.expectedUpgrades, action === 'upgrade-digging');
+    const statuses = { invalid_request: 400, not_owned: 404, not_equipped: 409, slots_full: 409,
+      price_changed: 409, cap_reached: 409, digging_cap_reached: 409, insufficient_coins: 402, unavailable: 403 };
     send(res, result.error ? statuses[result.error] : 200, {
       ...result, progression: progression.snapshot(userId),
     });

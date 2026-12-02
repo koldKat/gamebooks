@@ -58,8 +58,9 @@ function initializeDiamondBalances(db) {
         UPDATE diamond_market SET dig_events=(SELECT COUNT(*) FROM xp_events WHERE event!='idle_heartbeat');
         UPDATE diamond_market SET diamonds=diamonds+dig_events/10000,diamonds_mined=dig_events/10000;`);
     }
-    db.exec(`CREATE TRIGGER IF NOT EXISTS count_market_diamond_xp_event AFTER INSERT ON xp_events
-      WHEN NEW.event!='idle_heartbeat' BEGIN
+    db.exec(`DROP TRIGGER IF EXISTS count_market_diamond_xp_event;
+      CREATE TRIGGER count_market_diamond_xp_event AFTER INSERT ON xp_events
+      WHEN NEW.event NOT IN ('idle_heartbeat','lucky_coin_xp_backfill') BEGIN
         UPDATE diamond_market SET diamonds=diamonds+(dig_events+1)/10000-dig_events/10000,
           diamonds_mined=diamonds_mined+(dig_events+1)/10000-dig_events/10000,
           dig_events=dig_events+1 WHERE id=1;

@@ -23,6 +23,7 @@ function setup(matterHrefs = ['#section-100', '#section-81'], { recordGraph = fa
     }));
   } });
   const context = vm.createContext({
+    window: { addEventListener() {} },
     console, t: key => key, document: { createElement: element,
       getElementById: id => id === 'm-top' ? top : { addEventListener() {} } },
     currentBookId: 650, getToken: () => auth, currentPlaythrough: () => run,

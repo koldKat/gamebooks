@@ -40,9 +40,16 @@ test('admin lists all books as soon as they are created and anthology children s
     assert.equal(listed.get(12).url, parent.url);
     assert.equal(listed.get(20).url, null);
     assert.equal(listed.get(13).url, parent.url);
+    const external = { url: 'https://gamebook.bg/gamebooks/child', language: 'bg' };
+    const listedOnline = sources.list(new Map([[11, 'external']]), new Map([[11, external]])).find(row => row.id === 11);
+    assert.equal(listedOnline.url, external.url);
+    assert.equal(listedOnline.kind, 'play');
+    assert.equal(listedOnline.catalogUrl, parent.url);
+    assert.equal(listedOnline.catalogKind, parent.kind);
+    assert.equal(sources.get(11).url, parent.url);
     assert.equal(listed.get(21).url, null);
     assert.deepEqual(listed.get(22), { id: 22, name: 'New book', url: null, kind: null, sourceBookId: 22, sourceBookName: 'New book',
-      hasLiveReading: false, restrictedReadingBadge: false });
+      hasLiveReading: false, restrictedReadingBadge: false, isContainer: 0, readingMode: 'regular' });
     for (const [id, imported, restricted] of [
       [10, true, false], [11, true, false], [12, true, true], [13, false, false],
       [20, true, false], [21, false, false], [30, true, false],

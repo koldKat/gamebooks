@@ -106,11 +106,13 @@ function desktopSetup({ hasRun = true, startSection = 1 } = {}) {
   const sourceLink = { hidden: true, dataset: {}, removeAttribute(name) { delete this[name]; } };
   const sourceHost = { textContent: '' };
   const sourceLabel = { textContent: '' };
-  const elements = { 'liveread-panel': panel, 'liveread-body': body, 'liveread-source-link': sourceLink, 'liveread-source-host': sourceHost, 'liveread-source-label': sourceLabel };
+  const elements = { 'liveread-panel': panel, 'liveread-heading': {}, 'liveread-body': body, 'liveread-source-link': sourceLink, 'liveread-source-host': sourceHost, 'liveread-source-label': sourceLabel };
   const events = [], starts = [];
   const context = vm.createContext({
     document: { getElementById: id => elements[id] ?? null, addEventListener() {}, removeEventListener() {} },
     t: key => key, currentBookId: 263, state: { startSection }, closeReadingGate() {},
+    externalReaderLabel: language => language === 'bg' ? 'liveread.play_online_bg' : 'liveread.play_online',
+    renderExternalReaderNotice: (mount, access) => { mount.textContent = access.externalNotice; },
     getToken: () => 'account', URL,
     currentPlaythrough: () => hasRun ? ({}) : null, currentSection: () => hasRun ? section : null,
     suppressAutoNav: value => events.push(value), setLightweightRestabilize() {},
@@ -143,6 +145,23 @@ test('desktop reader clears the account-specific shop link when it closes', asyn
   assert.equal(s.sourceLink.href, undefined);
   assert.equal(s.sourceHost.textContent, '');
   assert.equal(s.sourceLink.dataset.tooltip, undefined);
+});
+
+test('desktop opens the external notice without starting a run or requesting a section', async () => {
+  const s = desktopSetup({ hasRun: false });
+  const opened = s.context._open();
+  const url = 'https://gamebook.bg/gamebooks/book';
+  s.gateOptions.onAccess({ externalOnly: true, sourceLink: url, sourceKind: 'play',
+    sourceLanguage: 'bg', externalNotice: 'Играй от бутона по-горе.' });
+  s.resolve(false);
+  await opened;
+  s.context.renderLiveRead();
+  assert.equal(s.isPanelOpen, true);
+  assert.equal(s.sourceLink.href, url);
+  assert.equal(s.sourceLabel.textContent, 'liveread.play_online_bg');
+  assert.equal(s.body.textContent, 'Играй от бутона по-горе.');
+  assert.equal(s.context.lastSection, undefined);
+  assert.deepEqual(s.starts, []);
 });
 
 test('desktop render cannot overwrite locked frontmatter; unlock starts at 1 without deleting a run', async () => {
@@ -224,7 +243,7 @@ test('switching books closes an old unlock preview rather than retaining its loc
   assert.deepEqual(s.events, [false]);
 });
 
-const mobile = readFileSync(new URL('../../../public/mobile/js/reader.js', import.meta.url), 'utf8')
+const mobile = 'const window = { addEventListener() {} };\n' + readFileSync(new URL('../../../public/mobile/js/reader.js', import.meta.url), 'utf8')
   .replace(/^import[\s\S]*?;$/gm, '').replace(/^export /gm, '');
 test('the mobile book title links to the current source in a new tab when one is available', async () => {
   const source = 'https://example.org/play';
@@ -250,6 +269,31 @@ test('the mobile book title links to the current source in a new tab when one is
   await context.renderReader(unlinked, { id: 2, name: 'Plain title' }, () => {});
   assert.match(unlinked.innerHTML, /class="m-book-title">Plain title<\/a>/);
   assert.deepEqual(unlinked.title, {});
+});
+
+test('mobile external reader shows only the notice and play link above it', async () => {
+  const source = 'https://gamebook.bg/gamebooks/book';
+  const notice = {};
+  const back = { addEventListener() {}, after(link) { this.link = link; } };
+  const mount = { isConnected: true, querySelector: id => id === '#m-access-back' ? back : notice };
+  const context = vm.createContext({
+    t: key => key, getToken: () => 'account', closeMobileItems() {},
+    document: { createElement: () => ({}) },
+    externalReaderLabel: language => language === 'bg' ? 'Играй онлайн' : '',
+    renderExternalReaderNotice: (body, access) => { body.textContent = access.externalNotice; },
+    showReadingGate: async (body, bookId, hooks) => {
+      hooks.onAccess({ externalOnly: true, sourceLink: source, sourceLanguage: 'bg', externalNotice: 'Играй по-горе.' });
+      return false;
+    },
+    loadState: () => { throw new Error('External reading must not load a run'); },
+  });
+  vm.runInContext(mobile, context);
+  await context.renderReader(mount, { id: 1, name: 'External book' }, () => {});
+  assert.equal(back.link.href, source);
+  assert.equal(back.link.target, '_blank');
+  assert.equal(back.link.textContent, 'Играй онлайн');
+  assert.equal(notice.textContent, 'Играй по-горе.');
+  assert.doesNotMatch(mount.innerHTML, /m-graph/);
 });
 
 test('mobile locked preview initializes no graph or run; unlock preserves old runs and starts at 1', async () => {

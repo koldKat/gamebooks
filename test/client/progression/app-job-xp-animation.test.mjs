@@ -9,7 +9,7 @@ function setup() {
     'app-job-xp-summary','app-job-xp-fill','app-job-xp-level','app-job-xp-title','app-job-xp-label','app-job-xp-next-ruby','app-job-xp-ruby-cost','app-job-xp-bar',
     'books-app-xp-panel','books-app-mini-level-fill','books-app-mini-job','books-app-mini-job-fill'])elements.set(key,{style:{},hidden:true,attributes:{},setAttribute(k,v){this.attributes[k]=v;},removeAttribute(k){delete this.attributes[k];}});
   const context=vm.createContext({document:{getElementById:id=>elements.get(id)},t:(key,p)=>p?.n==null?key:`${key} ${p.n}`,
-    performance:{now:()=>now},requestAnimationFrame:fn=>{frames.set(++id,fn);return id;}});
+    performance:{now:()=>now},waitForCameraIdle:()=>false,requestAnimationFrame:fn=>{frames.set(++id,fn);return id;}});
   const source=fs.readFileSync('public/js/progression/app-xp.js','utf8');
   vm.runInContext(source.slice(source.indexOf('function _hbRateText'),source.indexOf('// Average levels')),context);
   return {elements,frames,render:context._render,pending:()=>vm.runInContext('_animQueue.length',context),

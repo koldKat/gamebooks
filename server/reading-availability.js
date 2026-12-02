@@ -1,14 +1,14 @@
 'use strict';
 
 function readingAvailability(readerIds, denied, marked) {
-  let hasLiveReading = false;
-  let hasOpenReading = false;
+  let restrictedReadingBadge = false;
   for (const id of readerIds) {
     if (denied.has(id)) continue;
-    hasLiveReading = true;
-    if (!marked.has(id)) hasOpenReading = true;
+    if (!marked.has(id)) return { hasLiveReading: true, restrictedReadingBadge: false };
+    if (marked.get?.(id) === 'external') restrictedReadingBadge = 'external';
+    else if (!restrictedReadingBadge) restrictedReadingBadge = true;
   }
-  return { hasLiveReading, restrictedReadingBadge: hasLiveReading && !hasOpenReading };
+  return { hasLiveReading: !!restrictedReadingBadge, restrictedReadingBadge };
 }
 
 // Imported text stays installed while its reader entry point is hidden for this viewer.
@@ -16,10 +16,13 @@ function visibleReadingBook(book, denied, marked) {
   const children = book.children?.map(child => visibleReadingBook(child, denied, marked));
   const readers = book.isContainer && children?.length
     ? children.filter(child => child.hasLiveReading)
-    : book.hasLiveReading && !denied.has(book.id) ? [{ restrictedReadingBadge: marked.has(book.id) }] : [];
+    : (book.hasLiveReading || marked.get?.(book.id) === 'external') && !denied.has(book.id)
+      ? [readingAvailability([book.id], denied, marked)] : [];
   const hasLiveReading = readers.length > 0;
   const result = children ? { ...book, children, hasLiveReading } : { ...book, hasLiveReading };
-  if (hasLiveReading && readers.every(reader => reader.restrictedReadingBadge)) result.restrictedReadingBadge = true;
+  if (hasLiveReading && readers.every(reader => reader.restrictedReadingBadge)) {
+    result.restrictedReadingBadge = readers.some(reader => reader.restrictedReadingBadge === 'external') ? 'external' : true;
+  }
   if (Object.hasOwn(result, 'has_live_reading')) result.has_live_reading = hasLiveReading ? 1 : 0;
   return result;
 }

@@ -640,8 +640,11 @@ body.right-collapsed #landing-right {
   color: #fb7185;
 }
 .feed-nsfw-tag,
-.pub-nsfw-tag {
+.pub-nsfw-tag,
+.book-ft-tag,
+.book-adaptation-tag {
   display: inline-block;
+  cursor: default;
   padding: 0 4px;
   border: 1px solid #86434b;
   border-radius: 3px;
@@ -652,4 +655,16 @@ body.right-collapsed #landing-right {
   line-height: 1.4;
   vertical-align: baseline;
   white-space: nowrap;
+}
+
+.book-ft-tag {
+  border-color: #8a743e;
+  background: #503c18;
+  color: #f0d275;
+}
+
+.book-adaptation-tag {
+  border-color: #426d86;
+  background: #25476055;
+  color: #a1d2e8;
 }

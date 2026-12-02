@@ -6,12 +6,12 @@ import vm from 'node:vm';
 test('floatie setting persists, removes active chips and follows changes from other tabs',()=>{
   const storage=new Map(),listeners=new Map(),patches=[];
   const checkbox={checked:false,addEventListener:(name,fn)=>listeners.set('checkbox:'+name,fn)};
-  let removed=0,disabled=false,changes=0;
-  const context=vm.createContext({Event,localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)},
+  let removed=0,disabled=false,changes=0,simplified=false;
+  const context=vm.createContext({Event,isTrackerSimplified:()=>simplified,localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)},
     document:{body:{classList:{toggle:(name,value)=>{disabled=value;}}},getElementById:()=>checkbox,
       querySelectorAll:()=>[{remove:()=>removed++}]},
     window:{addEventListener:(name,fn)=>listeners.set(name,fn),dispatchEvent:()=>changes++}});
-  vm.runInContext(fs.readFileSync('public/js/progression/floaties.js','utf8').replace(/^export /gm,''),context);
+  vm.runInContext(fs.readFileSync('public/js/progression/floaties.js','utf8').replace(/^import .*;$/gm,'').replace(/^export /gm,''),context);
   vm.runInContext(fs.readFileSync('public/js/seasonal-events/preferences.js','utf8').replace(/^export /gm,''),context);
   assert.equal(context.floatiesEnabled(),true);
   const removedBeforeSeasonalToggle=removed;
@@ -29,4 +29,10 @@ test('floatie setting persists, removes active chips and follows changes from ot
   storage.set('disable-floaties','0');listeners.get('storage')({key:'disable-floaties'});
   assert.equal(context.floatiesEnabled(),true);assert.equal(checkbox.checked,false);
   assert.equal(disabled,false);assert.ok(changes>=3);
+  simplified=true;listeners.get('tracker-display-change')();
+  assert.equal(context.floatiesEnabled(),false);
+  assert.equal(checkbox.checked,false,'simplified mode preserves the separate checkbox');
+  assert.equal(storage.get('disable-floaties'),'0');
+  simplified=false;listeners.get('tracker-display-change')();
+  assert.equal(context.floatiesEnabled(),true);
 });

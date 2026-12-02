@@ -110,7 +110,7 @@ test('normal XP awards report the promotion ruby through the existing live rewar
     isImpersonatingContext:()=>false, getXpAmount:()=>0, seasonalContributionEligible:require('../server/db/seasonal-contributions').seasonalContributionEligible,seasonalXpMultiplier:()=>1,
     _xpFeedHook:event=>feed.push(event), _appXpHook:event=>gems.push(event),
     _awardXpTx:(user,event,ref)=>insert.run(user,event,ref).changes>0 });
-  vm.runInContext(source.slice(source.indexOf('function awardXp('),source.indexOf('function awardIdleHeartbeatXp(')),context);
+  vm.runInContext(source.slice(source.indexOf('function getProgressionSnapshot('),source.indexOf('function awardIdleHeartbeatXp(')),context);
   assert.equal(context.awardXp(1,'visit_node','promotion'),true);
   assert.equal(gems.filter(e=>e.diamondDelta===1).length,1);
   assert.equal(feed.filter(e=>e.action==='job_level_up').length,1);

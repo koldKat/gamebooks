@@ -66,23 +66,32 @@ function updateRewardSummary(data,opts={}) {
 function readCompanionRewards(rewards, xpDelta, baseline = false) {
   const bonuses = [];
   const levels = [];
-  if (!rewards || typeof rewards !== 'object') return { bonuses, levels };
+  const earnedRubies = [];
+  const earnedDiamonds = [];
+  if (!rewards || typeof rewards !== 'object') return { bonuses, levels, earnedRubies, earnedDiamonds };
   baseline ||= !_hasCompanionRewards;
   _hasCompanionRewards = true;
   let remaining = Math.max(0, xpDelta);
   for (const [id, reward] of Object.entries(rewards)) {
     const { xp, level, heartbeat } = reward || {};
     if (!Number.isSafeInteger(xp) || xp < 0 || !Number.isSafeInteger(level) || level < 0) continue;
-    const last = _lastCompanionRewards.get(id) || { xp: 0, level: 0 };
+    const rubies = Number.isSafeInteger(reward.rubies) && reward.rubies > 0 ? reward.rubies : 0;
+    const diamonds = Number.isSafeInteger(reward.diamonds) && reward.diamonds > 0 ? reward.diamonds : 0;
+    const last = _lastCompanionRewards.get(id) || { xp: 0, level: 0, rubies: 0, diamonds: 0 };
     const amount = baseline ? 0 : Math.min(remaining, Math.max(0, xp - last.xp));
     if (amount > 0) bonuses.push({ id, amount, heartbeat: heartbeat === true });
     if (!baseline && level > last.level) levels.push({ id, level });
-    if (xp > last.xp || level > last.level) {
-      _lastCompanionRewards.set(id, { xp: Math.max(last.xp, xp), level: Math.max(last.level, level) });
+    if (!baseline && rubies > last.rubies) earnedRubies.push({ id, amount: rubies - last.rubies });
+    if (!baseline && diamonds > last.diamonds) earnedDiamonds.push({ id, amount: diamonds - last.diamonds });
+    if (xp > last.xp || level > last.level || rubies > last.rubies || diamonds > last.diamonds) {
+      _lastCompanionRewards.set(id, {
+        xp: Math.max(last.xp, xp), level: Math.max(last.level, level),
+        rubies: Math.max(last.rubies, rubies), diamonds: Math.max(last.diamonds, diamonds),
+      });
     }
     remaining -= amount;
   }
-  return { bonuses, levels };
+  return { bonuses, levels, earnedRubies, earnedDiamonds };
 }
 
 window.addEventListener('floaties-change', () => {
@@ -186,10 +195,10 @@ function _spawnRewardFloater(type, html, decorate) {
   enqueueRewardFloater('personal', type, html, decorate);
 }
 
-function _spawnCompanionFloater(type, id, text) {
+function _spawnCompanionFloater(type, id, text, prefix = '') {
   const design = Object.values(cursorDesigns).flat().find(item => item.id === id);
   if (!design) return;
-  _spawnRewardFloater(type, `<span>${escapeHtml(text(design.label))}</span>`, chip => {
+  _spawnRewardFloater(type, `${prefix}<span>${escapeHtml(text(design.label))}</span>`, chip => {
     const icon = document.createElement('span');
     icon.className = 'companion-reward-icon';
     icon.setAttribute('role', 'img');
@@ -197,6 +206,17 @@ function _spawnCompanionFloater(type, id, text) {
     design.create({ host: icon, staticIcon: true });
     chip.prepend(icon);
   });
+}
+
+function _spawnGemFloaties(type, icon, total, purchases, companionAwards) {
+  if (!total) return;
+  for (const { id, amount } of companionAwards) {
+    const shown = Math.min(total - purchases, amount);
+    if (shown <= 0) break;
+    _spawnCompanionFloater(type, id, () => `+${shown.toLocaleString()}`, icon);
+    total -= shown;
+  }
+  if (total > 0) _spawnRewardFloater(type, `${icon}<span>+${total.toLocaleString()}</span>`);
 }
 
 function _queueRewardFloater(xpDelta, coinDelta, survivalDelta, survivalType, { bonuses, levels }) {
@@ -337,8 +357,10 @@ export function _processRewardSnapshot(data, opts = {}) {
     ? Math.min(Math.max(0, xpDelta - companionTotal), Math.max(0, heartbeatDelta - companionHeartbeat)) : 0;
   if (xpDelta > 0 || coinsGained > silentGold || companionRewards.levels.length) _queueRewardFloater(
     Math.max(0, xpDelta - survival - companionTotal), Math.max(0, coinsGained - silentGold), survival, survivalType, companionRewards);
-  if (rubyDelta > 0) _spawnRewardFloater('rubies', `${RUBY_SVG}<span>+${rubyDelta.toLocaleString()}</span>`);
-  if (diamondDelta > 0) _spawnRewardFloater('diamonds', `${DIAMOND_SVG}<span>+${diamondDelta.toLocaleString()}</span>`);
+  // Profile fields and floater types keep the legacy wallet names. Companion
+  // rewards use the displayed currency names.
+  if (rubyDelta > 0) _spawnGemFloaties('rubies', RUBY_SVG, rubyDelta, rubyPurchases, companionRewards.earnedDiamonds);
+  if (diamondDelta > 0) _spawnGemFloaties('diamonds', DIAMOND_SVG, diamondDelta, diamondPurchases, companionRewards.earnedRubies);
   if (levelDelta > 0 && rewardFloaterTypeEnabled('personal', 'level')) {
     for (let i = 0; i < levelDelta; i++) {
       const reachedLevel = level - levelDelta + i + 1;

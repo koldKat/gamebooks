@@ -11,7 +11,7 @@ function cyrillicCoverDefault(activeCountry, lastCountry) {
 }
 
 function backfillCyrillicCoverPreference(db) {
-  const key = 'hide_cyrillic_covers_country_backfill';
+  const key = 'hide_cyrillic_covers_country_backfill_v2';
   return db.transaction(() => {
     if (db.prepare('SELECT 1 FROM admin_settings WHERE key = ?').get(key)) return 0;
     const users = db.prepare('SELECT id, active_country, last_country FROM users').all();
@@ -21,7 +21,8 @@ function backfillCyrillicCoverPreference(db) {
                CASE WHEN json_type(ui_prefs) = 'object' THEN ui_prefs ELSE '{}' END
              ELSE '{}' END,
         '$.hideCyrillicCovers', '1'
-      ) WHERE id = ?
+      ) WHERE id = ? AND
+        (CASE WHEN json_valid(ui_prefs) THEN json_extract(ui_prefs, '$.hideCyrillicCovers') END) IS NOT '1'
     `);
     let updated = 0;
     for (const user of users) {

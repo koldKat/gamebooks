@@ -144,14 +144,14 @@ test('hide and restart cancel crossfades without resurrecting or blanking a back
     assert.equal(images.length, beforeSourceChange + 1, 'starting rotation does not queue a second source-change cover');
     _stopLandingCoverRotation();
     coversState._allCovers = [{ id: 20, name: 'Книга', coverUrl: '/cyrillic.jpg' }, { id: 21, name: 'Book', coverUrl: '/latin.jpg' }];
-    coversState._hideCyrillicCovers = false;
+    coversState._hideGuestCyrillicCovers = false;
     coversState._landingBgQueue = [...coversState._allCovers];
     coversState._landingBgQueueIdx = 0;
     _startLandingCoverRotation();
     const pendingCyrillic = images.at(-1).onload;
     pendingCyrillic(); await settle();
     assert.equal(vars.get('--landing-cover-url'), 'url(/cyrillic.jpg)');
-    coversState._hideCyrillicCovers = true;
+    coversState._hideGuestCyrillicCovers = true;
     refreshLandingCoverVisibility();
     assert.equal(vars.get('--landing-cover-url'), '', 'hidden cover is immediately removed from copied glass artwork');
     assert.equal(a.style.opacity, '0');

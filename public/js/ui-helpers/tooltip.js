@@ -31,6 +31,7 @@ export function initTooltip() {
     if (render) { tip.replaceChildren(); render(tip); }
     else tip.textContent = el.dataset.tooltip;
     tip.classList.toggle('tip-wrap', !!el.dataset.tooltipWrap);
+    tip.classList.toggle('tip-wrap-wide', el.dataset.tooltipWrap === 'wide');
     tip.style.display = 'block';
   }
   document.addEventListener('mouseover', e => {

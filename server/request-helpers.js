@@ -3,6 +3,7 @@
 // Shared HTTP/authentication, body-reading, rate-limit, and upload-validation helpers.
 
 const path  = require('path');
+const { isIP } = require('net');
 const { gzip } = require('zlib');
 const geoip = require('./geoip');
 const db    = require('./db');
@@ -11,11 +12,11 @@ const { runInImpersonationContext } = require('./impersonation-context');
 const { requestQueryParameter } = require('./request-url');
 
 function getClientIp(req) {
-  const xff = req.headers['x-forwarded-for'];
-  if (xff) return xff.split(',')[0].trim();
-  const xri = req.headers['x-real-ip'];
-  if (xri) return xri.trim();
-  return (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  const peer = req.socket.remoteAddress || '';
+  // Only the loopback reverse proxy sets a trusted client address.
+  const forwarded = isLoopback(peer) ? req.headers['x-real-ip'] : undefined;
+  return (typeof forwarded === 'string' && isIP(forwarded) ? forwarded : peer)
+    .replace(/^::ffff:/, '');
 }
 
 // ── Security helpers ──────────────────────────────────────────────────────────
@@ -135,21 +136,18 @@ setInterval(() => {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function isLocalhost(req) {
-  const addr = req.socket.remoteAddress;
+function isLoopback(addr) {
   return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
 }
 
-// Honours X-Real-IP from nginx - used by the maintenance gate so proxied
-// external requests aren't mistaken for localhost connections.
-function isLocalhostReal(req) {
-  const sock = req.socket.remoteAddress;
-  const isLocalSock = sock === '127.0.0.1' || sock === '::1' || sock === '::ffff:127.0.0.1';
-  if (!isLocalSock) return false;
+// Nginx connects over loopback and overwrites X-Real-IP with the client address.
+function isLocalhost(req) {
+  if (!isLoopback(req.socket.remoteAddress)) return false;
   const realIp = req.headers['x-real-ip'];
-  if (!realIp) return true;
-  return realIp === '127.0.0.1' || realIp === '::1';
+  return realIp === undefined || isLoopback(realIp);
 }
+
+const isLocalhostReal = isLocalhost;
 
 function requireLocalhost(req, res) {
   if (isLocalhost(req)) return true;
@@ -241,13 +239,12 @@ async function authenticate(req, res) {
   if (!token) { send(res, 401, { error: 'Unauthorized' }); return null; }
   const session = db.getSession(token);
   if (!session) { send(res, 401, { error: 'Unauthorized' }); return null; }
-  db.refreshSession(token);
+  db.refreshSession(token, req.headers['x-client-platform']);
   if (!session.is_impersonation) {
     tryBookkeepingWrite(() => {
       db.updateUserLastActive(session.user_id);
       const geo = geoip.lookup(getClientIp(req));
       db.updateUserActiveGeo(session.user_id, geo?.country || null, geo?.city || null);
-      db.updateUserLastDomain(session.user_id, req.headers.host || null);
     });
   }
   return session.user_id;
@@ -258,13 +255,12 @@ function authenticateOptional(req) {
   if (!token) return null;
   const session = db.getSession(token);
   if (!session) return null;
-  db.refreshSession(token);
+  db.refreshSession(token, req.headers['x-client-platform']);
   if (!session.is_impersonation) {
     tryBookkeepingWrite(() => {
       db.updateUserLastActive(session.user_id);
       const geo = geoip.lookup(getClientIp(req));
       db.updateUserActiveGeo(session.user_id, geo?.country || null, geo?.city || null);
-      db.updateUserLastDomain(session.user_id, req.headers.host || null);
     });
   }
   return session.user_id;

@@ -107,7 +107,11 @@ function appXpPush(payload) {
   }
 }
 
-db.setAppXpHook(({ userId, xpDelta, coinDelta, diamondDelta, rubyDelta, jobXpDelta }) => {
+db.setAppXpHook(({ userId, xpDelta, coinDelta, diamondDelta, rubyDelta, jobXpDelta, companionJobChanged }) => {
+  if (companionJobChanged) {
+    userBadgePush(userId, { type: 'badge_state_changed', companionJobChanged: true });
+    return;
+  }
   if (_appXpClients.size === 0) return; // nobody watching - skip the lookups entirely
   const adminUserId = db.getUserByUsername(db.getAdminUsername())?.id ?? null;
   if (userId === adminUserId || Number.isFinite(jobXpDelta)) {

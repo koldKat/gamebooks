@@ -40,10 +40,14 @@ export function initPlayFeatures() {
     });
   }
   {
-    const panel = document.getElementById('play-xp-summary');
-    const header = document.getElementById('play-xp-header');
-    if (localStorage.getItem('playXpCollapsed') === '1') panel?.classList.add('play-xp-collapsed');
-    header?.addEventListener('click', () => {
+    const restorePlayXp = () => document.getElementById('play-xp-summary')?.classList.toggle(
+      'play-xp-collapsed', localStorage.getItem('playXpCollapsed') === '1',
+    );
+    restorePlayXp();
+    window.addEventListener('tracker-display-change', restorePlayXp);
+    document.addEventListener('click', event => {
+      if (!event.target.closest?.('#play-xp-header')) return;
+      const panel = document.getElementById('play-xp-summary');
       _setPlayPanelCollapsed('playXpCollapsed', !panel?.classList.contains('play-xp-collapsed'));
     });
   }

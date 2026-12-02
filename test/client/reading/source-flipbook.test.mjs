@@ -52,3 +52,38 @@ test('only this book’s protected frame URLs can be loaded', () => {
   node.attrs.onclick = 'bad()';
   assert.throws(() => copySourceFlipbook(node, document, 1525));
 });
+
+test('a named frame picker jumps to a printed page without loading the other frames', () => {
+  const duel = frames.map((frame, i) => ({ ...frame, label: `Duel page ${[1, 31, 44][i]}` }));
+  const { node, document } = setup(duel);
+  node.attrs['data-reading-frame-picker'] = 'Duel picture view';
+  const [image, controls] = copySourceFlipbook(node, document, 1525).childNodes;
+  const picker = controls.childNodes[1];
+  assert.equal(picker.tag, 'select');
+  assert.equal(picker.attrs['aria-label'], 'Duel picture view');
+  assert.deepEqual(picker.childNodes.map(o => o.textContent), duel.map(frame => frame.label));
+  assert.equal(image.src, duel[0].src);
+  picker.value = '2';
+  picker.listeners.input();
+  assert.equal(image.src, duel[2].src);
+  assert.equal(controls.childNodes[2].disabled, true);
+});
+
+test('the Emerald Enchanter duel picker fits all 225 views and remains bounded', () => {
+  const views = Array.from({ length: 225 }, (_, index) => ({
+    src: `/api/books/2311/reading-images/${index.toString(16).padStart(64, '0')}.jpg`,
+    label: `Duel page ${index + 1}`,
+  }));
+  const { node, document } = setup(views);
+  assert.throws(() => copySourceFlipbook(node, document, 2311));
+  node.attrs['data-reading-frame-picker'] = 'Duel picture view';
+  const [image, controls] = copySourceFlipbook(node, document, 2311).childNodes;
+  const picker = controls.childNodes[1];
+  assert.equal(picker.childNodes.length, 225);
+  assert.equal(image.src, views[0].src);
+  picker.value = '224';
+  picker.listeners.input();
+  assert.equal(image.src, views[224].src);
+  node.attrs['data-reading-frames'] = JSON.stringify([...views, ...views.slice(0, 32)]);
+  assert.throws(() => copySourceFlipbook(node, document, 2311));
+});

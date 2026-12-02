@@ -28,6 +28,7 @@ test('restoring enabled feed covers redraws them without saving preferences agai
     localStorage: { setItem() {} }, getToken: () => 'player',
     _setCoverFavoritesFromPrefs() {}, _effectiveLandingCoverSource: () => 'public',
     _landingCoverPool: () => [],
+    _refreshCoversDisplay() {},
     applyNsfwPreference() {},
     refreshLandingCoverVisibility: () => backgroundRefreshes++,
     document: { body: { classList: { toggle: (name, on) => on ? classes.add(name) : classes.delete(name) } },

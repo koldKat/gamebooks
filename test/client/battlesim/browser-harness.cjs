@@ -1,10 +1,12 @@
 const fs = require('node:fs');
+const path = require('node:path');
 const { spawn } = require('node:child_process');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 module.exports = async function checkBrowser({ file, url, profile, root, width, chromium, timeoutMs = 20000, screenshotPath, screenshotCheck, collectBrowserMemory = false, interact }) {
   if (!chromium || !fs.existsSync(chromium)) throw Error('Set CHROMIUM to a headless Chromium executable');
-  const env = { ...process.env, TMPDIR: root };
+  const chromiumTmp = fs.mkdtempSync(path.join(root, 'chromium-tmp-'));
+  const env = { ...process.env, TMPDIR: chromiumTmp };
   delete env.DISPLAY;
   delete env.WAYLAND_DISPLAY;
   const browserArgs = ['--headless=new', '--no-sandbox', '--disable-gpu',
@@ -100,6 +102,11 @@ module.exports = async function checkBrowser({ file, url, profile, root, width, 
     await Promise.race([exited, delay(3000)]);
     signalGroup('SIGKILL');
     if (child.exitCode === null && child.signalCode === null) await exited;
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    const cleanupOptions = { recursive: true, force: true, maxRetries: 10, retryDelay: 100 };
+    try {
+      fs.rmSync(profile, cleanupOptions);
+    } finally {
+      fs.rmSync(chromiumTmp, cleanupOptions);
+    }
   }
 };

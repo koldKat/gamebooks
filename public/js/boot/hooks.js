@@ -29,6 +29,7 @@ import { resolveIsAdmin, adminBadgeForUsername, authorBadge, contributorBadge, m
 import { fetchPublic as publicFetch } from '../core/util.js';
 import { _toggleShortcutsModal } from './helpers.js';
 import { navigateToBook, showLogin, showBooks, showMain, _lockView } from './screens.js';
+import { isTrackerSimplified } from '../ui-helpers/tracker-display.js';
 
 export function initFeatureHooks() {
   // ── Shop ─────────────────────────────────────────────────────────
@@ -39,6 +40,9 @@ export function initFeatureHooks() {
     getMousedownOverlay:   () => bootState._mousedownOnOverlay,
   });
   initShop();
+  window.addEventListener('tracker-display-change', () => {
+    if (!isTrackerSimplified()) refreshCoinsDisplay();
+  });
 
   // ── Notebook modal + notes display overlay ───────────────────────
   setNotesOnXpAwarded(refreshCoinsDisplay);

@@ -63,7 +63,7 @@ export function renderPanelMarkup(pt, sec) {
       html +=
         `<div class="input-group">` +
           `<label>${t('record.choices.label')}</label>` +
-          `<input type="text" id="choices-input" class="${pulseClass.trim()}" placeholder="${t('record.choices.placeholder')}" autocomplete="off">` +
+          `<input type="text" id="choices-input" class="${pulseClass.trim()}" placeholder="${t('record.choices.placeholder')}" autocomplete="off" aria-keyshortcuts="Space">` +
           `<div class="record-btn-row">` +
             `<button id="record-btn" class="primary-btn">${t('record.btn')}</button>` +
           `</div>` +

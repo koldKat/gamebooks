@@ -5,10 +5,11 @@
 const { db } = require('./connection');
 const { awardXp, processStateXp } = require('./xp');
 
-function createParty(bookId, initiatorUserId) {
+function createParty(bookId, initiatorUserId, { validateOnly = false } = {}) {
   const ub = db.prepare('SELECT id, party_id FROM user_books WHERE book_id = ? AND user_id = ?').get(bookId, initiatorUserId);
   if (!ub) return { error: 'not_tracking' };
   if (ub.party_id) return { ok: true, partyId: ub.party_id };
+  if (validateOnly) return { ok: true };
   const partyId = db.prepare('INSERT INTO book_parties (book_id) VALUES (?)').run(bookId).lastInsertRowid;
   db.prepare('UPDATE user_books SET party_id = ? WHERE book_id = ? AND user_id = ?').run(partyId, bookId, initiatorUserId);
   return { ok: true, partyId };

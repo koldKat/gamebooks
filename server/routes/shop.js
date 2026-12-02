@@ -59,6 +59,7 @@ async function handleClaimBonusGc(req, res) {
   if (result.error === 'nothing_to_claim') return send(res, 404, { error: 'Nothing to claim' });
   if (result.error === 'impersonating')    return send(res, 403, { error: 'Not available' });
   send(res, 200, { ok: true, ...db.getUserXpInfo(userId) });
+  userBadgePush(userId);
 }
 
 async function handleDiamondExchange(req, res) {

@@ -7,6 +7,7 @@ import { getToken } from '../core/state.js';
 import { t } from '../i18n.js';
 import { initSeasonalEventSettings } from '../seasonal-events/preferences.js';
 import { initFloatiesSettings } from '../progression/floaties.js';
+import { initTrackerDisplaySetting } from '../ui-helpers/tracker-display.js';
 import { initNsfwSettings } from '../content/nsfw.js';
 import { loadCovers, refreshNsfwCatalogDisplay } from './data.js';
 import { refreshLandingCoverVisibility } from './background.js';
@@ -19,6 +20,7 @@ export function _initCoverSettings() {
   });
   initSeasonalEventSettings(patch => coversState._hooks.savePrefs?.(patch));
   initFloatiesSettings(patch => coversState._hooks.savePrefs?.(patch));
+  initTrackerDisplaySetting(patch => coversState._hooks.savePrefs?.(patch));
   // Initial pref application
   _applyCoverTooltipTitlePrefs();
   _applyLandingCoverSourcePrefs();

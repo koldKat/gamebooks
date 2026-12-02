@@ -2,12 +2,14 @@
 
 const { coinBalance } = require('./xp');
 const { createReadingRestrictions } = require('./reading-restrictions');
+const { initializeReaderAdaptations } = require('./reader-adaptations');
 
 const DEFAULT_READING_THRESHOLD = 482;
 const READING_THRESHOLD_KEY = 'reading_paid_user_threshold';
 
 function createReadingAccess(db) {
   const restrictions = createReadingRestrictions(db);
+  initializeReaderAdaptations(db);
   require('./reading-section-counts').initializeReadingSupplements(db);
   db.exec(`
     CREATE TABLE IF NOT EXISTS reading_unlocks (
@@ -104,20 +106,28 @@ function createReadingAccess(db) {
   }
 
   function getAccess(userId, bookId, includeFrontmatter = true) {
-    if (!restrictions.canRead(userId, bookId)) return null;
-    const book = db.prepare(`SELECT b.id, b.name, b.total_sections, b.cover_path, b.description, b.authors,
+    if (!restrictions.canOpenReader(userId, bookId)) return null;
+    const external = restrictions.externalPolicy(bookId);
+    const book = db.prepare(`SELECT b.id, b.name, b.cover_path, b.description, b.authors, b.has_live_reading,
+      COALESCE((SELECT COUNT(*) FROM book_reader_adaptations a JOIN book_sections s ON s.book_id = a.book_id
+        WHERE a.book_id = b.id GROUP BY a.book_id), b.total_sections) AS reading_section_count,
       COALESCE(e.start_section_id, e.section_id) AS reading_start_section
       FROM books b LEFT JOIN book_reading_entries e ON e.book_id = b.id
-      WHERE b.id = ? AND b.has_live_reading = 1 AND
+      WHERE b.id = ? AND (b.has_live_reading = 1 OR ?) AND
         (b.is_public = 1 OR b.created_by = ? OR EXISTS
-          (SELECT 1 FROM user_books ub WHERE ub.book_id = b.id AND ub.user_id = ?))`).get(bookId, userId, userId);
+          (SELECT 1 FROM user_books ub WHERE ub.book_id = b.id AND ub.user_id = ?))`).get(bookId, Number(!!external), userId, userId);
     if (!book) return null;
+    if (external && (!book.has_live_reading || !restrictions.isAllowedReader(userId))) {
+      return { bookId: book.id, name: book.name, externalOnly: true, sourceLink: external.url,
+        sourceKind: 'play', sourceLanguage: external.language, externalNotice: external.message || null,
+        locked: false, cost: 0, purchasingEnabled: false };
+    }
     const active = syncActivation();
     const purchased = !!db.prepare('SELECT 1 FROM reading_unlocks WHERE user_id = ? AND book_id = ?').get(userId, bookId);
-    const normalCost = Math.floor(Math.max(0, book.total_sections || 0) / 100);
+    const normalCost = Math.floor(Math.max(0, book.reading_section_count || 0) / 100);
     const tester = !!db.prepare('SELECT 1 FROM reading_paid_testers WHERE user_id = ?').get(userId);
     const role = db.prepare('SELECT is_admin, is_moderator FROM users WHERE id = ?').get(userId);
-    const gated = normalCost > 0 && (active || tester || !!role?.is_admin || !!role?.is_moderator);
+    const gated = !external && normalCost > 0 && (active || tester || !!role?.is_admin || !!role?.is_moderator);
     const locked = gated && !purchased;
     const user = includeFrontmatter ? db.prepare('SELECT xp, bonus_coins, coins_spent, bonus_gc_mint_purchased FROM users WHERE id = ?').get(userId) : null;
     const balance = user ? coinBalance(user) : null;
@@ -126,6 +136,7 @@ function createReadingAccess(db) {
     const rawStart = book.reading_start_section?.trim();
     const startSection = rawStart && /^\d+$/.test(rawStart) ? Number(rawStart) || 1 : rawStart || 1;
     return { bookId: book.id, name: book.name, purchased, locked, startSection,
+      ...(external ? { sourceLink: external.url, sourceKind: 'play', sourceLanguage: external.language } : {}),
       coverUrl: locked && includeFrontmatter && book.cover_path ? `/covers/${encodeURIComponent(book.cover_path)}` : null,
       description: locked && includeFrontmatter ? book.description || '' : '',
       authors: locked && includeFrontmatter ? book.authors || '' : '',
@@ -149,6 +160,7 @@ function createReadingAccess(db) {
   const unlock = db.transaction((userId, bookId, expectedCost) => {
     const access = getAccess(userId, bookId, false);
     if (!access) return { error: 'not_found' };
+    if (access.externalOnly) return { error: 'purchasing_disabled' };
     if (access.purchased) return { ok: true, alreadyUnlocked: true, cost: 0 };
     if (!access.purchasingEnabled) return { error: 'purchasing_disabled' };
     if (expectedCost !== access.cost) return { error: 'cost_changed', cost: access.cost };
@@ -163,8 +175,10 @@ function createReadingAccess(db) {
   return {
     getAccess, unlock, getReadingMatter, syncActivation, setThreshold, threshold,
     canRead: restrictions.canRead,
-    deniedBookIds: restrictions.deniedBookIds,
-    badgeBookIds: restrictions.badgeBookIds,
+    view: restrictions.view,
+    setMode: restrictions.setMode,
+    deniedBookIds: userId => restrictions.view(userId).denied,
+    badgeBookIds: userId => restrictions.view(userId).badges,
   };
 }
 

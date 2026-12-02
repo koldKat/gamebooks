@@ -9,8 +9,10 @@ import { fetchPublic as publicFetch } from '../core/util.js';
 import { _toggleShortcutsModal } from './helpers.js';
 import { _openMobilePanel, _syncMobilePanelHistory } from './navigation.js';
 import { initAppRefresh } from './app-refresh.js';
+import { initTrackerDisplay } from '../ui-helpers/tracker-display.js';
 
 export function initShell() {
+  initTrackerDisplay();
   initBooksXpPanels();
 
   const unsavedBooks = new Set();

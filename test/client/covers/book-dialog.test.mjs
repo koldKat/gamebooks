@@ -45,7 +45,7 @@ function dialog({ loggedIn = false, owned = false, mobile = true, admin = false,
     publicName: value => value,
     t: (key, params) => key === 'covers.author_rating_votes' ? `${params.n} vote${params.s}` : key,
     _seriesRowBadges: book => book.hasLiveReading ? '<span class="reading-badge">Reading</span>' : '',
-    publicNsfwTag: item => nsfw.includes(item.id ?? item) ? '<span class="pub-nsfw-tag">NSFW</span>' : '',
+    publicBookTags: item => nsfw.includes(item.id ?? item) ? '<span class="pub-nsfw-tag">NSFW</span>' : '',
     coversState: { _hooks: {
       getIsAdmin: () => admin,
       getIsModerator: () => moderator,

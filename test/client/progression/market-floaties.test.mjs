@@ -23,6 +23,7 @@ for (const currency of ['rubies', 'diamonds']) {
     });
     vm.runInContext((
       code.slice(code.indexOf('let _lastRewardXp'), code.indexOf('// ── Floater queue')) +
+      code.slice(code.indexOf('function _spawnGemFloaties('), code.indexOf('function _queueRewardFloater(')) +
       code.slice(code.indexOf('export function _processRewardSnapshot'), code.indexOf('export function _scheduleRewardProfileRefresh'))
     ).replace(/^export /gm, ''), context);
     const snapshot = {

@@ -462,10 +462,18 @@ table.reading-number-grid {
   gap: 0.5em;
   margin-top: 0.5em;
 }
-.reading-source-flipbook input {
+.reading-source-flipbook :is(input, select) {
   min-width: 0;
   flex: 1;
   accent-color: var(--accent, #b99662);
+}
+.reading-source-flipbook select {
+  font: inherit;
+  color: inherit;
+  background: var(--bg, #141b24);
+  border: 1px solid currentColor;
+  border-radius: 0.25em;
+  min-height: 2rem;
 }
 .reading-source-flipbook button {
   color: inherit;

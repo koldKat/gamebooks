@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { _buildSeriesCoverEntries } from '../../../public/js/covers/series.js';
+globalThis.localStorage = { getItem: () => null };
+const { _buildSeriesCoverEntries } = await import('../../../public/js/covers/series.js');
 import { _shuffle } from '../../../public/js/covers/helpers.js';
 
 test('series composites retain all searchable children and use at most four covers', () => {

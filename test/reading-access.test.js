@@ -11,9 +11,12 @@ function fixture({ tester = false } = {}) {
   db.pragma('foreign_keys = ON');
   db.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, xp INTEGER, bonus_coins INTEGER, coins_spent INTEGER, bonus_gc_mint_purchased INTEGER NOT NULL DEFAULT 0, is_admin INTEGER NOT NULL DEFAULT 0, is_moderator INTEGER NOT NULL DEFAULT 0, username TEXT);
     CREATE TABLE admin_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-    CREATE TABLE books (id INTEGER PRIMARY KEY, name TEXT, total_sections INTEGER, has_live_reading INTEGER, is_public INTEGER DEFAULT 1, created_by INTEGER, cover_path TEXT, description TEXT, authors TEXT);
+    CREATE TABLE books (id INTEGER PRIMARY KEY, name TEXT, total_sections INTEGER, has_live_reading INTEGER, is_public INTEGER DEFAULT 1, created_by INTEGER, cover_path TEXT, description TEXT, authors TEXT, parent_book_id INTEGER, is_container INTEGER DEFAULT 0);
+    CREATE TABLE book_sources (book_id INTEGER PRIMARY KEY, url TEXT, kind TEXT);
+    CREATE TABLE book_anthology_memberships (book_id INTEGER, anthology_id INTEGER);
     CREATE TABLE user_books (user_id INTEGER, book_id INTEGER, state_data TEXT);
     CREATE TABLE book_frontmatter (book_id INTEGER PRIMARY KEY, intro_text TEXT, rules_text TEXT);
+    CREATE TABLE book_sections (book_id INTEGER REFERENCES books(id), section_id TEXT, PRIMARY KEY (book_id, section_id));
     INSERT INTO users (id, xp, bonus_coins, coins_spent) VALUES (1, 5000, 0, 0), (2, 0, 0, 0);
     UPDATE users SET is_admin = 1 WHERE id = 1;
     INSERT INTO books (id, name, total_sections, has_live_reading) VALUES
@@ -24,6 +27,18 @@ function fixture({ tester = false } = {}) {
   db.prepare('UPDATE users SET username=? WHERE id=2').run(tester ? 'sashii' : 'player2');
   return { db, access: createReadingAccess(db) };
 }
+
+test('adaptations are priced against their playable reader, with the original catalog count intact', () => {
+  const { db, access } = fixture({ tester: true });
+  try {
+    db.exec(`INSERT INTO book_reader_adaptations (book_id) VALUES (263);
+      INSERT INTO book_sections (book_id, section_id) VALUES (263, '1'), (263, '2');`);
+    assert.equal(access.getAccess(2, 263).cost, 0);
+    assert.equal(access.getAccess(2, 263).locked, false);
+    assert.equal(access.getAccess(2, 202).cost, 4);
+    assert.equal(db.prepare('SELECT total_sections FROM books WHERE id = 263').pluck().get(), 400);
+  } finally { db.close(); }
+});
 
 test('restricted books require an explicit reader even with an existing unlock', () => {
   const { db, access } = fixture();
@@ -61,7 +76,7 @@ test('restricted books require an explicit reader even with an existing unlock',
   }
 });
 
-test('future reader imports by restricted authors inherit the policy and badge', () => {
+test('only verified online editions get the external reader and admin overrides take precedence', () => {
   const { db, access } = fixture();
   try {
     db.exec(`INSERT INTO restricted_book_readers VALUES (2);
@@ -72,14 +87,31 @@ test('future reader imports by restricted authors inherit the policy and badge',
         (1004, 'Older spelling', 99, 1, 'Алан Шарп'),
         (1005, 'Restricted coauthor', 99, 1, 'Another Author; Георги Караджов'),
         (1006, 'Restricted transliteration', 99, 1, 'Georgi Karadzhov');
+      INSERT INTO books (id, name, total_sections, has_live_reading, authors, is_container) VALUES
+        (1007, 'Алфа и Омега (1-ви брой)', 0, 0, NULL, 1),
+        (1008, 'Magazine chapter', 99, 1, 'Елена Павлова', 0),
+        (1009, 'Unavailable', 99, 1, 'Вилиан Стефанов', 0);
+      INSERT INTO book_anthology_memberships VALUES (1008, 1007);
+      INSERT INTO book_sources VALUES
+        (1001, 'https://gamebook.bg/gamebooks/verified-book', 'play'),
+        (1008, 'https://gamebook.bg/gamebooks/magazine-chapter', 'play'),
+        (1009, 'https://gamebook.bg/gamebooks/unavailable', 'play');
       INSERT INTO reading_unlocks (user_id, book_id, cost_gc) VALUES (1, 1001, 0);`);
     assert.equal(access.deniedBookIds(null).has(1001), false);
     db.exec('UPDATE books SET has_live_reading = 1 WHERE id = 1001');
 
-    const expected = [1001, 1002, 1004, 1005, 1006];
+    const expected = [1008, 1009];
+    assert.equal(access.getAccess(1, 1001).sourceLanguage, 'bg');
+    assert.equal(access.getAccess(1, 1001).sourceLink, 'https://gamebook.bg/gamebooks/verified-book');
+    assert.equal(access.getAccess(1, 1001).cost, 0);
+    assert.equal(access.getReadingMatter(1, 1001), null);
+    assert.equal(access.canRead(1, 1001), false);
+    assert.equal(access.getAccess(2, 1001).externalOnly, undefined);
+    assert.equal(access.getAccess(2, 1001).sourceLink, 'https://gamebook.bg/gamebooks/verified-book');
+    assert.equal(access.getAccess(2, 1001).locked, false);
     for (const viewer of [null, 1]) {
       assert.deepEqual([...access.deniedBookIds(viewer)], expected);
-      assert.equal(access.badgeBookIds(viewer).size, 0);
+      assert.equal(access.badgeBookIds(viewer).get(1001), 'external');
     }
     for (const id of expected) {
       assert.equal(access.canRead(null, id), false);
@@ -89,8 +121,19 @@ test('future reader imports by restricted authors inherit the policy and badge',
       assert.equal(access.getAccess(2, id).bookId, id);
     }
     assert.equal(access.deniedBookIds(2).size, 0);
-    assert.deepEqual([...access.badgeBookIds(2)], expected);
+    assert.deepEqual([...access.badgeBookIds(2).keys()], [...expected, 1001]);
     assert.equal(access.getAccess(1, 1003).bookId, 1003);
+    assert.equal(access.getAccess(1, 1005).bookId, 1005);
+    const external = { url: 'https://example.com/play/book', language: 'fr', message: 'Jouez à ce livre.' };
+    assert.equal(access.setMode(1001, { mode: 'external', url: 'javascript:alert(1)' }).error, 'invalid_play_url');
+    assert.equal(access.setMode(1001, { mode: 'external', ...external }).mode, 'external');
+    assert.equal(access.getAccess(1, 1001).sourceLanguage, 'fr');
+    assert.equal(access.getAccess(1, 1001).externalNotice, external.message);
+    assert.equal(access.setMode(1001, { mode: 'disabled' }).mode, 'disabled');
+    assert.equal(access.getAccess(2, 1001), null);
+    assert.equal(access.view(2).denied.has(1001), true);
+    assert.equal(access.setMode(1001, { mode: 'regular' }).mode, 'regular');
+    assert.equal(access.getAccess(1, 1001).externalOnly, undefined);
   } finally {
     db.close();
   }

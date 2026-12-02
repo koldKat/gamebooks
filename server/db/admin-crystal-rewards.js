@@ -21,6 +21,9 @@ function getAdminCrystalRewardSources(db, userId) {
     row('Anthology discovery', count('collection_completion_gems', "AND kind='anthology' AND milestone='discovery'")),
     row('Series discovery', count('collection_completion_gems', "AND kind='series' AND milestone='discovery'")),
     row('Job levels', count('job_level_ruby_rewards')),
+    row('Companion Job Levels', count('companion_ruby_rewards', "AND kind='job_level'")),
+    row('Companion digging', count('companion_ruby_rewards', "AND kind='digging'")),
+    row('Companion XP milestones', count('companion_xp_gem_rewards', "AND currency='rubies'")),
     row('Rating milestones', Math.floor((votes + 50) / 100)),
     row('Completed-run milestones', Math.floor((runs + 50) / 100)),
     row('Simulator battle milestones', Math.floor((battles + 50) / 100)),
@@ -39,6 +42,7 @@ function getAdminCrystalRewardSources(db, userId) {
     row('Player XP milestones', count('player_xp_gem_rewards', "AND currency='diamonds'")),
     row('Lucky Coins', diamond.rubies_lucky_coins || 0),
     row('Companions', diamond.rubies_collectibles || 0),
+    row('Companion XP milestones', count('companion_xp_gem_rewards', "AND currency='diamonds'")),
   ];
   // Digging has a carry, but no separate lifetime mined counter. Never estimate
   // historical mining from today's upgrades or pretend old adjustments have a source.
@@ -72,6 +76,10 @@ function getAdminCrystalRewardHistory(db, userId) {
     UNION ALL
     SELECT 'rubies','Job level','Level ' || level,created_at * 1000 FROM job_level_ruby_rewards WHERE user_id=@userId
     UNION ALL
+    SELECT 'rubies',CASE kind WHEN 'job_level' THEN 'Companion Job Level' ELSE 'Companion digging' END,
+      item_id || CASE kind WHEN 'job_level' THEN ' · Level ' || milestone ELSE '' END,created_at * 1000
+      FROM companion_ruby_rewards WHERE user_id=@userId
+    UNION ALL
     SELECT 'diamonds','Companion claim',item_id,claimed_at FROM user_collectibles
       WHERE user_id=@userId AND claimed_at IS NOT NULL AND claims>0
     UNION ALL
@@ -80,6 +88,9 @@ function getAdminCrystalRewardHistory(db, userId) {
     UNION ALL
     SELECT currency,'Player XP milestone',printf('%,d XP',milestone),created_at * 1000
       FROM player_xp_gem_rewards WHERE user_id=@userId
+    UNION ALL
+    SELECT currency,'Companion XP milestone',item_id || ' · ' || printf('%,d XP',milestone),created_at * 1000
+      FROM companion_xp_gem_rewards WHERE user_id=@userId
     )
     ORDER BY timestamp DESC,source,
       CASE WHEN source='Player XP milestone' THEN CAST(REPLACE(name,',','') AS INTEGER) END DESC,
@@ -89,8 +100,10 @@ function getAdminCrystalRewardHistory(db, userId) {
   for (const reward of rows) {
     const list = result[reward.currency];
     if (list.length >= 20) continue;
-    if (reward.source === 'Companion claim') {
-      reward.name = reward.name.replace(/-/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
+    if (reward.source.startsWith('Companion ')) {
+      const [id, detail] = reward.name.split(' · ');
+      const name = id.replace(/-/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
+      reward.name = detail ? `${name} · ${detail}` : name;
     }
     list.push({ source: reward.source, name: reward.name, timestamp: reward.timestamp, amount: 1 });
   }

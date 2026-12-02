@@ -6,7 +6,7 @@ const crypto = require('crypto');
 const util   = require('util');
 const scrypt = util.promisify(crypto.scrypt);
 
-const { db, _foldForSearch, _naturalCompare } = require('./connection');
+const { db } = require('./connection');
 const { tryBookkeepingWrite } = require('./bookkeeping');
 const { normalizeEmail, emailTaken, isDuplicateEmail } = require('./email-identity');
 const { cyrillicCoverDefault } = require('./cyrillic-cover-preference');
@@ -59,17 +59,6 @@ function getAdminUsername() {
 
 function getRandomMaintenanceMessage() {
   return db.prepare('SELECT message FROM maintenance_messages WHERE active = 1 ORDER BY RANDOM() LIMIT 1').get()?.message ?? 'Back shortly.';
-}
-
-function searchUsers(query, excludeUserId, limit = 8) {
-  const qFold = _foldForSearch(query).trim();
-  if (!qFold) return [];
-  return db.prepare(
-    'SELECT id, username, avatar_path FROM users WHERE id != ?'
-  ).all(excludeUserId)
-    .filter(u => _foldForSearch(u.username).includes(qFold))
-    .sort((a, b) => _naturalCompare(a.username, b.username))
-    .slice(0, limit);
 }
 
 async function adminUpdateUser(userId, fields) {
@@ -275,13 +264,36 @@ function getSession(token) {
   return db.prepare('SELECT user_id, is_impersonation FROM sessions WHERE token = ? AND expires_at > strftime(\'%s\',\'now\')').get(token);
 }
 
-function refreshSession(token) {
+function refreshSession(token, platform) {
   const now = Math.floor(Date.now() / 1000);
-  const session = db.prepare('SELECT expires_at FROM sessions WHERE token = ?').get(token);
-  if (!session || session.expires_at <= now || session.expires_at > now + 1209600 - 60) return;
+  const expires = now + 1209600;
+  const minute = Math.floor(now / 60);
+  const session = db.prepare('SELECT expires_at, is_impersonation, platform, platform_minute FROM sessions WHERE token = ?').get(token);
+  if (!session || session.expires_at <= now) return;
+  const renew = session.expires_at <= expires - 60;
+  const reportsPlatform = !session.is_impersonation && (platform === 'mobile' || platform === 'desktop');
+  const sample = reportsPlatform && (session.platform_minute == null || session.platform_minute < minute);
+  const platformChanged = reportsPlatform && platform !== session.platform;
+  if (!renew && !platformChanged && !sample) return;
   tryBookkeepingWrite(() => {
-    db.prepare('UPDATE sessions SET expires_at = ? WHERE token = ? AND expires_at > ?')
-      .run(now + 1209600, token, now);
+    db.transaction(() => {
+      if (sample) {
+        const row = db.prepare(`UPDATE sessions SET platform_minute = ?
+          WHERE token = ? AND expires_at > ? AND (platform_minute IS NULL OR platform_minute < ?)
+          RETURNING user_id`).get(minute, token, now, minute);
+        if (row) {
+          db.prepare(`INSERT INTO user_platform_usage (user_id, desktop_minutes, mobile_minutes)
+            VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET
+            desktop_minutes = desktop_minutes + excluded.desktop_minutes,
+            mobile_minutes = mobile_minutes + excluded.mobile_minutes`)
+            .run(row.user_id, Number(platform === 'desktop'), Number(platform === 'mobile'));
+        }
+      }
+      if (renew || platformChanged) {
+        db.prepare('UPDATE sessions SET expires_at = MAX(expires_at, ?), platform = COALESCE(?, platform) WHERE token = ? AND expires_at > ?')
+          .run(renew ? expires : session.expires_at, platformChanged ? platform : null, token, now);
+      }
+    })();
   });
 }
 
@@ -319,7 +331,7 @@ function deleteSession(token) {
 
 module.exports = {
   hashPassword, verifyPassword, generateToken,
-  getUserById, getUserByUsername, isUserAdmin, isUserModerator, canSeeAppXp, getAdminUsername, getRandomMaintenanceMessage, searchUsers,
+  getUserById, getUserByUsername, isUserAdmin, isUserModerator, canSeeAppXp, getAdminUsername, getRandomMaintenanceMessage,
   adminUpdateUser, updateUsername, updatePassword, updateAvatar, getUserPrefs, setUserPrefs,
   createUser, setUserEmail, getUserEmail,
   createPasswordResetToken, validateResetToken, consumeResetToken,

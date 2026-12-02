@@ -28,6 +28,11 @@ function initializeJobXp(db, { xpMultiplier = () => seasonalXpMultiplier('job_xp
           SELECT CAST((sqrt(1+8.0*MAX(0,total_player_xp)/(1000.0*MAX(1,user_count)))-1)/2 AS INTEGER) AS app_level
           FROM job_xp_policy WHERE id=1
         );
+      DROP VIEW IF EXISTS user_job_xp_limits;
+      CREATE VIEW user_job_xp_limits AS
+        SELECT job.user_id, MAX(limits.max_xp, 1000*(job.level+1)*(job.level+2)/2-1) AS max_xp
+        FROM (SELECT user_id, CAST((sqrt(1+8.0*xp/1000.0)-1)/2 AS INTEGER) AS level
+          FROM user_job_xp) AS job CROSS JOIN job_xp_limits AS limits;
       INSERT OR IGNORE INTO user_job_xp(user_id,xp)
         SELECT users.id,MIN(COALESCE(user_diamonds.qualifying_events,0),limits.max_xp)
         FROM users LEFT JOIN user_diamonds ON user_diamonds.user_id=users.id
@@ -53,13 +58,14 @@ function initializeJobXp(db, { xpMultiplier = () => seasonalXpMultiplier('job_xp
       DROP TRIGGER IF EXISTS count_diamond_xp_event;
       DROP TRIGGER IF EXISTS award_job_xp_event;
       CREATE TRIGGER award_job_xp_event AFTER INSERT ON xp_events
-        WHEN NEW.event!='idle_heartbeat'
+        WHEN NEW.event NOT IN ('idle_heartbeat','lucky_coin_xp_backfill')
           AND COALESCE((SELECT xp FROM user_job_xp WHERE user_id=NEW.user_id),0)
-            < (SELECT max_xp FROM job_xp_limits)
+            < COALESCE((SELECT max_xp FROM user_job_xp_limits WHERE user_id=NEW.user_id),
+                (SELECT max_xp FROM job_xp_limits))
         BEGIN
         INSERT OR IGNORE INTO user_job_xp(user_id) VALUES(NEW.user_id);
         UPDATE user_job_xp SET xp=MIN(xp+CASE WHEN seasonal_bonus_eligible=1 THEN seasonal_job_xp_multiplier() ELSE 1 END,
-          (SELECT max_xp FROM job_xp_limits))
+          (SELECT max_xp FROM user_job_xp_limits WHERE user_id=NEW.user_id))
         WHERE user_id=NEW.user_id;
         INSERT INTO user_diamonds(user_id) VALUES(NEW.user_id) ON CONFLICT(user_id) DO NOTHING;
         UPDATE user_diamonds SET qualifying_events=qualifying_events+1,

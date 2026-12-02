@@ -305,6 +305,19 @@ export function renderUsersTable(data) {
   }
 }
 
+function platformUsageLabel({ desktop_minutes = 0, mobile_minutes = 0 }) {
+  const total = desktop_minutes + mobile_minutes;
+  if (!total) return el('span', 'muted', '-');
+  const desktop = Math.round(100 * desktop_minutes / total);
+  const label = el('span', 'platform-usage');
+  label.append(
+    el('span', 'platform-desktop', `${desktop}% desk`),
+    ' / ',
+    el('span', 'platform-mobile', `${100 - desktop}% mob`),
+  );
+  return label;
+}
+
 function renderUserRow(tbody, u) {
     const tr = tbody.insertRow();
 
@@ -379,10 +392,9 @@ function renderUserRow(tbody, u) {
     if (locEl) locTd.appendChild(locEl); else locTd.textContent = '-';
     locTd.style.fontSize = '0.85rem';
 
-    const domainTd = tr.insertCell();
-    domainTd.textContent = u.last_domain ? u.last_domain.replace(/^www\./, '') : '-';
-    domainTd.style.fontSize = '0.85rem';
-    if (!u.last_domain) domainTd.className = 'muted';
+    const platformTd = tr.insertCell();
+    platformTd.appendChild(platformUsageLabel(u));
+    platformTd.style.fontSize = '0.85rem';
 
     const group = el('div', 'btn-group');
     group.appendChild(mkEditBtn(() => editAdminUser(u.id)));
@@ -706,14 +718,13 @@ export async function loadUserDetail(userId, edit = false) {
     else locVal.textContent = '-';
     locMeta.appendChild(locVal);
     metaBar.appendChild(locMeta);
-    const domainMeta = el('div', 'meta-item');
-    domainMeta.appendChild(el('div', 'label', 'Domain'));
-    const domainVal = document.createElement('div');
-    domainVal.className = 'value';
-    domainVal.style.fontSize = '0.9rem';
-    domainVal.textContent = user.last_domain ? user.last_domain.replace(/^www\./, '') : '-';
-    domainMeta.appendChild(domainVal);
-    metaBar.appendChild(domainMeta);
+    const platformMeta = el('div', 'meta-item');
+    platformMeta.appendChild(el('div', 'label', 'Platform'));
+    const platformVal = el('div', 'value');
+    platformVal.appendChild(platformUsageLabel(user));
+    platformVal.style.fontSize = '0.9rem';
+    platformMeta.appendChild(platformVal);
+    metaBar.appendChild(platformMeta);
     const lvlMeta = el('div', 'meta-item');
     lvlMeta.appendChild(el('div', 'label', 'Level'));
     const lvlVal = document.createElement('div');

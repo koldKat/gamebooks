@@ -120,10 +120,16 @@ export function editFields({ title, fields, save, afterSave }) {
     input.value = field.value ?? '';
     input.checked = !!field.value;
     input.required = !!field.required;
+    if (field.maxLength != null) input.maxLength = field.maxLength;
     input.setAttribute('autocomplete', 'off');
     if (field.type === 'textarea') input.rows = field.rows || 4;
     if (field.code) input.className = 'admin-editor-code';
     label.append(text, input);
+    if (field.hint) {
+      const hint = document.createElement('small');
+      hint.textContent = field.hint;
+      label.append(hint);
+    }
     form.append(label);
     controls[field.key] = input;
   }

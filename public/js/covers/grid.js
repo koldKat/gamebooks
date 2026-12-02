@@ -1,4 +1,4 @@
-import { _ensureThumbVisibilityObserver, _enqueueCoverLoad } from './images.js';
+import { _ensureThumbVisibilityObserver, _enqueueCoverLoad, _setSeriesCoverVisibility } from './images.js';
 import { _visibleCoverItems, _sortedAllBooks, _randomizedCoverItems, _isNotInMyBooks } from './filters.js';
 import { _makeCoverThumbHTML } from './markup.js';
 import { _landingCoverPool, _startLandingCoverRotation } from './background.js';
@@ -100,7 +100,7 @@ function _appendLazyCovers(limit) {
   if (end <= start) return;
   const template = document.createElement('template');
   template.innerHTML = coversState._lazyItems.slice(start, end)
-    .map(item => _makeCoverThumbHTML(item, { deferSeriesImages: true })).join('');
+    .map(_makeCoverThumbHTML).join('');
   const thumbs = [...template.content.children];
   coversState._lazyGrid.appendChild(template.content);
   const observer = _ensureThumbVisibilityObserver();
@@ -129,16 +129,16 @@ export function _refillLazyIfShort() {
   if (!rowHeight) return;
   const gap = parseFloat(getComputedStyle(grid).rowGap) || 0;
   const rowStep = rowHeight + gap;
-  const gridTop = grid.getBoundingClientRect().top;
-  const viewportBottom = panel.getBoundingClientRect().top + panel.clientHeight;
-  const visibleExtent = viewportBottom - gridTop + gap;
-  const renderedExtent = Math.ceil(coversState._lazyOffset / COVER_COLUMNS) * rowStep;
-  const refillThreshold = Math.max(panel.clientHeight * 0.75, rowStep * 2);
-  if (renderedExtent - visibleExtent >= refillThreshold) return;
+  const scrollTop = Math.max(0, panel.scrollTop);
+  const gridStart = grid.getBoundingClientRect().top + scrollTop;
+  const viewportBottom = panel.getBoundingClientRect().top + panel.clientTop + panel.clientHeight;
+  const fullRows = Math.max(1, Math.floor((viewportBottom - gridStart + gap) / rowStep));
+  const scrolledRows = Math.ceil(scrollTop / rowStep);
+  const renderedRows = Math.ceil(coversState._lazyOffset / COVER_COLUMNS);
 
-  const buffer = Math.max(panel.clientHeight * 1.5, rowStep * 4);
-  const rows = Math.max(1, Math.ceil((visibleExtent + buffer) / rowStep));
-  _appendLazyCovers(rows * COVER_COLUMNS);
+  // Keep the next batch ahead of the viewport without counting its clipped row as a full row.
+  if (scrolledRows && renderedRows - scrolledRows >= fullRows + Math.ceil(fullRows / 2)) return;
+  _appendLazyCovers((scrolledRows + 2 * fullRows) * COVER_COLUMNS);
 }
 
 export function _startLazy(items, emptyMessage = '') {
@@ -217,6 +217,10 @@ export function _trimCoversToFit() {
       displayed.forEach((thumb, i) => {
         if (i >= visible) { thumb.remove(); return; }
         const item = _randomItems[i];
+        if (item.isSeries) {
+          _setSeriesCoverVisibility(thumb, true);
+          return;
+        }
         const img = thumb.querySelector('img');
         if (item.coverUrl && img && !img._coverLoadVersion) {
           _enqueueCoverLoad(item.coverUrl, img, thumb.querySelector('.cover-load-bar'));

@@ -197,45 +197,63 @@ export async function loadPartyInvites() {
   } catch (_) {}
 }
 
-function _wireInviteAutocomplete(inputId, sendBtnId, onSend) {
-  const inp = document.getElementById(inputId);
-  if (!inp) return;
-  let _ddTimer = null;
-  let _ddVersion = 0;
-  const getOrCreateDd = () => {
-    let dd = inp.parentElement.querySelector('.party-invite-dropdown');
-    if (!dd) {
-      dd = document.createElement('div'); dd.className = 'party-invite-dropdown';
-      dd.addEventListener('autocomplete-dismiss', () => { clearTimeout(_ddTimer); _ddVersion++; });
-      inp.parentElement.appendChild(dd);
+function inviteForm() {
+  return `
+    <form id="party-invite-form" class="party-invite-row" autocomplete="off">
+      <input type="text" class="party-invite-input" id="party-invite-input"
+             placeholder="${t('party.username_placeholder')}" aria-label="${t('party.username_placeholder')}"
+             aria-describedby="party-invite-msg" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <button type="submit" class="party-invite-send">${t('party.invite_send')}</button>
+    </form>
+    <div id="party-invite-msg" class="party-invite-msg" role="status"></div>
+  `;
+}
+
+function wirePartyInvite(bookId, hasPartners) {
+  const form = document.getElementById('party-invite-form');
+  const input = document.getElementById('party-invite-input');
+  const button = form.querySelector('button');
+  let message = document.getElementById('party-invite-msg');
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const username = input.value.trim();
+    if (!username || button.disabled) return;
+    button.disabled = true;
+    message.textContent = '';
+    input.removeAttribute('aria-invalid');
+    try {
+      const response = await apiFetch(`/api/books/${bookId}/party${hasPartners ? '/invite' : ''}`, {
+        method: 'POST',
+        body: JSON.stringify(hasPartners ? { username } : { usernames: [username] }),
+      });
+      const result = await response.json().catch(() => ({}));
+      const error = result.errors?.[0]?.error || (!response.ok && (result.error || t('party.invite_failed')));
+      if (error) {
+        const missing = error === 'user_not_found' || error === 'Player not found';
+        if (missing) input.setAttribute('aria-invalid', 'true');
+        message.dataset.status = 'error';
+        message.textContent = missing ? t('party.user_not_found') :
+          error === 'already_tracking' ? t('party.already_tracking') :
+          error === 'already_invited' ? t('party.already_invited') :
+          error === 'cannot_invite_self' ? t('party.cannot_invite_self') : error;
+        return;
+      }
+      input.value = '';
+      if (!hasPartners) {
+        await connectPartySSE(bookId);
+        if (!form.isConnected || currentBookId !== bookId) return;
+        _renderPartyModal(bookId, _currentParty);
+        message = document.getElementById('party-invite-msg');
+      }
+      message.dataset.status = 'success';
+      message.textContent = t('party.invite_sent', { name: publicName(username) });
+    } catch (_) {
+      message.dataset.status = 'error';
+      message.textContent = t('party.invite_failed');
+    } finally {
+      button.disabled = false;
     }
-    return dd;
-  };
-  const hideDd = () => { clearTimeout(_ddTimer); _ddVersion++; const dd = inp.parentElement?.querySelector('.party-invite-dropdown'); if (dd) dd.remove(); };
-  inp.addEventListener('input', () => {
-    const version = ++_ddVersion;
-    clearTimeout(_ddTimer);
-    const q = inp.value.trim();
-    if (q.length < 1) { hideDd(); return; }
-    _ddTimer = setTimeout(async () => {
-      try {
-        const res = await apiFetch(`/api/users/search?q=${encodeURIComponent(q)}`);
-        const { users } = await res.json();
-        if (version !== _ddVersion) return;
-        if (!users?.length) { hideDd(); return; }
-        const dd = getOrCreateDd();
-        dd.innerHTML = users.map(u => `<button data-username="${escapeHtml(u.username)}">${escapeHtml(publicName(u.username))}</button>`).join('');
-        dd.querySelectorAll('button').forEach(btn => btn.addEventListener('mousedown', e => {
-          e.preventDefault();
-          inp.value = btn.dataset.username;
-          hideDd();
-        }));
-      } catch (_) {}
-    }, 180);
   });
-  inp.addEventListener('blur', () => setTimeout(hideDd, 150));
-  inp.addEventListener('keydown', e => { if (e.key === 'Escape') hideDd(); });
-  document.getElementById(sendBtnId)?.addEventListener('click', () => { hideDd(); onSend(inp.value.trim()); });
 }
 
 function _renderPartyModal(bookId, party) {
@@ -247,39 +265,9 @@ function _renderPartyModal(bookId, party) {
     body.innerHTML = `
       ${party ? `<p class="party-msg" style="color:#fbbf24">${t('party.invite_pending')}</p>` : `<p class="party-msg">${t('party.invite_intro')}</p>`}
       <div class="party-section-label">${t('party.invite_by_username')}</div>
-      <div class="party-invite-row">
-        <div class="party-invite-wrap">
-          <input type="text" class="party-invite-input" id="party-invite-input" placeholder="${t('party.username_placeholder')}" autocomplete="off" autocapitalize="off">
-        </div>
-        <button class="party-invite-send" id="party-invite-send-btn">${t('party.invite_send')}</button>
-      </div>
-      <div id="party-invite-msg" style="font-size:0.8rem;min-height:1.2em;color:#9ca3af"></div>
+      ${inviteForm()}
       ${party ? `<button class="party-leave-btn" id="party-cancel-btn">${t('party.cancel_invite')}</button>` : ''}
     `;
-    _wireInviteAutocomplete('party-invite-input', 'party-invite-send-btn', async (username) => {
-      if (!username) return;
-      const msgEl = document.getElementById('party-invite-msg');
-      msgEl.textContent = '';
-      const r = await apiFetch(`/api/books/${bookId}/party`, {
-        method: 'POST',
-        body: JSON.stringify({ usernames: [username] })
-      });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) { msgEl.style.color = '#ef4444'; msgEl.textContent = j.error || t('party.invite_failed'); return; }
-      const err = j.errors?.[0];
-      if (err) {
-        msgEl.style.color = '#ef4444';
-        msgEl.textContent = err.error === 'user_not_found' ? t('party.user_not_found') :
-                            err.error === 'already_tracking' ? t('party.already_tracking') :
-                            err.error === 'already_invited' ? t('party.already_invited') : err.error;
-        return;
-      }
-      msgEl.style.color = '#34d399';
-      msgEl.textContent = t('party.invite_sent', { name: publicName(username) });
-      document.getElementById('party-invite-input').value = '';
-      await connectPartySSE(bookId);
-      _renderPartyModal(bookId, _currentParty);
-    });
     document.getElementById('party-cancel-btn')?.addEventListener('click', async () => {
       const r = await apiFetch(`/api/books/${bookId}/party`, { method: 'DELETE' });
       if (!r.ok) { showAlert(t('party.cancel_failed')); return; }
@@ -298,29 +286,9 @@ function _renderPartyModal(bookId, party) {
       <div class="party-section-label">${t('party.members')}</div>
       ${memberRows}
       <div class="party-section-label" style="margin-top:0.5rem">${t('party.invite_more')}</div>
-      <div class="party-invite-row">
-        <div class="party-invite-wrap">
-          <input type="text" class="party-invite-input" id="party-invite-input" placeholder="${t('party.username_placeholder')}" autocomplete="off" autocapitalize="off">
-        </div>
-        <button class="party-invite-send" id="party-invite-send-btn">${t('party.invite_send')}</button>
-      </div>
-      <div id="party-invite-msg" style="font-size:0.8rem;min-height:1.2em;color:#9ca3af"></div>
+      ${inviteForm()}
       <button class="party-leave-btn" id="party-leave-btn">${t('party.stop_playing')}</button>
     `;
-    _wireInviteAutocomplete('party-invite-input', 'party-invite-send-btn', async (username) => {
-      if (!username) return;
-      const msgEl = document.getElementById('party-invite-msg');
-      msgEl.textContent = '';
-      const r = await apiFetch(`/api/books/${bookId}/party/invite`, {
-        method: 'POST',
-        body: JSON.stringify({ username })
-      });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) { msgEl.style.color = '#ef4444'; msgEl.textContent = j.error || t('party.invite_failed'); return; }
-      msgEl.style.color = '#34d399';
-      msgEl.textContent = t('party.invite_sent', { name: publicName(username) });
-      document.getElementById('party-invite-input').value = '';
-    });
     document.getElementById('party-leave-btn').addEventListener('click', async () => {
       showConfirm(t('party.stop_confirm'), async () => {
         const r = await apiFetch(`/api/books/${bookId}/party`, { method: 'DELETE' });
@@ -330,6 +298,7 @@ function _renderPartyModal(bookId, party) {
       });
     });
   }
+  wirePartyInvite(bookId, hasPartners);
 }
 
 function openPartyModal() {

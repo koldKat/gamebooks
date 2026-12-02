@@ -11,6 +11,7 @@ import { updateCompanionShopButton } from '../progression/companion-shop.js';
 import { COIN_SVG, refreshCoinsDisplay, updateCoinsDisplay } from '../progression/shop.js';
 import { playerXpAnimationDuration } from '../progression/xp-animation.js';
 import { t } from '../i18n.js';
+import { isTrackerSimplified } from '../ui-helpers/tracker-display.js';
 
 let identity=getToken(),seen=new Set(),pending=new Set(),retryAt=new Map(),dialog,stopPreviews,request=0;
 let collectionKey=null;
@@ -122,15 +123,17 @@ function loadCollection(token){
 
 async function readCollection(token,reads){
  const body=dialog.querySelector('.collectibles-body'),revision=progressRevision;
+ const simple=isTrackerSimplified();
+ dialog.classList.toggle('collectibles-simple',simple);
  if(galleryKey===null)body.innerHTML=loadingHtml();
  try{
-  const response=await apiFetch('/api/collectibles?progress=1',{signal:reads.signal});if(!response.ok)throw Error();
+  const response=await apiFetch(simple?'/api/collectibles':'/api/collectibles?progress=1',{signal:reads.signal});if(!response.ok)throw Error();
   const data=await response.json();
-  if(reads!==dialogReads||token!==getToken()||!dialog.open)return;
+  if(reads!==dialogReads||token!==getToken()||!dialog.open||simple!==isTrackerSimplified())return;
   acceptCollection(data);
   const collected=designs.filter(d=>data.items.includes(d.id))
    .sort((a,b)=>(data.collectedAt?.[b.id]||0)-(data.collectedAt?.[a.id]||0));
-  const key=JSON.stringify([data.showSingleQuantity,collected.map(({id})=>[id,data.collectedAt?.[id],data.quantities?.[id]])]);
+  const key=JSON.stringify([simple,!simple&&data.showSingleQuantity,collected.map(({id})=>[id,data.collectedAt?.[id],simple?null:data.quantities?.[id]])]);
   readOnly=!!data.readOnly;
   if(key===galleryKey){
    for(const [id,{card}] of cards)card.classList.toggle('collectible-item--new',displayedNew.has(id));
@@ -144,28 +147,34 @@ async function readCollection(token,reads){
    empty.textContent=t('companions.empty');empty.setAttribute('role','status');
    body.append(empty);return;
   }
-  body.innerHTML='<p class="collectible-slots"><span class="collectible-slot-count"></span> <span class="collectible-slot-hint"></span></p><p class="collectible-error" role="status" hidden></p>';
-  body.querySelector('.collectible-slot-hint').textContent=t('companions.more_slots');
+  if(!simple){
+   body.innerHTML='<p class="collectible-slots"><span class="collectible-slot-count"></span> <span class="collectible-slot-hint"></span></p><p class="collectible-error" role="status" hidden></p>';
+   body.querySelector('.collectible-slot-hint').textContent=t('companions.more_slots');
+  }
   const dateFormat=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeZone:'Europe/Sofia'});
   stopPreviews=createDesignPreviews(body,collected,id=>claim(id,token),id=>{
    const season=Object.entries(cursorDesigns).find(([,entries])=>entries.some(d=>d.id===id))?.[0];
    const event=seasonalEvents.find(e=>e.id===season)?.title.replace(/ event active$/,'')||season;
    const timestamp=data.collectedAt?.[id];
    return event+(Number.isFinite(timestamp)?'\n'+t('companions.claimed',{date:dateFormat.format(new Date(timestamp))}):'');
-  },(id,visible)=>{
+  },simple?null:(id,visible)=>{
    const entry=cards.get(id);
    if(!entry)return;
    entry.visible=visible;
-   if(!visible)for(const animation of entry.bar.firstElementChild.getAnimations())animation.cancel();
+   if(!visible)for(const bar of [entry.bar,entry.jobBar]){
+    for(const animation of bar.firstElementChild.getAnimations())animation.cancel();
+   }
   });
+  if(simple)return;
   for(const host of body.querySelectorAll('[data-cursor-preview]')){
    const id=host.dataset.cursorPreview,quantity=data.quantities?.[id]??1;
    const item=host.parentElement;
    const card=document.createElement('article');card.className='collectible-card';
    const art=document.createElement('div');art.className='collectible-art';
    const name=item.lastElementChild;name.className='collectible-name';
+   const eventName=document.createElement('span');eventName.className='collectible-boost-event';
    item.setAttribute('aria-label',name.textContent);
-   item.before(card);card.append(art);art.append(item,name);
+   item.before(card);card.append(art);art.append(item,name,eventName);
    card.classList.toggle('collectible-item--new',displayedNew.has(id));
    card.addEventListener('pointerenter',event=>{
     if(event.pointerType!=='mouse')return;
@@ -179,35 +188,51 @@ async function readCollection(token,reads){
    const details=document.createElement('div');
    details.className='collectible-details';
    details.innerHTML=`
-    <div class="collectible-stats"><span class="collectible-level"></span><span class="collectible-xp-contributed"></span></div>
-    <div class="collectible-xp" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="collectible-xp-fill"></div></div>
-    <div class="collectible-boost"><span class="collectible-boost-event"></span><span class="collectible-boost-rate"></span></div>
     <div class="collectible-actions">
      <button type="button" class="collectible-equip"></button>
      <div class="collectible-upgrade-offer">
       <span class="collectible-cost" role="img">${COIN_SVG}<span class="collectible-price"></span></span>
-      <button type="button" class="collectible-upgrade"></button>
+      <span class="collectible-upgrade-target"><button type="button" class="collectible-upgrade"></button></span>
      </div>
+     <div class="collectible-upgrade-offer" data-digging>
+      <span class="collectible-cost" role="img">${COIN_SVG}<span class="collectible-price"></span></span>
+      <span class="collectible-upgrade-target"><button type="button" class="collectible-upgrade"></button></span>
+     </div>
+    </div>
+    <div class="collectible-bars">
+     <div class="collectible-stats"><span class="collectible-level"></span><span class="collectible-xp-contributed"></span></div>
+     <div class="collectible-xp" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="collectible-xp-fill"></div></div>
+     <div class="collectible-boost"><span class="collectible-xp-to-next"></span><span class="collectible-boost-rate"></span></div>
+     <div class="collectible-stats"><span class="collectible-job-level"></span><span class="collectible-rubies-contributed"></span></div>
+     <div class="collectible-xp collectible-job-xp" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="collectible-xp-fill"></div></div>
+     <div class="collectible-boost"><span class="collectible-ev-to-next"></span><span class="collectible-digging-rate"></span></div>
     </div>`;
    card.append(details);
    const equip=details.querySelector('.collectible-equip'),upgrade=details.querySelector('.collectible-upgrade');
+   const diggingUpgrade=details.querySelector('[data-digging] .collectible-upgrade');
    equip.addEventListener('click',()=>changeProgress(id,'equip'));
    upgrade.addEventListener('click',()=>changeProgress(id,'upgrade'));
+   diggingUpgrade.addEventListener('click',()=>changeProgress(id,'upgrade-digging'));
    cards.set(id,{card,equip,upgrade,visible:false,stats:details.querySelector('.collectible-level'),
+    diggingUpgrade, diggingPrice:details.querySelector('[data-digging] .collectible-price'),
+    jobBar:details.querySelector('.collectible-job-xp'), jobStats:details.querySelector('.collectible-job-level'),
+    jobToNext:details.querySelector('.collectible-ev-to-next'),
+    diggingRate:details.querySelector('.collectible-digging-rate'),
+    rubiesContributed:details.querySelector('.collectible-rubies-contributed'),
     contributed:details.querySelector('.collectible-xp-contributed'),
     price:details.querySelector('.collectible-price'),
-    bar:details.querySelector('.collectible-xp'),boostEvent:details.querySelector('.collectible-boost-event'),
+    bar:details.querySelector('.collectible-xp'),boostEvent:eventName,toNext:details.querySelector('.collectible-xp-to-next'),
     boostRate:details.querySelector('.collectible-boost-rate')});
   }
   updateProgress(latest);
  }catch{if(reads===dialogReads&&token===getToken()&&dialog.open&&galleryKey===null)body.textContent=t('companions.load_error');}
 }
 
-function paintCompanionXp(bar, state, previous, visible) {
+function paintCompanionXp(bar, state, previous, visible, label='companions.xp') {
  const fill=bar.firstElementChild;
  const goal=`scaleX(${state.progress})`;
  if(state.progress!==previous?.progress)bar.setAttribute('aria-valuenow',String(Math.round(state.progress*100)));
- if(wholeXp(state.xp)!==wholeXp(previous?.xp))bar.setAttribute('aria-label',t('companions.xp',{xp:numbers.format(wholeXp(state.xp))}));
+ if(wholeXp(state.xp)!==wholeXp(previous?.xp))bar.setAttribute('aria-label',t(label,{xp:numbers.format(wholeXp(state.xp))}));
  if(fill.style.transform===goal && state.level===previous?.level)return;
  if(!visible){fill.style.transform=goal;return;}
  const running=fill.getAnimations();
@@ -230,6 +255,25 @@ function wholeXp(xp) {
 
 function setText(element,value){if(element.textContent!==value)element.textContent=value;}
 
+function paintUpgrade(button, price, state, data, id, action, equipped, available=true) {
+ const {nextUpgradeCost,upgrades}=state;
+ const digging=action==='upgrade-digging';
+ const disabled=readOnly||!equipped||!available||(pendingAction?.id===id&&pendingAction.action===action)||nextUpgradeCost===null||data.coinsBalance<nextUpgradeCost;
+ if(button.disabled!==disabled)button.disabled=disabled;
+ setText(button,t(digging?'companions.dig_upgrade':nextUpgradeCost===null?'shop.btn.max':'companions.upgrade'));
+ const tooltip=!readOnly&&!equipped&&nextUpgradeCost!==null?t('companions.error.not_equipped'):undefined;
+ const target=button.parentElement;
+ if(target.dataset.tooltip!==tooltip){
+  if(tooltip)target.dataset.tooltip=tooltip;
+  else delete target.dataset.tooltip;
+ }
+ const cost=(nextUpgradeCost??(upgrades+1)*(digging?10:1)).toLocaleString('en-US');
+ if(price.textContent!==cost){
+  price.textContent=cost;
+  price.parentElement.setAttribute('aria-label',t('companions.upgrade_price',{price:cost}));
+ }
+}
+
 function updateProgress(data) {
  if(!data)return;
  const previous=progress?.companions;
@@ -238,38 +282,41 @@ function updateProgress(data) {
  setText(slots.firstElementChild,t('companions.slots',{used:data.equippedCount,total:data.slots}));
  if(data.equippedCount>=data.slots)slots.dataset.tooltip=t('companions.error.slots_full');
  else delete slots.dataset.tooltip;
- for(const [id,{card,equip,upgrade,stats,contributed,price,bar,boostEvent,boostRate,visible}] of cards){
+ for(const [id,{card,equip,upgrade,stats,contributed,price,bar,boostEvent,boostRate,toNext,visible,diggingUpgrade,diggingPrice,jobBar,jobStats,jobToNext,diggingRate,rubiesContributed}] of cards){
   const state=data.companions[id];
   if(!state)continue;
-  const {level,upgrades,equipped,event,nextUpgradeCost}=state;
+  const {level,upgrades,equipped,event,job}=state;
   card.classList.toggle('collectible-card--equipped',equipped);
   setText(stats,t('companions.stats',{level,upgrades}));
   setText(contributed,t('companions.xp_contribs',{xp:numbers.format(state.xpContributed??0)}));
   paintCompanionXp(bar,state,previous?.[id],visible);
+  if(job){
+   setText(jobStats,t('companions.job_stats',job));
+   setText(rubiesContributed,t('companions.ruby_contribs',{rubies:numbers.format(state.rubiesContributed??0)}));
+   setText(jobToNext,t('companions.ev_to_next',{ev:numbers.format(job.eventsToNext)}));
+   setText(diggingRate,event?t('companions.digging_rate',{value:numbers.format((job.level+job.upgrades)/10)}):'');
+   paintCompanionXp(jobBar,job,previous?.[id]?.job,visible,'companions.job_xp');
+   paintUpgrade(diggingUpgrade,diggingPrice,job,data,id,'upgrade-digging',equipped,!!event);
+  }
   const eventKey='companions.event.'+event;
   const label=t(eventKey);
   const eventLabel=label===eventKey && event ? event.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase()) : label;
   setText(boostEvent,event?eventLabel:t('companions.no_boost'));
+  setText(toNext,t('companions.xp_to_next',{xp:numbers.format(state.xpToNext)}));
   setText(boostRate,event?t('companions.boost',{value:numbers.format((level+upgrades)/10)}):'');
   setText(equip,t(equipped?'companions.unequip':'companions.equip'));
   if(equip.getAttribute('aria-pressed')!==String(equipped))equip.setAttribute('aria-pressed',String(equipped));
   const equipDisabled=readOnly||(pendingAction?.id===id&&pendingAction.action==='equip')||(!equipped&&data.equippedCount>=data.slots);
-  const upgradeDisabled=readOnly||(pendingAction?.id===id&&pendingAction.action==='upgrade')||nextUpgradeCost===null||data.coinsBalance<nextUpgradeCost;
   if(equip.disabled!==equipDisabled)equip.disabled=equipDisabled;
-  if(upgrade.disabled!==upgradeDisabled)upgrade.disabled=upgradeDisabled;
-  setText(upgrade,t(nextUpgradeCost===null?'shop.btn.max':'companions.upgrade'));
-  const cost=(nextUpgradeCost??upgrades+1).toLocaleString('en-US');
-  if(price.textContent!==cost){
-   price.textContent=cost;
-   price.parentElement.setAttribute('aria-label',t('companions.upgrade_price',{price:cost}));
-  }
+  paintUpgrade(upgrade,price,state,data,id,'upgrade',equipped);
  }
 }
 
 async function changeProgress(id,action) {
  const state=progress?.companions[id],token=getToken(),sequence=request;
  if(!state||!token||readOnly||pendingAction)return;
- const payload=action==='equip'?{equipped:!state.equipped}:{expectedUpgrades:state.upgrades};
+ if(action!=='equip'&&!state.equipped)return;
+ const payload=action==='equip'?{equipped:!state.equipped}:{expectedUpgrades:action==='upgrade-digging'?state.job.upgrades:state.upgrades};
  pendingAction={id,action};++progressRevision;showProgressError();updateProgress(progress);
  let latest=progress;
  try{
@@ -278,7 +325,7 @@ async function changeProgress(id,action) {
   });
   const data=await response.json();
   if(token!==getToken())return;
-  if(response.ok&&action==='upgrade'){
+  if(response.ok&&action!=='equip'){
    updateCoinsDisplay(data.progression.coinsBalance);
    refreshCoinsDisplay();
   }
@@ -328,6 +375,13 @@ window.addEventListener('auth-expired',reset);
 window.addEventListener('storage',event=>{if(event.key===null||event.key==='gamebook_auth_token')reset();else if(event.key===collectionKey){readFresh();if(dialog?.open)openCollectibles();else updatePulse();}});
 channel?.addEventListener('message',()=>{if(dialog?.open)openCollectibles();else refreshCollection();});
 window.addEventListener('companions-changed',()=>{if(dialog?.open)openCollectibles();else refreshCollection();});
+window.addEventListener('tracker-display-change',()=>{
+ if(dialog?.open){
+  clearGallery();
+  progress=null;
+  loadCollection(getToken());
+ }else if(!isTrackerSimplified())refreshCollection();
+});
 window.addEventListener('companion-xp-changed',()=>{
  if(dialog?.open&&progress&&!pendingAction&&dialogReads)loadCollection(getToken());
 });

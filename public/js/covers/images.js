@@ -16,8 +16,40 @@ export function _cacheCoverBlobUrl(url, blobUrl) {
   }
 }
 
-// Unload decoded images well outside the viewport and reload through the shared blob cache.
+export function _setSeriesCoverVisibility(thumb, visible) {
+  const images = [...thumb.querySelectorAll('img[data-src]')];
+  if (!images.length) return;
+  const bar = thumb.querySelector('.cover-load-bar');
 
+  if (!visible) {
+    bar.hidden = true;
+    for (const img of images) {
+      img.classList.remove('is-loaded');
+      img.onload = img.onerror = null;
+      img.removeAttribute('src');
+    }
+    return;
+  }
+
+  const updateProgress = () => {
+    const finished = images.filter(img => img.hasAttribute('src') && img.complete).length;
+    bar.style.width = `${Math.max(12, finished / images.length * 100)}%`;
+    bar.hidden = finished === images.length;
+  };
+  for (const img of images) {
+    if (img.hasAttribute('src')) continue;
+    img.onload = img.onerror = () => {
+      if (!img.hasAttribute('src')) return;
+      if (img.naturalWidth) img.classList.add('is-loaded');
+      updateProgress();
+    };
+    img.src = img.dataset.src;
+    if (img.complete && img.naturalWidth) img.classList.add('is-loaded');
+  }
+  updateProgress();
+}
+
+// Unload decoded images well outside the viewport.
 export function _ensureThumbVisibilityObserver() {
   if (coversState._thumbVisibilityObserver) return coversState._thumbVisibilityObserver;
   const panel = document.getElementById('covers-panel');
@@ -27,13 +59,7 @@ export function _ensureThumbVisibilityObserver() {
       const thumb = entry.target;
       if (thumb.isConnected === false) continue;
       if (thumb.dataset.seriesCoverSources) {
-        for (const img of thumb.querySelectorAll('img[data-src]')) {
-          if (entry.isIntersecting) {
-            if (!img.src) img.src = img.dataset.src;
-          } else {
-            img.removeAttribute('src');
-          }
-        }
+        _setSeriesCoverVisibility(thumb, entry.isIntersecting);
         continue;
       }
       const img   = thumb.querySelector('img');

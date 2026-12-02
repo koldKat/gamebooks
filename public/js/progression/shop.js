@@ -343,12 +343,14 @@ export function initShop() {
     },
     getMousedownOverlay: () => _hooks.getMousedownOverlay?.(),
   });
-  document.getElementById('shop-btn')?.addEventListener('click', openShopModal);
+  document.addEventListener('click', event => {
+    if (event.target.closest?.('#shop-btn')) openShopModal();
+    else if (event.target.closest?.('#bonus-gc-btn:not(:disabled)')) _claimBonusGc();
+  });
   document.getElementById('shop-close-btn')?.addEventListener('click', () =>
     document.getElementById('shop-modal-overlay').classList.remove('active'));
   document.getElementById('shop-modal-overlay')?.addEventListener('click', e => {
     if (e.target === e.currentTarget && _hooks.getMousedownOverlay?.() === e.currentTarget)
       e.currentTarget.classList.remove('active');
   });
-  document.getElementById('bonus-gc-btn')?.addEventListener('click', _claimBonusGc);
 }

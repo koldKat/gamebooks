@@ -183,8 +183,10 @@ async function performExchange(quantity, rate, token, generation, direction, cur
 }
 export function initBlackMarket(hooks = {}) {
   _hooks = hooks;
-  document.getElementById('diamonds-display')?.addEventListener('click', openDiamondExchangeShop);
-  document.getElementById('rubies-display')?.addEventListener('click', openRubyExchangeShop);
+  document.addEventListener('click', event => {
+    if (event.target.closest?.('#diamonds-display')) return openDiamondExchangeShop();
+    if (event.target.closest?.('#rubies-display')) return openRubyExchangeShop();
+  });
   for (const currency of Object.keys(currencies)) {
     const tab = el(currency + '-tab');
     tab?.addEventListener('click', () => selectCurrency(currency));

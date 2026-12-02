@@ -271,7 +271,7 @@ When you reach a section that hasn't been mapped yet, a text box appears. Type i
 
 Special values: `-1` = a dead end (loss ending), `0` = a winning ending.
 
-Press **Record & Choose** (or Enter), then click the button for the path you actually took.
+Press **Space** to focus the section entry field while playing. Press **Record & Choose** (or Enter), then click the button for the path you actually took.
 
 - Sections you've already mapped will show the choice buttons straight away
 - If there's only one choice, the tracker moves forward automatically
@@ -751,7 +751,7 @@ Link two or more players' copies of a book so all progress is shared in real tim
 ### Starting a party
 
 1. Open the book → click **Play Together**
-2. Type a username and click **Invite** (a dropdown suggests matching players as you type)
+2. Enter the player’s exact username and click **Invite**
 3. The other player sees an invite card above their books list
 
 ### Accepting an invite

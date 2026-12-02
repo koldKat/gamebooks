@@ -12,7 +12,7 @@ function setup(size = 2000) {
   const frames = [], requests = [], built = [];
   const listeners = new Map();
   const panel = {
-    clientHeight: 360, scrollTop: 0,
+    clientHeight: 360, clientTop: 0, scrollTop: 0,
     classList: { add() {}, remove() {}, contains: () => false },
     getBoundingClientRect: () => ({ top: 0 }),
     addEventListener: (type, fn) => listeners.set(type, fn),
@@ -57,19 +57,29 @@ function setup(size = 2000) {
     flush() { while (frames.length) frames.shift()(); } };
 }
 
-test('scrolling covers buffer several rows and refill before a short panel reaches the end', () => {
+test('lazy covers preload twice the fully visible rows and refill as the panel scrolls', () => {
+  const view = setup();
+  view.panel.clientHeight = 850;
+  view.api._startLazy(view.items);
+  assert.equal(view.thumbs().length, 56, 'seven complete rows fit, plus one clipped row');
+  view.scrollTo(160);
+  view.flush();
+  assert.equal(view.thumbs().length, 56, 'small scrolls reuse the existing runway');
+  view.scrollTo(330);
+  view.flush();
+  assert.equal(view.thumbs().length, 72, 'next batch appears before reaching the existing bottom');
+  assert.deepEqual(view.built, Array.from({ length: 72 }, (_, i) => i + 1));
+  assert.equal(view.requests.length, 0, 'building an offscreen row does not fetch its images');
+});
+
+test('a short panel can refill before the first full row scrolls out', () => {
   const view = setup();
   view.panel.clientHeight = 180;
   view.api._startLazy(view.items);
-  assert.equal(view.thumbs().length, 24);
-  view.scrollTo(160);
+  assert.equal(view.thumbs().length, 8);
+  view.scrollTo(65);
   view.flush();
-  assert.equal(view.thumbs().length, 24, 'small scrolls reuse the existing runway');
-  view.scrollTo(310);
-  view.flush();
-  assert.equal(view.thumbs().length, 36, 'next batch appears before reaching the existing bottom');
-  assert.deepEqual(view.built, Array.from({ length: 36 }, (_, i) => i + 1));
-  assert.equal(view.requests.length, 0, 'building an offscreen row does not fetch its images');
+  assert.equal(view.thumbs().length, 12);
 });
 
 test('random mode builds and fetches only the visible sample of a large catalog', () => {

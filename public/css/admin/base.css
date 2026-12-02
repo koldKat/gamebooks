@@ -704,7 +704,7 @@ html:has(#tab-book-sources.active) {
   width: 7.5rem;
 }
 .book-sources-table th:last-child {
-  width: 4.75rem;
+  width: 11.5rem;
 }
 .table-wrap .book-sources-table td:last-child {
   min-width: 0;
@@ -716,6 +716,29 @@ html:has(#tab-book-sources.active) {
 }
 .book-source-type {
   white-space: nowrap;
+}
+.book-source-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+.book-source-actions select {
+  min-width: 0;
+  width: 7.4rem;
+  color: #34d399;
+}
+.book-source-actions button {
+  flex-shrink: 0;
+}
+.book-source-actions select:has(option[value='external']:checked) {
+  color: #fff;
+}
+.book-source-actions select:has(option[value='disabled']:checked) {
+  color: #f87171;
+}
+.book-source-actions option {
+  color: #d1d5db;
 }
 .book-sources-table small,
 .book-source-missing {
@@ -868,6 +891,16 @@ tr:hover td {
 .muted {
   color: #6b7280;
   font-size: 0.8rem;
+}
+.platform-usage {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.platform-desktop {
+  color: #93c5fd;
+}
+.platform-mobile {
+  color: #86efac;
 }
 
 /* ── Activity colours ── */

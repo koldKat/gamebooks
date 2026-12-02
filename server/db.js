@@ -446,8 +446,6 @@ try { db.exec(`ALTER TABLE series_runs ADD COLUMN completed_at INTEGER DEFAULT N
 try { db.exec(`ALTER TABLE xp_events ADD COLUMN template_id INTEGER DEFAULT NULL`); } catch (_) {}
 try { db.exec(`ALTER TABLE users ADD COLUMN join_template_id INTEGER DEFAULT NULL`); } catch (_) {}
 try { db.exec(`ALTER TABLE user_series ADD COLUMN rating REAL DEFAULT NULL`); } catch (_) {}
-// Track the last domain from Host alongside active location.
-try { db.exec(`ALTER TABLE users ADD COLUMN last_domain TEXT DEFAULT NULL`); } catch (_) {}
 try { db.exec(`ALTER TABLE user_books  ADD COLUMN rated_at INTEGER DEFAULT NULL`); } catch (_) {}
 try { db.exec(`ALTER TABLE user_series ADD COLUMN rated_at INTEGER DEFAULT NULL`); } catch (_) {}
 // Backfill null rating timestamps from first-award events; later re-ratings cannot be recovered.
@@ -534,8 +532,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS admin_settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL DEFAULT ''
 )`);
-const readingAccess = require('./db/reading-access').createReadingAccess(db);
 const bookSources = require('./db/book-sources').createBookSources(db);
+const readingAccess = require('./db/reading-access').createReadingAccess(db);
 require('./db/reading-ownership').installReadingOwnershipGuards(db);
 
 // One-time backfill: assign a permanent template to every level_up event that doesn't have one yet
@@ -835,6 +833,17 @@ if (!hasColumn('sessions', 'expires_at')) {
 if (!hasColumn('sessions', 'is_impersonation')) {
   try { db.exec(`ALTER TABLE sessions ADD COLUMN is_impersonation INTEGER NOT NULL DEFAULT 0`); } catch (_) {}
 }
+if (!hasColumn('sessions', 'platform')) {
+  db.exec(`ALTER TABLE sessions ADD COLUMN platform TEXT CHECK (platform IN ('mobile', 'desktop'))`);
+}
+if (!hasColumn('sessions', 'platform_minute')) {
+  db.exec('ALTER TABLE sessions ADD COLUMN platform_minute INTEGER');
+}
+db.exec(`CREATE TABLE IF NOT EXISTS user_platform_usage (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  desktop_minutes INTEGER NOT NULL DEFAULT 0,
+  mobile_minutes INTEGER NOT NULL DEFAULT 0
+)`);
 if (hasColumn('sessions', 'expires_at')) {
   db.exec(`UPDATE sessions SET expires_at = COALESCE(expires_at, created_at + 1209600, strftime('%s','now') + 1209600)`);
 }
@@ -844,7 +853,7 @@ require('./db/cyrillic-cover-preference').backfillCyrillicCoverPreference(db);
 
 const {
   hashPassword, verifyPassword, generateToken,
-  getUserById, getUserByUsername, isUserAdmin, isUserModerator, canSeeAppXp, getAdminUsername, getRandomMaintenanceMessage, searchUsers,
+  getUserById, getUserByUsername, isUserAdmin, isUserModerator, canSeeAppXp, getAdminUsername, getRandomMaintenanceMessage,
   adminUpdateUser, updateUsername, updatePassword, updateAvatar, getUserPrefs, setUserPrefs,
   createUser, setUserEmail, getUserEmail,
   createPasswordResetToken, validateResetToken, consumeResetToken,
@@ -859,7 +868,7 @@ const {
   getAllItemsAdmin, getActiveItems, getActiveItemsMeta, getItemById, getItemsByIds, createItem, updateItem, deleteItem,
   getAllSeriesAdmin, getAllAnthologiesAdmin,
   adminGetUser, adminGetUserBooks, adminGetBookStats, adminGetStats, getSiteStats, getAppXpSummary, adminGetUsers,
-  updateUserGeo, updateUserActiveGeo, updateUserLastDomain, updateUserLastActive,
+  updateUserGeo, updateUserActiveGeo, updateUserLastActive,
   adminLockUser, adminUnlockUser, adminDeleteUser, adminClearUserSessions,
   adminGetBooks, adminDeleteBook, adminGetBookRatings, adminDeleteRating, adminVacuum,
   getAdminSetting, setAdminSetting, getAllAdminSettings,
@@ -873,7 +882,7 @@ const {
   createImpersonationToken, consumeImpersonationToken,
   getXpAmount, getXpConfig, setXpAmount,
   TITLES, computeLevel, xpForLevel, getTitleForLevel,
-  setXpFeedHook, setAppXpHook,
+  setXpFeedHook, setAppXpHook, getProgressionSnapshot,
   awardCoins, awardXp, awardIdleHeartbeatXp, getUserXpInfo, claimBonusGc, coinBalance,
   getBookCreator, getBookIdentifiers,
   _discoveredSet, _visitedSet, _permanentVisitedCount,
@@ -981,7 +990,7 @@ module.exports = {
   getNotebook, setNotebook,
   getBookCreator, getBookIdentifiers,
   adminGetUser, adminGetUserBooks, adminGetBookStats,
-  updateUserGeo, updateUserActiveGeo, updateUserLastDomain, updateUserLastActive,
+  updateUserGeo, updateUserActiveGeo, updateUserLastActive,
   adminGetStats, getSiteStats, adminGetUsers, adminDeleteUser, adminClearUserSessions, adminLockUser, adminUnlockUser,
   adminGetBooks, adminDeleteBook, adminGetBookRatings, adminDeleteRating, adminRefundShopItem, adminVacuum, giftBook, purchaseShopItem,
   getShopItems, setShopItemCost,
@@ -990,7 +999,7 @@ module.exports = {
   setPublicProfile, setHideFromFeed, setAuthor, setContributor, setModerator, setSquire, setDisplayName, adminUpdateUser, getPublicProfile, getProfileStats, getPublicRun, getPublicSeriesRun, getPublicCovers, getAllPublicBooks, getAllPublicSeries, getAllPublicAnthologies, getPublicBooksInSeries, getBookActivity, getPublicBookMeta, getPublicSeriesInfo, getBooksForSitemap, getAnthologiesForSitemap, getSeriesForSitemap, getPublicProfilesForSitemap,
   getPublicCoverPaths,
   getBookRating, setBookRating, getSeriesRating, setSeriesRating, canUserRateBook, canUserRateSeries, setBookBgPref, getBookBgPref,
-  awardXp, awardCoins, awardIdleHeartbeatXp, getUserXpInfo, claimBonusGc, processStateXp, runXpMigration, migratePublicBookXp, migrateEquipmentXp, setXpFeedHook, setAppXpHook,
+  awardXp, awardCoins, awardIdleHeartbeatXp, getUserXpInfo, claimBonusGc, processStateXp, runXpMigration, migratePublicBookXp, migrateEquipmentXp, setXpFeedHook, setAppXpHook, getProgressionSnapshot,
   getXpAmount, getXpConfig, setXpAmount,
   createFeedbackThread, addFeedbackMessage, getThreadsForUser, getAllThreads,
   getFeedbackThreadById, markThreadReadByUser, markThreadReadByAdmin, markThreadUnreadByUser,
@@ -1016,7 +1025,7 @@ module.exports = {
   forumDeleteThread, forumDeletePost,
   forumToggleLock, forumTogglePin, forumIsAdmin,
   getAllBooksForExport, getBookForExport,
-  getUserByUsername, isUserAdmin, isUserModerator, canSeeAppXp, getAdminUsername, getRandomMaintenanceMessage, searchUsers,
+  getUserByUsername, isUserAdmin, isUserModerator, canSeeAppXp, getAdminUsername, getRandomMaintenanceMessage,
   createParty, inviteToParty, acceptPartyInvite, declinePartyInvite,
   leaveParty, getPartyForBook, getPendingInvites, fanOutState, getPartyMemberIds,
   getAppBirthTimestamp,
@@ -1031,8 +1040,11 @@ module.exports = {
 require('./db/rubies').initializeRubies(db);
 require('./db/collectibles').initializeCollectibles(db);
 const { initializeGoldShopSpending, recordGoldShopPurchase } = require('./db/coin-statistics');
+const companionPlayerCaps = db.prepare(`SELECT p.user_count AS normalLevel,l.max_xp AS jobMaxXp
+  FROM job_xp_policy p CROSS JOIN job_xp_limits l WHERE p.id=1`);
 require('./db/companion-progression').initializeCompanionProgression(db, getXpConfig(), {
   computeLevel, xpForLevel, coinBalance,
+  getPlayerCaps: () => companionPlayerCaps.get(),
   recordSlotPurchase: (userId, cost) => recordGoldShopPurchase(db, userId, cost),
 });
 require('./db/companion-market').initializeCompanionMarket(db);
@@ -1054,3 +1066,4 @@ require('./db/player-level-market-gems').initializePlayerLevelMarketGems(db);
 require('./db/not-found-templates').initializeNotFoundTemplates(db);
 require('./db/book-discovery-rubies').initializeBookDiscoveryRubies(db);
 require('./db/completion-reward-conversion').initializeCompletionRewardConversion(db);
+require('./db/lucky-coin-xp').backfillLuckyCoinXp(db, awardXp);

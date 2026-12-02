@@ -1,6 +1,7 @@
 import { _setCoverFavoritesFromPrefs, _coverTooltipTitlePercent } from './filters.js';
 import { _effectiveLandingCoverSource, _landingCoverPool, _resetLandingCoverQueue, _rotateLandingCover, _startLandingCoverRotation, _stopLandingCoverRotation, refreshLandingCoverVisibility } from './background.js';
 import { coversState } from './state.js';
+import { _refreshCoversDisplay } from './grid.js';
 import { getToken } from '../core/state.js';
 import { t } from '../i18n.js';
 import { applySeasonalEventsPreference } from '../seasonal-events/preferences.js';
@@ -133,6 +134,7 @@ export function _toggleCoverTooltipSettings(open) {
 // Restore guest cover/glass defaults instead of inheriting the previous account's preferences.
 export function resetFeedDisplayPrefsForLogout() {
   applyNsfwPreference('1');
+  refreshLandingCoverVisibility();
   coversState._feedDayCovers = true;
   coversState._feedGlassCards = true;
   coversState._reduceMotion = false;
@@ -190,7 +192,10 @@ export function setCoversPrefsState(p) {
   _applyLandingBgHiddenPref();
   _applyCoverTooltipTitlePrefs();
   _applyLandingCoverSourcePrefs();
-  if (previousHideCyrillic !== coversState._hideCyrillicCovers) refreshLandingCoverVisibility();
+  if (previousHideCyrillic !== coversState._hideCyrillicCovers) {
+    _refreshCoversDisplay();
+    refreshLandingCoverVisibility();
+  }
 }
 
 // ── DOM event wiring (called once from DOMContentLoaded) ──────────────────────

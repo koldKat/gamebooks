@@ -4,6 +4,7 @@ import { getToken, apiFetch } from '../core/state.js';
 import { loadCovers, _isLandingBooksViewVisible } from '../covers.js';
 import { waitForCameraIdle } from '../graph/camera-motion.js';
 import { naturalCompareByName } from '../core/sort.js';
+import { loadNsfwCatalog, nsfwVisibilityKey } from '../content/nsfw.js';
 
 let _booksStateRefreshTimer = null;
 let _booksRefreshPromise = null;
@@ -120,6 +121,7 @@ export async function _refreshBooksListOnly({ afterMutation = false, stashMember
         apiFetch(`/api/stashes?_ts=${stamp}`),
         apiFetch(`/api/series?_ts=${stamp}`),
         apiFetch(`/api/series/active-runs?_ts=${stamp}`).catch(() => null),
+        loadNsfwCatalog(),
       ]);
       if (!booksRes.ok) throw new Error(`books refresh failed: ${booksRes.status}`);
       const books = await booksRes.json();
@@ -139,7 +141,8 @@ export async function _refreshBooksListOnly({ afterMutation = false, stashMember
         _syncMovedSeriesPrefs(safeStashes);
       }
       // Skip unchanged poll results to preserve list DOM and scroll position.
-      const fingerprint = JSON.stringify({ books, series: safeSeriesArr, stashes: safeStashesArr, activeRuns: booksState._activeSeriesRuns });
+      const fingerprint = JSON.stringify({ books, series: safeSeriesArr, stashes: safeStashesArr,
+        activeRuns: booksState._activeSeriesRuns, contentLabels: nsfwVisibilityKey() });
       if (fingerprint !== booksState._booksListFingerprint) {
         booksState._booksListFingerprint = fingerprint;
         booksState.renderBooksList(books, safeSeriesArr, safeStashesArr);

@@ -1,7 +1,7 @@
-import { _isMobile, _shuffle } from './helpers.js';
+import { _isMobile, _shuffle, _hasCyrillic } from './helpers.js';
 import { coversState } from './state.js';
 import { getToken } from '../core/state.js';
-import { _hasCyrillic } from './filters.js';
+import { hideCyrillicCovers } from './filters.js';
 
 // ── Landing bg ─────────────────────────────────────────────────────────────────
 export function _landingCoverKey(cover) {
@@ -26,7 +26,7 @@ import { isHiddenNsfwCover } from '../content/nsfw.js';
 
 function _isHiddenLandingCover(cover) {
   return isHiddenNsfwCover(cover.coverUrl)
-    || (coversState._hideCyrillicCovers && _hasCyrillic(cover.name));
+    || (hideCyrillicCovers() && _hasCyrillic(cover.name));
 }
 
 export function _effectiveLandingCoverSource() {

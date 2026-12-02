@@ -13,6 +13,8 @@ test('lifetime sources reconcile both wallets, including silent rewards and dele
     CREATE TABLE book_discovery_ruby_rewards(user_id INTEGER);
     CREATE TABLE collection_completion_gems(user_id INTEGER,kind TEXT,milestone TEXT);
     CREATE TABLE job_level_ruby_rewards(user_id INTEGER);
+    CREATE TABLE companion_ruby_rewards(user_id INTEGER,kind TEXT);
+    CREATE TABLE companion_xp_gem_rewards(user_id INTEGER,currency TEXT);
     CREATE TABLE ruby_rewards(user_id INTEGER,kind TEXT);
     CREATE TABLE completed_run_gem_totals(user_id INTEGER,runs INTEGER);
     CREATE TABLE vote_gem_totals(user_id INTEGER,votes INTEGER);
@@ -62,6 +64,8 @@ test('identified history includes latest companion clicks with exact millisecond
     CREATE TABLE book_discovery_ruby_rewards(user_id INTEGER,book_id INTEGER,created_at INTEGER);
     CREATE TABLE collection_completion_gems(user_id INTEGER,collection_id INTEGER,kind TEXT,milestone TEXT,created_at INTEGER);
     CREATE TABLE job_level_ruby_rewards(user_id INTEGER,level INTEGER,created_at INTEGER);
+    CREATE TABLE companion_ruby_rewards(user_id INTEGER,item_id TEXT,kind TEXT,milestone INTEGER,created_at INTEGER);
+    CREATE TABLE companion_xp_gem_rewards(user_id INTEGER,item_id TEXT,currency TEXT,milestone INTEGER,created_at INTEGER);
     CREATE TABLE user_collectibles(user_id INTEGER,item_id TEXT,claimed_at INTEGER,claims INTEGER);
     CREATE TABLE shared_run_gem_rewards(user_id INTEGER,milestone INTEGER,currency TEXT,created_at INTEGER);
     CREATE TABLE player_xp_gem_rewards(user_id INTEGER,milestone INTEGER,currency TEXT,created_at INTEGER);

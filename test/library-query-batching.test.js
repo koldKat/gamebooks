@@ -10,6 +10,8 @@ function library() {
   const columns = 'id name total_sections max_section_number discoverable_sections isbn issn asin cover_path pdf_path created_at created_by is_public is_nsfw pages authors description series_id series_number is_container parent_book_id book_order has_battle_sim has_live_reading'.split(' ');
   raw.exec(`CREATE TABLE books (${columns.map(name => name + (name === 'id' ? ' INTEGER PRIMARY KEY' : '')).join(',')});
     CREATE TABLE series (id INTEGER, name TEXT);
+    CREATE TABLE custom_book_translations (book_id INTEGER PRIMARY KEY);
+    CREATE TABLE book_reader_adaptations (book_id INTEGER PRIMARY KEY);
     CREATE TABLE user_books (user_id INTEGER, book_id INTEGER, state_data TEXT, created_at INTEGER, updated_at INTEGER, rating REAL, party_id INTEGER, bg_hidden INTEGER, bg_pos_y INTEGER);
     CREATE TABLE xp_events (user_id INTEGER, event TEXT, ref TEXT);
     CREATE TABLE book_reading_entries (book_id INTEGER PRIMARY KEY, section_id TEXT, counts_as_section INTEGER DEFAULT 1);

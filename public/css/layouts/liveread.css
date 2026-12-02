@@ -74,6 +74,9 @@
   gap: 0.2rem;
   margin-left: auto;
 }
+.liveread-external .liveread-font-controls {
+  display: none;
+}
 .liveread-font-btn {
   font-size: 0.9rem;
   font-weight: 700;

@@ -41,6 +41,11 @@
   box-sizing: border-box;
   touch-action: auto;
 }
+#app-tooltip.tip-wrap-wide {
+  box-sizing: border-box;
+  width: min(520px, calc(100vw - 16px));
+  max-width: none;
+}
 .tooltip-country-row {
   display: grid;
   grid-template-columns: 20px minmax(max-content, 1fr) auto;

@@ -739,7 +739,7 @@ a.book-modal-child-row {
   align-items: center;
   flex-shrink: 0;
 }
-.child-row-badges .pub-nsfw-tag:not(:first-child) {
+.child-row-badges :is(.pub-nsfw-tag, .book-ft-tag, .book-adaptation-tag):not(:first-child) {
   margin-left: 0.25rem;
 }
 .child-row-sections {

@@ -26,7 +26,7 @@ export const ALL_PANEL_OVERLAY_IDS = ['inv-overlay', 'eq-overlay', 'charsheet-mo
 ALL_PANEL_OVERLAY_IDS.push('sim665-overlay', 'sim671-overlay', 'sim672-overlay', 'sim674-overlay', 'sim675-overlay', 'sim676-overlay', 'sim677-overlay', 'sim678-overlay', 'sim679-overlay', 'sim680-overlay', 'sim689-overlay', 'sim690-overlay', 'sim700-overlay', 'sim706-overlay', 'sim710-overlay', 'sim718-overlay', 'sim722-overlay', 'sim723-overlay', 'sim724-overlay', 'sim728-overlay', 'sim735-overlay', 'sim757-overlay', 'sim768-overlay', 'sim769-overlay', 'sim773-overlay', 'sim783-overlay', 'sim797-overlay', 'sim807-overlay', 'sim808-overlay', 'sim809-overlay', 'sim810-overlay', 'sim812-overlay', 'sim817-overlay', 'sim832-overlay');
 
 ALL_PANEL_OVERLAY_IDS.push('sim265-overlay', 'sim266-overlay', 'sim413-overlay', 'sim1309-overlay', 'sim1414-overlay');
-ALL_PANEL_OVERLAY_IDS.push('sim1526-overlay', 'sim3558-overlay');
+ALL_PANEL_OVERLAY_IDS.push('sim1526-overlay', 'sim3558-overlay', 'sim2309-overlay', 'sim2310-overlay', 'sim2311-overlay', 'sim2312-overlay');
 ALL_PANEL_OVERLAY_IDS.push('sim833-overlay');
 ALL_PANEL_OVERLAY_IDS.push('sim838-overlay');
 ALL_PANEL_OVERLAY_IDS.push('sim856-overlay');
@@ -63,7 +63,7 @@ ALL_PANEL_OVERLAY_IDS.push('sim1650-overlay');
 ALL_PANEL_OVERLAY_IDS.push('sim1651-overlay');
 ALL_PANEL_OVERLAY_IDS.push('sim1652-overlay', 'sim1655-overlay', 'sim1686-overlay');
 ALL_PANEL_OVERLAY_IDS.push('sim1578-overlay', 'sim1587-overlay', 'sim1589-overlay', 'sim1591-overlay', 'sim1592-overlay', 'sim1596-overlay', 'sim1597-overlay', 'sim1598-overlay', 'sim1607-overlay', 'sim1608-overlay', 'sim1609-overlay', 'sim1610-overlay', 'sim1620-overlay');
-ALL_PANEL_OVERLAY_IDS.push('sim1449-overlay', 'sim1453-overlay', 'sim1454-overlay', 'sim1455-overlay', 'sim1456-overlay', 'sim1457-overlay', 'sim1467-overlay', 'sim1468-overlay', 'sim1469-overlay', 'sim1470-overlay', 'sim1471-overlay', 'sim1472-overlay');
+ALL_PANEL_OVERLAY_IDS.push('sim1449-overlay', 'sim3909-overlay', 'sim3910-overlay', 'sim1453-overlay', 'sim1454-overlay', 'sim1455-overlay', 'sim1456-overlay', 'sim1457-overlay', 'sim1467-overlay', 'sim1468-overlay', 'sim1469-overlay', 'sim1470-overlay', 'sim1471-overlay', 'sim1472-overlay');
 ALL_PANEL_OVERLAY_IDS.push('party-modal-overlay', 'guide-modal-overlay', 'notebook-modal-overlay');
 
 // Use physical key codes across keyboard layouts.

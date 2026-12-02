@@ -9,6 +9,7 @@ import { escapeHtml, compressToBlob } from '../core/util.js';
 import { waitForCameraIdle } from '../graph/camera-motion.js';
 import { profileStatsHtml } from './profile-stats.js';
 import { playerXpAnimationDuration, XP_ANIM_MS_PER_LEVEL } from '../progression/xp-animation.js';
+import { isTrackerSimplified } from '../ui-helpers/tracker-display.js';
 
 let _hooks = {};
 let _profileModalGeneration = 0;
@@ -197,6 +198,7 @@ function _renderXpSummary(prefix, data) {
 }
 
 export function renderBooksXpSummary(data, opts = {}) {
+  if (isTrackerSimplified()) return;
   renderJobXpSummary(data);
   updateDiamondsDisplay(getToken() ? data?.diamondsBalance : null, data);
   updateRubiesDisplay(getToken() ? data?.rubiesBalance : null, data);
@@ -241,7 +243,7 @@ function _animateJobXp() {
 
 export function renderJobXpSummary(data) {
   const token = getToken();
-  const visible = !!token && Number.isSafeInteger(data?.jobXp);
+  const visible = !isTrackerSimplified() && !!token && Number.isSafeInteger(data?.jobXp);
   const xp = visible ? Math.max(0, data.jobXp) : 0;
   const rubyEvents = visible && Number.isSafeInteger(data?.diamondEventsUntilNext) ? Math.max(0, data.diamondEventsUntilNext) : null;
   _jobData = data;
@@ -264,6 +266,15 @@ export function renderJobXpSummary(data) {
   _renderJobXpSummary(data, _jobDisplayedXp, true, _jobDisplayedRubyEvents);
   _animateJobXp();
 }
+
+window.addEventListener('tracker-display-change', () => {
+  if (!isTrackerSimplified()) return;
+  _animGen++;
+  _animQueue = [];
+  _animRunning = false;
+  _displayedXp = _displayedBoostXp = _latestXpData = null;
+  renderJobXpSummary(null);
+});
 
 function _renderJobXpSummary(data, displayedXp, visible, displayedRubyEvents) {
   const xp = Math.floor(displayedXp);
@@ -319,8 +330,10 @@ function renderXpBlock(data) {
   const xpFromBoostWhole = Math.floor(Number(xpFromBoost) || 0);
   setCurrentUserLevel(level);
   renderBooksXpSummary(data);
-  document.getElementById('profile-level-badge').textContent = `Lvl ${level}`;
-  document.getElementById('profile-title-text').textContent  = title || '';
+  const levelBadge = document.getElementById('profile-level-badge');
+  const titleText = document.getElementById('profile-title-text');
+  if (levelBadge) levelBadge.textContent = `Lvl ${level}`;
+  if (titleText) titleText.textContent = title || '';
   const hbRateEl = document.getElementById('profile-xp-hb-rate');
   if (hbRateEl) hbRateEl.textContent = _hbRateText(bonusHeartbeatXp, bonusHeartbeatXpFree);
   const boostEl = document.getElementById('profile-xp-boost-earned');

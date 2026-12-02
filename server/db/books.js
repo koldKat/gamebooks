@@ -49,6 +49,8 @@ function getBooks(userId, hasPdfAccess = false) {
     SELECT b.id, b.name, b.total_sections, b.max_section_number, b.discoverable_sections,
            b.isbn, b.issn, b.asin, b.cover_path, b.pdf_path, b.created_at, b.created_by, b.is_public, b.is_nsfw,
            b.pages, b.authors, b.description,
+           EXISTS(SELECT 1 FROM custom_book_translations t WHERE t.book_id = b.id) AS is_fan_translation,
+           EXISTS(SELECT 1 FROM book_reader_adaptations a WHERE a.book_id = b.id) AS is_adaptation,
            b.series_id, b.series_number, b.is_container, b.parent_book_id, b.book_order, b.has_battle_sim, b.has_live_reading,
            s.name AS series_name,
            CASE WHEN e.counts_as_section = 0 THEN e.section_id END AS uncounted_entry,

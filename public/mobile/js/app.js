@@ -9,8 +9,11 @@ import { renderLogin } from './auth.js';
 import { renderReader } from './reader.js';
 import { t } from '../../js/i18n.js';
 import { initMainAppReturn, returnToMainApp } from './navigation.js';
+import { applyTrackerDisplayPreference, initTrackerDisplay } from '../../js/ui-helpers/tracker-display.js';
+import { applyFloatiesPreference } from '../../js/progression/floaties.js';
 
 initMainAppReturn();
+initTrackerDisplay();
 
 // Measure --vh from innerHeight for embedded browsers with unreliable viewport units.
 function _setVhVar() {
@@ -81,9 +84,16 @@ async function loadThenShowReader() {
   _showLoadingScreen();
   const authToken = getToken();
   try {
-    const res = await apiFetch('/api/profile');
+    const [res, preferences] = await Promise.all([
+      apiFetch('/api/profile'),
+      apiFetch('/api/prefs').then(response => response.ok ? response.json() : null).catch(() => null),
+    ]);
     if (authToken !== getToken() || res.status === 401) return;
     if (!res.ok) throw new Error(`Profile request failed (${res.status})`);
+    if (preferences) {
+      applyTrackerDisplayPreference(preferences.simplifyTracker);
+      applyFloatiesPreference(preferences.disableFloaties ?? '0');
+    }
     const profile = await res.json();
     if (authToken !== getToken()) return;
     // Initialize level and purchased bonuses so mobile undo/travel limits match desktop.

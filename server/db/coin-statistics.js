@@ -40,8 +40,8 @@ function initializeGoldShopSpending(db) {
     db.exec(`WITH other_purchases AS (
       ${marketPurchases}
       UNION ALL SELECT user_id,cost_gc FROM reading_unlocks WHERE cost_gc>0
-      UNION ALL SELECT user_id,SUM(upgrades*(upgrades+1)/2) FROM user_companion_progress
-        WHERE upgrades>0 GROUP BY user_id
+      UNION ALL SELECT user_id,SUM(upgrades*(upgrades+1)/2+5*dig_upgrades*(dig_upgrades+1)) FROM user_companion_progress
+        WHERE upgrades>0 OR dig_upgrades>0 GROUP BY user_id
     ), totals AS (SELECT user_id,SUM(cost) AS cost FROM other_purchases GROUP BY user_id)
     INSERT INTO user_gold_shop_spending (user_id,gold_spent)
       SELECT u.id,MAX(0,u.coins_spent-COALESCE(t.cost,0))

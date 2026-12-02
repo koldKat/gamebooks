@@ -84,26 +84,6 @@ export function createDayRenderer() {
       batchConsumedChildren.add(e);
     }
 
-    const creationKind = e => e.type === 'series_created' ? 'series'
-      : e.type === 'book_created' && e.parentBookId == null && e.seriesId == null
-        ? (e.isContainer ? 'anthologies' : 'books') : null;
-    const creationGroups = new Map();
-    for (const e of items) {
-      if (batchConsumedChildren.has(e)) continue;
-      const kind = creationKind(e);
-      if (!kind) continue;
-      const key = JSON.stringify([e.username, kind]);
-      if (!creationGroups.has(key)) creationGroups.set(key, { key, kind, items: [] });
-      creationGroups.get(key).items.push(e);
-    }
-    const creationGroupFor = new Map();
-    for (const group of creationGroups.values()) {
-      if (group.items.length < COLLAPSE_THRESHOLD) continue;
-      for (const e of group.items) {
-        creationGroupFor.set(e, group);
-      }
-    }
-
     // Today's additions to older containers get their own container heading.
     const looseKeyOf = e => e.parentBookId != null ? `a:${e.parentBookId}` : (e.seriesId != null ? `s:${e.seriesId}` : null);
     const looseGroups = new Map();
@@ -122,6 +102,33 @@ export function createDayRenderer() {
       looseBatchHeads.set(head, { ...head, type: head.isContainer ? 'series_anthologies_created' : head.parentBookId != null ? 'anthology_books_created' : 'series_books_created', creationBookCount: group.length, isNsfw: group.every(e => e.isNsfw) });
       looseBatchChildren.set(head, group);
       rest.forEach(c => batchConsumedChildren.add(c));
+    }
+
+    const creationKind = e => {
+      if (e.type === 'series_created') return 'series';
+      if (looseBatchHeads.get(e)?.type === 'series_books_created') return 'books_in_series';
+      if (e.type === 'book_created' && e.parentBookId == null && e.seriesId == null) {
+        return e.isContainer ? 'anthologies' : 'books';
+      }
+      return null;
+    };
+    const creationGroups = new Map();
+    for (const e of items) {
+      if (batchConsumedChildren.has(e)) continue;
+      const kind = creationKind(e);
+      if (!kind) continue;
+      const key = JSON.stringify([e.username, kind]);
+      if (!creationGroups.has(key)) creationGroups.set(key, { key, kind, items: [], count: 0 });
+      const group = creationGroups.get(key);
+      group.items.push(e);
+      group.count += kind === 'books_in_series' ? looseBatchChildren.get(e).length : 1;
+    }
+    const creationGroupFor = new Map();
+    for (const group of creationGroups.values()) {
+      if (group.count < COLLAPSE_THRESHOLD || group.items.length < 2) continue;
+      for (const e of group.items) {
+        creationGroupFor.set(e, group);
+      }
     }
 
     // A visible container takes the position of its newest same-day descendant.
@@ -179,11 +186,11 @@ export function createDayRenderer() {
         renderedCreations.add(creationGroup.key);
         const key = 'creations:' + creationGroup.key;
         const id = groupId(key);
-        const seriesClass = creationGroup.kind === 'series' ? ' feed-created--series' : '';
+        const seriesClass = (creationGroup.kind === 'series' || creationGroup.kind === 'books_in_series') ? ' feed-created--series' : '';
         out += `<div class="feed-user-group feed-user-group--created${seriesClass}">`;
         out += `<button class="feed-group-toggle" data-target="${id}" data-group-key="${escapeHtml(thisDayIndex + ':' + key)}" aria-expanded="false">`;
-        out += `<span class="feed-group-chevron">▶</span>${renderGroupLabel(e, e.username)}<span class="feed-group-count">${t('feed.' + creationGroup.kind + '_created_today', { n: creationGroup.items.length })}</span>`;
-        out += nsfwTag(creationGroup.items.every(item => item.isNsfw));
+        out += `<span class="feed-group-chevron">▶</span>${renderGroupLabel(e, e.username)}<span class="feed-group-count">${t('feed.' + creationGroup.kind + '_created_today', { n: creationGroup.count })}</span>`;
+        out += nsfwTag(creationGroup.items.every(item => (looseBatchHeads.get(item) || item).isNsfw));
         out += '</button>';
         out += `<div class="feed-group-body" id="${id}" hidden>${creationGroup.items.map(item => renderCatalogEntry(item)).join('')}</div></div>`;
         continue;

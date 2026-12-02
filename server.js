@@ -6,7 +6,9 @@ const fs     = require('fs');
 const path   = require('path');
 const os     = require('os');
 const geoip  = require('./server/geoip');
+const { cyrillicCoverDefault } = require('./server/db/cyrillic-cover-preference');
 const db     = require('./server/db');
+const { resolveCoverSearchAlias } = require('./server/db/custom-book-translations');
 const backup = require('./server/backup');
 const { renderForumIndex, renderForumCategory, renderForumThread } = require('./server/forum');
 const { buildFullExportZip, buildBookExportZip, safeFilename } = require('./server/export');
@@ -128,7 +130,6 @@ const {
   handleSaveSeriesCharacter,
   handleSaveState,
   handleSavePositions,
-  handleSearchUsers,
   handleSetBookBgPref,
   handleSetBookRating,
   handleSetNotebook,
@@ -142,7 +143,7 @@ const {
 const { handleShopPurchase, handleClaimBonusGc, handleDiamondExchange, handleRubyExchange } = require('./server/routes/shop');
 const { handleCollectibles } = require('./server/routes/collectibles');
 const { handleCompanionMarket } = require('./server/routes/companion-market');
-const { handleAdminBookSources, handleAdminSetBookSource, handleReadingAccess, handleReadingMatter } = require('./server/routes/reading-access');
+const { handleAdminBookSources, handleAdminSetBookSource, handleAdminSetReadingMode, handleReadingAccess, handleReadingMatter } = require('./server/routes/reading-access');
 
 const {
   handleGetProfile,
@@ -240,6 +241,7 @@ const {
 } = require('./server/routes/forum');
 
 const { serveStatic, serveSitemap, serveRobots } = require('./server/static');
+const { isDocumentNavigation, serveNotFoundPage } = require('./server/not-found');
 
 const {
   handlePublicUser, handlePublicRun, handlePublicSeriesRun,
@@ -353,10 +355,15 @@ const _routeRequest = async (req, res) => {
 
   try {
     let m;
-    const isAdminPath = urlPath === '/admin' || urlPath.startsWith('/admin/')
-      || urlPath === '/api/admin' || urlPath.startsWith('/api/admin/');
+    const isAdminApi = urlPath === '/api/admin' || urlPath.startsWith('/api/admin/');
+    const isAdminPath = isAdminApi || urlPath === '/admin' || urlPath.startsWith('/admin/');
     if (isAdminPath && !isLocalhostReal(req)) {
-      return send(res, 403, { error: 'Forbidden' });
+      const extension = path.extname(urlPath);
+      if (!isAdminApi && (!extension || extension === '.html' || isDocumentNavigation(req))) {
+        return serveNotFoundPage(req, res);
+      }
+      res.writeHead(404, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
+      return res.end(req.method === 'HEAD' ? undefined : 'Not found');
     }
 
     // Maintenance mode - block all non-localhost traffic except the admin panel itself
@@ -404,13 +411,19 @@ const _routeRequest = async (req, res) => {
     if (method === 'GET' && urlPath === '/api/public/nsfw') return handleNsfwCatalog(req, res);
     if ((method === 'GET' || method === 'PATCH') && (m = urlPath.match(/^\/api\/books\/(\d+)\/nsfw$/))) return await handleSetBookNsfw(req, res, +m[1]);
     if ((method === 'GET' || method === 'PATCH') && (m = urlPath.match(/^\/api\/series\/(\d+)\/nsfw$/))) return await handleSetSeriesNsfw(req, res, +m[1]);
-    if (method === 'GET'    && urlPath === '/api/public/covers') return send(res, 200, db.getPublicCovers());
+    if (method === 'GET'    && urlPath === '/api/public/covers') {
+      const country = geoip.lookup(getClientIp(req))?.country;
+      res.setHeader('X-Hide-Cyrillic-Covers', cyrillicCoverDefault(country) ?? '1');
+      return send(res, 200, db.getPublicCovers());
+    }
+    if (method === 'GET' && urlPath === '/api/public/cover-search-alias') {
+      return send(res, 200, resolveCoverSearchAlias(parseRequestUrl(req.url).searchParams.get('q')));
+    }
     if (method === 'GET' && urlPath === '/api/public/books') {
       const userId = authenticateOptional(req);
       const user = userId ? db.getUserById(userId) : null;
-      return send(res, 200, db.getAllPublicBooks(
-        user?.pdf_access === 1, db.readingAccess.deniedBookIds(userId), db.readingAccess.badgeBookIds(userId)
-      ));
+      const { denied, badges } = db.readingAccess.view(userId);
+      return send(res, 200, db.getAllPublicBooks(user?.pdf_access === 1, denied, badges));
     }
     if (method === 'GET'    && urlPath === '/api/public/series')      return send(res, 200, db.getAllPublicSeries());
     if (method === 'GET'    && urlPath === '/api/public/anthologies') return send(res, 200, db.getAllPublicAnthologies());
@@ -422,9 +435,8 @@ const _routeRequest = async (req, res) => {
       const reqUserId = authenticateOptional(req);
       const data = db.getBookActivity(+m[1], reqUserId);
       if (!data) return send(res, 404, { error: 'Not found' });
-      const denied = db.readingAccess.deniedBookIds(reqUserId);
-      const marked = db.readingAccess.badgeBookIds(reqUserId);
-      if (denied.size || marked.size) data.book = visibleReadingBook(data.book, denied, marked);
+      const { denied, badges } = db.readingAccess.view(reqUserId);
+      if (denied.size || badges.size) data.book = visibleReadingBook(data.book, denied, badges);
       if (reqUserId) {
         const u = db.getUserById(reqUserId);
         if (u?.pdf_access === 1) {
@@ -463,7 +475,7 @@ const _routeRequest = async (req, res) => {
     if (method === 'GET' && urlPath === '/api/collectibles') return await handleCollectibles(req, res);
     if (method === 'GET' && urlPath === '/api/companion-market') return await handleCompanionMarket(req, res);
     if (method === 'POST' && (m = urlPath.match(/^\/api\/companion-market\/(buy|sell|cancel)$/))) return await handleCompanionMarket(req, res, m[1]);
-    if (method === 'POST' && (m = urlPath.match(/^\/api\/collectibles\/([a-z-]+)\/(seen|claim|equip|upgrade)$/))) return await handleCollectibles(req, res, m[1], m[2]);
+    if (method === 'POST' && (m = urlPath.match(/^\/api\/collectibles\/([a-z-]+)\/(seen|claim|equip|upgrade|upgrade-digging)$/))) return await handleCollectibles(req, res, m[1], m[2]);
     if (method === 'PATCH'  && urlPath === '/api/profile')        return await handleUpdateProfile(req, res);
     if (method === 'POST'   && urlPath === '/api/shop/purchase')  return await handleShopPurchase(req, res);
     if (method === 'POST'   && urlPath === '/api/shop/exchange-diamonds') return await handleDiamondExchange(req, res);
@@ -506,7 +518,6 @@ const _routeRequest = async (req, res) => {
     if (method === 'GET' && urlPath === '/api/export/all')              return await handleExportAll(req, res);
     if (method === 'POST' && (m = urlPath.match(exportBookRe)))        return await handleExportBook(req, res, +m[1]);
     if (method === 'GET' && urlPath === '/api/party-invites') return await handleGetPendingInvites(req, res);
-    if (method === 'GET' && urlPath === '/api/users/search')  return await handleSearchUsers(req, res);
     if (method === 'GET'  && urlPath === '/api/site-stats')          return await handleGetSiteStats(req, res);
     if (method === 'GET'  && urlPath === '/api/tagline')             return send(res, 200, { tagline: getActiveTagline() });
     if (method === 'GET'  && urlPath === '/api/notifications')       return await handleGetNotifications(req, res);
@@ -537,6 +548,7 @@ const _routeRequest = async (req, res) => {
     if (method === 'GET'  && urlPath === '/api/admin/books')  return await handleAdminGetBooks(req, res);
     if (method === 'GET'  && urlPath === '/api/admin/book-sources') return handleAdminBookSources(req, res);
     if (method === 'PUT' && (m = urlPath.match(/^\/api\/admin\/books\/(\d+)\/source$/))) return await handleAdminSetBookSource(req, res, +m[1]);
+    if (method === 'PUT' && (m = urlPath.match(/^\/api\/admin\/books\/(\d+)\/reading-mode$/))) return await handleAdminSetReadingMode(req, res, +m[1]);
     if (method === 'POST' && (m = urlPath.match(/^\/api\/admin\/books\/(\d+)\/import-complete$/))) return handleImportComplete(req, res, +m[1]);
     if (method === 'POST' && (m = urlPath.match(/^\/api\/admin\/books\/(\d+)\/reading-matter-updated$/))) return handleReadingMatterUpdated(req, res, +m[1]);
     if (method === 'PATCH' && (m = urlPath.match(/^\/api\/admin\/books\/(\d+)\/nsfw$/))) return await handleAdminSetBookNsfw(req, res, +m[1]);

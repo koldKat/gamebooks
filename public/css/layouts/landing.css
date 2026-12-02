@@ -416,6 +416,27 @@ body.cover-tooltip-title-bold #cover-preview-popup-title {
 .cover-tooltip-settings-row input {
   accent-color: #f5a623;
 }
+.tracker-setting-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 0.45rem;
+}
+.tracker-setting-row .cover-tooltip-settings-row {
+  margin-bottom: 0;
+}
+.tracker-setting-help {
+  width: 1.2rem;
+  height: 1.2rem;
+  padding: 0;
+  border: 1px solid #536173;
+  border-radius: 50%;
+  background: #273342;
+  color: #e5e7eb;
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
 .cover-tooltip-size-controls {
   display: inline-flex;
   align-items: center;
@@ -684,6 +705,17 @@ body.cover-tooltip-title-bold #cover-tooltip-settings-preview {
   border-radius: 3px;
   /* Keep hit-testing enabled so the shared tooltip handler can find this badge. */
 }
+.cover-content-tags {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  z-index: 2;
+  display: flex;
+  gap: 3px;
+}
+.cover-thumb--series .cover-content-tags {
+  top: 22px;
+}
 .cover-battlesim-badge {
   position: absolute;
   bottom: 4px;
@@ -719,6 +751,10 @@ body.cover-tooltip-title-bold #cover-tooltip-settings-preview {
 .cover-livereading-badge[data-restricted='1'] {
   color: #f87171;
   border-color: rgba(248, 113, 113, 0.45);
+}
+.cover-livereading-badge[data-restricted='external'] {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.45);
 }
 /* Shift past an existing battle-sim badge. */
 .cover-livereading-badge[data-badge-offset='1'] {
@@ -771,6 +807,9 @@ body.cover-tooltip-title-bold #cover-tooltip-settings-preview {
   object-fit: cover;
   display: block;
   opacity: 1 !important;
+}
+.cover-series-cell img[data-src]:not(.is-loaded) {
+  visibility: hidden;
 }
 .cover-series-empty {
   position: absolute;

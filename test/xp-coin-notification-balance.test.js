@@ -58,6 +58,20 @@ test('same-tick level and mint rewards report the final spendable balance', t =>
   assert.equal(f.db.prepare('SELECT bonus_coins FROM users WHERE id=1').get().bonus_coins, 394);
 });
 
+test('only future lucky-coin XP reaches companions and the backfill preserves boost carry', t => {
+  const f = fixture({ xp: 1500 });
+  t.after(() => f.db.close());
+  const grants = [];
+  f.context.getCompanionProgression = () => ({ bonus: () => null, grant: (...args) => grants.push(args), recordJobEvent: () => false });
+  f.db.exec('UPDATE users SET xp_boost_pct=100, xp_boost_carry=0.4 WHERE id=1');
+  assert.equal(f.context.award(1, 'lucky_coin_xp_backfill', 'v1', 55), true);
+  assert.deepEqual(grants, []);
+  assert.deepEqual(f.db.prepare('SELECT xp, xp_from_boost, xp_boost_carry FROM users').get(),
+    { xp: 1555, xp_from_boost: 0, xp_boost_carry: 0.4 });
+  assert.equal(f.context.award(1, 'lucky_coin_claim', '34', 10), true);
+  assert.deepEqual(grants, [[1, 11]]);
+});
+
 test('level-based heartbeats preserve earned XP and carry, accumulate tenths and deduplicate minutes', t => {
   const f = fixture({ xp: 1500, purchased: 0, bonus: 0, spent: 0 });
   t.after(() => f.db.close());
@@ -225,6 +239,26 @@ test('full buffers stop XP events and hooks; each stream resumes independently w
   const after = f.db.prepare('SELECT xp FROM users WHERE id=1').get().xp;
   assert.equal(award('job-resumes'), false);
   assert.equal(f.db.prepare('SELECT xp FROM users WHERE id=1').get().xp, after);
+});
+
+test('already earned Player and Job Levels retain separate buffers above their caps', t => {
+  const f = fixture({ xp: 3000, purchased: 0, bonus: 0, spent: 0 });
+  t.after(() => f.db.close());
+  require('../server/db/diamonds').initializeDiamondBalances(f.db);
+  require('../server/db/job-xp').initializeJobXp(f.db);
+  f.db.exec(`INSERT INTO users(id,xp) VALUES(2,0),(3,0),(4,0),(5,0),(6,0),(7,0);
+    UPDATE user_job_xp SET xp=2998 WHERE user_id=1`);
+  f.context._liveUserCount = () => 1;
+  const award = ref => f.context.award(1, 'visit_node', ref, 100000);
+  assert.equal(f.db.prepare('SELECT level_cap FROM job_xp_limits').get().level_cap, 0);
+  assert.equal(award('buffer-both'), true);
+  assert.equal(f.db.prepare('SELECT xp FROM users WHERE id=1').get().xp, 5999);
+  assert.equal(f.db.prepare('SELECT xp FROM user_job_xp WHERE user_id=1').get().xp, 2999);
+  assert.equal(award('buffers-full'), false);
+  f.db.exec('UPDATE user_job_xp SET xp=2998 WHERE user_id=1');
+  assert.equal(award('job-only-above-cap'), true);
+  assert.equal(f.db.prepare('SELECT xp FROM users WHERE id=1').get().xp, 5999);
+  assert.equal(f.db.prepare('SELECT xp FROM user_job_xp WHERE user_id=1').get().xp, 2999);
 });
 
 test('an award approaching the player cap fills only the buffer and a full heartbeat adds no event or XP hook', t => {

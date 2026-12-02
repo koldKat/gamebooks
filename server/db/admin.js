@@ -619,7 +619,8 @@ function getAllAnthologiesAdmin() {
 function adminGetUser(userId) {
   const row = db.prepare(`
     SELECT u.id, u.username, u.display_name, u.email, u.is_author, u.is_contributor, u.is_moderator, u.is_squire, u.created_at, u.last_country, u.last_city,
-           u.active_country, u.active_city, u.last_domain, u.failed_login_attempts, u.locked_until, u.is_protected, u.is_admin,
+           u.active_country, u.active_city, u.failed_login_attempts, u.locked_until, u.is_protected, u.is_admin,
+           COALESCE(p.desktop_minutes, 0) AS desktop_minutes, COALESCE(p.mobile_minutes, 0) AS mobile_minutes,
            u.public_profile, u.hide_from_feed, u.xp, u.xp_boost_pct,
            u.bonus_undos, u.bonus_fast_travels, u.bonus_heartbeat_xp,
            u.bonus_gc_chance_purchased, u.bonus_gc_mint_purchased,
@@ -627,6 +628,7 @@ function adminGetUser(userId) {
            COUNT(DISTINCT s.token) AS session_count
     FROM users u
     LEFT JOIN sessions s ON s.user_id = u.id AND s.is_impersonation = 0 AND s.expires_at > strftime('%s','now')
+    LEFT JOIN user_platform_usage p ON p.user_id = u.id
     WHERE u.id = ?
     GROUP BY u.id
   `).get(userId);
@@ -806,7 +808,9 @@ function getSiteStats() {
       (SELECT COUNT(*) FROM user_collectible_occurrences) AS collected,
       (SELECT COUNT(*) FROM user_companion_progress p JOIN user_collectibles c USING(user_id, item_id)
         WHERE p.equipped = 1 AND c.quantity > 0) AS equipped,
-      (SELECT COALESCE(SUM(xp_contributed), 0) FROM user_companion_progress) AS bonusXp
+      (SELECT COALESCE(SUM(xp_contributed), 0) FROM user_companion_progress) AS bonusXp,
+      (SELECT COUNT(*) FROM companion_ruby_rewards)
+        +(SELECT COUNT(*) FROM companion_xp_gem_rewards WHERE currency='rubies') AS bonusRubies
   `).get();
 
   // Books: unique books in DB vs total user-library entries
@@ -885,8 +889,8 @@ function getSiteStats() {
     SELECT COALESCE(SUM(CASE WHEN xp <= 0 THEN 0 ELSE CAST(floor((-1 + sqrt(1 + 8.0 * xp / 1000.0)) / 2) AS INTEGER) END), 0) AS n
     FROM users
   `).get().n;
-  const xpEvents      = db.prepare("SELECT COUNT(*) AS n FROM xp_events WHERE event != 'level_up' AND event != 'idle_heartbeat'").get().n;
-  const xpEventTypes  = db.prepare("SELECT COUNT(DISTINCT event) AS n FROM xp_events WHERE event != 'level_up' AND event != 'idle_heartbeat'").get().n;
+  const xpEvents      = db.prepare("SELECT COUNT(*) AS n FROM xp_events WHERE event NOT IN ('level_up','idle_heartbeat','lucky_coin_xp_backfill')").get().n;
+  const xpEventTypes  = db.prepare("SELECT COUNT(DISTINCT event) AS n FROM xp_events WHERE event NOT IN ('level_up','idle_heartbeat','lucky_coin_xp_backfill')").get().n;
   const booksFullyVisited    = db.prepare("SELECT COUNT(DISTINCT CAST(ref AS INTEGER)) AS n FROM xp_events WHERE event = 'visit_all'").get().n;
   const booksFullyDiscovered = db.prepare("SELECT COUNT(DISTINCT CAST(ref AS INTEGER)) AS n FROM xp_events WHERE event = 'discover_all'").get().n;
   const liveHeartbeats   = db.prepare("SELECT COUNT(*) AS n FROM xp_events WHERE event = 'idle_heartbeat'").get().n;
@@ -1090,7 +1094,8 @@ function adminGetUsers() {
            CAST(COALESCE(h.heartbeat_count, 0) / 100 AS INTEGER) % 100 AS silverBalance,
            COALESCE(d.diamonds_earned, 0) + COALESCE(d.diamonds_bought, 0) - COALESCE(d.diamonds_spent, 0) AS diamondsBalance,
            COALESCE(r.rubies_earned, 0) + COALESCE(r.rubies_bought, 0) - COALESCE(r.rubies_spent, 0) AS rubiesBalance,
-           u.active_country, u.active_city, u.last_domain, u.failed_login_attempts, u.locked_until, u.is_protected, u.is_admin,
+           u.active_country, u.active_city, u.failed_login_attempts, u.locked_until, u.is_protected, u.is_admin,
+           COALESCE(p.desktop_minutes, 0) AS desktop_minutes, COALESCE(p.mobile_minutes, 0) AS mobile_minutes,
            COALESCE(library.book_count, 0) AS book_count,
            COALESCE(s.session_count, 0) AS session_count,
            COALESCE(u.last_active_at, library.updated_at, u.created_at) AS last_active
@@ -1103,6 +1108,7 @@ function adminGetUsers() {
     LEFT JOIN user_heartbeat_coins h ON h.user_id=u.id
     LEFT JOIN user_diamonds d ON d.user_id=u.id
     LEFT JOIN user_rubies r ON r.user_id=u.id
+    LEFT JOIN user_platform_usage p ON p.user_id=u.id
     LEFT JOIN (SELECT user_id, COUNT(DISTINCT token) AS session_count FROM sessions
       WHERE is_impersonation = 0 AND expires_at > strftime('%s','now') GROUP BY user_id) s ON s.user_id=u.id
     ORDER BY last_active DESC, u.created_at DESC
@@ -1173,14 +1179,6 @@ function updateUserActiveGeo(userId, country, city) {
   if (row?.active_country === c && row?.active_city === ci) return;
   db.prepare('UPDATE users SET active_country = ?, active_city = ?, active_loc_at = ? WHERE id = ?')
     .run(c, ci, now, userId);
-}
-
-// Skip unchanged domains; no additional write throttle is needed.
-function updateUserLastDomain(userId, domain) {
-  if (!domain) return;
-  const row = db.prepare('SELECT last_domain FROM users WHERE id = ?').get(userId);
-  if (row?.last_domain === domain) return;
-  db.prepare('UPDATE users SET last_domain = ? WHERE id = ?').run(domain, userId);
 }
 
 function adminLockUser(userId) {
@@ -1783,7 +1781,7 @@ module.exports = {
   getAllItemsAdmin, getActiveItems, getActiveItemsMeta, getItemById, getItemsByIds, createItem, updateItem, deleteItem,
   getAllSeriesAdmin, getAllAnthologiesAdmin,
   adminGetUser, adminGetUserBooks, adminGetBookStats, adminGetStats, getSiteStats, getAppXpSummary, adminGetUsers,
-  updateUserGeo, updateUserActiveGeo, updateUserLastDomain, updateUserLastActive,
+  updateUserGeo, updateUserActiveGeo, updateUserLastActive,
   adminLockUser, adminUnlockUser, adminDeleteUser, adminClearUserSessions,
   adminGetBooks, adminDeleteBook, adminGetBookRatings, adminDeleteRating, adminVacuum,
   getAdminSetting, setAdminSetting, getAllAdminSettings,

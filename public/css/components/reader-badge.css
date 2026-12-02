@@ -9,3 +9,6 @@
 .book-livereading-badge[data-restricted='1'] {
   color: #f87171;
 }
+.book-livereading-badge[data-restricted='external'] {
+  color: #fff;
+}

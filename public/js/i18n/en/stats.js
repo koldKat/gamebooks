@@ -20,6 +20,7 @@ export default {
     'stats.companion_players': 'Players with companions',
     'stats.companions_collected': 'Companions collected',
     'stats.companions_equipped': 'Companions equipped',
+    'stats.companion_bonus_rubies': 'Bonus rubies contributed',
     'stats.companion_bonus_xp': 'Bonus XP contributed',
     'stats.sec.gameplay': 'Gameplay',
     'stats.sec.battle_sims': 'Battle Simulators',
@@ -132,7 +133,7 @@ export default {
     'stats.uptime_pct': 'Uptime %',
     'stats.total_downtime': 'Total downtime',
     'stats.avg_cpu_session': 'Average CPU',
-    'stats.avg_heap_session': 'Average heap used / allocated',
+    'stats.avg_heap_session': 'Avg. heap used / alloc.',
     'stats.avg_rss_session': 'Average process RAM',
 
     'stats.ow_series':          'Open world series',

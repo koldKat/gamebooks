@@ -2,12 +2,13 @@
 
 const { bookSources, readingAccess } = require('../db');
 const { authenticate, send, readBody, isRequestImpersonating, isLocalhostReal } = require('../request-helpers');
-const { userBadgePush } = require('../sse');
+const { publicCatalogPush, userBadgePush } = require('../sse');
 const { setReadingImageCookie } = require('../reading-images');
 
 function handleAdminBookSources(req, res) {
   if (!isLocalhostReal(req)) return send(res, 403, { error: 'Forbidden' });
-  send(res, 200, bookSources.list(readingAccess.deniedBookIds(null)));
+  const { badges, external } = readingAccess.view(null, true);
+  send(res, 200, bookSources.list(badges, external));
 }
 
 async function handleAdminSetBookSource(req, res, bookId) {
@@ -15,6 +16,14 @@ async function handleAdminSetBookSource(req, res, bookId) {
   const result = bookSources.save(bookId, await readBody(req), { onlyNew: req.headers['if-none-match'] === '*' });
   const status = { not_found: 404, source_exists: 412 }[result.error] ?? (result.error ? 400 : 200);
   send(res, status, result);
+  if (!result.error) publicCatalogPush({ type: 'public_catalog_changed', entity: 'book', id: bookId, action: 'reading_updated' });
+}
+
+async function handleAdminSetReadingMode(req, res, bookId) {
+  if (!isLocalhostReal(req)) return send(res, 403, { error: 'Forbidden' });
+  const result = readingAccess.setMode(bookId, await readBody(req));
+  send(res, result.error === 'not_found' ? 404 : result.error ? 400 : 200, result);
+  if (!result.error) publicCatalogPush({ type: 'public_catalog_changed', entity: 'book', id: bookId, action: 'reading_updated' });
 }
 
 async function handleReadingAccess(req, res, bookId, purchase = false) {
@@ -26,9 +35,9 @@ async function handleReadingAccess(req, res, bookId, purchase = false) {
   const result = purchase ? readingAccess.unlock(userId, bookId, body.expectedCost) : readingAccess.getAccess(userId, bookId);
   if (!result) return send(res, 404, { error: 'not_found' });
   if (result.error) return send(res, result.error === 'not_found' ? 404 : 403, result);
-  if (!purchase) {
+  if (!purchase && !result.externalOnly) {
     setReadingImageCookie(req, res);
-    const source = bookSources.get(bookId);
+    const source = result.sourceLink ? null : bookSources.get(bookId);
     if (source) {
       result.sourceLink = source.url;
       result.sourceKind = source.kind;
@@ -47,4 +56,4 @@ async function handleReadingMatter(req, res, bookId) {
   send(res, 200, result);
 }
 
-module.exports = { handleAdminBookSources, handleAdminSetBookSource, handleReadingAccess, handleReadingMatter };
+module.exports = { handleAdminBookSources, handleAdminSetBookSource, handleAdminSetReadingMode, handleReadingAccess, handleReadingMatter };

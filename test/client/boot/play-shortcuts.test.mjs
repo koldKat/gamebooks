@@ -10,17 +10,21 @@ function setup() {
     if (!elements.has(id)) {
       const classes = new Set();
       elements.set(id, {
-        style: {}, disabled: false, clicks: 0,
+        style: {}, disabled: false, clicks: 0, focusCount: 0, visible: true,
         classList: { contains: v => classes.has(v), add: v => classes.add(v), remove: v => classes.delete(v) },
         setAttribute(name, value) { this[name] = value; },
         click() { this.clicks++; },
+        getClientRects() { return this.visible ? [1] : []; },
+        focus() { this.focusCount++; },
       });
     }
     return elements.get(id);
   }
   const context = {
     currentBookId: 1,
+    topDialog: null,
     document: { getElementById: element, addEventListener: (type, fn, capture) => listeners.push({ fn, capture }) },
+    getTopDialog: () => context.topDialog,
     t: key => ({ 'party.btn': 'Party', 'ctrl.guide': 'Guide', 'notes.notebook_title': 'Notebook' })[key],
   };
   const source = path => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
@@ -32,6 +36,26 @@ function setup() {
   };
   return { context, element, press, listeners };
 }
+
+test('Space focuses the choices field without taking over other controls or dialogs', () => {
+  const { context, element, press } = setup();
+  const field = element('choices-input');
+  const graph = { closest: selector => selector === '#main-screen' ? element('main-screen') : null };
+  assert.equal(press('Space', { target: graph }).defaultPrevented, true);
+  assert.equal(field.focusCount, 1);
+  for (const extra of [
+    { target: { closest: () => null } },
+    { target: { closest: () => element('record-btn') } },
+    { target: { ...graph, isContentEditable: true } },
+    { isComposing: true }, { defaultPrevented: true }, { repeat: true }, { shiftKey: true },
+  ]) press('Space', { target: graph, ...extra });
+  context.topDialog = {};
+  press('Space', { target: graph });
+  context.topDialog = null;
+  field.visible = false;
+  assert.equal(press('Space', { target: graph }).defaultPrevented, undefined);
+  assert.equal(field.focusCount, 1);
+});
 
 for (const [key, button, overlay, close] of [
   ['P', 'party-btn', 'party-modal-overlay', 'party-modal-close'],
