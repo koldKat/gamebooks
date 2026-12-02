@@ -33,7 +33,8 @@ test('book, anthology and series rating edits keep their first feed date and res
       return sql.includes("WHERE xe.event = 'rate_") ? db.prepare(sql) : {all:()=>[],get:()=>undefined};
     }}},'./xp':{computeLevel:()=>0,getTitleForLevel:()=>''},
     './job-xp':{},'./content':{},'./books':{},'./rating-stats':{},
-    './gameplay-stats':{},'./profile-progress':{},'./nsfw':{markNsfwFeedEntries:()=>{}},'./custom-book-translations':{getPublicTranslationIds:()=>[],getPublicTranslationSeriesIds:()=>[]},'./reader-adaptations':{getPublicAdaptationIds:()=>[]}}[name];
+    './gameplay-stats':{},'./profile-progress':{},'./nsfw':{markNsfwFeedEntries:()=>{}},'./custom-book-translations':{getPublicTranslationIds:()=>[],getPublicTranslationSeriesIds:()=>[]},'./reader-adaptations':{getPublicAdaptationIds:()=>[],getPublicAdaptationSeriesIds:()=>[]},
+    '../reading-availability':require('../server/reading-availability')}[name];
   }};
   vm.runInNewContext(fs.readFileSync(require.resolve('../server/db/feed'),'utf8'),context);
   const feed = () => context.module.exports.getFeed();

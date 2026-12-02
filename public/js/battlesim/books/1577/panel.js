@@ -9,14 +9,17 @@ import {registerPanelShortcut,shortcutLabel,ALL_PANEL_OVERLAY_IDS} from '../../.
 import {t} from '../../../i18n.js';
 
 export const loadData=()=>loadRoster(apiFetch);
-const store=createState(()=>({currentBookId,currentPlaythrough,saveState}));
-const panel=createLostJediPanel({definition,document,t,store,getRun:currentPlaythrough,getBookId:()=>currentBookId,
-  getEncounters:()=>ENCOUNTERS,getRules:()=>RULES,getButtonRow:getPlayBtnRow,showAlert,showConfirm,
-  registerShortcut({button,overlay,open,close}) {
-    button.innerHTML=shortcutLabel(t('battlesim.title'));
-    registerPanelShortcut('KeyS',{getButton:()=>button,getOverlay:()=>overlay,
-      otherOverlayIds:ALL_PANEL_OVERLAY_IDS.filter(id=>id!==overlay.id),open,close});
-  }});
+export function bindLostJediDawnPanel(book,getEncounters,getRules) {
+  const store=createState(()=>({currentBookId,currentPlaythrough,saveState}),book);
+  return createLostJediPanel({definition:book,document,t,store,getRun:currentPlaythrough,getBookId:()=>currentBookId,
+    getEncounters,getRules,getButtonRow:getPlayBtnRow,showAlert,showConfirm,
+    registerShortcut({button,overlay,open,close}) {
+      button.innerHTML=shortcutLabel(t('battlesim.title'));
+      registerPanelShortcut('KeyS',{getButton:()=>button,getOverlay:()=>overlay,
+        otherOverlayIds:ALL_PANEL_OVERLAY_IDS.filter(id=>id!==overlay.id),open,close});
+    }});
+}
+const panel=bindLostJediDawnPanel(definition,()=>ENCOUNTERS,()=>RULES);
 export const initSim1577=()=>panel.init();
 export const renderSim1577=()=>panel.render();
 export const setSim1577Visible=visible=>panel.setVisible(visible);

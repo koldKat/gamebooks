@@ -123,7 +123,7 @@ export function renderReadingMatter(mount, bookId, text, document, { sectionLink
       }
       if (node.tagName === 'FIGURE' && node.getAttribute('class') === 'reading-table-scroll'
           && ((attr.name === 'tabindex' && attr.value === '0')
-            || (attr.name === 'aria-label' && attr.value === 'Wide table: scroll horizontally'))) {
+            || (attr.name === 'aria-label' && attr.value.trim().length > 0 && attr.value.length <= 160))) {
         target.setAttribute(attr.name, attr.value);
         continue;
       }

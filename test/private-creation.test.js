@@ -53,7 +53,7 @@ function setup() {
     './rating-stats': { getPlayerRatingStats() {} }, './gameplay-stats': { getSimulatorBattleStats() {} },
     './nsfw': require('../server/db/nsfw'),
     './custom-book-translations': {getPublicTranslationIds: () => [], getPublicTranslationSeriesIds: () => []},
-    './reader-adaptations': {getPublicAdaptationIds: () => []},
+    './reader-adaptations': {getPublicAdaptationIds: () => [], getPublicAdaptationSeriesIds: () => []},
     '../reading-availability': require('../server/reading-availability'),
     './profile-progress': { addBookProgress() {}, collectedCount() {} } });
   return { db, books, feed, deletedFiles };

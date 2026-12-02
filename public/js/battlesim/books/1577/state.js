@@ -4,13 +4,13 @@ import {definition} from './definition.js';
 export const initialSetup=()=>({section:'custom',variant:'',range:'range',initiative:'havet',woundedFett:false,
   blaster:'',lightsabre:'',technical:'',jediPoints:'',maxJediPoints:'',weapon:'blaster',ready:true,ammo:'',opponents:[{}]});
 
-export function createState(getContext) {
-  const read=()=>{const context=getContext();return Number(context.currentBookId)===definition.id
-    ? context.currentPlaythrough()?.[definition.stateKey] ?? null : null;};
+export function createState(getContext, book = definition) {
+  const read=()=>{const context=getContext();return Number(context.currentBookId)===book.id
+    ? context.currentPlaythrough()?.[book.stateKey] ?? null : null;};
   function change(update) {
     const context=getContext(),run=context.currentPlaythrough();
-    if (Number(context.currentBookId)!==definition.id || !run) return false;
-    const original=run[definition.stateKey];
+    if (Number(context.currentBookId)!==book.id || !run) return false;
+    const original=run[book.stateKey];
     const next=structuredClone(original ?? {schemaVersion:1,setup:initialSetup(),fight:null,history:[]});
     if (next.schemaVersion!==1 || !Array.isArray(next.history)) throw new RangeError('Unsupported combat state.');
     if (update(next)?.then) throw new TypeError('Synchronous updates only.');
@@ -21,8 +21,8 @@ export function createState(getContext) {
         ts:Math.max(Date.now(),(next.history.at(-1)?.ts ?? 0)+1)});
     }
     const current=getContext();
-    if (Number(current.currentBookId)!==definition.id || current.currentPlaythrough()!==run || run[definition.stateKey]!==original) return false;
-    run[definition.stateKey]=next;current.saveState();return true;
+    if (Number(current.currentBookId)!==book.id || current.currentPlaythrough()!==run || run[book.stateKey]!==original) return false;
+    run[book.stateKey]=next;current.saveState();return true;
   }
   return {read,change};
 }

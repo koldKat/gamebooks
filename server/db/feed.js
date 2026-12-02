@@ -12,7 +12,7 @@ const { getSimulatorBattleStats } = require('./gameplay-stats');
 const { addBookProgress, collectedCount } = require('./profile-progress');
 const { markNsfwFeedEntries } = require('./nsfw');
 const { getPublicTranslationIds, getPublicTranslationSeriesIds } = require('./custom-book-translations');
-const { getPublicAdaptationIds } = require('./reader-adaptations');
+const { getPublicAdaptationIds, getPublicAdaptationSeriesIds } = require('./reader-adaptations');
 const { readingAvailability } = require('../reading-availability');
 
 // ── Activity feed ─────────────────────────────────────────────────────────────
@@ -936,10 +936,12 @@ function getFeed() {
   const fanTranslations = new Set(getPublicTranslationIds());
   const translationSeries = new Set(getPublicTranslationSeriesIds());
   const adaptations = new Set(getPublicAdaptationIds(db));
+  const adaptationSeries = new Set(getPublicAdaptationSeriesIds(db));
   for (const entry of merged) {
     if (fanTranslations.has(Number(entry.bookId))
       || (entry.bookId == null && translationSeries.has(Number(entry.seriesId)))) entry.isFanTranslation = true;
-    if (adaptations.has(Number(entry.bookId))) entry.isAdaptation = true;
+    if (adaptations.has(Number(entry.bookId))
+      || (entry.bookId == null && adaptationSeries.has(Number(entry.seriesId)))) entry.isAdaptation = true;
   }
   merged.sort((a, b) => b.completedAt - a.completedAt);
   return merged;

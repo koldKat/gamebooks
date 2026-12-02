@@ -8,6 +8,7 @@ let coverUrls = new Set();
 let fanTranslationIds = new Set();
 let fanTranslationSeriesIds = new Set();
 let adaptationIds = new Set();
+let adaptationSeriesIds = new Set();
 
 export function hideNsfwBooks() { return hidden; }
 export function nsfwVisibilityKey() { return JSON.stringify(catalog); }
@@ -28,6 +29,7 @@ export async function loadNsfwCatalog({ force = false } = {}) {
       fanTranslationIds = new Set((data.fanTranslationIds || []).map(Number));
       fanTranslationSeriesIds = new Set((data.fanTranslationSeriesIds || []).map(Number));
       adaptationIds = new Set((data.adaptationIds || []).map(Number));
+      adaptationSeriesIds = new Set((data.adaptationSeriesIds || []).map(Number));
       return data;
     } catch {
       // Keep the last valid labels; first-load artwork stays hidden until retry.
@@ -54,7 +56,8 @@ export function hasFanTranslationLabel(item) {
 }
 
 export function hasAdaptationLabel(item) {
-  return !item?.isSeries && adaptationIds.has(Number(item?.id ?? item));
+  if (item?.isSeries) return adaptationSeriesIds.has(Number(item.entityId ?? item.id));
+  return adaptationIds.has(Number(item?.id ?? item));
 }
 
 export function isHiddenNsfwCover(url) {

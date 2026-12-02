@@ -5,6 +5,25 @@ const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 const Database = require('better-sqlite3');
 const { initializeNsfw, getNsfwCatalog, markNsfwFeedEntries } = require('../server/db/nsfw');
+const { initializeReaderAdaptations, getPublicAdaptationSeriesIds } = require('../server/db/reader-adaptations');
+
+test('series adaptation badge requires at least one public book and no unadapted public books', () => {
+  const db = new Database(':memory:');
+  try {
+    db.exec(`
+      CREATE TABLE series(id INTEGER PRIMARY KEY, is_public INTEGER);
+      CREATE TABLE books(id INTEGER PRIMARY KEY, series_id INTEGER, is_public INTEGER, is_container INTEGER);
+      INSERT INTO series VALUES (10, 1), (20, 1), (30, 0), (40, 1);
+      INSERT INTO books VALUES
+        (1, 10, 1, 0), (2, 10, 1, 0), (3, 10, 0, 0),
+        (4, 20, 1, 0), (5, 20, 1, 0),
+        (6, 30, 1, 0), (7, 40, 0, 0);
+    `);
+    initializeReaderAdaptations(db);
+    db.exec('INSERT INTO book_reader_adaptations VALUES (1), (2), (4), (6), (7)');
+    assert.deepEqual(getPublicAdaptationSeriesIds(db), [10]);
+  } finally { db.close(); }
+});
 
 test('collapsed feed headings are NSFW only when every grouped item is NSFW', () => {
   const tag = flagged => flagged ? '<span class="feed-nsfw-tag">NSFW</span>' : '';
@@ -210,7 +229,7 @@ test('classification endpoint allows only admins and Lorekeepers and validates b
     })}},
     '../db/nsfw': {getNsfwCatalog(){}},
     '../db/custom-book-translations': {getPublicTranslationIds: () => [], getPublicTranslationSeriesIds: () => []},
-    '../db/reader-adaptations': {getPublicAdaptationIds: () => []},
+    '../db/reader-adaptations': {getPublicAdaptationIds: () => [], getPublicAdaptationSeriesIds: () => []},
     '../request-helpers': {authenticate:async()=>1,requireLocalhost:()=>local,readBody:async()=>body,send:(res,status,data)=>({status,data})},
     '../sse': {publicCatalogPush:()=>pushes++,feedPush(){},userBadgePush:(id,event)=>ownerUpdates.push([id,event.type])},
   };

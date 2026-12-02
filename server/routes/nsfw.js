@@ -5,7 +5,7 @@ const database = require('../db');
 const { db } = require('../db/connection');
 const { getNsfwCatalog } = require('../db/nsfw');
 const { getPublicTranslationIds, getPublicTranslationSeriesIds } = require('../db/custom-book-translations');
-const { getPublicAdaptationIds } = require('../db/reader-adaptations');
+const { getPublicAdaptationIds, getPublicAdaptationSeriesIds } = require('../db/reader-adaptations');
 const { authenticate, requireLocalhost, send, readBody } = require('../request-helpers');
 const { publicCatalogPush, feedPush, userBadgePush } = require('../sse');
 
@@ -16,6 +16,7 @@ function handleNsfwCatalog(req, res) {
     fanTranslationIds: getPublicTranslationIds(),
     fanTranslationSeriesIds: getPublicTranslationSeriesIds(),
     adaptationIds: getPublicAdaptationIds(db),
+    adaptationSeriesIds: getPublicAdaptationSeriesIds(db),
   });
 }
 
