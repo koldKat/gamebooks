@@ -25,6 +25,9 @@ const module = new SourceTextModule(readFileSync(process.argv[1], 'utf8'), {
       const helper = new SourceTextModule(readFileSync(process.argv[1].replace(/mobile\/js\/battlesim-dispatch\.js$/, 'js/battlesim/travel-character.js'),'utf8'), {context});
       await helper.link(()=>{});await helper.evaluate();return helper;
     }
+    if (specifier === '../../js/battlesim/roster-data.js') return stub({
+      prepareRosterData: async id => { calls.push(['prepare-roster', id]); },
+    });
     if (specifier === '../../js/i18n/battlesim.js') return stub({
       loadBattleSimTranslations: async id => {
         if (id === failing) throw Error('Translation failure');
@@ -47,6 +50,9 @@ await module.evaluate();
 const { openSimForBook: open } = module.namespace;
 assert.deepEqual(imports, []);
 await Promise.all([open(214), open('214')]);
+const rosterIndex = calls.findIndex(call => call[0] === 'prepare-roster' && call[1] === 214);
+const initIndex = calls.findIndex(call => call[0] === 'init' && call[1] === 214);
+assert.ok(rosterIndex >= 0 && rosterIndex < initIndex, 'shared roster data is prepared before mobile initialization');
 assert.equal(calls.filter(call => call[0] === 'init').length, 1, 'concurrent mobile opens initialize once');
 await open(214);
 assert.equal(calls.filter(call => call[0] === 'init').length, 1, 'cached mobile opens do not reinitialize');

@@ -10,8 +10,12 @@ export const customRules = {goal:{kind:'manual'}, automaticWinParameter:'gammaIn
   pepperSpray:{rounds:[0], note:'Illegal Pepper Spray is used up. Remove it from your inventory yourself.'},
 }};
 export const encounters = [];
-export const loadRoster = createRosterLoader(602, 'CATALOG', rows => {
-  const entries = rows.map(row => normalizeEncounter(row.spec));
-  if (entries.length !== 35 || new Set(entries.map(entry => entry.key)).size !== 35) throw new Error('Incomplete combat roster');
-  encounters.splice(0, encounters.length, ...entries);
-});
+export function createSheHulkRosterLoader(bookId, destination) {
+  return createRosterLoader(bookId, 'CATALOG', rows => {
+    const entries = rows.map(row => normalizeEncounter(row.spec));
+    if (entries.length !== 35 || new Set(entries.map(entry => entry.key)).size !== 35) throw new Error('Incomplete combat roster');
+    destination.splice(0, destination.length, ...entries);
+  });
+}
+
+export const loadRoster = createSheHulkRosterLoader(definition.id, encounters);

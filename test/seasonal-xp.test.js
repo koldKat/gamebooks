@@ -689,7 +689,7 @@ test('St. Nicholas doubles preparation activities only during its calendar windo
 test('autumn and early winter festivals apply their configured multipliers',t=>{
  const groups=[
   ['2026-11-26T12:00:00Z',2,['share_run','create_party','join_party'],['win_run','visit_node']],
-  ['2026-12-06T12:00:00Z',5,['add_book','add_description','add_isbn','add_authors','upload_cover','make_book_public','create_series','make_series_public'],['share_run','win_run','idle_heartbeat']],
+  ['2026-12-06T12:00:00Z',5,['add_book','add_description','add_isbn','add_authors','upload_cover','make_book_public','create_series','make_series_public'],['share_run','win_run','idle_heartbeat','book_added_by_other','series_added_by_other']],
   ['2026-12-13T12:00:00Z',2,['discover_node','visit_node','discover_all','discover_all_series','discover_all_anthology'],['win_run','share_run','idle_heartbeat']]
  ];
  for(const [stamp,multiplier,yes,no] of groups){const date=new Date(stamp);for(const event of yes)assert.equal(seasonalXpMultiplier(event,date),multiplier,event);for(const event of no)assert.equal(seasonalXpMultiplier(event,date),1,event);}

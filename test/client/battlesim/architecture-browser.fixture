@@ -761,7 +761,8 @@ for(const id of BOOK_IDS){
     }
     check(JSON.stringify(app.currentPlaythrough())===saved,'menu preview preserves saved fight '+id);
   }else{
-  if(id===603){
+  if(id===603||id===4004){
+    const stateKey='sim'+id;
     const run=app.currentPlaythrough(),field=key=>overlay.querySelector('[data-field="'+key+'"]'),
       action=key=>overlay.querySelector('[data-action="'+key+'"]');
     const choose=section=>{
@@ -770,39 +771,40 @@ for(const id of BOOK_IDS){
       const option=overlay.querySelector('[role="option"]');check(option,'Moon Knight preset '+section);
       option.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));
     };
-    const {encounters}=await import('REPO/public/js/battlesim/books/603/definition.js');
-    check(requestedRosters.has(603)&&encounters.length===36,'Moon Knight API supplies all36combat encounters');
+    const {encounters}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
+    check(requestedRosters.has(id)&&encounters.length===36,'Moon Knight API supplies all36combat encounters');
+    if(id===4004) check(overlay.querySelector('.inv-modal-title').textContent==='Лунният рицар: Епохата на Анубис','Moon Knight Bulgarian title loads through app i18n');
     check(!field('item.caltrop')&&!field('item.crystal'),'Moon Knight excludes other books’ combat items');
     for(const entry of encounters){
       choose(entry.section);
       check(overlay.querySelectorAll('.bsim-opponent-row').length===entry.rounds.length,'Moon Knight exact round count '+entry.section);
       check([...overlay.querySelectorAll('[data-stat="stats"]')].every((select,index)=>select.value===entry.rounds[index].stats.join('+')),'Moon Knight preserves every preset stat formula '+entry.section);
-      check(!run.sim603,'Moon Knight preset inspection creates no fight');
+      check(!run[stateKey],'Moon Knight preset inspection creates no fight');
     }
     const random=Math.random;
     try{
       Math.random=()=>0.99;choose(281);action('start').click();
       for(let n=0;n<2;n++){action('roll').click();action('resolve').click();}
-      check(run.sim603.fight.rounds.every(r=>r.playerDice.length===1),'Moon Knight museum encounter uses one die');
-      action('finish').click();check(run.sim603.history.length===1&&run.sim603.fight.destination===129,'Moon Knight confirms one history entry');
+      check(run[stateKey].fight.rounds.every(r=>r.playerDice.length===1),'Moon Knight museum encounter uses one die');
+      action('finish').click();check(run[stateKey].history.length===1&&run[stateKey].fight.destination===129,'Moon Knight confirms one history entry');
       choose(192);for(const key of ['might','mystic','mind'])field(key).value='10';
       field('snakebite').value='4';field('darkPower').value='2';field('awed').value='1';
       for(const key of ['khopesh','ankh','eyeOfHorus'])field(key).checked=true;
       action('start').click();Math.random=()=>0;
       for(let n=0;n<5;n++){action('roll').click();action('resolve').click();}
-      check(run.sim603.fight.rounds.map(r=>r.total).join(',')==='15,26,27,26,38','Moon Knight Seth bonuses and Dark power match source');
-      action('finish').click();check(run.sim603.history.length===2&&run.sim603.fight.destination===128,'Moon Knight five-round result and history');
-      const saved=JSON.stringify(run.sim603);module.render();check(JSON.stringify(run.sim603)===saved,'Moon Knight render preserves fight');
+      check(run[stateKey].fight.rounds.map(r=>r.total).join(',')==='15,26,27,26,38','Moon Knight Seth bonuses and Dark power match source');
+      action('finish').click();check(run[stateKey].history.length===2&&run[stateKey].fight.destination===128,'Moon Knight five-round result and history');
+      const saved=JSON.stringify(run[stateKey]);module.render();check(JSON.stringify(run[stateKey])===saved,'Moon Knight render preserves fight');
       choose(41);field('might').value='5';field('unlocked').value='0';field('eclipsed').value='0';
       action('start').click();Math.random=()=>0.99;
       for(let n=0;n<2;n++){action('roll').click();action('resolve').click();}
       Math.random=()=>0;action('roll').click();const stale=action('resolve');stale.click();
-      check(run.sim603.fight.result==='manual'&&run.sim603.fight.player.might===6&&run.sim603.history.length===2,'Moon Knight ambiguous outcome waits for confirmation');
-      const old=run.sim603;app.state.playthroughs=[{startedAt:2,path:[1]}];stale.click();
-      check(!app.currentPlaythrough().sim603&&run.sim603===old,'Moon Knight stale run cannot write to either run');
+      check(run[stateKey].fight.result==='manual'&&run[stateKey].fight.player.might===6&&run[stateKey].history.length===2,'Moon Knight ambiguous outcome waits for confirmation');
+      const old=run[stateKey];app.state.playthroughs=[{startedAt:2,path:[1]}];stale.click();
+      check(!app.currentPlaythrough()[stateKey]&&run[stateKey]===old,'Moon Knight stale run cannot write to either run');
       module.render();action('custom').click();overlay.querySelector('input[role="combobox"]').value='Practice';
       action('start').click();action('roll').click();action('resolve').click();
-      check(app.currentPlaythrough().sim603.fight.encounter.key===''&&app.currentPlaythrough().sim603.fight.result==='manual','Moon Knight custom combat needs no preset');
+      check(app.currentPlaythrough()[stateKey].fight.encounter.key===''&&app.currentPlaythrough()[stateKey].fight.result==='manual','Moon Knight custom combat needs no preset');
     }finally{Math.random=random;}
   }
   if(id===602){

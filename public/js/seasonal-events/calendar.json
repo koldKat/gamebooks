@@ -105,8 +105,6 @@
       "add_series_description",
       "make_series_public",
       "series_open_world",
-      "book_added_by_other",
-      "series_added_by_other",
       "inventory_started",
       "add_item",
       "equipment_started",
