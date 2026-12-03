@@ -690,7 +690,11 @@ html:has(#tab-book-sources.active) {
 }
 .book-sources-table {
   table-layout: fixed;
-  min-width: 33rem;
+  min-width: 44rem;
+}
+.book-sources-table tbody td:not([colspan]) {
+  padding-block: 0.1rem;
+  line-height: 1.25;
 }
 .book-sources-table th:first-child {
   width: 19%;
@@ -700,7 +704,10 @@ html:has(#tab-book-sources.active) {
     width: 9rem;
   }
 }
-.book-sources-table th:nth-child(2) {
+.book-sources-table th.book-source-author {
+  width: clamp(7.5rem, 12vw, 11rem);
+}
+.book-sources-table th.book-source-type {
   width: 7.5rem;
 }
 .book-sources-table th:last-child {
@@ -710,6 +717,7 @@ html:has(#tab-book-sources.active) {
   min-width: 0;
 }
 .book-sources-table td:first-child,
+.book-source-author,
 .book-source-url {
   white-space: normal;
   overflow-wrap: anywhere;
@@ -730,6 +738,10 @@ html:has(#tab-book-sources.active) {
 }
 .book-source-actions button {
   flex-shrink: 0;
+}
+.book-source-actions select,
+.book-source-actions .btn {
+  padding-block: 0.1rem;
 }
 .book-source-actions select:has(option[value='external']:checked) {
   color: #fff;

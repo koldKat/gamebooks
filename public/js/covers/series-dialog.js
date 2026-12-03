@@ -10,7 +10,7 @@ import { publicEntryLinks, handlePublicEntryClick } from './helpers.js';
 export function renderSeriesActivity(data) {
   const backBtn = document.getElementById('pub-back-btn');
   document.getElementById('pub-modal-title').innerHTML =
-    escapeHtml(data.name) + ` <span class="pub-modal-type">${t('covers.series_label')}</span>` + publicBookTags({ id: data.id, isSeries: true });
+    escapeHtml(data.name) + ` <span class="pub-modal-type">${t('covers.series_label')}</span>` + publicBookTags({ ...data, isSeries: true });
   const body = document.getElementById('pub-modal-body');
   body.style.padding  = '';
   body.style.overflow = '';

@@ -24,6 +24,7 @@ export function _buildSeriesCoverEntries(seriesList = [], booksList = []) {
         entityId: series.id,
         type: 'series',
         isSeries: true,
+        is_adaptation: series.is_adaptation,
         isContainer: false,
         isOpenWorld: !!series.is_open_world,
         hasLiveReading: readers.length > 0,

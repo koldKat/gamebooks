@@ -7,6 +7,7 @@ const {
   awardXp, awardCoins, reportGemReward, _discoveredSet, _mappedSet, _checkGroupMilestone,
 } = require('./xp');
 const { awardRatingVote } = require('./vote-gems');
+const { getPublicAdaptationSeriesIds } = require('./reader-adaptations');
 const { leaveParty } = require('./parties');
 const { uncountedReadingSections, supplementalSectionSql, restoreCompletedEndingMappings } = require('./reading-section-counts');
 
@@ -351,6 +352,7 @@ function getSeriesAutocomplete(userId = null) {
 
 function getAllSeries(userId, seriesId = null) {
   if (userId) {
+    const adaptedSeries = new Set(getPublicAdaptationSeriesIds(db));
     return db.prepare(`
       SELECT s.id, s.name, s.description, s.is_public, s.is_open_world, s.is_nsfw, us.rating AS userRating,
              CASE WHEN s.created_by = ? THEN 1 ELSE 0 END AS is_owner
@@ -358,7 +360,7 @@ function getAllSeries(userId, seriesId = null) {
       JOIN user_series us ON us.series_id = s.id AND us.user_id = ?
       WHERE (? IS NULL OR s.id = ?)
     `).all(userId, userId, seriesId, seriesId)
-      .map(r => ({ ...r, is_owner: !!r.is_owner, is_open_world: !!r.is_open_world }))
+      .map(r => ({ ...r, is_owner: !!r.is_owner, is_open_world: !!r.is_open_world, is_adaptation: adaptedSeries.has(r.id) }))
       .sort(_naturalCompareByName);
   }
   return db.prepare(`
@@ -781,6 +783,7 @@ function getPublicSeriesInfo(seriesId, hasPdfAccess = false, userId = null) {
     isPublic:    series.is_public === 1,
     isOwner:     !!userId && series.created_by === userId,
     isOpenWorld: !!series.is_open_world,
+    is_adaptation: getPublicAdaptationSeriesIds(db).includes(series.id),
     avgRating:   agg.avgRating,
     voteCount:   agg.voteCount,
     books: books.map(b => {

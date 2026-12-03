@@ -1,3 +1,5 @@
+@import url('./themed-select.css');
+
 /* Collection dialog and its shared companion previews. */
 @keyframes collectibles-pulse {
   0%,
@@ -141,6 +143,41 @@ body.reduce-motion [data-open-collectibles].collectibles-btn--new {
   grid-template-columns: 94px minmax(0, 1fr);
   gap: 4px;
   min-width: 0;
+}
+#collectibles-dialog .collectible-card[hidden] {
+  display: none;
+}
+.collectible-toolbar {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  margin-bottom: 5px;
+}
+.collectible-toolbar .collectible-slots {
+  margin: 0;
+}
+.collectible-filter {
+  width: min(8rem, 100%);
+}
+#collectibles-dialog .collectible-filter .themed-select-trigger {
+  height: 24px;
+  border-color: #536273;
+  border-radius: 6px;
+  background: #283543;
+  color: #d3deea;
+}
+#collectibles-dialog .collectible-filter .themed-select-trigger:is(:hover, [aria-expanded="true"]) {
+  border-color: #8494a5;
+  background: #314252;
+}
+#collectibles-dialog .collectible-filter .themed-select-trigger::after {
+  top: 50%;
+  right: 9px;
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-70%) rotate(45deg);
 }
 #collectibles-dialog .collectible-card--equipped {
   --companion-card-border: #53685c;

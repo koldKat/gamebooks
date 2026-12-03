@@ -18,12 +18,17 @@ test('catalog aggregates public anthology media availability without exposing ch
     is_public INTEGER DEFAULT 1);
     CREATE TABLE series (id INTEGER PRIMARY KEY,name TEXT,is_public INTEGER);
     CREATE TABLE user_books (book_id INTEGER,user_id INTEGER);
+    CREATE TABLE book_anthology_memberships (book_id INTEGER, anthology_id INTEGER);
     INSERT INTO books (id,name,is_container) VALUES (1,'Public anthology',1),(2,'Private children only',1);
     INSERT INTO books (id,name,parent_book_id,pdf_path,is_public) VALUES
       (11,'Public PDF',1,'public-child.pdf',1),
       (21,'Private PDF',2,'private-child.pdf',0);
     INSERT INTO books (id,name,pdf_path) VALUES (3,'Direct PDF','direct.pdf');`);
-  const context = vm.createContext({ module: { exports: {} }, require: n => n === './connection' ? { db } : {} });
+  const dependencies = {
+    './connection': { db },
+    '../reading-availability': require('../server/reading-availability'),
+  };
+  const context = vm.createContext({ module: { exports: {} }, require: name => dependencies[name] || {} });
   vm.runInContext(fs.readFileSync(require.resolve('../server/db/feed'), 'utf8'), context);
   const catalog = context.module.exports.getAllPublicBooks;
   const allowed = catalog(true);
@@ -63,13 +68,16 @@ test('series list shows anthology reading availability from public children', t 
       (51,'Cross-listed child',5,50,'5',1),(52,'Private cross-listed child',5,50,'6',0);
     UPDATE books SET series_id=50 WHERE id=11;`);
   const context = vm.createContext({ db,
+    getPublicAdaptationSeriesIds: () => [50],
     _naturalCompare: (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true }),
     _getAggregateSeriesRating: () => ({ avgRating: null, voteCount: 0 }),
   });
   const source = fs.readFileSync(require.resolve('../server/db/books'), 'utf8');
   vm.runInContext(source.slice(source.indexOf('function getPublicSeriesInfo('), source.indexOf('\nfunction normalizeAuthors(')), context);
   for (const hasPdfAccess of [false, true]) {
-    const rows = context.getPublicSeriesInfo(50, hasPdfAccess).books;
+    const series = context.getPublicSeriesInfo(50, hasPdfAccess);
+    assert.equal(series.is_adaptation, true);
+    const rows = series.books;
     assert.equal(rows.find(b => b.id === 1).hasLiveReading, true);
     assert.equal(rows.find(b => b.id === 2).hasLiveReading, false);
     assert.equal(rows.find(b => b.id === 3).hasLiveReading, false);

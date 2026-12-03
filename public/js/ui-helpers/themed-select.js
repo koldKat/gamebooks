@@ -2,7 +2,7 @@
 let nextId = 0;
 export const normalSimulatorCase = text => String(text).replace(/(?<![\p{L}\p{N}_])\p{Lu}{2,}(?![\p{L}\p{N}_])/gu,
   word => /^[IVXLCDM]+$/.test(word) ? word : word[0] + word.slice(1).toLowerCase());
-export function createThemedSelect(select) {
+export function createThemedSelect(select, { menuHost } = {}) {
   const document = select.ownerDocument, view = document.defaultView;
   const wrapper = document.createElement('div');
   wrapper.className = 'themed-select';
@@ -13,7 +13,7 @@ export function createThemedSelect(select) {
   trigger.setAttribute('aria-haspopup', 'listbox');
   trigger.setAttribute('aria-expanded', 'false');
   const labelElement = select.closest('label') || select.labels?.[0] || select.closest('.inv-edit-row');
-  const label = labelElement?.querySelector('span')?.textContent ||
+  const label = select.getAttribute('aria-label') || labelElement?.querySelector('span')?.textContent ||
     [...(labelElement?.childNodes || [])].filter(node=>node.nodeType===3).map(node=>node.textContent).join('').trim();
   if (label) trigger.setAttribute('aria-label', label);
   const value = document.createElement('span');
@@ -30,7 +30,7 @@ export function createThemedSelect(select) {
   // that row through parentElement. Only the visible trigger gets a wrapper.
   wrapper.append(trigger);
   select.classList.add('themed-select-native');
-  (select.closest('.inv-overlay') || document.body).append(menu);
+  (menuHost || select.closest('.inv-overlay') || document.body).append(menu);
   let opened = false, active = -1, listeners, search = '', lastSearch = 0;
   const options = () => Array.from(select.options);
   const enabled = index => options()[index] && !options()[index].disabled;
@@ -159,7 +159,7 @@ export function createThemedSelect(select) {
   });
   select.addEventListener('change', sync);
   sync();
-  return {sync, close, destroy() {
+  return {sync, close, focus: () => trigger.focus(), destroy() {
     close(); select.removeEventListener('change', sync); menu.remove();
     wrapper.remove(); select.classList.remove('themed-select-native');
   }};

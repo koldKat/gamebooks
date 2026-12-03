@@ -1343,6 +1343,7 @@ function getPublicBooksInSeries(seriesId) {
 }
 
 function getAllPublicSeries() {
+  const adaptedSeries = new Set(getPublicAdaptationSeriesIds(db));
   return db.prepare(`
     WITH child_stats AS (
       SELECT parent_book_id, SUM(total_sections) AS total_sections FROM books
@@ -1366,6 +1367,7 @@ function getAllPublicSeries() {
   `).all().map(r => ({
     ...r,
     is_open_world: !!r.is_open_world,
+    is_adaptation: adaptedSeries.has(r.id),
     createdAt: ((r.published_at || r.created_at || 0) * 1000),
     total_sections: r.total_sections || 0,
     library_count: r.library_count || 0,

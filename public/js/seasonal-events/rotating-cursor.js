@@ -17,12 +17,34 @@ export function createRotatingCursor(designs,{random=Math.random,preview=false,o
  function pause(){account();clearTimeout(timer);timer=null;if(transition)transition.finish(false);}
  function arm(){if(timer!==null||!allowed()||!point||transition||current.node.hidden)return;lastTick=performance.now();timer=setTimeout(tick,Math.max(1,Math.ceil(remaining)));}
  function tick(){timer=null;account();if(!allowed()||current.node.hidden)return;if(remaining<=0)reform();else arm();}
- function move(event){
+ function move(event, fromFrame=false){
   if(event.pointerType!=='mouse'){pause();return;}
   point={pointerType:'mouse',clientX:event.clientX,clientY:event.clientY};
-  if(current.node.hidden)current.move(point);
+  if(fromFrame||current.node.hidden)current.move(point);
   reportSeen();
  }
+ // Pointer events inside the forum's document don't bubble into the app.
+ const forumFrame=document.getElementById('forum-modal-frame');
+ let forumListeners;
+ function bindForumPointer(){
+  forumListeners?.abort();
+  const forumDocument=forumFrame.contentDocument;
+  if(!forumDocument)return;
+  forumListeners=new AbortController();
+  const options={passive:true,signal:forumListeners.signal};
+  forumDocument.addEventListener('pointermove',event=>{
+   const rect=forumFrame.getBoundingClientRect();
+   if(!rect.width||!rect.height)return;
+   if(event.pointerType!=='mouse')current.hide();
+   move({pointerType:event.pointerType,clientX:rect.left+forumFrame.clientLeft+event.clientX,
+    clientY:rect.top+forumFrame.clientTop+event.clientY},true);
+  },options);
+  forumDocument.addEventListener('pointerdown',event=>{
+   if(event.pointerType!=='mouse'){current.hide();pause();}
+  },options);
+  forumDocument.documentElement?.addEventListener('pointerleave',()=>{current.hide();pause();},options);
+ }
+ if(forumFrame){forumFrame.addEventListener('load',bindForumPointer);bindForumPointer();}
  function reform(){
   if(!allowed()||!current.node||current.node.hidden){remaining=switchDelay();return;}
   const next=(index+1+Math.floor(random()*(designs.length-1)))%designs.length,old=current,rect=old.node.getBoundingClientRect();
@@ -56,5 +78,5 @@ export function createRotatingCursor(designs,{random=Math.random,preview=false,o
  document.addEventListener('visibilitychange',pause);document.addEventListener('pointerlockchange',pause);document.documentElement.addEventListener('pointerleave',pause);
  function motionChanged(){if(allowed())arm();else pause();}
  window.addEventListener('blur',pause);window.addEventListener('resize',pause);motion.addEventListener('change',motionChanged);
- return()=>{disposed=true;pause();cancelAnimationFrame(seenFrame);current();observer.disconnect();document.removeEventListener('pointermove',move);document.removeEventListener('pointerdown',eventDown);document.removeEventListener('visibilitychange',pause);document.removeEventListener('pointerlockchange',pause);document.documentElement.removeEventListener('pointerleave',pause);window.removeEventListener('blur',pause);window.removeEventListener('resize',pause);motion.removeEventListener('change',motionChanged);};
+ return()=>{disposed=true;pause();cancelAnimationFrame(seenFrame);current();observer.disconnect();document.removeEventListener('pointermove',move);document.removeEventListener('pointerdown',eventDown);document.removeEventListener('visibilitychange',pause);document.removeEventListener('pointerlockchange',pause);document.documentElement.removeEventListener('pointerleave',pause);window.removeEventListener('blur',pause);window.removeEventListener('resize',pause);motion.removeEventListener('change',motionChanged);forumFrame?.removeEventListener('load',bindForumPointer);forumListeners?.abort();};
 }

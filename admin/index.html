@@ -233,7 +233,7 @@
       <div class="admin-toolbar">
         <div class="admin-search-wrap">
           <svg class="admin-search-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="6.5" cy="6.5" r="4"/><line x1="9.7" y1="9.7" x2="13.5" y2="13.5"/></svg>
-          <input type="search" id="book-sources-search" class="admin-search-input" placeholder="Search books or URLs…" aria-label="Search books or URLs" autocomplete="off" spellcheck="false">
+          <input type="search" id="book-sources-search" class="admin-search-input" placeholder="Search books, authors, or URLs…" aria-label="Search books, authors, or URLs" autocomplete="off" spellcheck="false">
           <button type="button" id="book-sources-search-clear" class="admin-search-clear" aria-label="Clear search">✕</button>
         </div>
         <select id="book-sources-filter" class="book-sources-filter" aria-label="Source availability">
@@ -258,7 +258,7 @@
       </div>
       <div class="table-wrap">
         <table class="book-sources-table">
-          <thead><tr><th scope="col">Book</th><th scope="col">Type</th><th scope="col">Source URL</th><th scope="col">Edit</th></tr></thead>
+          <thead><tr><th scope="col">Book</th><th scope="col" class="book-source-author">Author</th><th scope="col" class="book-source-type">Type</th><th scope="col">Source URL</th><th scope="col">Edit</th></tr></thead>
           <tbody id="book-sources-body"></tbody>
         </table>
       </div>

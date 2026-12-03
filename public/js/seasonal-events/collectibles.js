@@ -12,6 +12,8 @@ import { COIN_SVG, refreshCoinsDisplay, updateCoinsDisplay } from '../progressio
 import { playerXpAnimationDuration } from '../progression/xp-animation.js';
 import { t } from '../i18n.js';
 import { isTrackerSimplified } from '../ui-helpers/tracker-display.js';
+import { savePrefs } from '../ui-helpers/prefs.js';
+import { createThemedSelect } from '../ui-helpers/themed-select.js';
 
 let identity=getToken(),seen=new Set(),pending=new Set(),retryAt=new Map(),dialog,stopPreviews,request=0;
 let collectionKey=null;
@@ -19,6 +21,24 @@ const fresh=new Set(),displayedNew=new Set();
 const cards = new Map();
 const numbers = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 let progress, readOnly, pendingAction, dialogReads, galleryKey, progressRevision=0;
+const filterOptions=['all','equipped','unequipped'];
+let collectionFilter='all',filterSelect,filterMenu,filterEmpty;
+
+function applyCollectionFilter(value=collectionFilter){
+ collectionFilter=filterOptions.includes(value)?value:'all';
+ if(!filterSelect)return;
+ filterSelect.value=collectionFilter;
+ filterMenu.sync();
+ let hasMatch=false;
+ for(const [id,{card}] of cards){
+  const equipped=!!progress?.companions[id]?.equipped;
+  const visible=collectionFilter==='all'||equipped===(collectionFilter==='equipped');
+  if(!visible&&card.contains(document.activeElement))filterMenu.focus();
+  if(card.hidden===visible)card.hidden=!visible;
+  hasMatch||=visible;
+ }
+ filterEmpty.hidden=hasMatch||collectionFilter==='all';
+}
 function updatePulse(){
  for(const button of document.querySelectorAll('[data-open-collectibles]'))button.classList.toggle('collectibles-btn--new',fresh.size>0&&!dialog?.open);
 }
@@ -40,6 +60,8 @@ function acceptCollection(data,newId){
 const designs=Object.values(cursorDesigns).flat();
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('seasonal-collection'):null;
 function clearGallery(){
+ filterMenu?.destroy();
+ filterMenu=filterSelect=filterEmpty=null;
  stopPreviews?.();stopPreviews=null;
  cards.clear();galleryKey=null;
  const tooltip=dialog?.querySelector('#app-tooltip');
@@ -54,6 +76,7 @@ function closeCollectibles(){unloadItems();displayedNew.clear();dialog?.close();
 function reset(){
  updateCompanionShopButton(null);
  identity=getToken();seen.clear();pending.clear();retryAt.clear();++request;
+ collectionFilter='all';
  collectionKey=null;fresh.clear();displayedNew.clear();
  closeCollectibles();
  if(identity)refreshCollection();
@@ -148,8 +171,19 @@ async function readCollection(token,reads){
    body.append(empty);return;
   }
   if(!simple){
-   body.innerHTML='<p class="collectible-slots"><span class="collectible-slot-count"></span> <span class="collectible-slot-hint"></span></p><p class="collectible-error" role="status" hidden></p>';
+   body.innerHTML='<div class="collectible-toolbar"><p class="collectible-slots"><span class="collectible-slot-count"></span> <span class="collectible-slot-hint"></span></p><div class="collectible-filter"><select></select></div></div><p class="collectible-error" role="status" hidden></p><p class="collectibles-empty" role="status" hidden></p>';
    body.querySelector('.collectible-slot-hint').textContent=t('companions.more_slots');
+   filterSelect=body.querySelector('.collectible-filter select');
+   filterSelect.setAttribute('aria-label',t('companions.filter'));
+   for(const value of filterOptions)filterSelect.add(new Option(t('companions.filter.'+value),value));
+   filterSelect.value=collectionFilter;
+   filterMenu=createThemedSelect(filterSelect,{menuHost:dialog});
+   filterSelect.addEventListener('change',()=>{
+    applyCollectionFilter(filterSelect.value);
+    savePrefs({companionFilter:collectionFilter});
+   });
+   filterEmpty=body.querySelector('.collectibles-empty');
+   filterEmpty.textContent=t('companions.filter.empty');
   }
   const dateFormat=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeZone:'Europe/Sofia'});
   stopPreviews=createDesignPreviews(body,collected,id=>claim(id,token),id=>{
@@ -225,6 +259,7 @@ async function readCollection(token,reads){
     boostRate:details.querySelector('.collectible-boost-rate')});
   }
   updateProgress(latest);
+  if(!latest)applyCollectionFilter();
  }catch{if(reads===dialogReads&&token===getToken()&&dialog.open&&galleryKey===null)body.textContent=t('companions.load_error');}
 }
 
@@ -310,6 +345,7 @@ function updateProgress(data) {
   if(equip.disabled!==equipDisabled)equip.disabled=equipDisabled;
   paintUpgrade(upgrade,price,state,data,id,'upgrade',equipped);
  }
+ applyCollectionFilter();
 }
 
 async function changeProgress(id,action) {
@@ -372,6 +408,7 @@ async function claim(id,token){
 document.addEventListener('click',event=>{if(event.target.closest?.('[data-open-collectibles]'))openCollectibles();});
 window.addEventListener('auth-token-change',reset);
 window.addEventListener('auth-expired',reset);
+window.addEventListener('companion-filter-pref',event=>applyCollectionFilter(event.detail));
 window.addEventListener('storage',event=>{if(event.key===null||event.key==='gamebook_auth_token')reset();else if(event.key===collectionKey){readFresh();if(dialog?.open)openCollectibles();else updatePulse();}});
 channel?.addEventListener('message',()=>{if(dialog?.open)openCollectibles();else refreshCollection();});
 window.addEventListener('companions-changed',()=>{if(dialog?.open)openCollectibles();else refreshCollection();});

@@ -8,7 +8,7 @@ const { initializeCompanionProgression } = require('../server/db/companion-progr
 const { runInImpersonationContext } = require('../server/impersonation-context');
 const items = require('../public/js/seasonal-events/collectible-items.json');
 
-function fixture(t, getPlayerCaps) {
+function fixture(t, getPlayerCaps, { assignments = [], extraEvents = [] } = {}) {
   const db = new Database(':memory:');
   t.after(() => db.close());
   db.pragma('foreign_keys=ON');
@@ -18,12 +18,18 @@ function fixture(t, getPlayerCaps) {
     CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY,rubies_earned INTEGER NOT NULL DEFAULT 0);
     INSERT INTO users(id) VALUES(1),(2);`);
   initializeCollectibles(db);
+  if (assignments.length) {
+    db.exec('CREATE TABLE companion_event_assignments (item_id TEXT PRIMARY KEY, event TEXT NOT NULL UNIQUE)');
+    const insert = db.prepare('INSERT INTO companion_event_assignments VALUES (?, ?)');
+    for (const assignment of assignments) insert.run(...assignment);
+  }
   const store = initializeCompanionProgression(db, [
     { event: 'idle_heartbeat', amount: 1 },
     { event: 'first_win', amount: 10 },
     { event: 'first_win_ow', amount: 15 },
     { event: 'battlesim_win', amount: 10 },
     { event: 'party_formed', amount: 0 },
+    ...extraEvents.map(event => ({ event, amount: 5 })),
   ], {
     computeLevel: xp => Math.floor((Math.sqrt(1 + 8 * xp / 1000) - 1) / 2),
     xpForLevel: level => 500 * level * (level + 1),
@@ -168,6 +174,21 @@ test('events are unique and only the matching equipped type applies its own frac
   assert.deepEqual(store.rewardSnapshot(1), { [id]: { xp: 1, level: 1, heartbeat: false } });
   assert.deepEqual(store.upgrade(1, id, 0), { ok: true });
   assert.deepEqual(store.bonus(1, 'first_win', 1000), { id, xp: 2, carry: 0.5 });
+});
+
+test('one-time account events are replaced without changing existing repeatable assignments', t => {
+  const { db, store, add } = fixture(t, undefined, {
+    assignments: [['ribbon-gift', 'public_profile'], ['pumpkin', 'battlesim_win']],
+    extraEvents: ['public_profile', 'upload_avatar', 'export_all', 'lucky_coin_xp_backfill', 'visit_node'],
+  });
+  const assigned = new Map(db.prepare('SELECT item_id,event FROM companion_event_assignments')
+    .all().map(row => [row.item_id, row.event]));
+  assert.equal(assigned.get('ribbon-gift'), 'visit_node');
+  assert.equal(assigned.get('pumpkin'), 'battlesim_win');
+  assert.deepEqual([...assigned.values()].sort(), ['battlesim_win', 'first_win', 'idle_heartbeat', 'visit_node']);
+  add('ribbon-gift');
+  assert.equal(store.recordJobEvent(1, 'public_profile', { ref: '1' }), false);
+  assert.equal(store.recordJobEvent(1, 'visit_node', { ref: '1:2' }), true);
 });
 
 test('regular companion XP awards alternating crystals once per type, including unequipped shares', t => {

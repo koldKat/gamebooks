@@ -61,13 +61,13 @@ async function sendAdminEmail(subject, text, bodyHtml, attachments = []) {
 <body style="margin:0;padding:0;background:#f3f4f6;font-family:Georgia,serif">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6;padding:32px 0">
     <tr><td align="center">
-      <table width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.08)">
+      <table width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.08)">
         <tr><td style="background:#111827;padding:24px 32px">
           <span style="font-size:1.1rem;font-weight:700;color:#f5a623;letter-spacing:0.5px">Gamebook Tracker</span>
         </td></tr>
         <tr><td style="padding:28px 32px 24px">
           <p style="margin:0 0 12px;font-size:1rem;font-weight:600;color:#111827">${escapeHtml(subject)}</p>
-          <div style="background:#f9fafb;border-left:3px solid #d1d5db;padding:12px 16px;border-radius:0 4px 4px 0;font-size:0.95rem;color:#374151;line-height:1.6;white-space:pre-wrap">${bodyHtml}</div>
+          <div style="background:#f9fafb;border-left:3px solid #d1d5db;padding:12px 16px;border-radius:0 4px 4px 0;font-size:0.95rem;color:#374151;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere">${bodyHtml}</div>
           ${inlineHtml}
         </td></tr>
         <tr><td style="padding:0 32px 28px;text-align:center">

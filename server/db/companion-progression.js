@@ -12,6 +12,8 @@ const openWorldEvents = {
   first_battle_death_ow: 'first_battle_death',
 };
 const companionEvent = event => Object.hasOwn(openWorldEvents, event) ? openWorldEvents[event] : event;
+// Per-book, per-run, and per-party events can recur for a different reference.
+const oneTimeAccountEvents = new Set(['public_profile', 'upload_avatar', 'export_all', 'lucky_coin_xp_backfill']);
 
 function shuffled(values, pick) {
   const result = [...values];
@@ -68,12 +70,23 @@ function initializeCompanionProgression(db, xpConfig, {
   initializeCompanionXpGems(db);
   const assignmentRows = db.prepare('SELECT item_id,event FROM companion_event_assignments');
   const assign = db.prepare('INSERT INTO companion_event_assignments(item_id,event) VALUES(?,?)');
-  const eligible = new Set(xpConfig.filter(row => row.amount > 0).map(row => companionEvent(row.event)));
+  const removeAssignment = db.prepare('DELETE FROM companion_event_assignments WHERE item_id=?');
+  const eligible = new Set(xpConfig.filter(({ event, amount }) => amount > 0 && !oneTimeAccountEvents.has(event))
+    .map(({ event }) => companionEvent(event)));
   db.transaction(() => {
     const assigned = assignmentRows.all();
     const usedEvents = new Set(assigned.map(row => row.event));
-    const usedItems = new Set(assigned.map(row => row.item_id));
+    const retired = assigned.filter(row => oneTimeAccountEvents.has(row.event));
+    const usedItems = new Set(assigned.filter(row => !oneTimeAccountEvents.has(row.event)).map(row => row.item_id));
+    for (const { item_id } of retired) removeAssignment.run(item_id);
     const available = shuffled([...eligible].filter(event => !usedEvents.has(event)), pick);
+    for (const { item_id, event } of retired) {
+      const preferred = event === 'public_profile' ? available.indexOf('visit_node') : -1;
+      const replacement = preferred >= 0 ? available.splice(preferred, 1)[0] : available.pop();
+      if (!replacement) continue;
+      assign.run(item_id, replacement);
+      usedItems.add(item_id);
+    }
     const unassigned = shuffled(Object.keys(items).filter(id => !usedItems.has(id)), pick);
     const heartbeat = available.indexOf('idle_heartbeat');
     if (heartbeat !== -1 && unassigned.length) {

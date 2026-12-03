@@ -82,7 +82,7 @@ export function _coversFingerprint(covers, books, series) {
       !!b.hasBattleSim, !!b.hasLiveReading, b.restrictedReadingBadge || false,
     ])),
     series: sortRows((Array.isArray(series) ? series : []).map(s => [
-      s.id, s.name, s.description || '', !!s.is_open_world,
+      s.id, s.name, s.description || '', !!s.is_open_world, !!s.is_adaptation,
       s.createdAt || 0, s.book_count ?? null, s.total_sections ?? null,
     ])),
   });

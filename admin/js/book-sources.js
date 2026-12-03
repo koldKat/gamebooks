@@ -82,7 +82,7 @@ function renderBookSources(books) {
   const body = document.getElementById('book-sources-body');
   body.replaceChildren();
   if (!books.length) {
-    emptyRow(body, 4, 'No matching books.');
+    emptyRow(body, 5, 'No matching books.');
     return;
   }
   const rows = document.createDocumentFragment();
@@ -102,6 +102,9 @@ function renderBookSources(books) {
       anthology.textContent = `${book.externalUrl ? 'Anthology' : 'Source'}: ${book.sourceBookName}`;
       name.append(anthology);
     }
+    const author = row.insertCell();
+    author.className = 'book-source-author';
+    author.textContent = book.authors ?? '';
     const type = row.insertCell();
     type.className = 'book-source-type';
     type.textContent = kindLabels[book.kind] ?? '';
@@ -156,17 +159,17 @@ export async function loadBookSources() {
   body.replaceChildren();
   document.getElementById('book-sources-pagination').replaceChildren();
   const status = body.insertRow().insertCell();
-  status.colSpan = 4;
+  status.colSpan = 5;
   status.innerHTML = loadingHtml();
   try {
     await refreshBookSources();
   } catch (error) {
     body.replaceChildren();
-    emptyRow(body, 4, error.message);
+    emptyRow(body, 5, error.message);
   }
 }
 
-setSearchFields('book-sources', ['name', 'id', 'url', 'kind', 'sourceBookName']);
+setSearchFields('book-sources', ['name', 'authors', 'id', 'url', 'kind', 'sourceBookName']);
 wireTableSearch('book-sources', 'book-sources-search', 'book-sources-search-clear', renderBookSources);
 const filter = document.getElementById('book-sources-filter');
 const kindFilter = document.getElementById('book-sources-kind');

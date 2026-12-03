@@ -46,6 +46,7 @@ function setup() {
   }
   const parties = load('parties', { './connection': connection, './xp': { awardXp() {} } });
   const books = load('books', { './connection': connection, './xp': { awardXp() {} },
+    './reader-adaptations': { getPublicAdaptationSeriesIds: () => [] },
     './completion-reward-conversion': { backfillCompletionGemsForBook: () => [] },
     './vote-gems': { awardRatingVote() {} }, './parties': parties,
     fs: { unlinkSync: filename => deletedFiles.push(filename) }, path: require('node:path') });

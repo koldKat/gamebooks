@@ -7,7 +7,7 @@ const path = require('path');
 const db = require('../db');
 const { authenticate, send, readBody, requireLocalhost, addForumSecurityHeaders } = require('../request-helpers');
 const { userBadgePush, userBadgePushAll } = require('../sse');
-const { renderForumIndex, renderForumCategory, renderForumThread } = require('../forum');
+const { renderForumIndex, renderForumCategory, renderForumThread, forumEmailPreview } = require('../forum');
 const { sendAdminEmail } = require('../email');
 const { escapeHtml } = require('../html-escape');
 const { ATTACHMENTS_DIR } = require('../paths');
@@ -84,12 +84,13 @@ async function handleForumCreateThread(req, res) {
   if (safeAttIds2.length) db.linkAttachments(safeAttIds2, 'forum_thread', id, userId);
   send(res, 200, { id });
   userBadgePushAll();
+  if (db.forumIsAdmin(userId)) return;
   const poster = db.getUserById(userId);
-  const excerpt3 = body.trim().slice(0, 500) + (body.length > 500 ? '…' : '');
+  const preview = forumEmailPreview(body);
   sendAdminEmail(
     `New forum thread: ${title.trim()}`,
-    `Posted by ${poster?.username || 'user'}:\n\n${excerpt3}`,
-    `<strong>Posted by ${escapeHtml(poster?.username || 'user')}</strong>\n\n${escapeHtml(excerpt3)}`
+    `Posted by ${poster?.username || 'user'}:\n\n${preview}`,
+    `<strong>Posted by ${escapeHtml(poster?.username || 'user')}</strong>\n\n${escapeHtml(preview)}`
   );
 }
 
@@ -106,12 +107,13 @@ async function handleForumCreatePost(req, res, threadId) {
   if (result.id && safeAttIds3.length) db.linkAttachments(safeAttIds3, 'forum_post', result.id, userId);
   send(res, 200, { id: result.id });
   userBadgePushAll();
+  if (db.forumIsAdmin(userId)) return;
   const replier = db.getUserById(userId);
-  const excerpt4 = body.trim().slice(0, 500) + (body.length > 500 ? '…' : '');
+  const preview = forumEmailPreview(body);
   sendAdminEmail(
     `New forum reply from ${replier?.username || 'user'}`,
-    `${replier?.username || 'user'} replied in thread #${threadId}:\n\n${excerpt4}`,
-    `<strong>${escapeHtml(replier?.username || 'user')}</strong> replied in thread #${threadId}:\n\n${escapeHtml(excerpt4)}`
+    `${replier?.username || 'user'} replied in thread #${threadId}:\n\n${preview}`,
+    `<strong>${escapeHtml(replier?.username || 'user')}</strong> replied in thread #${threadId}:\n\n${escapeHtml(preview)}`
   );
 }
 

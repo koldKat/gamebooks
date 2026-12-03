@@ -23,7 +23,7 @@ function createBookSources(db) {
     LEFT JOIN books p ON p.id = b.parent_book_id
     JOIN book_sources s ON s.book_id = COALESCE(p.id, b.id)
     WHERE b.id = ?`);
-  const all = db.prepare(`SELECT b.id, b.name, s.url, s.kind, b.has_live_reading AS hasLiveReading, b.is_container AS isContainer,
+  const all = db.prepare(`SELECT b.id, b.name, b.authors, s.url, s.kind, b.has_live_reading AS hasLiveReading, b.is_container AS isContainer,
       COALESCE(p.id, b.id) AS sourceBookId, COALESCE(p.name, b.name) AS sourceBookName
     FROM books b
     LEFT JOIN books p ON p.id = b.parent_book_id

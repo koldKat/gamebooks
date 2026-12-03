@@ -308,6 +308,37 @@ check(savedMode==='1'&&!document.querySelector(selector),'enabling simple mode r
 await until(()=>document.querySelector('#collectibles-dialog.collectibles-simple .collectible-item span'));
 simpleSetting.click();
 await until(()=>document.querySelector('.collectible-details'));
+const {syncPrefs}=await import('/js/ui-helpers/prefs.js');
+const filterTrigger=document.querySelector('.collectible-filter [role="combobox"]');
+const slotsLine=document.querySelector('.collectible-slots');
+check(filterTrigger.getBoundingClientRect().top>=slotsLine.getBoundingClientRect().bottom,'filter sits below the slot count');
+check(getComputedStyle(document.querySelector('.collectible-filter select')).display==='none'&&
+      getComputedStyle(filterTrigger).backgroundColor==='rgb(40, 53, 67)','only the themed filter button is visible');
+const chooseFilter=label=>{
+ document.querySelector('.collectible-filter [role="combobox"]').click();
+ const option=[...document.querySelectorAll('dialog [role="option"]')].find(row=>row.textContent===label);
+ check(option?.getBoundingClientRect().height>0,'filter menu is visible inside the modal');
+ option.click();
+};
+const visibleCards=()=>document.querySelectorAll('.collectible-card:not([hidden])').length;
+chooseFilter('Equipped');
+check(visibleCards()===0&&document.querySelector('.collectibles-empty:not([hidden])'),'equipped filter shows an empty state');
+await until(async()=> (await fetch('/api/prefs').then(r=>r.json())).companionFilter==='equipped');
+document.querySelector('[data-dialog-close]').click();
+await openCollectibles();
+check(visibleCards()===0,'reopening keeps the equipped filter');
+await fetch('/api/prefs',{method:'PATCH',body:JSON.stringify({companionFilter:'unequipped'})});
+await syncPrefs({renderBooks:false});
+check(visibleCards()===${Object.keys(items).length},'a preference synced from another device updates the open dialog');
+document.querySelector('.collectible-equip').click();
+await until(()=>visibleCards()===${Object.keys(items).length}-1);
+simpleSetting.click();
+await until(()=>document.querySelector('#collectibles-dialog.collectibles-simple .collectible-item span'));
+check(!document.querySelector('.collectible-filter')&&document.querySelectorAll('.collectible-item').length===${Object.keys(items).length},'simple view ignores the saved filter');
+simpleSetting.click();
+await until(()=>visibleCards()===${Object.keys(items).length}-1);
+chooseFilter('All');
+check(visibleCards()===${Object.keys(items).length},'All restores every card');
 if(${measureMemory}){
  const checkpoint=async name=>{
   document.body.dataset.memoryCheckpoint=name;
@@ -330,7 +361,37 @@ if(${measureMemory}){
  }
  await checkpoint('closed-after-12-cycles');
 }
-document.body.dataset.test=JSON.stringify({hiddenNotCollected:true,mouseDiscovery:true,reformationDiscovery:true,privateAccounts:true,rollingClaims:true,animatedCollection:true,cleanup:true,noHints:true,newBadges:true,occurrenceQuantities:true,adminSingleCounts:true,regularSingleCountsHidden:true,items:${Object.keys(items).length},width:innerWidth});
+document.querySelector('[data-dialog-close]').click();
+const forum=document.createElement('iframe');
+forum.id='forum-modal-frame';
+forum.style.cssText='position:fixed;left:40px;top:50px;width:210px;height:170px;border:0;z-index:3000';
+document.body.append(forum);
+let forumSeen=0;
+const stopForumCursor=createRotatingCursor(cursorDesigns.halloween,{random:()=>0,onSeen:()=>forumSeen++});
+const loadForum=async content=>{
+ const ready=new Promise(resolve=>forum.addEventListener('load',resolve,{once:true}));
+ forum.srcdoc=content;
+ await ready;
+};
+const moveInForum=(x,y)=>forum.contentDocument.dispatchEvent(new forum.contentWindow.PointerEvent('pointermove',{pointerType:'mouse',clientX:x,clientY:y}));
+const forumCursor=document.body.querySelector(':scope > .seasonal-pumpkin');
+await loadForum('<button>Forum topic</button>');
+moveInForum(10,20);
+await until(()=>!forumCursor.hidden&&forumSeen>0);
+const firstPosition=forumCursor.style.transform;
+check(firstPosition.includes('px')&&getComputedStyle(forumCursor).pointerEvents==='none','the existing sprite appears above the forum without intercepting input');
+moveInForum(80,90);
+await until(()=>forumCursor.style.transform!==firstPosition);
+await loadForum('<button>Another topic</button>');
+const previousPosition=forumCursor.style.transform;
+moveInForum(20,30);
+await until(()=>forumCursor.style.transform!==previousPosition);
+check(document.body.querySelector(':scope > .seasonal-pumpkin')===forumCursor,'navigating the iframe keeps the same seasonal sprite');
+stopForumCursor();
+moveInForum(30,40);
+check(!forumCursor.isConnected,'disabling the cursor disposes the forum bridge');
+forum.remove();
+document.body.dataset.test=JSON.stringify({hiddenNotCollected:true,mouseDiscovery:true,reformationDiscovery:true,privateAccounts:true,rollingClaims:true,animatedCollection:true,cleanup:true,noHints:true,newBadges:true,occurrenceQuantities:true,adminSingleCounts:true,regularSingleCountsHidden:true,forumCursor:true,items:${Object.keys(items).length},width:innerWidth});
 </script>`;
 const server=http.createServer(async(req,res)=>{
  try{
@@ -345,6 +406,15 @@ const server=http.createServer(async(req,res)=>{
   if(advance){timestamp=Date.parse(advance[1]+'-10-31T12:00:00Z');return res.end('{}');}
   if(req.url==='/seed'){let order=0;for(const [id,season]of Object.entries(items)){db.prepare('UPDATE users SET ui_prefs=? WHERE id=1').run(JSON.stringify({seasonPreview:season}));store.discover(1,id);db.prepare('UPDATE user_collectibles SET seen_at=? WHERE user_id=1 AND item_id=?').run(Date.parse('2026-10-31T14:30:42Z')+(++order)*1000,id);}return res.end('{}');}
   if(req.url==='/api/profile')return send(res,200,rubyInfoForUser(db,1));
+  if(req.url==='/api/prefs'){
+   const prefs=JSON.parse(db.prepare('SELECT ui_prefs FROM users WHERE id=1').pluck().get());
+   if(req.method==='PATCH'){
+    let body='';for await(const chunk of req)body+=chunk;
+    Object.assign(prefs,JSON.parse(body));
+    db.prepare('UPDATE users SET ui_prefs=? WHERE id=1').run(JSON.stringify(prefs));
+   }
+   return send(res,200,prefs);
+  }
   const url=new URL(req.url,'http://localhost');
   const match=url.pathname.match(/^\/api\/collectibles\/([a-z-]+)\/(seen|claim|equip|upgrade|upgrade-digging)$/);
   if(url.pathname==='/api/collectibles'||match)return await route.exports.handleCollectibles(req,res,match?.[1],match?.[2]);

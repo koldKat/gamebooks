@@ -39,6 +39,17 @@ function renderBody(s) {
     .replace(/\n/g, '<br>');
 }
 
+function forumEmailPreview(body) {
+  const entities = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
+  const text = renderBody(body)
+    .replace(/<br>/g, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&(?:amp|lt|gt|quot|#39);/g, entity => entities[entity])
+    .replace(/\{(?:color:[a-z]+|\/color)\}/gi, '')
+    .trim();
+  return text.length > 500 ? text.slice(0, 500).trimEnd() + '…' : text;
+}
+
 const IMG_EXTS_F = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif']);
 function renderAttachments(list) {
   if (!list?.length) return '';
@@ -842,4 +853,4 @@ function renderForumThread(thread, posts) {
   );
 }
 
-module.exports = { renderForumIndex, renderForumCategory, renderForumThread };
+module.exports = { renderForumIndex, renderForumCategory, renderForumThread, forumEmailPreview };
