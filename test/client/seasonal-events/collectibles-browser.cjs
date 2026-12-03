@@ -58,10 +58,28 @@ const {openCollectibles}=await import('/js/seasonal-events/collectibles.js');
 const {cursorDesigns}=await import('/js/seasonal-events/cursor-designs.js');
 const {createRotatingCursor}=await import('/js/seasonal-events/rotating-cursor.js');
 const {recordSeenCompanion}=await import('/js/seasonal-events/collectibles.js');
+const {updateShopSnapshot,updateCoinsDisplay}=await import('/js/progression/shop.js');
+const {applyTrackerDisplayPreference}=await import('/js/ui-helpers/tracker-display.js');
 const api=async()=>fetch('/api/collectibles',{headers:{Authorization:'Bearer '+localStorage.getItem('gamebook_auth_token')}}).then(r=>r.json());
 const giftStyle=getComputedStyle(document.getElementById('collectibles-btn')),settingsStyle=getComputedStyle(document.getElementById('display-settings-btn'));
 for(const property of ['width','height','padding','borderRadius','borderColor','backgroundColor','color'])check(giftStyle[property]===settingsStyle[property],'gift matches header button '+property);
 check(document.querySelector('#collectibles-btn .companion-icon').getBoundingClientRect().width>0,'the header displays the companion icon');
+const companionButton=document.getElementById('collectibles-btn');
+const updateOffer=(cost,balance)=>updateShopSnapshot({
+ companionUpgradeCost:cost,coinsBalance:balance,level:0,xp:0,xpBoostPurchased:0,bonusHeartbeatXp:0,
+ bonusGcChancePurchased:0,bonusGcMintPurchased:0,bonusUndos:0,bonusFastTravels:0,
+});
+const pulses=()=>companionButton.classList.contains('collectibles-btn--new');
+updateOffer(10,9);
+check(!pulses(),'an unaffordable upgrade stays quiet');
+updateCoinsDisplay(10);
+check(pulses()&&getComputedStyle(companionButton).animationDuration==='4s','an affordable upgrade uses the shared pulse');
+applyTrackerDisplayPreference('1');
+check(!pulses(),'simplified tracker hides the upgrade indicator');
+applyTrackerDisplayPreference('0');
+check(pulses(),'restoring the full tracker restores the upgrade indicator');
+updateOffer(null,10);
+check(!pulses(),'the button stops pulsing when no upgrade remains');
 check(Object.keys(${JSON.stringify(items)}).sort().join()===Object.values(cursorDesigns).flat().map(d=>d.id).sort().join(),'server and client item registry agree');
 let stop=createRotatingCursor(cursorDesigns.halloween,{random:()=>0,onSeen:recordSeenCompanion,switchDelay:()=>500});
 await delay(60);check((await api()).items.length===0,'hidden mouse companion does not collect');

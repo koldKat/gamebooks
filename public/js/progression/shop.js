@@ -130,6 +130,11 @@ export function updateShopSnapshot(data) {
   ++_shopSnapshotRevision;
   updateSpentDisplay(data.shopCoinsSpent ?? 0);
   updateBonusGcIndicator(data.pendingBonusGc);
+  if (Object.hasOwn(data, 'companionUpgradeCost')) {
+    window.dispatchEvent(new CustomEvent('companion-upgrade-cost-changed', {
+      detail: { cost: data.companionUpgradeCost, balance: data.coinsBalance },
+    }));
+  }
   if (data.xp !== previousXp) window.dispatchEvent(new Event('companion-xp-changed'));
   if (document.getElementById('shop-modal-overlay')?.classList.contains('active')) renderShopItems();
 }

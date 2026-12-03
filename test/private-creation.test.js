@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const Database = require('better-sqlite3');
 const { migrateSeriesNames } = require('../server/db/series-schema');
 
-function setup() {
+function setup({ awardXp = () => {} } = {}) {
   const deletedFiles = [];
   const db = new Database(':memory:');
   db.pragma('foreign_keys = ON');
@@ -45,7 +45,7 @@ function setup() {
     return context.module.exports;
   }
   const parties = load('parties', { './connection': connection, './xp': { awardXp() {} } });
-  const books = load('books', { './connection': connection, './xp': { awardXp() {} },
+  const books = load('books', { './connection': connection, './xp': { awardXp },
     './reader-adaptations': { getPublicAdaptationSeriesIds: () => [] },
     './completion-reward-conversion': { backfillCompletionGemsForBook: () => [] },
     './vote-gems': { awardRatingVote() {} }, './parties': parties,
@@ -74,6 +74,18 @@ test('new books, anthologies and series default to non-NSFW and preserve explici
       const result = books.createSeries(`Series ${flag}`, null, 1, true, flag);
       assert.equal(db.prepare('SELECT is_nsfw FROM series WHERE id=?').get(result.id).is_nsfw, flag ? 1 : 0);
     }
+  } finally { db.close(); }
+});
+
+test('database creation credits a saved series number only for a book in a series', () => {
+  const awards = [];
+  const { db, books } = setup({ awardXp: (...args) => awards.push(args) });
+  try {
+    const series = books.createSeries('Numbered series', null, 1, true);
+    const numbered = books.createBook(1, 'Numbered', 10, null, null, null, null, null, null, series.id, '2.0');
+    books.createBook(1, 'Blank position', 10, null, null, null, null, null, null, series.id, ' ');
+    books.createBook(1, 'Standalone', 10, null, null, null, null, null, null, null, '1');
+    assert.deepEqual(awards.filter(([, event]) => event === 'add_series_number'), [[1, 'add_series_number', numbered.id]]);
   } finally { db.close(); }
 });
 

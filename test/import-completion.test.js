@@ -8,11 +8,11 @@ const checks = ['paragraph_implosion_ck', 'paragraph_explosion_ck', 'section_glu
   'enemy_roster_reported', 'prose_full_read', 'paragraph_structure_verified'];
 
 function fixture() {
-  let row = { has_live_reading: 1, has_sections: 1, is_container: 0, unimportable: 0,
+  let row = { created_by: 7, has_live_reading: 1, has_sections: 1, is_container: 0, unimportable: 0,
     sim_applicable: 0, sim_registered: 0, has_battle_sim: 0, has_matter_record: 1,
     ...Object.fromEntries(checks.map(key => [key, 1])) };
   let queries = 0;
-  const events = [], replies = [];
+  const events = [], libraryEvents = [], replies = [];
   const context = { module: { exports: {} }, require: name => {
     if (name === '../db/connection') return { db: { prepare: sql => {
       assert.match(sql, /^SELECT/); queries++;
@@ -22,19 +22,23 @@ function fixture() {
       requireLocalhost: req => req.local,
       send: (res, status, body) => replies.push({ status, body }),
     };
-    if (name === '../sse') return { publicCatalogPush: event => events.push(JSON.parse(JSON.stringify(event))) };
+    if (name === '../sse') return {
+      publicCatalogPush: event => events.push(JSON.parse(JSON.stringify(event))),
+      userBadgePush: (id, event) => libraryEvents.push([id, event.type]),
+    };
     throw Error(name);
   } };
   vm.runInNewContext(fs.readFileSync(require.resolve('../server/routes/import-completion'), 'utf8'), context);
   return { call: (local = true) => context.module.exports.handleImportComplete({ local }, {}, 1073),
     matter: (local = true) => context.module.exports.handleReadingMatterUpdated({ local }, {}, 1073),
-    set: value => { row = value; }, current: () => row, events, replies, queries: () => queries };
+    set: value => { row = value; }, current: () => row, events, libraryEvents, replies, queries: () => queries };
 }
 
-test('completed imports publish a catalog event without database writes', () => {
+test('completed imports notify the creator’s library and public catalog without database writes', () => {
   const f = fixture(); f.call();
   assert.equal(f.replies[0].status, 200);
   assert.deepEqual(f.events, [{ type: 'public_catalog_changed', entity: 'book', id: 1073, action: 'import_complete' }]);
+  assert.deepEqual(f.libraryEvents, [[7, 'library_changed']]);
   assert.equal(f.queries(), 1);
 });
 
@@ -42,6 +46,7 @@ test('unfinished imports and simulator registration never trigger a refresh', ()
   for (const field of [...checks, 'has_live_reading', 'has_sections']) {
     const f = fixture(); f.set({ ...f.current(), [field]: 0 }); f.call();
     assert.equal(f.replies[0].status, 409, field); assert.equal(f.events.length, 0);
+    assert.deepEqual(f.libraryEvents, []);
   }
   for (const changes of [{ unimportable: 1 }, { is_container: 1 }, { sim_applicable: null }, { sim_applicable: 1 }]) {
     const f = fixture(); f.set({ ...f.current(), ...changes }); f.call();

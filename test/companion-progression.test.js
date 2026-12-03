@@ -87,6 +87,23 @@ test('regular XP and EV obey separate player-equivalent buffers without reducing
   assert.equal(store.snapshot(1).companions[id].job.xp, 5999);
 });
 
+test('upgrade availability uses the lowest eligible equipped XP or digging price', t => {
+  const { db, store, add } = fixture(t, undefined, { assignments: [['pumpkin', 'idle_heartbeat']] });
+  add('pumpkin');
+  add('mummy');
+  store.grant(1, 2000);
+  assert.equal(store.nextEquippedUpgradeCost(1), null);
+  store.setEquipment(1, 'pumpkin', true);
+  assert.equal(store.nextEquippedUpgradeCost(1), 1);
+  db.prepare("UPDATE user_companion_progress SET job_xp=1000 WHERE user_id=1 AND item_id='pumpkin'").run();
+  assert.equal(store.nextEquippedUpgradeCost(1), 1);
+  assert.equal(store.upgrade(1, 'pumpkin', 0).ok, true);
+  assert.equal(store.nextEquippedUpgradeCost(1), 10);
+  assert.equal(runInImpersonationContext(true, () => store.nextEquippedUpgradeCost(1)), null);
+  store.setEquipment(1, 'pumpkin', false);
+  assert.equal(store.nextEquippedUpgradeCost(1), null);
+});
+
 test('equipped companions dig and earn milestone rubies only from their own events', t => {
   const { db, store, add } = fixture(t);
   const id = db.prepare("SELECT item_id FROM companion_event_assignments WHERE event='first_win'").get().item_id;

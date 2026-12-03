@@ -586,6 +586,7 @@ async function handleAdminUpdateSeries(req, res, id) {
   if (!name?.trim()) return send(res, 400, { error: 'name required' });
   db.updateSeries(id, name.trim(), description || null, !!is_public, is_open_world !== undefined ? !!is_open_world : null);
   send(res, 200, { ok: true });
+  if (series.created_by != null) userBadgePush(series.created_by, { type: 'library_changed' });
   const adminUserId = db.getUserByUsername(db.getAdminUsername())?.id ?? null;
   if (adminUserId && !series.description && description?.trim()) db.awardXp(adminUserId, 'add_series_description', id);
   if (adminUserId && !series.is_public && is_public === true) db.awardXp(adminUserId, 'make_series_public', id);

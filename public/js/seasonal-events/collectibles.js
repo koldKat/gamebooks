@@ -17,6 +17,7 @@ import { createThemedSelect } from '../ui-helpers/themed-select.js';
 
 let identity=getToken(),seen=new Set(),pending=new Set(),retryAt=new Map(),dialog,stopPreviews,request=0;
 let collectionKey=null;
+let nextUpgradeCost=null, coinsBalance=0;
 const fresh=new Set(),displayedNew=new Set();
 const cards = new Map();
 const numbers = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
@@ -39,8 +40,18 @@ function applyCollectionFilter(value=collectionFilter){
  }
  filterEmpty.hidden=hasMatch||collectionFilter==='all';
 }
+function hasAffordableUpgrade(){
+ return nextUpgradeCost!==null&&coinsBalance>=nextUpgradeCost;
+}
 function updatePulse(){
- for(const button of document.querySelectorAll('[data-open-collectibles]'))button.classList.toggle('collectibles-btn--new',fresh.size>0&&!dialog?.open);
+ const attention=!dialog?.open&&(fresh.size>0||(!isTrackerSimplified()&&hasAffordableUpgrade()));
+ for(const button of document.querySelectorAll('[data-open-collectibles]'))button.classList.toggle('collectibles-btn--new',attention);
+}
+function updateUpgradeAvailability(cost,balance){
+ const wasAffordable=hasAffordableUpgrade();
+ nextUpgradeCost=cost;
+ coinsBalance=balance;
+ if(wasAffordable!==hasAffordableUpgrade()&&!isTrackerSimplified())updatePulse();
 }
 function readFresh(){
  fresh.clear();
@@ -77,6 +88,7 @@ function reset(){
  updateCompanionShopButton(null);
  identity=getToken();seen.clear();pending.clear();retryAt.clear();++request;
  collectionFilter='all';
+ nextUpgradeCost=null;coinsBalance=0;
  collectionKey=null;fresh.clear();displayedNew.clear();
  closeCollectibles();
  if(identity)refreshCollection();
@@ -361,6 +373,7 @@ async function changeProgress(id,action) {
   });
   const data=await response.json();
   if(token!==getToken())return;
+  if(Object.hasOwn(data,'companionUpgradeCost'))updateUpgradeAvailability(data.companionUpgradeCost,data.progression.coinsBalance);
   if(response.ok&&action!=='equip'){
    updateCoinsDisplay(data.progression.coinsBalance);
    refreshCoinsDisplay();
@@ -412,7 +425,12 @@ window.addEventListener('companion-filter-pref',event=>applyCollectionFilter(eve
 window.addEventListener('storage',event=>{if(event.key===null||event.key==='gamebook_auth_token')reset();else if(event.key===collectionKey){readFresh();if(dialog?.open)openCollectibles();else updatePulse();}});
 channel?.addEventListener('message',()=>{if(dialog?.open)openCollectibles();else refreshCollection();});
 window.addEventListener('companions-changed',()=>{if(dialog?.open)openCollectibles();else refreshCollection();});
+window.addEventListener('companion-upgrade-cost-changed',({detail})=>updateUpgradeAvailability(detail.cost,detail.balance));
+window.addEventListener('coins-balance-changed',({detail})=>{
+ if(detail.token===identity)updateUpgradeAvailability(nextUpgradeCost,detail.balance);
+});
 window.addEventListener('tracker-display-change',()=>{
+ updatePulse();
  if(dialog?.open){
   clearGallery();
   progress=null;

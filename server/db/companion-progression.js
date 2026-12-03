@@ -114,6 +114,7 @@ function initializeCompanionProgression(db, xpConfig, {
   const spend = db.prepare('UPDATE users SET coins_spent=coins_spent+? WHERE id=?');
   const failure = error => ({ error });
   const levelOf = xp => computeLevel(Math.round(xp * 1e6) / 1e6);
+  const upgradeCost = (level, upgrades, unitCost = 1) => upgrades < level ? (upgrades + 1) * unitCost : null;
   db.function('companion_xp_room', { deterministic: true }, (xp, cap) =>
     Math.max(0, xpForLevel(Math.max(levelOf(xp), cap) + 1) - 1 - xp));
 
@@ -140,6 +141,23 @@ function initializeCompanionProgression(db, xpConfig, {
     LEFT JOIN user_companion_progress p ON p.user_id=c.user_id AND p.item_id=c.item_id
     LEFT JOIN rewards r ON r.item_id=c.item_id
     WHERE c.user_id=@userId AND c.quantity>0`);
+  const equippedForUpgrades = db.prepare(`SELECT p.item_id, p.xp, p.upgrades, p.job_xp, p.dig_upgrades
+    FROM user_companion_progress p JOIN user_collectibles c USING(user_id,item_id)
+    WHERE p.user_id=? AND p.equipped=1 AND c.quantity>0`);
+  function nextEquippedUpgradeCost(userId) {
+    if (isImpersonatingContext()) return null;
+    let lowest = Infinity;
+    for (const row of equippedForUpgrades.iterate(userId)) {
+      const xpCost = upgradeCost(levelOf(row.xp), row.upgrades);
+      if (xpCost === 1) return 1;
+      lowest = Math.min(lowest, xpCost ?? Infinity);
+      if (assignments.has(row.item_id)) {
+        const jobCost = upgradeCost(computeLevel(row.job_xp), row.dig_upgrades, 10);
+        lowest = Math.min(lowest, jobCost ?? Infinity);
+      }
+    }
+    return lowest === Infinity ? null : lowest;
+  }
   function snapshot(userId) {
     return {
       ...slotInfo(userId),
@@ -158,12 +176,12 @@ function initializeCompanionProgression(db, xpConfig, {
           event: assignments.get(row.item_id) ?? null,
           progress: Math.min(1, Math.max(0, (row.xp - levelStart) / (levelEnd - levelStart))),
           xpToNext: Math.max(0, Math.ceil(levelEnd - Math.round(row.xp * 1e6) / 1e6)),
-          nextUpgradeCost: row.upgrades < level ? row.upgrades + 1 : null,
+          nextUpgradeCost: upgradeCost(level, row.upgrades),
           job: { xp: row.job_xp, level: jobLevel, upgrades: row.dig_upgrades,
             progress: (row.job_xp - jobStart) / (jobEnd - jobStart),
             eventsToNext: jobEnd - row.job_xp,
             diggingProgress: row.dig_progress / 1_000_000,
-            nextUpgradeCost: row.dig_upgrades < jobLevel ? 10 * (row.dig_upgrades + 1) : null },
+            nextUpgradeCost: upgradeCost(jobLevel, row.dig_upgrades, 10) },
         }];
       })),
     };
@@ -209,8 +227,8 @@ function initializeCompanionProgression(db, xpConfig, {
     const current = digging ? state.dig_upgrades : state.upgrades;
     if (current !== expectedUpgrades) return failure('price_changed');
     const level = digging ? computeLevel(state.job_xp) : levelOf(state.xp);
-    if (current >= level) return failure(digging ? 'digging_cap_reached' : 'cap_reached');
-    const cost = (current + 1) * (digging ? 10 : 1);
+    const cost = upgradeCost(level, current, digging ? 10 : 1);
+    if (cost === null) return failure(digging ? 'digging_cap_reached' : 'cap_reached');
     if (coinBalance(account.get(userId)) < cost) return failure('insufficient_coins');
     spend.run(cost, userId);
     (digging ? increaseDigUpgrade : increaseUpgrade).run(userId, id);
@@ -291,7 +309,7 @@ function initializeCompanionProgression(db, xpConfig, {
     SELECT @userId,item_id,gained FROM gains WHERE gained>0
     ON CONFLICT(user_id,item_id) DO UPDATE SET xp=user_companion_progress.xp+excluded.xp`);
   const store = {
-    snapshot, slotInfo, bonus, recordJobEvent,
+    snapshot, slotInfo, nextEquippedUpgradeCost, bonus, recordJobEvent,
     grant(userId, amount) {
       if (amount > 0) grant.run({ userId, amount, cap: getPlayerCaps().normalLevel });
     },

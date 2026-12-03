@@ -841,6 +841,7 @@ function normalizeSeriesNumber(value) {
 
 function createBook(userId, name, totalSections, isbn, issn, asin, pages, authors, description, seriesId, seriesNumber, isContainer, parentBookId, bookOrder, isPublic = false, maxSectionNumber = null, isNsfw = false) {
   maxSectionNumber = isContainer ? null : (maxSectionNumber ?? totalSections);
+  const savedSeriesNumber = normalizeSeriesNumber(seriesNumber);
   const initialState = JSON.stringify({
     bookName: name,
     totalSections,
@@ -855,11 +856,12 @@ function createBook(userId, name, totalSections, isbn, issn, asin, pages, author
       name, total_sections, max_section_number, isbn, issn, asin, pages, authors, description, created_by,
       series_id, series_number, is_container, parent_book_id, book_order, is_public, published_at, is_nsfw
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN strftime('%s','now') ELSE NULL END, ?)`
-  ).run(name, totalSections, maxSectionNumber, isbn || null, issn || null, asin || null, pages || null, normalizeAuthors(authors), description || null, userId, seriesId || null, normalizeSeriesNumber(seriesNumber), isContainer ? 1 : 0, parentBookId || null, bookOrder ?? null, isPublic ? 1 : 0, isPublic ? 1 : 0, isNsfw ? 1 : 0);
+  ).run(name, totalSections, maxSectionNumber, isbn || null, issn || null, asin || null, pages || null, normalizeAuthors(authors), description || null, userId, seriesId || null, savedSeriesNumber, isContainer ? 1 : 0, parentBookId || null, bookOrder ?? null, isPublic ? 1 : 0, isPublic ? 1 : 0, isNsfw ? 1 : 0);
   const bookId = bookResult.lastInsertRowid;
   db.prepare(
     'INSERT INTO user_books (user_id, book_id, state_data) VALUES (?, ?, ?)'
   ).run(userId, bookId, initialState);
+  if (seriesId && savedSeriesNumber) awardXp(userId, 'add_series_number', bookId);
   return {
     id: bookId,
     name,

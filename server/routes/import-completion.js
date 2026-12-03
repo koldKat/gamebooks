@@ -2,7 +2,7 @@
 
 const { db } = require('../db/connection');
 const { requireLocalhost, send } = require('../request-helpers');
-const { publicCatalogPush } = require('../sse');
+const { publicCatalogPush, userBadgePush } = require('../sse');
 
 const REQUIRED_CHECKS = [
   'paragraph_implosion_ck', 'paragraph_explosion_ck', 'section_glue_ck',
@@ -11,10 +11,10 @@ const REQUIRED_CHECKS = [
 ];
 
 // Offline import finalization calls this only after completing its audit file.
-// Reuse the public catalog stream so viewers retain their own display preferences.
+// Refresh the creator's library as well as the public catalog after offline writes.
 function handleImportComplete(req, res, bookId) {
   if (!requireLocalhost(req, res)) return;
-  const book = db.prepare(`SELECT b.has_live_reading, b.has_battle_sim, b.is_container,
+  const book = db.prepare(`SELECT b.created_by, b.has_live_reading, b.has_battle_sim, b.is_container,
     c.*, EXISTS(SELECT 1 FROM book_sections s WHERE s.book_id=b.id) AS has_sections
     FROM books b LEFT JOIN book_import_checklist c ON c.book_id=b.id WHERE b.id=?`).get(bookId);
   if (!book) return send(res, 404, { error: 'Book not found' });
@@ -24,6 +24,7 @@ function handleImportComplete(req, res, bookId) {
       || (book.sim_applicable === 1 && (!book.sim_registered || !book.has_battle_sim))) {
     return send(res, 409, { error: 'Book import is not complete' });
   }
+  if (book.created_by != null) userBadgePush(book.created_by, { type: 'library_changed' });
   publicCatalogPush({ type: 'public_catalog_changed', entity: 'book', id: bookId, action: 'import_complete' });
   return send(res, 200, { ok: true, bookId });
 }

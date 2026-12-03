@@ -31,6 +31,7 @@ async function handleCollectibles(req,res,itemId,action) {
       price_changed: 409, cap_reached: 409, digging_cap_reached: 409, insufficient_coins: 402, unavailable: 403 };
     send(res, result.error ? statuses[result.error] : 200, {
       ...result, progression: progression.snapshot(userId),
+      companionUpgradeCost: progression.nextEquippedUpgradeCost(userId),
     });
     if (result.ok) userBadgePush(userId);
     return;

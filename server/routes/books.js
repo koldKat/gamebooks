@@ -84,6 +84,7 @@ async function handleUpdateSeries(req, res, seriesId) {
   const owArg = is_open_world !== undefined ? !!is_open_world : null;
   if (!db.updateSeries(seriesId, name, description, !!is_public, owArg)) return send(res, 400, { error: 'name required' });
   send(res, 200, { ok: true });
+  if (series.created_by != null) userBadgePush(series.created_by, { type: 'library_changed' });
   if (!series.description && description?.trim()) db.awardXp(userId, 'add_series_description', seriesId);
   if (!series.is_public && is_public === true) db.awardXp(userId, 'make_series_public', seriesId);
   if (!series.is_open_world && owArg === true) {
@@ -378,7 +379,6 @@ async function handleCreateBook(req, res) {
   if (description) db.awardXp(userId, 'add_description', book.id);
   if (isPublic) db.awardXp(userId, 'make_book_public', book.id);
   if (seriesId)    db.awardXp(userId, 'add_book_to_series', book.id);
-  if (seriesId && series_number) db.awardXp(userId, 'add_series_number', book.id);
   if (parent_book_id) db.awardXp(userId, 'add_book_to_anthology', book.id);
   if (parent_book_id && book_order != null) db.awardXp(userId, 'add_anthology_order', book.id);
   if (isPublic && !isContainer) publicCatalogPush({ type: 'public_catalog_changed', entity: 'book', id: book.id, action: 'create' });
@@ -476,8 +476,10 @@ async function handleUpdateBook(req, res, bookId) {
   if ((!cur?.series_number || cur.series_number === '') && seriesId && resolvedSeriesNumber) db.awardXp(userId, 'add_series_number', bookId);
   if (!cur?.parent_book_id && resolvedParentBookId) db.awardXp(userId, 'add_book_to_anthology', bookId);
   if (cur?.book_order == null && resolvedParentBookId && resolvedBookOrder != null) db.awardXp(userId, 'add_anthology_order', bookId);
-  if (cur?.series_id !== savedBook.series_id || cur?.series_number !== savedBook.series_number ||
-      cur?.parent_book_id !== savedBook.parent_book_id || cur?.book_order !== savedBook.book_order) {
+  const creatorId = existingBook.created_by;
+  if (creatorId != null) userBadgePush(creatorId, { type: 'library_changed' });
+  if (creatorId !== userId && (cur?.series_id !== savedBook.series_id || cur?.series_number !== savedBook.series_number ||
+      cur?.parent_book_id !== savedBook.parent_book_id || cur?.book_order !== savedBook.book_order)) {
     userBadgePush(userId, { type: 'library_changed' });
   }
   if (old?.is_public || is_public === true) publicCatalogPush({ type: 'public_catalog_changed', entity: 'book', id: bookId, action: 'update' });
