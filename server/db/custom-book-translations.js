@@ -1,6 +1,6 @@
 'use strict';
 
-const { db } = require('./connection');
+const { db, hasColumn } = require('./connection');
 
 db.exec(`CREATE TABLE IF NOT EXISTS custom_book_translations (
   book_id INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE
@@ -9,14 +9,38 @@ db.exec(`CREATE TABLE IF NOT EXISTS custom_book_translations (
 db.prepare(`INSERT OR IGNORE INTO custom_book_translations (book_id)
   SELECT id FROM books WHERE id = 3549 AND name = 'Твоят първи покемон!'`).run();
 
-const findPublicTranslations = db.prepare(`
+if (!hasColumn('custom_book_translations', 'show_in_sashii_search')) {
+  db.transaction(() => {
+    db.exec(`
+      ALTER TABLE custom_book_translations
+        ADD COLUMN show_in_sashii_search INTEGER NOT NULL DEFAULT 1
+        CHECK (show_in_sashii_search IN (0, 1));
+
+      UPDATE custom_book_translations SET show_in_sashii_search = 0
+      WHERE book_id IN (
+        SELECT id FROM books WHERE (id, name) IN (
+          (3989, 'Късметът на негодника'),
+          (3993, 'Зората на джедаите'),
+          (3994, 'Ловецът на глави'),
+          (3998, 'Междузвездни войни: Измръзване')
+        )
+      );
+    `);
+  })();
+}
+
+const publicTranslations = `
   SELECT b.id FROM custom_book_translations t JOIN books b ON b.id = t.book_id
-  WHERE b.is_public = 1 AND b.is_container = 0 AND (? = 0 OR b.cover_path != '')
+  WHERE b.is_public = 1 AND b.is_container = 0
+`;
+const findPublicTranslations = db.prepare(`${publicTranslations} ORDER BY b.id`).pluck();
+const findSashiiCovers = db.prepare(`${publicTranslations}
+  AND t.show_in_sashii_search = 1 AND b.cover_path != ''
   ORDER BY b.id
 `).pluck();
 
 function getPublicTranslationIds() {
-  return findPublicTranslations.all(0);
+  return findPublicTranslations.all();
 }
 
 const findPublicTranslationSeries = db.prepare(`
@@ -39,7 +63,7 @@ function getPublicTranslationSeriesIds() {
 
 function resolveCoverSearchAlias(query) {
   if (query?.trim().toLowerCase() !== 'sashii') return null;
-  return findPublicTranslations.all(1);
+  return findSashiiCovers.all();
 }
 
 module.exports = { getPublicTranslationIds, getPublicTranslationSeriesIds, resolveCoverSearchAlias };
