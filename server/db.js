@@ -1039,13 +1039,12 @@ module.exports = {
 // Run after catalog, reading and XP migrations. The backfill is transactional and runs once.
 require('./db/rubies').initializeRubies(db);
 require('./db/collectibles').initializeCollectibles(db);
-const { initializeGoldShopSpending, recordGoldShopPurchase } = require('./db/coin-statistics');
+const { initializeGoldShopSpending } = require('./db/coin-statistics');
 const companionPlayerCaps = db.prepare(`SELECT p.user_count AS normalLevel,l.max_xp AS jobMaxXp
   FROM job_xp_policy p CROSS JOIN job_xp_limits l WHERE p.id=1`);
 require('./db/companion-progression').initializeCompanionProgression(db, getXpConfig(), {
   computeLevel, xpForLevel, coinBalance,
   getPlayerCaps: () => companionPlayerCaps.get(),
-  recordSlotPurchase: (userId, cost) => recordGoldShopPurchase(db, userId, cost),
 });
 require('./db/companion-market').initializeCompanionMarket(db);
 require('./db/gem-notifications').initializeGemNotifications(db);

@@ -806,8 +806,6 @@ function getSiteStats() {
     SELECT
       (SELECT COUNT(DISTINCT user_id) FROM user_collectibles WHERE quantity > 0) AS players,
       (SELECT COUNT(*) FROM user_collectible_occurrences) AS collected,
-      (SELECT COUNT(*) FROM user_companion_progress p JOIN user_collectibles c USING(user_id, item_id)
-        WHERE p.equipped = 1 AND c.quantity > 0) AS equipped,
       (SELECT COALESCE(SUM(xp_contributed), 0) FROM user_companion_progress) AS bonusXp,
       (SELECT COUNT(*) FROM companion_ruby_rewards)
         +(SELECT COUNT(*) FROM companion_xp_gem_rewards WHERE currency='rubies') AS bonusRubies

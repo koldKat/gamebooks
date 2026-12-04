@@ -595,8 +595,8 @@ function getUserXpInfo(userId) {
   const info = userXpInfoFromRow(row, bonusGcClaimed, nonEarningGold(db, userId));
   const heartbeats = row?.heartbeat_count || 0;
   const companions = getCompanionProgression(db);
-  return { ...info, shopCoinsSpent: goldShopSpent(db, userId), companionSlots: companions?.slotInfo(userId),
-    companionUpgradeCost: companions?.nextEquippedUpgradeCost(userId) ?? null,
+  return { ...info, shopCoinsSpent: goldShopSpent(db, userId),
+    companionUpgradeCost: companions?.nextUpgradeCost(userId) ?? null,
     companionRewards: companions?.rewardSnapshot(userId),
     eventXp: row?.event_xp || 0, jobXp: row?.job_xp || 0, jobLevelCap: row?.job_level_cap || 0,
     jobLevel: computeLevel(row?.job_xp || 0),

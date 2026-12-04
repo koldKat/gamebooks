@@ -475,7 +475,7 @@ const _routeRequest = async (req, res) => {
     if (method === 'GET' && urlPath === '/api/collectibles') return await handleCollectibles(req, res);
     if (method === 'GET' && urlPath === '/api/companion-market') return await handleCompanionMarket(req, res);
     if (method === 'POST' && (m = urlPath.match(/^\/api\/companion-market\/(buy|sell|cancel)$/))) return await handleCompanionMarket(req, res, m[1]);
-    if (method === 'POST' && (m = urlPath.match(/^\/api\/collectibles\/([a-z-]+)\/(seen|claim|equip|upgrade|upgrade-digging)$/))) return await handleCollectibles(req, res, m[1], m[2]);
+    if (method === 'POST' && (m = urlPath.match(/^\/api\/collectibles\/([a-z-]+)\/(seen|claim|upgrade|upgrade-digging)$/))) return await handleCollectibles(req, res, m[1], m[2]);
     if (method === 'PATCH'  && urlPath === '/api/profile')        return await handleUpdateProfile(req, res);
     if (method === 'POST'   && urlPath === '/api/shop/purchase')  return await handleShopPurchase(req, res);
     if (method === 'POST'   && urlPath === '/api/shop/exchange-diamonds') return await handleDiamondExchange(req, res);

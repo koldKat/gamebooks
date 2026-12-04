@@ -25,7 +25,7 @@ function shuffled(values, pick) {
 }
 
 function initializeCompanionProgression(db, xpConfig, {
-  computeLevel, xpForLevel, coinBalance, recordSlotPurchase, pick = randomInt,
+  computeLevel, xpForLevel, coinBalance, pick = randomInt,
   getPlayerCaps = () => ({ normalLevel: null, jobMaxXp: null }),
 }) {
   if (stores.has(db)) return stores.get(db);
@@ -34,16 +34,11 @@ function initializeCompanionProgression(db, xpConfig, {
       item_id TEXT PRIMARY KEY,
       event TEXT NOT NULL UNIQUE
     );
-    CREATE TABLE IF NOT EXISTS user_companion_slots (
-      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-      slots INTEGER NOT NULL CHECK(slots >= 1)
-    );
     CREATE TABLE IF NOT EXISTS user_companion_progress (
       user_id INTEGER NOT NULL,
       item_id TEXT NOT NULL,
       xp REAL NOT NULL DEFAULT 0 CHECK(xp >= 0),
       upgrades INTEGER NOT NULL DEFAULT 0 CHECK(upgrades >= 0),
-      equipped INTEGER NOT NULL DEFAULT 0 CHECK(equipped IN (0,1)),
       bonus_carry REAL NOT NULL DEFAULT 0 CHECK(bonus_carry >= 0 AND bonus_carry < 1),
       xp_contributed INTEGER NOT NULL DEFAULT 0 CHECK(xp_contributed >= 0),
       PRIMARY KEY(user_id,item_id),
@@ -101,31 +96,15 @@ function initializeCompanionProgression(db, xpConfig, {
   }).immediate();
   const assignments = new Map(assignmentRows.all().map(row => [row.item_id, row.event]));
   const itemByEvent = new Map([...assignments].map(([id, event]) => [event, id]));
-  const itemIds = Object.keys(items);
   const account = db.prepare('SELECT xp,coins_spent,bonus_coins,bonus_gc_mint_purchased FROM users WHERE id=?');
   const owned = db.prepare('SELECT 1 FROM user_collectibles WHERE user_id=? AND item_id=? AND quantity>0');
-  const progress = db.prepare('SELECT xp,upgrades,equipped,job_xp,dig_upgrades,dig_progress,dig_rubies FROM user_companion_progress WHERE user_id=? AND item_id=?');
-  const equippedCount = db.prepare(`SELECT COUNT(*) AS count
-    FROM user_companion_progress p JOIN user_collectibles c USING(user_id,item_id)
-    WHERE p.user_id=? AND p.equipped=1 AND c.quantity>0`);
-  const purchasedSlots = db.prepare('SELECT slots FROM user_companion_slots WHERE user_id=?');
-  const ownedTypes = db.prepare(`SELECT COUNT(*) AS count FROM user_collectibles
-    WHERE user_id=? AND quantity>0 AND item_id IN (${itemIds.map(() => '?').join(',')})`);
+  const progress = db.prepare('SELECT xp,upgrades,job_xp,dig_upgrades,dig_progress,dig_rubies FROM user_companion_progress WHERE user_id=? AND item_id=?');
   const spend = db.prepare('UPDATE users SET coins_spent=coins_spent+? WHERE id=?');
   const failure = error => ({ error });
   const levelOf = xp => computeLevel(Math.round(xp * 1e6) / 1e6);
   const upgradeCost = (level, upgrades, unitCost = 1) => upgrades < level ? (upgrades + 1) * unitCost : null;
   db.function('companion_xp_room', { deterministic: true }, (xp, cap) =>
     Math.max(0, xpForLevel(Math.max(levelOf(xp), cap) + 1) - 1 - xp));
-
-  const slotsFor = userId => purchasedSlots.get(userId)?.slots ?? 1;
-  function slotInfo(userId) {
-    const slots = slotsFor(userId);
-    const price = 2 ** (slots - 1);
-    const nextSlotCost = Number.isSafeInteger(price) ? price : null;
-    const slotPurchaseAvailable = nextSlotCost !== null && slots < ownedTypes.get(userId, ...itemIds).count;
-    return { slots, nextSlotCost, slotPurchaseAvailable };
-  }
 
   const companionRewardTotals = `SELECT item_id,SUM(currency='rubies') AS rubies,SUM(currency='diamonds') AS diamonds FROM (
     SELECT item_id,'rubies' AS currency FROM companion_ruby_rewards WHERE user_id=@userId
@@ -136,18 +115,17 @@ function initializeCompanionProgression(db, xpConfig, {
     COALESCE(p.xp_contributed,0) AS xp_contributed,
     COALESCE(r.rubies,0) AS rubies,
     COALESCE(p.job_xp,0) AS job_xp,COALESCE(p.dig_upgrades,0) AS dig_upgrades,
-    COALESCE(p.dig_progress,0) AS dig_progress,
-    COALESCE(p.equipped,0) AS equipped FROM user_collectibles c
+    COALESCE(p.dig_progress,0) AS dig_progress FROM user_collectibles c
     LEFT JOIN user_companion_progress p ON p.user_id=c.user_id AND p.item_id=c.item_id
     LEFT JOIN rewards r ON r.item_id=c.item_id
     WHERE c.user_id=@userId AND c.quantity>0`);
-  const equippedForUpgrades = db.prepare(`SELECT p.item_id, p.xp, p.upgrades, p.job_xp, p.dig_upgrades
+  const ownedForUpgrades = db.prepare(`SELECT p.item_id, p.xp, p.upgrades, p.job_xp, p.dig_upgrades
     FROM user_companion_progress p JOIN user_collectibles c USING(user_id,item_id)
-    WHERE p.user_id=? AND p.equipped=1 AND c.quantity>0`);
-  function nextEquippedUpgradeCost(userId) {
+    WHERE p.user_id=? AND c.quantity>0`);
+  function nextUpgradeCost(userId) {
     if (isImpersonatingContext()) return null;
     let lowest = Infinity;
-    for (const row of equippedForUpgrades.iterate(userId)) {
+    for (const row of ownedForUpgrades.iterate(userId)) {
       const xpCost = upgradeCost(levelOf(row.xp), row.upgrades);
       if (xpCost === 1) return 1;
       lowest = Math.min(lowest, xpCost ?? Infinity);
@@ -160,8 +138,6 @@ function initializeCompanionProgression(db, xpConfig, {
   }
   function snapshot(userId) {
     return {
-      ...slotInfo(userId),
-      equippedCount: equippedCount.get(userId).count,
       coinsBalance: coinBalance(account.get(userId)),
       companions: Object.fromEntries(list.all({ userId }).map(row => {
         const level = levelOf(row.xp);
@@ -172,7 +148,7 @@ function initializeCompanionProgression(db, xpConfig, {
         const jobEnd = xpForLevel(jobLevel + 1);
         return [row.item_id, {
           xp: row.xp, xpContributed: row.xp_contributed, rubiesContributed: row.rubies,
-          level, upgrades: row.upgrades, equipped: row.equipped === 1,
+          level, upgrades: row.upgrades,
           event: assignments.get(row.item_id) ?? null,
           progress: Math.min(1, Math.max(0, (row.xp - levelStart) / (levelEnd - levelStart))),
           xpToNext: Math.max(0, Math.ceil(levelEnd - Math.round(row.xp * 1e6) / 1e6)),
@@ -187,35 +163,6 @@ function initializeCompanionProgression(db, xpConfig, {
     };
   }
 
-  const equip = db.prepare(`INSERT INTO user_companion_progress(user_id,item_id,equipped) VALUES(?,?,?)
-    ON CONFLICT(user_id,item_id) DO UPDATE SET equipped=excluded.equipped`);
-  const setEquipment = db.transaction((userId, id, value) => {
-    if (isImpersonatingContext()) return failure('unavailable');
-    if (typeof value !== 'boolean' || !Object.hasOwn(items, id)) return failure('invalid_request');
-    if (!owned.get(userId, id)) return failure('not_owned');
-    if (!!progress.get(userId, id)?.equipped === value) return { ok: true };
-    if (value && equippedCount.get(userId).count >= slotsFor(userId)) return failure('slots_full');
-    equip.run(userId, id, Number(value));
-    return { ok: true };
-  });
-
-  const addSlot = db.prepare(`INSERT INTO user_companion_slots(user_id,slots) VALUES(?,?)
-    ON CONFLICT(user_id) DO UPDATE SET slots=excluded.slots`);
-  const buySlot = db.transaction((userId, expectedSlots) => {
-    if (isImpersonatingContext()) return failure('unavailable');
-    if (!Number.isSafeInteger(expectedSlots)) return failure('invalid_request');
-    const user = account.get(userId);
-    if (!user) return failure('not_found');
-    const { slots, nextSlotCost, slotPurchaseAvailable } = slotInfo(userId);
-    if (slots !== expectedSlots) return failure('price_changed');
-    if (!slotPurchaseAvailable) return failure('cap_reached');
-    if (coinBalance(user) < nextSlotCost) return failure('insufficient_coins');
-    spend.run(nextSlotCost, userId);
-    recordSlotPurchase?.(userId, nextSlotCost);
-    addSlot.run(userId, slots + 1);
-    return { ok: true };
-  });
-
   const increaseUpgrade = db.prepare('UPDATE user_companion_progress SET upgrades=upgrades+1 WHERE user_id=? AND item_id=?');
   const increaseDigUpgrade = db.prepare('UPDATE user_companion_progress SET dig_upgrades=dig_upgrades+1 WHERE user_id=? AND item_id=?');
   const upgrade = db.transaction((userId, id, expectedUpgrades, digging = false) => {
@@ -223,10 +170,10 @@ function initializeCompanionProgression(db, xpConfig, {
     if (!Number.isSafeInteger(expectedUpgrades) || !Object.hasOwn(items, id)) return failure('invalid_request');
     if (!owned.get(userId, id)) return failure('not_owned');
     const state = progress.get(userId, id);
-    if (!state?.equipped) return failure('not_equipped');
-    const current = digging ? state.dig_upgrades : state.upgrades;
+    if (digging && !assignments.has(id)) return failure('digging_cap_reached');
+    const current = digging ? state?.dig_upgrades ?? 0 : state?.upgrades ?? 0;
     if (current !== expectedUpgrades) return failure('price_changed');
-    const level = digging ? computeLevel(state.job_xp) : levelOf(state.xp);
+    const level = digging ? computeLevel(state?.job_xp ?? 0) : levelOf(state?.xp ?? 0);
     const cost = upgradeCost(level, current, digging ? 10 : 1);
     if (cost === null) return failure(digging ? 'digging_cap_reached' : 'cap_reached');
     if (coinBalance(account.get(userId)) < cost) return failure('insufficient_coins');
@@ -258,7 +205,7 @@ function initializeCompanionProgression(db, xpConfig, {
     } else if (ref !== undefined && wasCreditedAtCap.get(userId, event, ref)) return false;
     const xp = previousXp + 1;
     const level = computeLevel(xp);
-    const digUnits = state?.equipped ? 1000 + level + Math.min(state.dig_upgrades, level) : 0;
+    const digUnits = 1000 + level + Math.min(state?.dig_upgrades ?? 0, level);
     const total = (state?.dig_progress ?? 0) + digUnits;
     const mined = Math.floor(total / 1_000_000);
     const minedTotal = (state?.dig_rubies ?? 0) + mined;
@@ -275,13 +222,13 @@ function initializeCompanionProgression(db, xpConfig, {
     return true;
   }
 
-  const equippedBonus = db.prepare(`SELECT p.xp,p.upgrades,p.bonus_carry AS carry
+  const ownedBonus = db.prepare(`SELECT p.xp,p.upgrades,p.bonus_carry AS carry
     FROM user_companion_progress p JOIN user_collectibles c USING(user_id,item_id)
-    WHERE p.user_id=? AND p.item_id=? AND p.equipped=1 AND c.quantity>0`);
+    WHERE p.user_id=? AND p.item_id=? AND c.quantity>0`);
   function bonus(userId, event, amount) {
     const id = itemByEvent.get(companionEvent(event));
     if (!id || !(amount > 0)) return null;
-    const state = equippedBonus.get(userId, id);
+    const state = ownedBonus.get(userId, id);
     if (!state) return null;
     const rate = levelOf(state.xp) + state.upgrades;
     if (!rate) return null;
@@ -298,18 +245,18 @@ function initializeCompanionProgression(db, xpConfig, {
     UNION ALL SELECT item_id,0,0,rubies,diamonds FROM rewards r
     WHERE NOT EXISTS (SELECT 1 FROM user_companion_progress p WHERE p.user_id=@userId AND p.item_id=r.item_id)`);
   const grant = db.prepare(`WITH held AS (
-    SELECT c.item_id,COALESCE(p.equipped,0) AS equipped,COALESCE(p.xp,0) AS current_xp
+    SELECT c.item_id,COALESCE(p.xp,0) AS current_xp
     FROM user_collectibles c LEFT JOIN user_companion_progress p USING(user_id,item_id)
     WHERE c.user_id=@userId AND c.quantity>0
-  ), shares AS (SELECT COUNT(*) AS unequipped FROM held WHERE equipped=0), gains AS (
-    SELECT item_id,MIN(CASE WHEN equipped=1 THEN @amount ELSE CAST(@amount AS REAL)/unequipped END,
+  ), shares AS (SELECT COUNT(*) AS unique_types FROM held), gains AS (
+    SELECT item_id,MIN(CAST(@amount AS REAL)/unique_types,
       CASE WHEN @cap IS NULL THEN @amount ELSE companion_xp_room(current_xp,@cap) END) AS gained
     FROM held CROSS JOIN shares
   ) INSERT INTO user_companion_progress(user_id,item_id,xp)
     SELECT @userId,item_id,gained FROM gains WHERE gained>0
     ON CONFLICT(user_id,item_id) DO UPDATE SET xp=user_companion_progress.xp+excluded.xp`);
   const store = {
-    snapshot, slotInfo, nextEquippedUpgradeCost, bonus, recordJobEvent,
+    snapshot, nextUpgradeCost, bonus, recordJobEvent,
     grant(userId, amount) {
       if (amount > 0) grant.run({ userId, amount, cap: getPlayerCaps().normalLevel });
     },
@@ -324,8 +271,6 @@ function initializeCompanionProgression(db, xpConfig, {
         ...(row.diamonds ? { diamonds: row.diamonds } : {}),
       }]));
     },
-    setEquipment: (...args) => setEquipment.immediate(...args),
-    buySlot: (...args) => buySlot.immediate(...args),
     upgrade: (...args) => upgrade.immediate(...args),
   };
   stores.set(db, store);

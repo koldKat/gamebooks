@@ -95,15 +95,6 @@ const SHOP_ITEMS = [
     totalLabel: d => { const base = _undoFtBase(d.level); const bought = d.bonusFastTravels || 0; return t('shop.item.fast_travel.total', { total: base + bought, base, bought }); },
     atCap:     d => (d.bonusFastTravels || 0) >= _undoFastTravelCap(d.level || 0),
   },
-  {
-    id: 'companion_slot',
-    requiresCompanionSlots: true,
-    label: () => t('shop.item.companion_slot.label'),
-    desc: () => t('shop.item.companion_slot.desc'),
-    totalLabel: d => t('shop.item.companion_slot.total', { slots: d.companionSlots.slots }),
-    costFn: d => d.companionSlots.nextSlotCost,
-    atCap: d => d.companionSlots.slotPurchaseAvailable === false || d.companionSlots.nextSlotCost === null,
-  },
 ];
 
 let _shopData = null;
@@ -146,8 +137,7 @@ const REWARD_PROFILE_DEBOUNCE_MS = 300;
 
 function _visibleShopItems() {
   return SHOP_ITEMS.filter(item =>
-    (!item.requiresDiamondBalance || Number.isFinite(_shopData?.diamondsBalance))
-    && (!item.requiresCompanionSlots || _shopData?.companionSlots));
+    !item.requiresDiamondBalance || Number.isFinite(_shopData?.diamondsBalance));
 }
 
 function _shopHasAffordable(balance) {
@@ -274,22 +264,15 @@ function renderShopItems() {
 
   list.querySelectorAll('.shop-buy-btn:not([disabled])').forEach(btn => {
     const item = btn.dataset.item;
-    const expectedSlots = item === 'companion_slot' ? _shopData.companionSlots.slots : undefined;
     btn.addEventListener('click', async () => {
       const sessionToken = getToken();
       btn.disabled = true;
       // Keep the label's width while the purchase is pending.
       try {
-        const res  = await apiFetch('/api/shop/purchase', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item, expectedSlots }) });
+        const res  = await apiFetch('/api/shop/purchase', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item }) });
         const data = await res.json();
         if (getToken() !== sessionToken) return;
         if (!res.ok) {
-          if (item === 'companion_slot' && data.companionSlots) {
-            const message = data.error === 'cap_reached' ? 'companions.error.slot_cap' : 'companions.error.price_changed';
-            updateShopSnapshot(data);
-            showShopError(t(message));
-            return;
-          }
           if (data.error?.includes('cap') || res.status === 403) { renderShopItems(); return; }
           btn.disabled = false; btn.textContent = t('shop.btn.buy'); showShopError(data.error || t('msg.error')); return;
         }
@@ -300,7 +283,6 @@ function renderShopItems() {
         updateCoinsDisplay(data.coinsBalance || 0);
         updateSpentDisplay(data.shopCoinsSpent ?? 0);
         updateBonusGcIndicator(data.pendingBonusGc);
-        if (item === 'companion_slot') window.dispatchEvent(new Event('companion-xp-changed'));
       } catch (_) { btn.disabled = false; btn.textContent = t('shop.btn.buy'); showShopError(t('shop.request_failed')); }
     });
   });

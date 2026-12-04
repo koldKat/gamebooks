@@ -14,7 +14,7 @@ const accountDisplayDefaults = {
   coverTooltipTitlePct: '100', coverTooltipTitleBold: '0', hideCyrillicCovers: '0',
   hideNsfwBooks: '1', feedDayCovers: '1', feedGlassCards: '1', landingCoverSource: 'public',
   disableFloaties: '0', simplifyTracker: '0', seasonalEvents: '1', reduceMotion: '0',
-  companionFilter: 'all', companionView: 'details',
+  companionView: 'details',
 };
 
 const booksXpPanels = {
@@ -89,9 +89,7 @@ export function savePrefs(patch) {
 }
 
 export function applyPrefs(p, { renderBooks = true } = {}) {
-  if ('companionFilter' in p) {
-    window.dispatchEvent(new CustomEvent('companion-filter-pref', { detail: p.companionFilter }));
-  }
+
   if ('simplifyTracker' in p) applyTrackerDisplayPreference(p.simplifyTracker);
   if ('companionView' in p) {
     window.dispatchEvent(new CustomEvent('companion-view-pref', { detail: p.companionView }));

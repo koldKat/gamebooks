@@ -199,47 +199,9 @@ body.reduce-motion [data-open-collectibles].collectibles-btn--new {
   display: none;
 }
 .collectible-toolbar {
-  display: grid;
-  justify-items: start;
-  gap: 4px;
-  margin-bottom: 5px;
-}
-.collectible-toolbar .collectible-slots {
-  margin: 0;
-}
-.collectible-toolbar-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  justify-self: stretch;
-  gap: 8px;
-}
-.collectible-filter {
-  width: min(8rem, 100%);
-}
-#collectibles-dialog .collectible-filter .themed-select-trigger {
-  height: 24px;
-  border-color: #536273;
-  border-radius: 6px;
-  background: #283543;
-  color: #d3deea;
-}
-#collectibles-dialog .collectible-filter .themed-select-trigger:is(:hover, [aria-expanded="true"]) {
-  border-color: #8494a5;
-  background: #314252;
-}
-#collectibles-dialog .collectible-filter .themed-select-trigger::after {
-  top: 50%;
-  right: 9px;
-  width: 5px;
-  height: 5px;
-  border: solid currentColor;
-  border-width: 0 1px 1px 0;
-  transform: translateY(-70%) rotate(45deg);
-}
-#collectibles-dialog .collectible-card--equipped {
-  --companion-card-border: #53685c;
-  --companion-card-background: #242e2b;
+  justify-content: flex-end;
+  margin-bottom: 5px;
 }
 #collectibles-dialog .collectible-card > :is(.collectible-art, .collectible-details) {
   border: 1px solid var(--companion-card-border);
@@ -313,14 +275,8 @@ body.reduce-motion #collectibles-dialog .collectible-item--new > :is(.collectibl
   line-height: 1;
   pointer-events: none;
 }
-.collectible-slots,
 .collectible-error {
   margin: 0 0 5px;
-}
-.collectible-slots {
-  color: #c6b48e;
-}
-.collectible-error {
   color: #f1a5ab;
 }
 .collectible-details {
@@ -413,17 +369,6 @@ body.reduce-motion #collectibles-dialog .collectible-item--new > :is(.collectibl
 .collectible-actions button:disabled {
   opacity: 0.55;
   cursor: default;
-}
-.collectible-actions .collectible-equip {
-  inline-size: 6em;
-  border-color: #536273;
-  background: #283543;
-  color: #bac9d9;
-}
-.collectible-actions .collectible-equip[aria-pressed="true"] {
-  border-color: #617662;
-  background: #344337;
-  color: #b7cbb4;
 }
 .collectible-actions .collectible-upgrade {
   box-sizing: border-box;

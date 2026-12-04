@@ -122,17 +122,13 @@ const detailedView=document.querySelector('.collectible-views [value="details"]'
 check(gridView.getAttribute('aria-label')==='Grid View'&&detailedView.getAttribute('aria-label')==='Detailed View'&&
       gridView.querySelector('svg')&&detailedView.querySelector('svg')&&detailedView.getAttribute('aria-pressed')==='true',
       'the full dialog opens in Detailed View with labeled icons');
-const viewBounds=gridView.parentElement.getBoundingClientRect();
-const filterBounds=document.querySelector('.collectible-filter').getBoundingClientRect();
-check(viewBounds.left>filterBounds.right&&viewBounds.top===filterBounds.top,'view icons sit across from the filter');
 gridView.click();
 await until(()=>document.querySelector('.collectible-item--with-bars'));
 check(gridView.getAttribute('aria-pressed')==='true'&&
       document.querySelectorAll('.collectible-item').length===2&&
       !document.querySelector('.collectible-details')&&
-      document.querySelector('.collectible-filter select')&&
-      document.querySelector('.collectible-slots').textContent==='0 of 1 companion slots equipped',
-      'Grid View keeps the filter and slot count without mounting progress controls');
+      !document.querySelector('.collectible-filter, .collectible-slots'),
+      'Grid View shows owned companions without retired equipment controls');
 for(const tile of document.querySelectorAll('.collectible-item')){
  const bars=[...tile.querySelectorAll('.collectible-grid-bars [role="progressbar"]')];
  check(bars.length===2&&bars.every(bar=>getComputedStyle(bar).height==='2px'&&bar.getAttribute('aria-valuenow')==='0')&&
@@ -143,17 +139,10 @@ for(const tile of document.querySelectorAll('.collectible-item')){
  check(tileRect.right-badgeRect.right<=4&&badgeRect.top-tileRect.top<=4&&
        getComputedStyle(badge).pointerEvents==='none','grid badge is in the top-right and does not intercept clicks');
 }
-const gridFilter=document.querySelector('.collectible-filter select');
-gridFilter.value='equipped';
-gridFilter.dispatchEvent(new Event('change'));
-check([...document.querySelectorAll('.collectible-item')].every(item=>getComputedStyle(item).display==='none'),
-      'the equipped filter hides unequipped grid items');
-gridFilter.value='all';
-gridFilter.dispatchEvent(new Event('change'));
 await until(async()=> (await fetch('/api/prefs').then(r=>r.json())).companionView==='grid');
 detailedView.click();
 await until(()=>document.querySelector('.collectible-details'));
-check(detailedView.getAttribute('aria-pressed')==='true'&&document.querySelector('.collectible-filter'),
+check(detailedView.getAttribute('aria-pressed')==='true'&&document.querySelector('.collectible-upgrade'),
       'Detailed View restores the full collection controls');
 gridView.click();
 document.querySelector('[data-dialog-close]').click();
@@ -187,18 +176,10 @@ await delay(2);tile.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clien
 const tip=document.getElementById('app-tooltip');check(tip.closest('dialog')&&getComputedStyle(tip).display==='block'&&getComputedStyle(tip).backgroundColor==='rgb(31, 41, 55)','themed tooltip appears in dialog top layer');
 tileName.click();tileRow.querySelector('.collectible-details').click();
 check((await fetch('/api/profile',{headers:{Authorization:'Bearer one'}}).then(r=>r.json())).rubiesBalance===0,'clicking outside the sprite does not claim a reward');
-const equip=tile.closest('.collectible-card').querySelector('.collectible-equip');
-check(getComputedStyle(equip).opacity==='1'&&getComputedStyle(equip).pointerEvents!=='none','Equip remains visible and interactive without hovering the row');
-const unequippedButtonColor=getComputedStyle(equip).backgroundColor;
 const artCard=tile.closest('.collectible-art'),detailsCard=tileRow.querySelector('.collectible-details');
-const unequippedCardColor=getComputedStyle(artCard).backgroundColor;
-equip.click();await until(()=>equip.textContent==='Unequip');
-check(getComputedStyle(equip).backgroundColor!==unequippedButtonColor&&getComputedStyle(artCard).backgroundColor!==unequippedCardColor&&
-      getComputedStyle(artCard).backgroundColor===getComputedStyle(detailsCard).backgroundColor,'equipment tints both matching cards');
+check(!document.querySelector('.collectible-equip, .collectible-slots'), 'the companion dialog has no equip or slot controls');
 check(artCard.contains(tileName)&&tileName.getBoundingClientRect().top>=tile.getBoundingClientRect().bottom&&
       artCard.getBoundingClientRect().right<detailsCard.getBoundingClientRect().left,'the caption is under the sprite in its own card');
-check(document.querySelector('.collectible-slots').textContent==='1 of 1 companion slots equipped','equip refreshes the occupied slot count');
-check([...document.querySelectorAll('.collectible-equip')].some(button=>button!==equip&&button.disabled),'the second companion needs a free slot');
 const xpBar=tile.closest('.collectible-card').querySelector('.collectible-xp');
 const jobBar=tileRow.querySelector('.collectible-job-xp');
 const jobToNext=tileRow.querySelector('.collectible-ev-to-next');
@@ -208,7 +189,7 @@ const rubyContribs=tileRow.querySelector('.collectible-rubies-contributed');
 check(diggingRate.textContent==='+0% EV'&&diggingRate.getBoundingClientRect().top>=jobBar.getBoundingClientRect().bottom,'the EV rate sits below the Job Level bar');
 check(rubyContribs.textContent==='+0 ruby contribs'&&rubyContribs.getBoundingClientRect().bottom<=jobBar.getBoundingClientRect().top,'ruby contributions sit above the Job Level bar');
 const digUpgrade=tileRow.querySelector('[data-digging] button');
-check(jobBar.getBoundingClientRect().left>=equip.getBoundingClientRect().right&&
+check(jobBar.getBoundingClientRect().left>=digUpgrade.getBoundingClientRect().right&&
       xpBar.getBoundingClientRect().width===jobBar.getBoundingClientRect().width&&
       jobBar.getBoundingClientRect().top>xpBar.getBoundingClientRect().top,'both XP bars are stacked to the right of the buttons');
 const xpFill=xpBar.firstElementChild;
@@ -234,15 +215,6 @@ check(levelTween.effect.getTiming().duration===100,'level 1 companion XP uses th
 check(levelTween.effect.getKeyframes().some(frame=>frame.transform==='scaleX(1)'),'level-up fills the old level before advancing');
 await levelTween.finished;
 check(upgrade.textContent==='Upgrade'&&price.textContent==='1'&&!upgrade.disabled,'the price stays next to the unlocked upgrade');
-equip.click();
-await until(()=>equip.textContent==='Equip');
-check(upgrade.textContent==='Upgrade'&&upgrade.disabled,'an unequipped companion cannot upgrade even with XP and gold available');
-const upgradeRect=upgrade.getBoundingClientRect();
-const tooltipTarget=document.elementFromPoint(upgradeRect.left+upgradeRect.width/2,upgradeRect.top+upgradeRect.height/2);
-check(tooltipTarget===upgrade.parentElement&&tooltipTarget.dataset.tooltip==='Equip companion to upgrade','the disabled button exposes a themed hover target');
-equip.click();
-await until(()=>equip.textContent==='Unequip'&&!upgrade.disabled);
-check(!upgrade.parentElement.hasAttribute('data-tooltip'),'equipping clears the upgrade hint');
 document.body.classList.add('reduce-motion');
 await grantXp(200);
 await until(()=>xpBar.getAttribute('aria-valuenow')==='20');
@@ -273,9 +245,6 @@ check(!digUpgrade.disabled&&tileRow.querySelector('[data-digging] .collectible-p
 digUpgrade.click();
 await until(()=>diggingRate.textContent==='+0.2% EV');
 check(digUpgrade.disabled,'digging upgrades stop at the companion Job Level');
-equip.click();await until(()=>equip.textContent==='Equip');
-check(getComputedStyle(equip).backgroundColor===unequippedButtonColor&&getComputedStyle(artCard).backgroundColor===unequippedCardColor&&
-      getComputedStyle(detailsCard).backgroundColor===unequippedCardColor,'unequip restores the neutral colors');
 await until(()=>document.querySelectorAll('.season-cursor-preview > *').length===2);
 document.querySelector('.collectible-item').click();document.querySelector('.collectible-item').click();
 await until(()=>document.getElementById('rubies-display').textContent.trim()==='1');
@@ -389,38 +358,15 @@ check(document.querySelector('#bonus-gc-btn'),'signing back in mounts the lucky 
 check(getComputedStyle(document.getElementById('collectibles-btn')).display!=='none','signing back in reveals the companions button');
 await openCollectibles();
 await until(()=>document.querySelector('.collectible-details'));
-const filterTrigger=document.querySelector('.collectible-filter [role="combobox"]');
-const slotsLine=document.querySelector('.collectible-slots');
-check(filterTrigger.getBoundingClientRect().top>=slotsLine.getBoundingClientRect().bottom,'filter sits below the slot count');
-check(getComputedStyle(document.querySelector('.collectible-filter select')).display==='none'&&
-      getComputedStyle(filterTrigger).backgroundColor==='rgb(40, 53, 67)'&&
-      getComputedStyle(filterTrigger).fontSize===getComputedStyle(document.querySelector('.collectibles-body')).fontSize,
-      'only the themed filter button is visible and it keeps the dialog text size');
-const chooseFilter=label=>{
- document.querySelector('.collectible-filter [role="combobox"]').click();
- const option=[...document.querySelectorAll('dialog [role="option"]')].find(row=>row.textContent===label);
- check(option?.getBoundingClientRect().height>0,'filter menu is visible inside the modal');
- option.click();
-};
 const visibleCards=()=>document.querySelectorAll('.collectible-card:not([hidden])').length;
-chooseFilter('Equipped');
-check(visibleCards()===0&&document.querySelector('.collectibles-empty:not([hidden])'),'equipped filter shows an empty state');
-await until(async()=> (await fetch('/api/prefs').then(r=>r.json())).companionFilter==='equipped');
-document.querySelector('[data-dialog-close]').click();
-await openCollectibles();
-check(visibleCards()===0,'reopening keeps the equipped filter');
-await fetch('/api/prefs',{method:'PATCH',body:JSON.stringify({companionFilter:'unequipped'})});
+check(visibleCards()===${Object.keys(items).length},'Detailed View shows every owned companion');
+await fetch('/api/prefs',{method:'PATCH',body:JSON.stringify({companionView:'grid'})});
 await syncPrefs({renderBooks:false});
-check(visibleCards()===${Object.keys(items).length},'a preference synced from another device updates the open dialog');
-document.querySelector('.collectible-equip').click();
-await until(()=>visibleCards()===${Object.keys(items).length}-1);
-simpleSetting.click();
-await until(()=>document.querySelector('#collectibles-dialog.collectibles-simple .collectible-item span'));
-check(!document.querySelector('.collectible-filter')&&document.querySelectorAll('.collectible-item').length===${Object.keys(items).length},'simple view ignores the saved filter');
-simpleSetting.click();
-await until(()=>visibleCards()===${Object.keys(items).length}-1);
-chooseFilter('All');
-check(visibleCards()===${Object.keys(items).length},'All restores every card');
+await until(()=>document.querySelector('.collectible-item--with-bars'));
+check(document.querySelectorAll('.collectible-item').length===${Object.keys(items).length},'a view preference synced from another device shows the whole collection');
+await fetch('/api/prefs',{method:'PATCH',body:JSON.stringify({companionView:'details'})});
+await syncPrefs({renderBooks:false});
+await until(()=>visibleCards()===${Object.keys(items).length});
 if(${measureMemory}){
  const checkpoint=async name=>{
   document.body.dataset.memoryCheckpoint=name;
@@ -508,7 +454,7 @@ const server=http.createServer(async(req,res)=>{
  try{
   if(req.url==='/')return res.end(html);
   const xp=req.url.match(/^\/xp\/(200|600)$/);
-  if(xp&&req.method==='POST'){progression.grant(1,Number(xp[1]));return res.end('{}');}
+  if(xp&&req.method==='POST'){progression.grant(1,2*Number(xp[1]));return res.end('{}');}
   if(req.url==='/job'&&req.method==='POST'){
    db.transaction(()=>{for(let i=0;i<1000;i++)progression.recordJobEvent(1,'idle_heartbeat');})();
    return res.end('{}');
@@ -527,7 +473,7 @@ const server=http.createServer(async(req,res)=>{
    return send(res,200,prefs);
   }
   const url=new URL(req.url,'http://localhost');
-  const match=url.pathname.match(/^\/api\/collectibles\/([a-z-]+)\/(seen|claim|equip|upgrade|upgrade-digging)$/);
+  const match=url.pathname.match(/^\/api\/collectibles\/([a-z-]+)\/(seen|claim|upgrade|upgrade-digging)$/);
   if(url.pathname==='/api/collectibles'||match)return await route.exports.handleCollectibles(req,res,match?.[1],match?.[2]);
   const file=path.join(project,'public',req.url.split('?')[0]);
   if(!file.startsWith(path.join(project,'public')+path.sep))return send(res,404,{});

@@ -6,27 +6,15 @@ const db = require('../db');
 const { exchangeRubies } = require('../db/ruby-exchange');
 const { exchangeDiamonds } = require('../db/diamond-exchange');
 const { userBadgePush } = require('../sse');
-const { authenticate, send, readBody, isRequestImpersonating } = require('../request-helpers');
-const { db: connection } = require('../db/connection');
-const { getCompanionProgression } = require('../db/companion-progression');
+const { authenticate, send, readBody } = require('../request-helpers');
 
 async function handleShopPurchase(req, res) {
   const userId = await authenticate(req, res);
   if (userId === null) return;
-  const { item, expectedSlots } = (await readBody(req)) || {};
+  const { item } = (await readBody(req)) || {};
   let result;
   try {
-    if (item === 'companion_slot') {
-      if (isRequestImpersonating(req)) return send(res, 403, { error: 'Not available' });
-      const progression = getCompanionProgression(connection);
-      result = progression.buySlot(userId, expectedSlots);
-      if (result.error === 'invalid_request') return send(res, 400, { error: 'Invalid purchase request' });
-      if (result.error === 'price_changed' || result.error === 'cap_reached') {
-        return send(res, 409, { error: result.error, ...db.getUserXpInfo(userId) });
-      }
-    } else {
-      result = db.purchaseShopItem(userId, item);
-    }
+    result = db.purchaseShopItem(userId, item);
   } catch (error) {
     if (!/^SQLITE_BUSY(?:_|$)/.test(error.code || '')) throw error;
     res.setHeader('Retry-After', '2');

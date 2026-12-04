@@ -582,6 +582,7 @@ body.cover-tooltip-title-bold #cover-tooltip-settings-preview {
 
 .cover-thumb {
   position: relative;
+  container-type: inline-size;
   aspect-ratio: 2 / 3;
   border-radius: 4px;
   overflow: hidden;
@@ -592,11 +593,11 @@ body.cover-tooltip-title-bold #cover-tooltip-settings-preview {
 }
 .cover-fav-btn {
   position: absolute;
-  top: 0.32rem;
-  right: 0.32rem;
+  top: 4px;
+  right: 4px;
   z-index: 3;
-  min-width: 28px;
-  min-height: 28px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 1px solid rgba(230, 180, 80, 0.34);
   border-radius: 5px;
@@ -709,17 +710,52 @@ body.cover-tooltip-title-bold #cover-tooltip-settings-preview {
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: 3px;
-}
-.cover-thumb--series .cover-content-tags {
-  max-width: calc(100% - 8px);
   flex-wrap: wrap;
+  gap: 3px;
+  max-width: calc(100% - 8px);
+}
+.cover-fav-btn + .cover-content-tags {
+  right: 36px;
 }
 .cover-thumb--series .cover-content-tags > :is(.cover-series-badge, .book-ft-tag) {
   padding-inline: 2px;
 }
 .cover-thumb--series .cover-content-tags > .book-ft-tag {
   order: -1;
+}
+.cover-thumb--series .cover-content-tags:has(> .book-ft-tag) {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  justify-items: start;
+}
+.cover-thumb--series .cover-content-tags > :is(.pub-nsfw-tag, .book-adaptation-tag) {
+  grid-column: 1 / -1;
+}
+@container (width < 100px) {
+  .cover-fav-btn {
+    width: 22px;
+    height: 22px;
+  }
+  .cover-fav-btn + .cover-content-tags {
+    right: 30px;
+  }
+  .cover-thumb--series .cover-content-tags > :is(.cover-series-badge, .book-ft-tag),
+  .cover-anthology-badge {
+    font-size: 0.5rem;
+    letter-spacing: 0;
+    padding-inline: 1px;
+  }
+}
+@container (width < 76px) {
+  .cover-fav-btn + .cover-content-tags > :is(.pub-nsfw-tag, .book-ft-tag, .book-adaptation-tag) {
+    font-size: 0.5rem;
+    padding-inline: 1px;
+  }
+  .cover-fav-btn + .cover-content-tags:has(> .cover-series-badge + .book-ft-tag),
+  .cover-fav-btn + .cover-anthology-badge {
+    top: 30px;
+    right: auto;
+  }
 }
 .cover-battlesim-badge {
   position: absolute;
