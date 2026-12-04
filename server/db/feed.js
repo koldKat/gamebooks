@@ -977,6 +977,9 @@ function getFeedVersion() {
   const ub = db.prepare(
     'SELECT COUNT(*) AS n, COALESCE(MAX(created_at), 0) AS m, COALESCE(SUM(rated_at),0) AS r, COUNT(rating) AS v, COALESCE(SUM(rating),0) AS scores FROM user_books'
   ).get();
+  const publicBooks = db.prepare(
+    'SELECT COUNT(*) AS n, COALESCE(MAX(published_at), 0) AS p FROM books WHERE is_public = 1'
+  ).get();
   const uu = db.prepare(
     'SELECT COUNT(*) AS n, COALESCE(MAX(created_at), 0) AS m FROM users'
   ).get();
@@ -989,7 +992,8 @@ function getFeedVersion() {
   // Include the date in the fingerprint so Today/Yesterday labels refresh after midnight.
   return [
     jobs.n, jobs.m, xe.n, xe.m, us.n, us.m, us.p, sr.n, sr.s, sr.c,
-    ub.n, ub.m, ub.r, ub.v, ub.scores, us.r, us.v, us.scores, uu.n, uu.m, an.n, an.m, an.u, pin?.id ?? 0,
+    ub.n, ub.m, ub.r, ub.v, ub.scores, publicBooks.n, publicBooks.p,
+    us.r, us.v, us.scores, uu.n, uu.m, an.n, an.m, an.u, pin?.id ?? 0,
     // Invalidate cached feeds when the public feed format or ordering changes.
     new Date().toISOString().slice(0, 10), _squireRevision, 'collection-context-book-labels-7',
   ].join(':');

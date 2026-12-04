@@ -161,6 +161,8 @@ export async function openStatsModal() {
         rows: [
           [t('stats.companion_players'), fmt(s.companions?.players)],
           [t('stats.companions_collected'), fmt(s.companions?.collected)],
+          [t('stats.companion_total_levels'), fmt(s.companions?.totalLevels)],
+          [t('stats.companion_average_level'), `${fmt(Math.floor(Number(s.companions?.averageLevel || 0)))} - ${escapeHtml(s.companions?.averageTitle || '')}`],
           [t('stats.companion_bonus_xp'), fmt(s.companions?.bonusXp)],
           [t('stats.companion_bonus_rubies'), fmt(s.companions?.bonusRubies)],
         ],

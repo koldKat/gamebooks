@@ -57,6 +57,19 @@ test('all distinct companions share one player XP award and keep fractional XP',
   assert.deepEqual(store.snapshot(2).companions, {});
 });
 
+test('companion level totals count currently owned types once, including level zero', t => {
+  const { db, store, add } = fixture(t);
+  const [trained, newCompanion, sold] = Object.keys(items);
+  assert.deepEqual(store.levelStats(), { totalLevels: 0, averageLevel: 0 });
+  add(trained, 3);
+  store.grant(1, 3000);
+  add(newCompanion);
+  add(sold);
+  db.prepare('INSERT INTO user_companion_progress(user_id,item_id,xp) VALUES(1,?,6000)').run(sold);
+  db.prepare('UPDATE user_collectibles SET quantity=0 WHERE user_id=1 AND item_id=?').run(sold);
+  assert.deepEqual(store.levelStats(), { totalLevels: 2, averageLevel: 1 });
+});
+
 test('regular XP and EV obey separate player-equivalent buffers without reducing earned levels', t => {
   const caps = { normalLevel: 1, jobMaxXp: 2999 };
   const { db, store, add } = fixture(t, () => caps);

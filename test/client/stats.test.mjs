@@ -19,7 +19,7 @@ test('stats preserves community, hardware and runtime metrics without code or st
     escapeHtml, bindCountryTooltip() {}, t: key => messages[key] || key,
     fetchPublic: async () => ({ ok: true, json: async () => ({ ratingsTotal: 10, squires: 7,
       diamondsMined: 123, rubiesMined: 7, appJobLevel: 2, appJobTitle: '<Sifter>', totalJobXp: 9000,
-      companions: { players: 5, collected: 23, equipped: 6, bonusXp: 1248, bonusRubies: 1201 },
+      companions: { players: 5, collected: 23, totalLevels: 18, averageLevel: 2.75, averageTitle: 'Stray', bonusXp: 1248, bonusRubies: 1201 },
       heartbeatMinutes: (365 + 2) * 1440 + 3 * 60 + 27,
       avgPlayMinutesPerPlayer: 2 * 1440 + 3 * 60 + 27,
       linesOfCode: 1001, linesOfCodeBreakdown: { frontend: 401, backend: 300, battleSims: 300 },
@@ -57,7 +57,8 @@ test('stats preserves community, hardware and runtime metrics without code or st
   assert.match(columns[0], /Diamonds mined<\/td><td class="stats-val"><span class="stats-rubies">7<\/span>/);
   assert.match(columns[0], /Players with companions<\/td><td class="stats-val">5<\/td>/);
   assert.match(columns[0], /Companions collected<\/td><td class="stats-val">23<\/td>/);
-  assert.match(columns[0], /Companions equipped<\/td><td class="stats-val">6<\/td>/);
+  assert.match(columns[0], /Total companion levels<\/td><td class="stats-val">18<\/td>/);
+  assert.match(columns[0], /Avg\. companion level<\/td><td class="stats-val">2 - Stray<\/td>/);
   assert.match(columns[0], /Bonus XP contributed<\/td><td class="stats-val">1,248<\/td>/);
   assert.match(columns[0], /Bonus rubies contributed<\/td><td class="stats-val">1,201<\/td>/);
   assert.match(body.innerHTML, /Age<\/td><td class="stats-val">1y 52d<\/td>/);

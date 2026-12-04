@@ -4,6 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const Database = require('better-sqlite3');
 const { createFeedResponseCache } = require('../server/feed-response');
 
 function fixture() {
@@ -38,6 +39,23 @@ test('privacy/deletion invalidation and external database writes cannot reuse ol
   f.external();
   assert.equal(f.cache.get().entries[0].body, 'Edited');
   assert.equal(f.builds(), 3);
+});
+
+test('publishing a staged book changes the feed polling version', t => {
+  const books = new Database(':memory:');
+  t.after(() => books.close());
+  books.exec('CREATE TABLE books (is_public INTEGER, published_at INTEGER); INSERT INTO books VALUES (0, NULL)');
+  const source = fs.readFileSync(require.resolve('../server/db/feed'), 'utf8');
+  const getVersion = vm.runInNewContext(`
+    let _squireRevision = 0;
+    ${source.slice(source.indexOf('function getFeedVersion()'), source.indexOf('function setPublicProfile('))}
+    getFeedVersion;
+  `, {
+    db: { prepare: sql => sql.includes('FROM books WHERE') ? books.prepare(sql) : { get: () => ({}) } },
+  });
+  const before = getVersion();
+  books.exec('UPDATE books SET is_public = 1, published_at = 1800000000');
+  assert.notEqual(getVersion(), before);
 });
 
 test('time alone expires the cache and rolling-window entries', () => {

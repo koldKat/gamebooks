@@ -14,6 +14,7 @@ const { seasonalXpMultiplier } = require('../seasonal-events');
 const { hasDiamondAccess } = require('./diamonds');
 const { getRatingStats } = require('./rating-stats');
 const { collectDashboardStats } = require('./gameplay-stats');
+const { getCompanionProgression } = require('./companion-progression');
 const adminSimHistoryKeys = new Set([...SIM_HISTORY_KEYS, ...RETIRED_SIM_HISTORY_KEYS]);
 
 db.exec(`
@@ -810,6 +811,8 @@ function getSiteStats() {
       (SELECT COUNT(*) FROM companion_ruby_rewards)
         +(SELECT COUNT(*) FROM companion_xp_gem_rewards WHERE currency='rubies') AS bonusRubies
   `).get();
+  Object.assign(companions, getCompanionProgression(db).levelStats());
+  companions.averageTitle = getTitleForLevel(Math.floor(companions.averageLevel));
 
   // Books: unique books in DB vs total user-library entries
   const uniqueBooks  = base.books; // COUNT(*) FROM standalone books

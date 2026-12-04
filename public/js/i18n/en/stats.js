@@ -19,6 +19,8 @@ export default {
     'stats.sec.companions': 'Companions',
     'stats.companion_players': 'Players with companions',
     'stats.companions_collected': 'Companions collected',
+    'stats.companion_total_levels': 'Total companion levels',
+    'stats.companion_average_level': 'Avg. companion level',
     'stats.companion_bonus_rubies': 'Bonus rubies contributed',
     'stats.companion_bonus_xp': 'Bonus XP contributed',
     'stats.sec.gameplay': 'Gameplay',

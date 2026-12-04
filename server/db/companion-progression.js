@@ -102,6 +102,18 @@ function initializeCompanionProgression(db, xpConfig, {
   const spend = db.prepare('UPDATE users SET coins_spent=coins_spent+? WHERE id=?');
   const failure = error => ({ error });
   const levelOf = xp => computeLevel(Math.round(xp * 1e6) / 1e6);
+  const ownedProgress = db.prepare(`SELECT COALESCE(p.xp, 0) AS xp
+    FROM user_collectibles c LEFT JOIN user_companion_progress p USING(user_id,item_id)
+    WHERE c.quantity > 0`);
+  function levelStats() {
+    let totalLevels = 0;
+    let count = 0;
+    for (const { xp } of ownedProgress.iterate()) {
+      totalLevels += levelOf(xp);
+      count++;
+    }
+    return { totalLevels, averageLevel: count ? totalLevels / count : 0 };
+  }
   const upgradeCost = (level, upgrades, unitCost = 1) => upgrades < level ? (upgrades + 1) * unitCost : null;
   db.function('companion_xp_room', { deterministic: true }, (xp, cap) =>
     Math.max(0, xpForLevel(Math.max(levelOf(xp), cap) + 1) - 1 - xp));
@@ -256,7 +268,7 @@ function initializeCompanionProgression(db, xpConfig, {
     SELECT @userId,item_id,gained FROM gains WHERE gained>0
     ON CONFLICT(user_id,item_id) DO UPDATE SET xp=user_companion_progress.xp+excluded.xp`);
   const store = {
-    snapshot, nextUpgradeCost, bonus, recordJobEvent,
+    snapshot, nextUpgradeCost, bonus, recordJobEvent, levelStats,
     grant(userId, amount) {
       if (amount > 0) grant.run({ userId, amount, cap: getPlayerCaps().normalLevel });
     },
