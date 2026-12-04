@@ -96,8 +96,8 @@ export async function apiFetch(urlPath, options = {}) {
     throw new Error('Maintenance');
   }
   if (res.status === 401) {
-    // Only token-bearing 401s expire sessions; guest 401s mean login is required.
-    if (token) {
+    // A delayed response must only expire the session that sent the request.
+    if (token && token === getToken()) {
       clearToken();
       clearUsername();
       window.dispatchEvent(new Event('auth-expired'));

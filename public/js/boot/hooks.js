@@ -59,7 +59,6 @@ export function initFeatureHooks() {
   // ── Auth (login/register/forgot/reset) ────────────────────────────
   setOnAuthSuccess(showBooks);
 
-  window.addEventListener('auth-expired', showLogin);
   window.addEventListener('maintenance-mode', () => location.reload(), { once: true });
 
   // ── Tips bar ──────────────────────────────────────────────────────

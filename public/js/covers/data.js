@@ -122,6 +122,10 @@ export async function loadCovers({ force = true } = {}) {
     const hideGuestCyrillic = coversRes.headers.get('X-Hide-Cyrillic-Covers') !== '0';
     const guestVisibilityChanged = !requestToken && hideGuestCyrillic !== coversState._hideGuestCyrillicCovers;
     coversState._hideGuestCyrillicCovers = hideGuestCyrillic;
+    if (!requestToken) {
+      const checkbox = document.getElementById('cover-tooltip-hide-cyrillic-cb');
+      if (checkbox) checkbox.checked = hideGuestCyrillic;
+    }
     const nextFingerprint = _coversFingerprint(covers, publicBooks, publicSeries);
     // Empty caches must be populated even if their fingerprint matches.
     // Commit the fingerprint only after applying data to a visible landing

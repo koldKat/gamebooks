@@ -1,9 +1,8 @@
 import { t } from '../i18n.js';
 import { bootState } from './state.js';
-import { state, clearToken, clearUsername, apiFetch, currentBookId, mappedCountFor, discoveredSectionsFor } from '../core/state.js';
+import { state, getToken, clearToken, clearUsername, apiFetch, currentBookId, mappedCountFor, discoveredSectionsFor } from '../core/state.js';
 import { render, setDiscoverableLimit } from '../play.js';
 import { openEditBookModal, closeEditBookModal, maxSectionInUse } from '../edit-book.js';
-import { setCoversPrefsState, resetFeedDisplayPrefsForLogout } from '../covers.js';
 import { clearBooksCache, _applySavedBookResponse } from '../books.js';
 import { getCurrentBookCover, _updateSidebarBookInfo } from '../play/bg.js';
 import { showLogin, showBooks } from './screens.js';
@@ -12,12 +11,23 @@ import { loadFeed } from '../feed.js';
 
 export function initLibraryBindings() {
   initLibraryCurrencyLayout();
-  // ── Books screen ──────────────────────────────────────────────────
-  document.getElementById('logout-btn').addEventListener('click', async () => {
-    await apiFetch('/api/logout', { method: 'POST' }).catch(() => {});
+  function showGuest() {
     clearBooksCache();
     localStorage.removeItem('books_list_v1'); localStorage.removeItem('series_list_v1'); localStorage.removeItem('stashes_list_v1');
-    clearToken(); clearUsername(); bootState._isAdmin = false; bootState._canSeeAppXp = false; setCoversPrefsState({}); resetFeedDisplayPrefsForLogout(); showLogin();
+    bootState._isAdmin = false;
+    bootState._canSeeAppXp = false;
+    showLogin();
+  }
+  window.addEventListener('storage', event => {
+    if (!getToken() && (event.key === null || (event.key === 'gamebook_auth_token' && event.oldValue))) showGuest();
+  });
+  window.addEventListener('auth-expired', showGuest);
+  // ── Books screen ──────────────────────────────────────────────────
+  document.getElementById('logout-btn').addEventListener('click', () => {
+    apiFetch('/api/logout', { method: 'POST' }).catch(() => {});
+    clearToken();
+    clearUsername();
+    showGuest();
   });
 
   // ── Main screen ───────────────────────────────────────────────────

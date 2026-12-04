@@ -10,16 +10,16 @@ import { setInventoryVisible } from '../inventory.js';
 import { setEquipmentVisible } from '../equipment.js';
 import { disconnectPartySSE } from '../play/party.js';
 import { showAuthForm, showResetPanel, hasPendingResetToken } from '../account/auth.js';
-import { syncPrefs, restoreCachedPrefs } from '../ui-helpers/prefs.js';
+import { syncPrefs, restoreCachedPrefs, resetGuestPanelVisibility } from '../ui-helpers/prefs.js';
 import { hideActiveBattleSim } from '../battlesim/loader.js';
 import { setLiveReadVisible } from '../reading/liveread.js';
 import { updateCoinsDisplay } from '../progression/shop.js';
 import { updateAvatarUI, renderBooksXpSummary, renderJobXpSummary, closeProfileModal } from '../account/profile.js';
 import { _ensureLiveTabControllerStarted, _connectUserBadgeSSE, _disconnectUserBadgeSSE, _connectAppXpSSE, _disconnectAppXpSSE, _syncFeedVersionBaseline } from '../core/livetab.js';
 import { refreshAppXp } from '../progression/app-xp.js';
-import { loadCovers, _showCachedCoversPanel, _updateLandingBgDragUi } from '../covers.js';
+import { loadCovers, _showCachedCoversPanel, _updateLandingBgDragUi, resetGuestCoversPrefs } from '../covers.js';
 import { renderBooksList, getCachedBooks, getCachedAllSeries, getCachedStashes, setBooksDataFresh, setBooksRevealedAt, setCurrentUserId, setActiveSeriesRuns } from '../books.js';
-import { loadFeed, refreshFeedFilters } from '../feed.js';
+import { applyFeedFilterPrefs, loadFeed, refreshFeedFilters } from '../feed.js';
 import { _scheduleLiveUiRefresh, resetNotifBadgesForLogout } from '../community/notif.js';
 import { _resetRewardSnapshotState, _positionRewardLayer, _processRewardSnapshot, _restoreRewardSnapshot } from '../progression/rewards.js';
 import { cancelBgMove } from '../play/bg.js';
@@ -30,6 +30,11 @@ import { APP_XP_EXTRA_USER_ID } from './state.js';
 
 export function showLogin() {
   setSeasonPreviewUser(null);
+  if (!getToken()) {
+    resetGuestCoversPrefs();
+    resetGuestPanelVisibility();
+    applyFeedFilterPrefs({});
+  }
   renderJobXpSummary(null);
   closeProfileModal();
   _revealLanding();

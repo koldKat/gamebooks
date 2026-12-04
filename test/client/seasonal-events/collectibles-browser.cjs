@@ -60,6 +60,7 @@ const {createRotatingCursor}=await import('/js/seasonal-events/rotating-cursor.j
 const {recordSeenCompanion}=await import('/js/seasonal-events/collectibles.js');
 const {updateShopSnapshot,updateCoinsDisplay}=await import('/js/progression/shop.js');
 const {applyTrackerDisplayPreference}=await import('/js/ui-helpers/tracker-display.js');
+const {syncPrefs}=await import('/js/ui-helpers/prefs.js');
 const api=async()=>fetch('/api/collectibles',{headers:{Authorization:'Bearer '+localStorage.getItem('gamebook_auth_token')}}).then(r=>r.json());
 const giftStyle=getComputedStyle(document.getElementById('collectibles-btn')),settingsStyle=getComputedStyle(document.getElementById('display-settings-btn'));
 for(const property of ['width','height','padding','borderRadius','borderColor','backgroundColor','color'])check(giftStyle[property]===settingsStyle[property],'gift matches header button '+property);
@@ -116,6 +117,55 @@ check(!document.querySelector('[data-cursor-preview="'+hoveredId+'"]').closest('
 document.querySelector('[data-dialog-close]').click();
 await openCollectibles();
 check(!document.querySelector('.collectible-item--new'),'opening and closing clears border pulses without clicking items');
+const gridView=document.querySelector('.collectible-views [value="grid"]');
+const detailedView=document.querySelector('.collectible-views [value="details"]');
+check(gridView.getAttribute('aria-label')==='Grid View'&&detailedView.getAttribute('aria-label')==='Detailed View'&&
+      gridView.querySelector('svg')&&detailedView.querySelector('svg')&&detailedView.getAttribute('aria-pressed')==='true',
+      'the full dialog opens in Detailed View with labeled icons');
+const viewBounds=gridView.parentElement.getBoundingClientRect();
+const filterBounds=document.querySelector('.collectible-filter').getBoundingClientRect();
+check(viewBounds.left>filterBounds.right&&viewBounds.top===filterBounds.top,'view icons sit across from the filter');
+gridView.click();
+await until(()=>document.querySelector('.collectible-item--with-bars'));
+check(gridView.getAttribute('aria-pressed')==='true'&&
+      document.querySelectorAll('.collectible-item').length===2&&
+      !document.querySelector('.collectible-details')&&
+      document.querySelector('.collectible-filter select')&&
+      document.querySelector('.collectible-slots').textContent==='0 of 1 companion slots equipped',
+      'Grid View keeps the filter and slot count without mounting progress controls');
+for(const tile of document.querySelectorAll('.collectible-item')){
+ const bars=[...tile.querySelectorAll('.collectible-grid-bars [role="progressbar"]')];
+ check(bars.length===2&&bars.every(bar=>getComputedStyle(bar).height==='2px'&&bar.getAttribute('aria-valuenow')==='0')&&
+       bars[1].classList.contains('collectible-job-xp'),'Grid View shows two thin, populated progress tracks');
+ const badge=tile.querySelector('.collectible-quantity');
+ check(badge?.textContent==='x1','admin sees single-copy counts in Grid View');
+ const tileRect=tile.getBoundingClientRect(),badgeRect=badge.getBoundingClientRect();
+ check(tileRect.right-badgeRect.right<=4&&badgeRect.top-tileRect.top<=4&&
+       getComputedStyle(badge).pointerEvents==='none','grid badge is in the top-right and does not intercept clicks');
+}
+const gridFilter=document.querySelector('.collectible-filter select');
+gridFilter.value='equipped';
+gridFilter.dispatchEvent(new Event('change'));
+check([...document.querySelectorAll('.collectible-item')].every(item=>getComputedStyle(item).display==='none'),
+      'the equipped filter hides unequipped grid items');
+gridFilter.value='all';
+gridFilter.dispatchEvent(new Event('change'));
+await until(async()=> (await fetch('/api/prefs').then(r=>r.json())).companionView==='grid');
+detailedView.click();
+await until(()=>document.querySelector('.collectible-details'));
+check(detailedView.getAttribute('aria-pressed')==='true'&&document.querySelector('.collectible-filter'),
+      'Detailed View restores the full collection controls');
+gridView.click();
+document.querySelector('[data-dialog-close]').click();
+await openCollectibles();
+check(document.querySelector('.collectible-views [value="grid"]').getAttribute('aria-pressed')==='true'&&
+      document.querySelector('.collectibles-simple .collectible-item'),'reopening restores the chosen view even if a grid request was interrupted');
+await until(async()=> (await fetch('/api/prefs').then(r=>r.json())).companionView==='grid');
+await fetch('/api/prefs',{method:'PATCH',body:JSON.stringify({companionView:'details'})});
+await syncPrefs({renderBooks:false});
+await until(()=>document.querySelector('.collectible-details'));
+check(document.querySelector('.collectible-views [value="details"]').getAttribute('aria-pressed')==='true',
+      'a view preference synced from another device updates the open dialog');
 await recordSeenCompanion('pumpkin');
 check(!document.querySelector('[data-open-collectibles]').classList.contains('collectibles-btn--new')&&!document.querySelector('.collectible-item--new'),'an existing companion does not become new again');
 check(document.querySelector('dialog').open,'gift opens dialog');
@@ -147,9 +197,7 @@ check(getComputedStyle(equip).backgroundColor!==unequippedButtonColor&&getComput
       getComputedStyle(artCard).backgroundColor===getComputedStyle(detailsCard).backgroundColor,'equipment tints both matching cards');
 check(artCard.contains(tileName)&&tileName.getBoundingClientRect().top>=tile.getBoundingClientRect().bottom&&
       artCard.getBoundingClientRect().right<detailsCard.getBoundingClientRect().left,'the caption is under the sprite in its own card');
-check(document.querySelector('.collectible-slots').textContent.startsWith('1 of 1'),'equip refreshes the occupied slot count');
-const slotHint=document.querySelector('.collectible-slot-hint');
-check(slotHint.textContent==='(buy more slots in the Gold Shop)'&&getComputedStyle(slotHint).color!==getComputedStyle(slotHint.parentElement).color,'the Gold Shop hint is tinted separately');
+check(document.querySelector('.collectible-slots').textContent==='1 of 1 companion slots equipped','equip refreshes the occupied slot count');
 check([...document.querySelectorAll('.collectible-equip')].some(button=>button!==equip&&button.disabled),'the second companion needs a free slot');
 const xpBar=tile.closest('.collectible-card').querySelector('.collectible-xp');
 const jobBar=tileRow.querySelector('.collectible-job-xp');
@@ -250,9 +298,14 @@ check(!document.querySelector('dialog .season-cursor-gallery')&&activePreviewObs
 await recordSeenCompanion('pumpkin','halloween:2027-10-31');
 await until(()=>document.querySelector('.collectible-item'));
 check(!document.querySelector('.collectible-quantity'),'regular player has no x1 badge');
+document.querySelector('.collectible-views [value="grid"]').click();
+await until(()=>document.querySelector('.collectible-item--with-bars'));
+check(!document.querySelector('.collectible-quantity'),'regular player also has no x1 badge in Grid View');
 await fetch('/advance/2028',{method:'POST'});
 await recordSeenCompanion('pumpkin','halloween:2028-10-31');
-await until(()=>document.querySelector('.collectible-quantity')?.textContent==='x2');
+await until(()=>document.querySelector('.collectible-item--with-bars .collectible-quantity')?.textContent==='x2');
+document.querySelector('.collectible-views [value="details"]').click();
+await until(()=>document.querySelector('.collectible-art .collectible-quantity')?.textContent==='x2');
 const badge=document.querySelector('.collectible-quantity'),preview=badge.closest('.collectible-art'),card=preview.querySelector('.collectible-item');
 check(!card.contains(badge)&&getComputedStyle(badge).pointerEvents==='none','quantity badge has no claim interaction');
 const badgeRect=badge.getBoundingClientRect(),previewRect=preview.getBoundingClientRect();
@@ -310,7 +363,8 @@ let savedMode=null;
 initTrackerDisplaySetting(patch=>{savedMode=patch.simplifyTracker;});
 await until(()=>document.querySelector('#collectibles-dialog.collectibles-simple .collectible-item span'));
 check(document.querySelectorAll('.collectible-item').length===${Object.keys(items).length},'simple grid keeps all companions');
-check(!document.querySelector('.collectible-quantity, .collectible-details, .collectible-slots'),'simple grid creates no quantity or progression nodes');
+check(!document.querySelector('.collectible-quantity, .collectible-details, .collectible-slots, .collectible-views, .collectible-grid-bars'),
+      'simplified tracker mounts neither the view buttons nor the progression controls');
 const pumpkinXp=async()=> (await fetch('/api/collectibles?progress=1',{headers:{Authorization:'Bearer one'}}).then(r=>r.json())).progression.companions.pumpkin.xp;
 const xpBeforeSimpleReward=await pumpkinXp();
 await grantXp(200);
@@ -326,12 +380,22 @@ check(savedMode==='1'&&!document.querySelector(selector),'enabling simple mode r
 await until(()=>document.querySelector('#collectibles-dialog.collectibles-simple .collectible-item span'));
 simpleSetting.click();
 await until(()=>document.querySelector('.collectible-details'));
-const {syncPrefs}=await import('/js/ui-helpers/prefs.js');
+localStorage.setItem('ui_prefs_v1:null',JSON.stringify({simplifyTracker:'0'}));
+clearToken();
+check(!document.querySelector('#bonus-gc-btn'),'guest view unmounts the lucky coin');
+check(getComputedStyle(document.getElementById('collectibles-btn')).display==='none','guest view hides the companions button');
+setToken('one');
+check(document.querySelector('#bonus-gc-btn'),'signing back in mounts the lucky coin');
+check(getComputedStyle(document.getElementById('collectibles-btn')).display!=='none','signing back in reveals the companions button');
+await openCollectibles();
+await until(()=>document.querySelector('.collectible-details'));
 const filterTrigger=document.querySelector('.collectible-filter [role="combobox"]');
 const slotsLine=document.querySelector('.collectible-slots');
 check(filterTrigger.getBoundingClientRect().top>=slotsLine.getBoundingClientRect().bottom,'filter sits below the slot count');
 check(getComputedStyle(document.querySelector('.collectible-filter select')).display==='none'&&
-      getComputedStyle(filterTrigger).backgroundColor==='rgb(40, 53, 67)','only the themed filter button is visible');
+      getComputedStyle(filterTrigger).backgroundColor==='rgb(40, 53, 67)'&&
+      getComputedStyle(filterTrigger).fontSize===getComputedStyle(document.querySelector('.collectibles-body')).fontSize,
+      'only the themed filter button is visible and it keeps the dialog text size');
 const chooseFilter=label=>{
  document.querySelector('.collectible-filter [role="combobox"]').click();
  const option=[...document.querySelectorAll('dialog [role="option"]')].find(row=>row.textContent===label);
@@ -409,6 +473,35 @@ stopForumCursor();
 moveInForum(30,40);
 check(!forumCursor.isConnected,'disabling the cursor disposes the forum bridge');
 forum.remove();
+const {setUsername,clearUsername}=await import('/js/core/state.js');
+const {_initCoverSearch}=await import('/js/covers/search-bindings.js');
+const {resetGuestCoversPrefs}=await import('/js/covers/prefs.js');
+const {applyNsfwPreference,hideNsfwBooks}=await import('/js/content/nsfw.js');
+const {applySeasonalEventsPreference,seasonalEventsEnabled}=await import('/js/seasonal-events/preferences.js');
+const catalog=document.createElement('div');
+catalog.innerHTML=${JSON.stringify(indexHtml.slice(indexHtml.indexOf('<div id="covers-panel">'),indexHtml.indexOf('<div id="cover-preview-popup">')))};
+document.body.append(catalog);
+setUsername('Player');
+_initCoverSearch();
+const browseState=()=>[document.getElementById('covers-sort-label').textContent,
+ document.getElementById('covers-kind-label').textContent,
+ document.getElementById('covers-filter-livereading').getAttribute('aria-pressed')].join('/');
+document.querySelector('#covers-sort-menu [data-value="oldest"]').click();
+document.querySelector('#covers-kind-menu [data-value="books"]').click();
+document.getElementById('covers-filter-livereading').click();
+document.getElementById('covers-search').value='Previous search';
+check(browseState()==='Oldest/Books/true','account can change the cover filters');
+applyNsfwPreference('0');
+applySeasonalEventsPreference('0');
+check(!hideNsfwBooks()&&!seasonalEventsEnabled(),'account can change both display preferences');
+clearToken();clearUsername();
+resetGuestCoversPrefs();
+check(browseState()==='Latest/All/false','logout resets sort, kind and Book available');
+check(document.getElementById('covers-search').value==='','logout clears the cover search');
+check(hideNsfwBooks()&&seasonalEventsEnabled(),'guest reverts to hidden NSFW covers and enabled seasonal sprites');
+setToken('one');setUsername('Player');
+check(browseState()==='Oldest/Books/true','signing in restores account cover filters');
+catalog.remove();
 document.body.dataset.test=JSON.stringify({hiddenNotCollected:true,mouseDiscovery:true,reformationDiscovery:true,privateAccounts:true,rollingClaims:true,animatedCollection:true,cleanup:true,noHints:true,newBadges:true,occurrenceQuantities:true,adminSingleCounts:true,regularSingleCountsHidden:true,forumCursor:true,items:${Object.keys(items).length},width:innerWidth});
 </script>`;
 const server=http.createServer(async(req,res)=>{

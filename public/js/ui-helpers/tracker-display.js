@@ -10,7 +10,7 @@ export function isTrackerSimplified() {
 
 function syncPanels() {
   for (const template of document.querySelectorAll('template[data-tracker-panel]')) {
-    if (simplified) {
+    if (simplified || (template.dataset.trackerPanel === 'lucky-coin' && !getToken())) {
       mountedPanels.get(template)?.forEach(node => node.remove());
       mountedPanels.delete(template);
     } else if (!mountedPanels.has(template)) {
@@ -34,12 +34,14 @@ export function applyTrackerDisplayPreference(value) {
 }
 
 function restoreCachedTrackerDisplay() {
+  const wasSimplified = simplified;
   let value;
   if (getToken()) {
     try { value = JSON.parse(localStorage.getItem(`ui_prefs_v1:${getUsername()}`) || '{}')?.simplifyTracker; }
     catch {}
   }
   applyTrackerDisplayPreference(value);
+  if (initialized && wasSimplified === simplified) syncPanels();
 }
 
 export function initTrackerDisplay() {

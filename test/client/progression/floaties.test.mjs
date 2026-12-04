@@ -7,15 +7,22 @@ test('floatie setting persists, removes active chips and follows changes from ot
   const storage=new Map(),listeners=new Map(),patches=[];
   const checkbox={checked:false,addEventListener:(name,fn)=>listeners.set('checkbox:'+name,fn)};
   let removed=0,disabled=false,changes=0,simplified=false;
-  const context=vm.createContext({Event,isTrackerSimplified:()=>simplified,localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)},
+  let token = 'player';
+  const context=vm.createContext({Event,getToken:()=>token,isTrackerSimplified:()=>simplified,localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)},
     document:{body:{classList:{toggle:(name,value)=>{disabled=value;}}},getElementById:()=>checkbox,
       querySelectorAll:()=>[{remove:()=>removed++}]},
     window:{addEventListener:(name,fn)=>listeners.set(name,fn),dispatchEvent:()=>changes++}});
   vm.runInContext(fs.readFileSync('public/js/progression/floaties.js','utf8').replace(/^import .*;$/gm,'').replace(/^export /gm,''),context);
-  vm.runInContext(fs.readFileSync('public/js/seasonal-events/preferences.js','utf8').replace(/^export /gm,''),context);
+  vm.runInContext(fs.readFileSync('public/js/seasonal-events/preferences.js','utf8').replace(/^import .*;$/gm,'').replace(/^export /gm,''),context);
   assert.equal(context.floatiesEnabled(),true);
   const removedBeforeSeasonalToggle=removed;
   context.applySeasonalEventsPreference('0');
+  assert.equal(context.seasonalEventsEnabled(),false);
+  token = null;
+  assert.equal(context.seasonalEventsEnabled(),true,'guests default to seasonal sprites on');
+  context.applySeasonalEventsPreference('1');
+  token = 'player';
+  assert.equal(context.seasonalEventsEnabled(),false,'the guest default preserves the account setting');
   assert.equal(context.seasonalEventsEnabled(),false);
   assert.equal(context.floatiesEnabled(),true,'disabling seasonal companions leaves floaties enabled');
   assert.equal(disabled,false,'seasonal companions do not change the floatie visibility class');

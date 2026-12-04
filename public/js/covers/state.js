@@ -1,3 +1,12 @@
+export const coverBrowseDefaults = {
+  _coversSortMode: 'latest',
+  _coversKindMode: 'all',
+  _coversBattleSimOnly: false,
+  _coversLiveReadingOnly: false,
+  _coversOpenWorldOnly: false,
+  _coversNotMineOnly: false,
+};
+
 // Shared catalog, display preferences, and panel/background state.
 export const coversState = {
   _hooks: {},
@@ -15,12 +24,7 @@ export const coversState = {
   _coversPanelQueue: [],
   _coversPanelRunning: false,
   _coversPanelGen: 0,
-  _coversSortMode: localStorage.getItem('covers-sort') || 'latest',
-  _coversKindMode: localStorage.getItem('covers-kind') || 'all',
-  _coversBattleSimOnly: localStorage.getItem('covers-battlesim-only') === '1',
-  _coversLiveReadingOnly: localStorage.getItem('covers-livereading-only') === '1',
-  _coversOpenWorldOnly: localStorage.getItem('covers-openworld-only') === '1',
-  _coversNotMineOnly: localStorage.getItem('covers-notmine-only') === '1',
+  ...coverBrowseDefaults,
   _favoriteBookIds: new Set(),
   _favoriteSeriesIds: new Set(),
   _coverTooltipTitlePct: Math.max(100, Math.min(148, parseInt(localStorage.getItem('cover-tooltip-title-pct') || '100', 10) || 100)),

@@ -21,6 +21,8 @@ test('anthology cover badges include contained media', async () => {
     assert.match(labels, /class="book-ft-tag" data-tooltip="Fan translation">FT</);
     assert.match(labels, /class="pub-nsfw-tag" data-tooltip="Not safe for work">NSFW</);
     assert.match(labels, /class="book-adaptation-tag" data-tooltip="Adaptation of the original work">A</);
+    const translatedSeries = _makeCoverThumbHTML({ isSeries: true, entityId: 10, name: 'Translated series', is_fan_translation: true });
+    assert.match(translatedSeries, /class="cover-content-tags"><span class="cover-series-badge">series<\/span>\s*<span class="book-ft-tag"[^>]*>FT<\/span><\/div>/);
     const mosaic = _makeCoverThumbHTML({ isSeries: true, entityId: 10, name: 'Series',
       coverSources: ['/1.jpg', '/2.jpg', '/3.jpg', '/4.jpg'] });
     assert.equal((mosaic.match(/<img data-src=/g) || []).length, 4);

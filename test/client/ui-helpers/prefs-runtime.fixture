@@ -205,7 +205,7 @@ const displayDefaults = {
   coverTooltipTitlePct: '100', coverTooltipTitleBold: '0', hideCyrillicCovers: '0',
   hideNsfwBooks: '1', feedDayCovers: '1', feedGlassCards: '1', landingCoverSource: 'public',
   disableFloaties: '0', simplifyTracker: '0', seasonalEvents: '1', reduceMotion: '0',
-  companionFilter: 'all',
+  companionFilter: 'all', companionView: 'details',
 };
 startup.respond(async () => ({ ok: true, json: async () => ({ stashExpanded: { 3: '0' } }) }));
 await startup.api.syncPrefs({ renderBooks: false });

@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 test('a device reduced-motion preference does not check the app setting by default', () => {
   const source = readFileSync(new URL('../../../public/js/covers/state.js', import.meta.url), 'utf8')
+    .replace('export const coverBrowseDefaults', 'const coverBrowseDefaults')
     .replace('export const coversState', 'globalThis.coversState');
   for (const saved of [null, '0', '1']) {
     const context = vm.createContext({
@@ -21,6 +22,7 @@ test('restoring enabled feed covers redraws them without saving preferences agai
     .replace(/^import .*;$/gm, '').replace(/^export /gm, '');
   const classes = new Set(['no-feed-day-covers']);
   let refreshes = 0, saves = 0, backgroundRefreshes = 0;
+  const guestPrefs = {};
   const checkbox = { checked: false };
   const coversState = { _feedDayCovers: false, _coverTooltipTitlePct: 100,
     _hooks: { refreshDayCovers: () => refreshes++, savePrefs: () => saves++ } };
@@ -29,7 +31,9 @@ test('restoring enabled feed covers redraws them without saving preferences agai
     _setCoverFavoritesFromPrefs() {}, _effectiveLandingCoverSource: () => 'public',
     _landingCoverPool: () => [],
     _refreshCoversDisplay() {},
-    applyNsfwPreference() {},
+    applyNsfwPreference: value => { guestPrefs.nsfw = value; },
+    applyFloatiesPreference() {},
+    applySeasonalEventsPreference: value => { guestPrefs.seasonal = value; },
     refreshLandingCoverVisibility: () => backgroundRefreshes++,
     document: { body: { classList: { toggle: (name, on) => on ? classes.add(name) : classes.delete(name) } },
       documentElement: { style: { setProperty() {} } },
@@ -54,7 +58,8 @@ test('restoring enabled feed covers redraws them without saving preferences agai
   assert.equal(refreshes, 2, 'each re-enable schedules one redraw');
   assert.equal(saves, 2);
   coversState._reduceMotion = true;
-  context.resetFeedDisplayPrefsForLogout();
+  context.resetGuestCoversPrefs();
+  assert.deepEqual(guestPrefs, { nsfw: '1', seasonal: '1' });
   assert.equal(coversState._reduceMotion, false, 'logout clears the previous account motion preference');
   assert.equal(classes.has('reduce-motion'), false);
 });

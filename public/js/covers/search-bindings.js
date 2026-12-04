@@ -1,7 +1,7 @@
 import { _effectiveCoversKindMode, _sortCoverItems, _visibleCoverItems } from './filters.js';
 import { _startLazy, _refreshCoversDisplay } from './grid.js';
-import { coversState } from './state.js';
-import { getToken } from '../core/state.js';
+import { coverBrowseDefaults, coversState } from './state.js';
+import { getToken, getUsername } from '../core/state.js';
 import { foldForSearch, matchesSearch } from '../core/sort.js';
 import { hasNsfwLabel, hideNsfwBooks, isHiddenNsfwBook } from '../content/nsfw.js';
 import { t } from '../i18n.js';
@@ -109,6 +109,20 @@ export function _initCoverSearch() {
   const coversKindMenu  = document.getElementById('covers-kind-menu');
   const _sortLabels = { alpha: 'A–Z', za: 'Z–A', latest: 'Latest', oldest: 'Oldest', random: 'Random', popular: 'Popular', longest: 'Longest', shortest: 'Shortest' };
   const _kindLabels = { all: 'All', books: 'Books', anthologies: 'Anthologies', series: 'Series', favorites: 'Favorites' };
+  const chips = {
+    'covers-filter-battlesim': '_coversBattleSimOnly',
+    'covers-filter-livereading': '_coversLiveReadingOnly',
+    'covers-filter-openworld': '_coversOpenWorldOnly',
+    'covers-filter-notmine': '_coversNotMineOnly',
+  };
+  const accountStorageKey = () => getToken() && getUsername() ? `cover-browse:${getUsername()}` : null;
+
+  function saveBrowsePreferences() {
+    const key = accountStorageKey();
+    if (!key) return;
+    const values = Object.fromEntries(Object.keys(coverBrowseDefaults).map(field => [field, coversState[field]]));
+    try { localStorage.setItem(key, JSON.stringify(values)); } catch {}
+  }
 
   function _syncCoversKindUi() {
     const effective = _effectiveCoversKindMode();
@@ -123,18 +137,13 @@ export function _initCoverSearch() {
     coversKindEl.classList.remove('open');
   }
 
-  function _applyCoversSortMode(val) {
-    coversState._coversSortMode = val;
+  function _syncCoversSortUi() {
+    const val = coversState._coversSortMode;
     coversSortLbl.textContent = _sortLabels[val] || val;
     coversSortMenu.querySelectorAll('li').forEach(li => li.classList.toggle('active', li.dataset.value === val));
-    localStorage.setItem('covers-sort', val);
-    _refreshCoversDisplay();
   }
 
-  function _applyCoversKindMode(val) {
-    coversState._coversKindMode = val;
-    localStorage.setItem('covers-kind', val);
-    _syncCoversKindUi();
+  function refreshBrowseResults() {
     if (!coversPanel2.classList.contains('covers-searching')) {
       _refreshCoversDisplay();
     } else if (coversSearchEl.value.trim()) {
@@ -142,8 +151,53 @@ export function _initCoverSearch() {
     }
   }
 
-  _applyCoversSortMode(coversState._coversSortMode);
-  _applyCoversKindMode(coversState._coversKindMode);
+  let browseAccount;
+  function restoreBrowsePreferences({ initial = false } = {}) {
+    const key = accountStorageKey();
+    if (!initial && key === browseAccount) return;
+    browseAccount = key;
+    Object.assign(coversState, coverBrowseDefaults);
+    if (key) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(key) || 'null');
+        const values = saved ?? (initial ? {
+          _coversSortMode: localStorage.getItem('covers-sort'),
+          _coversKindMode: localStorage.getItem('covers-kind'),
+          _coversBattleSimOnly: localStorage.getItem('covers-battlesim-only') === '1',
+          _coversLiveReadingOnly: localStorage.getItem('covers-livereading-only') === '1',
+          _coversOpenWorldOnly: localStorage.getItem('covers-openworld-only') === '1',
+          _coversNotMineOnly: localStorage.getItem('covers-notmine-only') === '1',
+        } : {});
+        if (Object.hasOwn(_sortLabels, values._coversSortMode)) coversState._coversSortMode = values._coversSortMode;
+        if (Object.hasOwn(_kindLabels, values._coversKindMode)) coversState._coversKindMode = values._coversKindMode;
+        for (const field of Object.values(chips)) coversState[field] = values[field] === true;
+        if (initial && !saved) saveBrowsePreferences();
+      } catch {}
+    }
+    _syncCoversSortUi();
+    _syncCoversKindUi();
+    for (const [id, field] of Object.entries(chips)) {
+      const chip = document.getElementById(id);
+      if (chip) chip.setAttribute('aria-pressed', String(coversState[field]));
+    }
+    const notMine = document.getElementById('covers-filter-notmine');
+    if (notMine) notMine.style.display = getToken() ? '' : 'none';
+    _closeCoversMenus();
+    _closeCoversSearch();
+  }
+
+  restoreBrowsePreferences({ initial: true });
+  for (const legacy of ['covers-sort', 'covers-kind', 'covers-battlesim-only',
+    'covers-livereading-only', 'covers-openworld-only', 'covers-notmine-only']) {
+    localStorage.removeItem(legacy);
+  }
+  window.addEventListener('username-change', () => restoreBrowsePreferences());
+  window.addEventListener('auth-token-change', () => {
+    if (!getToken()) restoreBrowsePreferences();
+  });
+  window.addEventListener('storage', event => {
+    if (event.key === null || event.key === 'gamebook_auth_token' || event.key === 'gamebook_username') restoreBrowsePreferences();
+  });
 
   coversSortEl.addEventListener('click', e => {
     e.stopPropagation();
@@ -164,7 +218,10 @@ export function _initCoverSearch() {
     e.stopPropagation();
     _closeCoversMenus();
     coversSortEl.blur();
-    _applyCoversSortMode(li.dataset.value);
+    coversState._coversSortMode = li.dataset.value;
+    _syncCoversSortUi();
+    saveBrowsePreferences();
+    refreshBrowseResults();
   });
   coversKindEl.addEventListener('click', e => {
     e.stopPropagation();
@@ -185,36 +242,21 @@ export function _initCoverSearch() {
     e.stopPropagation();
     _closeCoversMenus();
     coversKindEl.blur();
-    _applyCoversKindMode(li.dataset.value);
+    coversState._coversKindMode = li.dataset.value;
+    _syncCoversKindUi();
+    saveBrowsePreferences();
+    refreshBrowseResults();
   });
   document.addEventListener('click', _closeCoversMenus);
 
-  function _wireCoversFilterChip(elId, storageKey, get, set) {
-    const el = document.getElementById(elId);
-    if (!el) return;
-    el.setAttribute('aria-pressed', get() ? 'true' : 'false');
+  for (const [id, field] of Object.entries(chips)) {
+    const el = document.getElementById(id);
+    if (!el) continue;
     el.addEventListener('click', () => {
-      const next = el.getAttribute('aria-pressed') !== 'true';
-      el.setAttribute('aria-pressed', next ? 'true' : 'false');
-      set(next);
-      localStorage.setItem(storageKey, next ? '1' : '0');
-      if (!coversPanel2.classList.contains('covers-searching')) {
-        _refreshCoversDisplay();
-      } else if (coversSearchEl.value.trim()) {
-        coversSearchEl.dispatchEvent(new Event('input'));
-      }
+      coversState[field] = !coversState[field];
+      el.setAttribute('aria-pressed', String(coversState[field]));
+      saveBrowsePreferences();
+      refreshBrowseResults();
     });
   }
-  _wireCoversFilterChip('covers-filter-battlesim', 'covers-battlesim-only',
-    () => coversState._coversBattleSimOnly, v => { coversState._coversBattleSimOnly = v; });
-  _wireCoversFilterChip('covers-filter-livereading', 'covers-livereading-only',
-    () => coversState._coversLiveReadingOnly, v => { coversState._coversLiveReadingOnly = v; });
-  _wireCoversFilterChip('covers-filter-openworld', 'covers-openworld-only',
-    () => coversState._coversOpenWorldOnly, v => { coversState._coversOpenWorldOnly = v; });
-  _wireCoversFilterChip('covers-filter-notmine', 'covers-notmine-only',
-    () => coversState._coversNotMineOnly, v => { coversState._coversNotMineOnly = v; });
-  // Only makes sense with a logged-in library to compare against - same
-  // gating as the Favorites kind-mode option elsewhere in this function.
-  const notMineEl = document.getElementById('covers-filter-notmine');
-  if (notMineEl) notMineEl.style.display = (getToken()) ? '' : 'none';
 }

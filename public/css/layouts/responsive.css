@@ -65,8 +65,7 @@
   body.mobile-addbook-open #mobile-addbook-close-btn {
     display: flex;
   }
-  /* Forced on unconditionally in covers.js's _visibleCoverItems() on mobile -
-     showing the chip would imply it can be toggled off, which it can't. */
+  /* The mobile Add Books view already filters for reader availability. */
   #covers-filter-livereading {
     display: none !important;
   }

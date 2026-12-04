@@ -11,5 +11,5 @@ export { _refillLazyIfShort, _startLazy, _refreshCoversDisplay, _showCachedCover
 export { _effectiveLandingCoverSource, _applyLandingBgPosition, _canDragLandingBg, _updateLandingBgDragUi, _resetLandingCoverQueue, _startLandingCoverRotation, _stopLandingCoverRotation } from './covers/background.js';
 export { pauseCoversAutoRefresh, resumeCoversAutoRefresh, _refreshPublicCatalogIfVisible, _isLandingBooksViewVisible, _visibleCoverItemsExport, loadCovers } from './covers/data.js';
 export { openCoverActivity, openSeriesActivity } from './covers/activity.js';
-export { _toggleCoverTooltipSettings, resetFeedDisplayPrefsForLogout, setCoversPrefsState } from './covers/prefs.js';
+export { _toggleCoverTooltipSettings, resetGuestCoversPrefs, setCoversPrefsState } from './covers/prefs.js';
 export { initCoversPanel } from './covers/init.js';

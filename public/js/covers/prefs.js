@@ -1,4 +1,4 @@
-import { _setCoverFavoritesFromPrefs, _coverTooltipTitlePercent } from './filters.js';
+import { _setCoverFavoritesFromPrefs, _coverTooltipTitlePercent, hideCyrillicCovers } from './filters.js';
 import { _effectiveLandingCoverSource, _landingCoverPool, _resetLandingCoverQueue, _rotateLandingCover, _startLandingCoverRotation, _stopLandingCoverRotation, refreshLandingCoverVisibility } from './background.js';
 import { coversState } from './state.js';
 import { _refreshCoversDisplay } from './grid.js';
@@ -18,7 +18,7 @@ export function _applyCoverTooltipTitlePrefs() {
   const cyrillicCb = document.getElementById('cover-tooltip-hide-cyrillic-cb');
   if (sizeVal) sizeVal.textContent = `${_coverTooltipTitlePercent()}%`;
   if (boldCb) boldCb.checked = !!coversState._coverTooltipTitleBold;
-  if (cyrillicCb) cyrillicCb.checked = !!coversState._hideCyrillicCovers;
+  if (cyrillicCb) cyrillicCb.checked = hideCyrillicCovers();
 }
 
 export function _persistCoverTooltipPrefs() {
@@ -131,19 +131,15 @@ export function _toggleCoverTooltipSettings(open) {
   overlay.classList.toggle('active', shouldOpen);
 }
 
-// Restore guest cover/glass defaults instead of inheriting the previous account's preferences.
-export function resetFeedDisplayPrefsForLogout() {
-  applyNsfwPreference('1');
+export function resetGuestCoversPrefs() {
+  setCoversPrefsState({
+    hideNsfwBooks: '1', hideCyrillicCovers: '0',
+    coverTooltipTitlePct: '100', coverTooltipTitleBold: '0',
+    landingCoverSource: 'public', landingCoverPos: {},
+    feedDayCovers: '1', feedGlassCards: '1', reduceMotion: '0',
+    disableFloaties: '0', seasonalEvents: '1',
+  });
   refreshLandingCoverVisibility();
-  coversState._feedDayCovers = true;
-  coversState._feedGlassCards = true;
-  coversState._reduceMotion = false;
-  localStorage.setItem('feed-day-covers', '1');
-  localStorage.setItem('feed-glass-cards', '1');
-  localStorage.setItem('reduce-motion', '0');
-  _applyReduceMotionPref();
-  _applyFeedDayCoversPref();
-  _applyFeedGlassCardsPref();
 }
 
 // ── Prefs state setter (called from applyPrefs in main.js) ────────────────────

@@ -14,7 +14,7 @@ const accountDisplayDefaults = {
   coverTooltipTitlePct: '100', coverTooltipTitleBold: '0', hideCyrillicCovers: '0',
   hideNsfwBooks: '1', feedDayCovers: '1', feedGlassCards: '1', landingCoverSource: 'public',
   disableFloaties: '0', simplifyTracker: '0', seasonalEvents: '1', reduceMotion: '0',
-  companionFilter: 'all',
+  companionFilter: 'all', companionView: 'details',
 };
 
 const booksXpPanels = {
@@ -93,6 +93,9 @@ export function applyPrefs(p, { renderBooks = true } = {}) {
     window.dispatchEvent(new CustomEvent('companion-filter-pref', { detail: p.companionFilter }));
   }
   if ('simplifyTracker' in p) applyTrackerDisplayPreference(p.simplifyTracker);
+  if ('companionView' in p) {
+    window.dispatchEvent(new CustomEvent('companion-view-pref', { detail: p.companionView }));
+  }
   for (const key of Object.keys(booksXpPanels)) applyBooksXpCollapsed(key, p[key] === '1');
   _hooks.applyFeedFilterPrefs?.(p.feedFilters);
   setCoversPrefsState(p);
@@ -164,6 +167,14 @@ export function restoreCachedPanelVisibility() {
     document.body.classList.toggle(key, collapsed);
     const toggle = document.getElementById(button);
     if (toggle) toggle.textContent = collapsed ? collapsedText : expandedText;
+  }
+}
+
+export function resetGuestPanelVisibility() {
+  _landingPanelRestoreState = null;
+  _feedScrollBeforeCollapse = null;
+  for (const key of ['covers-collapsed', 'right-collapsed', 'feed-collapsed']) {
+    _setLandingPanelCollapsed(key, false);
   }
 }
 

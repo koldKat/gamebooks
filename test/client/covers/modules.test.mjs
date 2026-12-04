@@ -57,7 +57,7 @@ test('compatibility entry point retains the public cover API', () => {
     "openCoverActivity",
     "openSeriesActivity",
     "pauseCoversAutoRefresh",
-    "resetFeedDisplayPrefsForLogout",
+    "resetGuestCoversPrefs",
     "resumeCoversAutoRefresh",
     "setCoversHooks",
     "setCoversPrefsState"

@@ -86,11 +86,11 @@ export function _visibleCoverItems({ includeNonReadableOnMobile = false } = {}) 
   }
   // Exclude series covers from battle-sim filters; they do not represent one simulator.
   if (coversState._coversBattleSimOnly) items = items.filter(_hasBattleSim);
-  const isMobile = _isMobile();
-  if (coversState._coversLiveReadingOnly || isMobile) {
+  const mobileLibrary = _isMobile() && Boolean(getToken());
+  if (coversState._coversLiveReadingOnly || mobileLibrary) {
     items = items.filter(item => !item.isSeries);
   }
-  if (coversState._coversLiveReadingOnly || (isMobile && !includeNonReadableOnMobile)) {
+  if (coversState._coversLiveReadingOnly || (mobileLibrary && !includeNonReadableOnMobile)) {
     items = items.filter(_hasLiveReading);
   }
   // Open world is a series-only concept - non-series items never match.

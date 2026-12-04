@@ -1,6 +1,9 @@
 @import url('./themed-select.css');
 
 /* Collection dialog and its shared companion previews. */
+[data-open-collectibles][hidden] {
+  display: none !important;
+}
 @keyframes collectibles-pulse {
   0%,
   100% {
@@ -86,9 +89,41 @@ body.reduce-motion [data-open-collectibles].collectibles-btn--new {
 #collectibles-dialog::backdrop {
   background: #0009;
 }
+.collectibles-body,
+.collectible-toolbar {
+  font-size: 0.85rem;
+}
 .collectibles-body {
   padding-top: 4px;
-  font-size: 0.85rem;
+}
+.collectible-views {
+  display: flex;
+  gap: 4px;
+}
+.collectible-views button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #536273;
+  border-radius: 6px;
+  background: #283543;
+  color: #d3deea;
+  cursor: pointer;
+}
+.collectible-views svg {
+  width: 15px;
+  height: 15px;
+}
+.collectible-views button:hover {
+  border-color: #8494a5;
+  background: #314252;
+}
+.collectible-views button[aria-pressed="true"] {
+  border-color: #9c895f;
+  background: #39352d;
+  color: #efdba9;
 }
 .collectibles-empty {
   margin: 0;
@@ -138,13 +173,29 @@ body.reduce-motion [data-open-collectibles].collectibles-btn--new {
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
+#collectibles-dialog.collectibles-simple .collectible-item--with-bars {
+  position: relative;
+  align-content: stretch;
+  grid-template-rows: 48px 1fr auto;
+}
+.collectible-grid-bars {
+  display: grid;
+  gap: 2px;
+  margin: 2px 1px 0;
+}
+.collectible-grid-bars .collectible-xp {
+  height: 2px;
+}
+.collectible-grid-bars .collectible-xp-fill {
+  display: block;
+}
 #collectibles-dialog .collectible-card {
   display: grid;
   grid-template-columns: 94px minmax(0, 1fr);
   gap: 4px;
   min-width: 0;
 }
-#collectibles-dialog .collectible-card[hidden] {
+#collectibles-dialog :is(.collectible-card, .collectible-item)[hidden] {
   display: none;
 }
 .collectible-toolbar {
@@ -155,6 +206,13 @@ body.reduce-motion [data-open-collectibles].collectibles-btn--new {
 }
 .collectible-toolbar .collectible-slots {
   margin: 0;
+}
+.collectible-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  justify-self: stretch;
+  gap: 8px;
 }
 .collectible-filter {
   width: min(8rem, 100%);
@@ -261,9 +319,6 @@ body.reduce-motion #collectibles-dialog .collectible-item--new > :is(.collectibl
 }
 .collectible-slots {
   color: #c6b48e;
-}
-.collectible-slot-hint {
-  color: #e5ad51;
 }
 .collectible-error {
   color: #f1a5ab;

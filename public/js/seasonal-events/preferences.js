@@ -1,6 +1,10 @@
-// Persist and apply the player's seasonal-decoration setting.
+import { getToken } from '../core/state.js';
+
 let fallbackEnabled = true;
+let guestEnabled = true;
+
 export function seasonalEventsEnabled() {
+  if (!getToken()) return guestEnabled;
   try { return localStorage.getItem('seasonal-events') !== '0'; }
   catch { return fallbackEnabled; }
 }
@@ -11,8 +15,13 @@ export function syncSeasonalEventSetting() {
 }
 
 export function applySeasonalEventsPreference(value) {
-  fallbackEnabled = value !== '0';
-  try { localStorage.setItem('seasonal-events', value === '0' ? '0' : '1'); } catch {}
+  const enabled = value !== '0';
+  if (getToken()) {
+    fallbackEnabled = enabled;
+    try { localStorage.setItem('seasonal-events', enabled ? '1' : '0'); } catch {}
+  } else {
+    guestEnabled = enabled;
+  }
   syncSeasonalEventSetting();
   window.dispatchEvent(new Event('seasonal-events-change'));
 }

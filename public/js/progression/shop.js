@@ -191,7 +191,10 @@ export function updateBonusGcIndicator(pending) {
   btn.disabled = !pending || _claimingBonusGc;
   btn.dataset.tooltip = pending
     ? t('bonus_gc.tooltip_ready')
-    : t('bonus_gc.tooltip_empty_pct', { pct: _bonusGcChancePct().toFixed(2), claimed: _shopData?.bonusGcClaimed || 0 });
+    : t('bonus_gc.tooltip_empty_pct', {
+      pct: _bonusGcChancePct().toFixed(2),
+      claimed: (_shopData?.bonusGcClaimed ?? 0).toLocaleString('en-US'),
+    });
 }
 
 async function _claimBonusGc() {

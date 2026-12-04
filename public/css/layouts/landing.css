@@ -672,10 +672,7 @@ body.cover-tooltip-title-bold #cover-tooltip-settings-preview {
   pointer-events: none;
 }
 .cover-series-badge {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  z-index: 2;
+  order: -2;
   font-size: 0.55rem;
   font-weight: 600;
   letter-spacing: 0.05em;
@@ -711,10 +708,18 @@ body.cover-tooltip-title-bold #cover-tooltip-settings-preview {
   left: 4px;
   z-index: 2;
   display: flex;
+  align-items: center;
   gap: 3px;
 }
 .cover-thumb--series .cover-content-tags {
-  top: 22px;
+  max-width: calc(100% - 8px);
+  flex-wrap: wrap;
+}
+.cover-thumb--series .cover-content-tags > :is(.cover-series-badge, .book-ft-tag) {
+  padding-inline: 2px;
+}
+.cover-thumb--series .cover-content-tags > .book-ft-tag {
+  order: -1;
 }
 .cover-battlesim-badge {
   position: absolute;

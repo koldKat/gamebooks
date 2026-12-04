@@ -20,10 +20,71 @@ let collectionKey=null;
 let nextUpgradeCost=null, coinsBalance=0;
 const fresh=new Set(),displayedNew=new Set();
 const cards = new Map();
+const filterItems = new Map();
 const numbers = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 let progress, readOnly, pendingAction, dialogReads, galleryKey, progressRevision=0;
 const filterOptions=['all','equipped','unequipped'];
 let collectionFilter='all',filterSelect,filterMenu,filterEmpty;
+let collectionView='details';
+
+function syncViewToolbar(simplified) {
+ let toolbar=dialog?.querySelector('.collectible-toolbar');
+ if(simplified){
+  filterMenu?.destroy();
+  filterMenu=filterSelect=null;
+  toolbar?.remove();
+  return;
+ }
+ if(!toolbar){
+  toolbar=document.createElement('div');
+  toolbar.className='collectible-toolbar';
+  toolbar.innerHTML='<p class="collectible-slots"></p><div class="collectible-toolbar-row"><div class="collectible-filter"><select></select></div><div class="collectible-views" role="group"></div></div>';
+  dialog.querySelector('.collectibles-body').before(toolbar);
+  filterSelect=toolbar.querySelector('select');
+  filterSelect.setAttribute('aria-label',t('companions.filter'));
+  for(const value of filterOptions)filterSelect.add(new Option(t('companions.filter.'+value),value));
+  filterSelect.value=collectionFilter;
+  filterMenu=createThemedSelect(filterSelect,{menuHost:dialog});
+  filterSelect.addEventListener('change',()=>{
+   applyCollectionFilter(filterSelect.value);
+   savePrefs({companionFilter:collectionFilter});
+  });
+  const buttons=toolbar.querySelector('.collectible-views');
+  buttons.setAttribute('aria-label',t('companions.view'));
+  const icons={
+   grid:'<rect x="3" y="3" width="4" height="4" rx=".7"/><rect x="9" y="3" width="4" height="4" rx=".7"/><rect x="3" y="9" width="4" height="4" rx=".7"/><rect x="9" y="9" width="4" height="4" rx=".7"/>',
+   details:'<path d="M7 4h6M7 8h6M7 12h6"/><path d="M3 4h.1M3 8h.1M3 12h.1"/>',
+  };
+  for(const [view,icon] of Object.entries(icons)){
+   const button=document.createElement('button');
+   button.type='button';
+   button.value=view;
+   const label=t('companions.view.'+view);
+   button.setAttribute('aria-label',label);
+   button.dataset.tooltip=label;
+   button.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">'+icon+'</svg>';
+   button.addEventListener('click',()=>{
+    if(collectionView===view)return;
+    applyCollectionView(view);
+    savePrefs({companionView:view});
+   });
+   buttons.append(button);
+  }
+ }
+ for(const button of toolbar.querySelectorAll('.collectible-views button')){
+  button.setAttribute('aria-pressed',String(button.value===collectionView));
+ }
+}
+
+function applyCollectionView(value) {
+ const view=value==='grid'?'grid':'details';
+ if(view===collectionView)return;
+ collectionView=view;
+ if(!dialog?.open||isTrackerSimplified())return;
+ syncViewToolbar(false);
+ clearGallery();
+ loadCollection(getToken());
+}
 
 function applyCollectionFilter(value=collectionFilter){
  collectionFilter=filterOptions.includes(value)?value:'all';
@@ -31,21 +92,25 @@ function applyCollectionFilter(value=collectionFilter){
  filterSelect.value=collectionFilter;
  filterMenu.sync();
  let hasMatch=false;
- for(const [id,{card}] of cards){
+ for(const [id,card] of filterItems){
   const equipped=!!progress?.companions[id]?.equipped;
   const visible=collectionFilter==='all'||equipped===(collectionFilter==='equipped');
   if(!visible&&card.contains(document.activeElement))filterMenu.focus();
   if(card.hidden===visible)card.hidden=!visible;
   hasMatch||=visible;
  }
- filterEmpty.hidden=hasMatch||collectionFilter==='all';
+ if(filterEmpty)filterEmpty.hidden=hasMatch||collectionFilter==='all';
 }
 function hasAffordableUpgrade(){
  return nextUpgradeCost!==null&&coinsBalance>=nextUpgradeCost;
 }
 function updatePulse(){
- const attention=!dialog?.open&&(fresh.size>0||(!isTrackerSimplified()&&hasAffordableUpgrade()));
- for(const button of document.querySelectorAll('[data-open-collectibles]'))button.classList.toggle('collectibles-btn--new',attention);
+ const signedIn=Boolean(getToken());
+ const attention=signedIn&&!dialog?.open&&(fresh.size>0||(!isTrackerSimplified()&&hasAffordableUpgrade()));
+ for(const button of document.querySelectorAll('[data-open-collectibles]')){
+  button.hidden=!signedIn;
+  button.classList.toggle('collectibles-btn--new',attention);
+ }
 }
 function updateUpgradeAvailability(cost,balance){
  const wasAffordable=hasAffordableUpgrade();
@@ -71,16 +136,16 @@ function acceptCollection(data,newId){
 const designs=Object.values(cursorDesigns).flat();
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('seasonal-collection'):null;
 function clearGallery(){
- filterMenu?.destroy();
- filterMenu=filterSelect=filterEmpty=null;
+ filterEmpty=null;
  stopPreviews?.();stopPreviews=null;
- cards.clear();galleryKey=null;
+ cards.clear();filterItems.clear();galleryKey=null;
  const tooltip=dialog?.querySelector('#app-tooltip');
  if(tooltip){dismissTooltip();document.body.append(tooltip);}
  dialog?.querySelector('.collectibles-body').replaceChildren();
 }
 function unloadItems(){
  ++request;dialogReads?.abort();dialogReads=null;
+ syncViewToolbar(true);
  clearGallery();progress=null;pendingAction=null;
 }
 function closeCollectibles(){unloadItems();displayedNew.clear();dialog?.close();updatePulse();}
@@ -88,6 +153,7 @@ function reset(){
  updateCompanionShopButton(null);
  identity=getToken();seen.clear();pending.clear();retryAt.clear();++request;
  collectionFilter='all';
+ collectionView='details';
  nextUpgradeCost=null;coinsBalance=0;
  collectionKey=null;fresh.clear();displayedNew.clear();
  closeCollectibles();
@@ -158,21 +224,23 @@ function loadCollection(token){
 
 async function readCollection(token,reads){
  const body=dialog.querySelector('.collectibles-body'),revision=progressRevision;
- const simple=isTrackerSimplified();
+ const simplified=isTrackerSimplified(),view=collectionView;
+ const simple=simplified||view==='grid';
+ syncViewToolbar(simplified);
  dialog.classList.toggle('collectibles-simple',simple);
  if(galleryKey===null)body.innerHTML=loadingHtml();
  try{
-  const response=await apiFetch(simple?'/api/collectibles':'/api/collectibles?progress=1',{signal:reads.signal});if(!response.ok)throw Error();
+  const response=await apiFetch(simplified?'/api/collectibles':'/api/collectibles?progress=1',{signal:reads.signal});if(!response.ok)throw Error();
   const data=await response.json();
-  if(reads!==dialogReads||token!==getToken()||!dialog.open||simple!==isTrackerSimplified())return;
+  if(reads!==dialogReads||token!==getToken()||!dialog.open||simplified!==isTrackerSimplified()||(!simplified&&view!==collectionView))return;
   acceptCollection(data);
   const collected=designs.filter(d=>data.items.includes(d.id))
    .sort((a,b)=>(data.collectedAt?.[b.id]||0)-(data.collectedAt?.[a.id]||0));
-  const key=JSON.stringify([simple,!simple&&data.showSingleQuantity,collected.map(({id})=>[id,data.collectedAt?.[id],simple?null:data.quantities?.[id]])]);
+  const key=JSON.stringify([simplified,view,!simplified&&data.showSingleQuantity,collected.map(({id})=>[id,data.collectedAt?.[id],simplified?null:data.quantities?.[id]])]);
   readOnly=!!data.readOnly;
   if(key===galleryKey){
    for(const [id,{card}] of cards)card.classList.toggle('collectible-item--new',displayedNew.has(id));
-   if(cards.size&&revision===progressRevision&&!pendingAction)updateProgress(data.progression);
+   if(!simplified&&revision===progressRevision&&!pendingAction)updateProgress(data.progression);
    return;
   }
   const latest=(pendingAction||revision!==progressRevision)&&progress?progress:data.progression;
@@ -180,20 +248,13 @@ async function readCollection(token,reads){
   if(!collected.length){
    const empty=document.createElement('p');empty.className='collectibles-empty';
    empty.textContent=t('companions.empty');empty.setAttribute('role','status');
-   body.append(empty);return;
+   body.append(empty);
+   if(!simplified)updateProgress(latest);
+   return;
   }
-  if(!simple){
-   body.innerHTML='<div class="collectible-toolbar"><p class="collectible-slots"><span class="collectible-slot-count"></span> <span class="collectible-slot-hint"></span></p><div class="collectible-filter"><select></select></div></div><p class="collectible-error" role="status" hidden></p><p class="collectibles-empty" role="status" hidden></p>';
-   body.querySelector('.collectible-slot-hint').textContent=t('companions.more_slots');
-   filterSelect=body.querySelector('.collectible-filter select');
-   filterSelect.setAttribute('aria-label',t('companions.filter'));
-   for(const value of filterOptions)filterSelect.add(new Option(t('companions.filter.'+value),value));
-   filterSelect.value=collectionFilter;
-   filterMenu=createThemedSelect(filterSelect,{menuHost:dialog});
-   filterSelect.addEventListener('change',()=>{
-    applyCollectionFilter(filterSelect.value);
-    savePrefs({companionFilter:collectionFilter});
-   });
+  if(!simplified){
+   body.innerHTML='<p class="collectibles-empty" role="status" hidden></p>';
+   if(!simple)body.insertAdjacentHTML('afterbegin','<p class="collectible-error" role="status" hidden></p>');
    filterEmpty=body.querySelector('.collectibles-empty');
    filterEmpty.textContent=t('companions.filter.empty');
   }
@@ -203,7 +264,7 @@ async function readCollection(token,reads){
    const event=seasonalEvents.find(e=>e.id===season)?.title.replace(/ event active$/,'')||season;
    const timestamp=data.collectedAt?.[id];
    return event+(Number.isFinite(timestamp)?'\n'+t('companions.claimed',{date:dateFormat.format(new Date(timestamp))}):'');
-  },simple?null:(id,visible)=>{
+  },simplified?null:(id,visible)=>{
    const entry=cards.get(id);
    if(!entry)return;
    entry.visible=visible;
@@ -211,11 +272,29 @@ async function readCollection(token,reads){
     for(const animation of bar.firstElementChild.getAnimations())animation.cancel();
    }
   });
-  if(simple)return;
+  if(simplified)return;
   for(const host of body.querySelectorAll('[data-cursor-preview]')){
    const id=host.dataset.cursorPreview,quantity=data.quantities?.[id]??1;
    const item=host.parentElement;
+   let badge;
+   if(quantity>1||data.showSingleQuantity){
+    badge=document.createElement('span');badge.className='collectible-quantity';
+    badge.textContent='x'+quantity.toLocaleString();
+   }
+   if(simple){
+    item.classList.add('collectible-item--with-bars');
+    item.insertAdjacentHTML('beforeend',`
+     <span class="collectible-grid-bars">
+      <span class="collectible-xp" role="progressbar" aria-valuemin="0" aria-valuemax="100"><span class="collectible-xp-fill"></span></span>
+      <span class="collectible-xp collectible-job-xp" role="progressbar" aria-valuemin="0" aria-valuemax="100"><span class="collectible-xp-fill"></span></span>
+     </span>`);
+    if(badge)item.append(badge);
+    filterItems.set(id,item);
+    cards.set(id,{card:item,bar:item.querySelector('.collectible-xp'),jobBar:item.querySelector('.collectible-job-xp'),visible:false});
+    continue;
+   }
    const card=document.createElement('article');card.className='collectible-card';
+   filterItems.set(id,card);
    const art=document.createElement('div');art.className='collectible-art';
    const name=item.lastElementChild;name.className='collectible-name';
    const eventName=document.createElement('span');eventName.className='collectible-boost-event';
@@ -227,10 +306,7 @@ async function readCollection(token,reads){
     displayedNew.delete(id);
     card.classList.remove('collectible-item--new');
    });
-   if(quantity>1||data.showSingleQuantity){
-    const badge=document.createElement('span');badge.className='collectible-quantity';
-    badge.textContent='x'+quantity.toLocaleString();art.append(badge);
-   }
+   if(badge)art.append(badge);
    const details=document.createElement('div');
    details.className='collectible-details';
    details.innerHTML=`
@@ -326,12 +402,17 @@ function updateProgress(data) {
  const previous=progress?.companions;
  progress=data;
  const slots=dialog.querySelector('.collectible-slots');
- setText(slots.firstElementChild,t('companions.slots',{used:data.equippedCount,total:data.slots}));
+ setText(slots,t('companions.slots',{used:data.equippedCount,total:data.slots}));
  if(data.equippedCount>=data.slots)slots.dataset.tooltip=t('companions.error.slots_full');
  else delete slots.dataset.tooltip;
  for(const [id,{card,equip,upgrade,stats,contributed,price,bar,boostEvent,boostRate,toNext,visible,diggingUpgrade,diggingPrice,jobBar,jobStats,jobToNext,diggingRate,rubiesContributed}] of cards){
   const state=data.companions[id];
   if(!state)continue;
+  if(collectionView==='grid'){
+   paintCompanionXp(bar,state,previous?.[id],visible);
+   if(state.job)paintCompanionXp(jobBar,state.job,previous?.[id]?.job,visible,'companions.job_xp');
+   continue;
+  }
   const {level,upgrades,equipped,event,job}=state;
   card.classList.toggle('collectible-card--equipped',equipped);
   setText(stats,t('companions.stats',{level,upgrades}));
@@ -390,7 +471,7 @@ async function changeProgress(id,action) {
   if(sequence===request){
    pendingAction=null;++progressRevision;
    if(collectionRead?.reads===dialogReads)collectionRead.again=true;
-   if(cards.size)updateProgress(latest);
+   if(filterSelect)updateProgress(latest);
   }
  }
 }
@@ -422,6 +503,7 @@ document.addEventListener('click',event=>{if(event.target.closest?.('[data-open-
 window.addEventListener('auth-token-change',reset);
 window.addEventListener('auth-expired',reset);
 window.addEventListener('companion-filter-pref',event=>applyCollectionFilter(event.detail));
+window.addEventListener('companion-view-pref',event=>applyCollectionView(event.detail));
 window.addEventListener('storage',event=>{if(event.key===null||event.key==='gamebook_auth_token')reset();else if(event.key===collectionKey){readFresh();if(dialog?.open)openCollectibles();else updatePulse();}});
 channel?.addEventListener('message',()=>{if(dialog?.open)openCollectibles();else refreshCollection();});
 window.addEventListener('companions-changed',()=>{if(dialog?.open)openCollectibles();else refreshCollection();});
@@ -434,10 +516,12 @@ window.addEventListener('tracker-display-change',()=>{
  if(dialog?.open){
   clearGallery();
   progress=null;
+  syncViewToolbar(isTrackerSimplified());
   loadCollection(getToken());
  }else if(!isTrackerSimplified())refreshCollection();
 });
 window.addEventListener('companion-xp-changed',()=>{
- if(dialog?.open&&progress&&!pendingAction&&dialogReads)loadCollection(getToken());
+ if(dialog?.open&&cards.size&&progress&&!pendingAction&&dialogReads)loadCollection(getToken());
 });
+updatePulse();
 if(identity)refreshCollection();
