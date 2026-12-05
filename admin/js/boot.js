@@ -10,8 +10,8 @@ import { loadAnnouncements } from './announcements.js';
 import { loadInventory } from './inventory.js';
 import { loadSeasons } from './seasons.js';
 import { loadBookSources } from './book-sources.js';
-import { loadTools, loadAll, loadActiveTab, registerTabLoaders, loadLive, loadStats, loadAdminGc, loadAppSize } from './dashboard.js';
-// dashboard.js imports users-books.js for its top-level event bindings.
+import { loadTools, loadAll, loadActiveTab, registerTabLoaders, loadLive, loadAppSize } from './dashboard.js';
+import { refreshCurrentView } from './users-books.js';
 
 (function () {
   const tip = document.getElementById('admin-tooltip');
@@ -55,15 +55,12 @@ loadAll();
 loadLive();
 loadAppSize();
 const pollVisible = callback => () => { if (!document.hidden) callback(); };
+const refreshVisibleView = pollVisible(() => refreshCurrentView({ background: true }));
 setInterval(pollVisible(loadLive),    1000);
-setInterval(pollVisible(loadStats),  60000);
-setInterval(pollVisible(loadAdminGc), 60000);
-// Read only the shared cache; the server owns the hourly disk scan.
-setInterval(pollVisible(loadAppSize), 60000);
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return;
+setInterval(pollVisible(loadAppSize), 60000); // The shared server cache owns the hourly disk scan.
+setInterval(refreshVisibleView, 60000);
+document.addEventListener('visibilitychange', pollVisible(() => {
   loadLive();
-  loadStats();
-  loadAdminGc();
+  refreshVisibleView();
   loadAppSize(); // The shared server cache scans at most once per hour.
-});
+}));

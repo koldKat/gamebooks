@@ -10,7 +10,7 @@ The interface is English-only. Main-app Gamemaster permissions and localhost ope
 
 ## Navigation and editing
 
-Select a tab to load its contents. **Refresh** reloads the current tab and dashboard. Players, Books, Series, and Anthologies have search, sorting, counts, and clear-search controls. Books, Series, and Anthologies use 50 rows per page.
+Select a tab to load its contents. **Refresh** reloads the current view. The open view also refreshes every minute while the admin page is visible. The automatic refresh preserves open editors and, in Tools, updates the backup list while you work on settings. Players, Books, Series, and Anthologies have search, sorting, counts, and clear-search controls. Books, Series, and Anthologies use 50 rows per page.
 
 Player lists initially show recently active accounts, with a control to reveal inactive accounts. Searching includes inactive accounts. Clicking a player or book opens its detail view; **Edit** opens a dialog without leaving the current list.
 

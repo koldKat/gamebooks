@@ -282,7 +282,7 @@ async function readCollection(token,reads){
      </div>
     </div>
     <div class="collectible-bars">
-     <div class="collectible-stats"><span class="collectible-level"></span><span class="collectible-xp-contributed"></span></div>
+     <div class="collectible-stats"><span><span class="collectible-level"></span> · <span class="collectible-upgrade-count"></span></span><span class="collectible-xp-contributed"></span></div>
      <div class="collectible-xp" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="collectible-xp-fill"></div></div>
      <div class="collectible-boost"><span class="collectible-xp-to-next"></span><span class="collectible-boost-rate"></span></div>
      <div class="collectible-stats"><span class="collectible-job-level"></span><span class="collectible-rubies-contributed"></span></div>
@@ -294,7 +294,8 @@ async function readCollection(token,reads){
    const diggingUpgrade=details.querySelector('[data-digging] .collectible-upgrade');
    upgrade.addEventListener('click',()=>changeProgress(id,'upgrade'));
    diggingUpgrade.addEventListener('click',()=>changeProgress(id,'upgrade-digging'));
-   cards.set(id,{card,upgrade,visible:false,stats:details.querySelector('.collectible-level'),
+   cards.set(id,{card,upgrade,visible:false,levelLabel:details.querySelector('.collectible-level'),
+    upgradeCount:details.querySelector('.collectible-upgrade-count'),
     diggingUpgrade, diggingPrice:details.querySelector('[data-digging] .collectible-price'),
     jobBar:details.querySelector('.collectible-job-xp'), jobStats:details.querySelector('.collectible-job-level'),
     jobToNext:details.querySelector('.collectible-ev-to-next'),
@@ -353,7 +354,7 @@ function updateProgress(data) {
  if(!data)return;
  const previous=progress?.companions;
  progress=data;
- for(const [id,{upgrade,stats,contributed,price,bar,boostEvent,boostRate,toNext,visible,diggingUpgrade,diggingPrice,jobBar,jobStats,jobToNext,diggingRate,rubiesContributed}] of cards){
+ for(const [id,{upgrade,levelLabel,upgradeCount,contributed,price,bar,boostEvent,boostRate,toNext,visible,diggingUpgrade,diggingPrice,jobBar,jobStats,jobToNext,diggingRate,rubiesContributed}] of cards){
   const state=data.companions[id];
   if(!state)continue;
   if(collectionView==='grid'){
@@ -362,7 +363,8 @@ function updateProgress(data) {
    continue;
   }
   const {level,upgrades,event,job}=state;
-  setText(stats,t('companions.stats',{level,upgrades}));
+  setText(levelLabel,t('companions.level',{level}));
+  setText(upgradeCount,t('companions.upgrade_count',{upgrades}));
   setText(contributed,t('companions.xp_contribs',{xp:numbers.format(state.xpContributed??0)}));
   paintCompanionXp(bar,state,previous?.[id],visible);
   if(job){

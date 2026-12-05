@@ -266,15 +266,21 @@ document.getElementById('book-back-btn').addEventListener('click', () => {
   if (_backCtx && _backCtx.view === 'user') loadUserDetail(_backCtx.userId);
   else { showView('main'); loadAll(); }
 });
-document.getElementById('refresh-btn').addEventListener('click', () => {
-  if (document.getElementById('view-book').style.display !== 'none')
-    loadBookDetail(_currentBookId, _backCtx);
-  else if (document.getElementById('view-user').style.display !== 'none')
-    loadUserDetail(_currentUserId);
-  else {
-    loadAll();
+export function refreshCurrentView({ background = false } = {}) {
+  if (background && (document.querySelector('dialog[open], #confirm-overlay.active')
+    || document.activeElement?.matches('textarea, table select, [contenteditable="true"]'))) return;
+  if (document.getElementById('view-book').style.display !== 'none') {
+    return loadBookDetail(_currentBookId, _backCtx);
   }
-});
+  if (document.getElementById('view-user').style.display !== 'none') {
+    if (background && (document.getElementById('gift-gc-amount').value
+      || document.getElementById('gift-gc-message').value
+      || document.getElementById('gift-gc-btn').disabled)) return;
+    return loadUserDetail(_currentUserId);
+  }
+  return loadAll({ background });
+}
+document.getElementById('refresh-btn').addEventListener('click', () => refreshCurrentView());
 
 // ── Main view - Users ─────────────────────────────────────────────────────────
 

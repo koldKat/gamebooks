@@ -36,9 +36,9 @@ test('stats preserves community, hardware and runtime metrics without code or st
   assert.match(body.innerHTML, /id="stats-registered-users" class="country-count-tooltip"/);
   assert.doesNotMatch(body.innerHTML, /stats-val--players/);
   assert.doesNotMatch(body.innerHTML, /JS modules|Total lines of code|DB size|Traffic in|Traffic out/);
-  assert.match(body.innerHTML, /Average CPU<\/td><td class="stats-val">1\.2%/);
+  assert.match(body.innerHTML, /Avg\. CPU<\/td><td class="stats-val">1\.2%/);
   assert.match(body.innerHTML, /Avg\. heap used \/ alloc\.<\/td><td class="stats-val">64\.0 MB \/ 128\.0 MB/);
-  assert.match(body.innerHTML, /Average process RAM<\/td><td class="stats-val">200\.0 MB/);
+  assert.match(body.innerHTML, /Avg\. process RAM<\/td><td class="stats-val">200\.0 MB/);
   assert.match(body.innerHTML, /Example &lt;CPU&gt;/);
   assert.match(body.innerHTML, /Total RAM<\/td><td class="stats-val">8\.0 GB/);
   assert.match(body.innerHTML, /Server uptime \(session\)<\/td><td class="stats-val">25m/);
@@ -78,7 +78,7 @@ test('stats preserves community, hardware and runtime metrics without code or st
   assert.equal((ratingTable.match(/<tr/g) || []).length, 13);
   assert.ok(!body.innerHTML.includes('stats.rating'));
   assert.match(body.innerHTML, /Tracked play time<\/td><td class="stats-val">1y 2d 3h<\/td>/);
-  assert.match(body.innerHTML, /Avg play time \/ player<\/td><td class="stats-val">2d 3h 27m<\/td>/);
+  assert.match(body.innerHTML, /Avg\. play time \/ player<\/td><td class="stats-val">2d 3h 27m<\/td>/);
 });
 
 test('rating bars scale to each category peak, not its total votes', async () => {

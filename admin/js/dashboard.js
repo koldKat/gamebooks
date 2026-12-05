@@ -1,4 +1,3 @@
-import { loadingHtml } from '/js/ui-helpers/loading.js';
 // Dashboard statistics, tools, and live resource monitoring.
 
 import { api, fmtBytes, fmtDuration, esc, showAlert, showConfirm, flashSaved } from './core.js';
@@ -8,13 +7,14 @@ import { formatStatCount } from '/js/core/format-stat-count.js';
 const tabLoaders = { users: loadUsers, books: loadBooks };
 const tabRequests = new Map();
 export function registerTabLoaders(loaders) { Object.assign(tabLoaders, loaders); }
-export function loadActiveTab() {
+export function loadActiveTab({ background = false } = {}) {
   const tab = document.querySelector('.tab-btn.active')?.dataset.tab || 'users';
-  if (!tabLoaders[tab]) return Promise.resolve();
-  if (!tabRequests.has(tab)) tabRequests.set(tab, Promise.resolve().then(tabLoaders[tab]).finally(() => tabRequests.delete(tab)));
+  const loader = background && tab === 'tools' ? loadBackups : tabLoaders[tab];
+  if (!loader) return Promise.resolve();
+  if (!tabRequests.has(tab)) tabRequests.set(tab, Promise.resolve().then(loader).finally(() => tabRequests.delete(tab)));
   return tabRequests.get(tab);
 }
-export function loadAll() { return Promise.all([loadStats(), loadAdminGc(), loadActiveTab()]); }
+export function loadAll(options) { return Promise.all([loadStats(), loadAdminGc(), loadActiveTab(options)]); }
 
 // ── Main view - Stats ─────────────────────────────────────────────────────────
 
@@ -264,16 +264,15 @@ async function loadBackups() {
   const emptyEl = document.getElementById('backups-empty');
   const listEl  = document.getElementById('backups-list');
   const totalEl = document.getElementById('backups-total');
-  listEl.innerHTML  = '';
-  emptyEl.style.display = '';
-  emptyEl.innerHTML     = loadingHtml();
-  totalEl.textContent   = '';
-  document.getElementById('backups-delete-btn').disabled = true;
-  document.getElementById('backups-select-all').textContent = 'Select all';
   try {
     const backups = await api('GET', '/api/admin/backups');
+    const selected = new Set([...listEl.querySelectorAll('input:checked')].map(input => input.dataset.rel));
+    listEl.replaceChildren();
     if (!backups.length) {
+      emptyEl.style.display = '';
       emptyEl.textContent = 'No backup files found.';
+      totalEl.textContent = '';
+      _updateBackupDeleteBtn();
       return;
     }
     emptyEl.style.display = 'none';
@@ -288,11 +287,16 @@ async function loadBackups() {
         </div>
         <div style="font-size:0.8rem;color:#6b7280;flex-shrink:0;font-variant-numeric:tabular-nums">${fmtBytes(b.size)}</div>
       </div>`).join('');
-    listEl.querySelectorAll('input[type=checkbox]').forEach(cb =>
-      cb.addEventListener('change', _updateBackupDeleteBtn));
+    listEl.querySelectorAll('input[type=checkbox]').forEach(cb => {
+      cb.checked = selected.has(cb.dataset.rel);
+      cb.addEventListener('change', _updateBackupDeleteBtn);
+    });
     _updateBackupDeleteBtn();
   } catch (e) {
-    emptyEl.textContent = 'Error loading backups.';
+    if (!listEl.children.length) {
+      emptyEl.style.display = '';
+      emptyEl.textContent = 'Error loading backups.';
+    }
     console.error('Backups:', e);
   }
 }

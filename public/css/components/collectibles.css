@@ -292,6 +292,10 @@ body.reduce-motion #collectibles-dialog .collectible-item--new > :is(.collectibl
   gap: 2px;
   min-width: 0;
 }
+.collectible-level {
+  color: #67e8f9;
+  font-weight: 700;
+}
 .collectible-job-level {
   color: #da8b93;
 }

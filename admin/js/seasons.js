@@ -75,12 +75,6 @@ export async function loadSeasons() {
     document.getElementById('seasons-automatic').addEventListener('click', () => changePreview(null));
     document.getElementById('seasons-off').addEventListener('click', () => changePreview('off'));
     window.addEventListener('storage', event => { if (isSeasonPreviewStorageKey(event.key)) loadSeasons(); });
-    setInterval(() => {
-      if (!document.hidden && document.getElementById('tab-seasons').classList.contains('active')) {
-        if (renderedDay !== seasonalDay()) void loadSeasons();
-        else void loadSeasonReports();
-      }
-    }, 60_000);
   }
   try {
     const sessionToken = getToken();
