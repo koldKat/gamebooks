@@ -1,5 +1,12 @@
 const snapshots = new WeakMap();
 
+function anchorContent(element) {
+  if (!element) return undefined;
+  const content = element.querySelector('.feed-entry-content, .feed-ann-body')?.innerHTML ?? element.innerHTML;
+  const timestamp = element.querySelector('.feed-entry-time')?.dateTime ?? '';
+  return timestamp + '\0' + content;
+}
+
 function captureScroll(root) {
   const scroller = document.getElementById('landing-wrapper');
   if (!scroller) return () => {};
@@ -7,14 +14,14 @@ function captureScroll(root) {
   const top = scroller.getBoundingClientRect().top;
   const anchor = [...root.querySelectorAll('.feed-entry, .feed-day-header')]
     .find(el => el.getBoundingClientRect().bottom > top && el.getClientRects().length);
-  const html = anchor?.innerHTML;
+  const html = anchorContent(anchor);
   const day = anchor?.closest('.feed-day-card');
   const offset = anchor?.getBoundingClientRect().top;
   const scrollTop = scroller.scrollTop;
   return () => {
     const searchRoot = day?.isConnected ? day : root;
     const replacement = anchor?.isConnected ? anchor : [...searchRoot.querySelectorAll('.feed-entry, .feed-day-header')]
-      .find(el => el.innerHTML === html && el.getClientRects().length);
+      .find(el => anchorContent(el) === html && el.getClientRects().length);
     scroller.scrollTop = replacement
       ? scroller.scrollTop + replacement.getBoundingClientRect().top - offset
       : scrollTop;

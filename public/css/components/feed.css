@@ -161,6 +161,29 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
   padding: 0.2rem 0;
   line-height: 1.4;
 }
+.feed-entry:has(> .feed-entry-content),
+.feed-ann-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 0.5rem;
+}
+.feed-entry-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.feed-entry-time {
+  color: #a7afbb;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  text-align: right;
+  white-space: nowrap;
+}
+.feed-group-toggle > .feed-entry-time {
+  margin-inline-start: auto;
+  font-weight: 400;
+}
 .feed-entry:has(> .feed-announcement) {
   padding-top: 0;
 }

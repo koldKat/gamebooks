@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 
 const root = process.argv[1], baseline = process.argv[2];
 const modules = new Map(), calls = [], docListeners = new Map(), windowListeners = new Map();
-const frames = new Map(), timers = new Map(), observers = [], images = [];
+const frames = new Map(), timers = new Map(), intervals = new Map(), observers = [], images = [];
 let token = 'account', payload = { entries: [], pinned: null }, fetchImpl = null, timerId = 0;
 class Element {
   constructor(dataset = {}) {
@@ -33,7 +33,10 @@ class Element {
 const feed = new Element(), elements = new Map([['feed-content', feed]]), body = new Element();
 for (const id of ['feed-img-preview', 'feed-img-preview-img', 'feed-img-preview-footer', 'feed-img-preview-level', 'feed-img-bar']) elements.set(id, new Element());
 const addListener = map => (type, fn) => { const list = map.get(type) || []; list.push(fn); map.set(type, list); };
-class FixedDate extends Date { constructor(...args) { super(...(args.length ? args : ['2026-10-02T12:00:00Z'])); } }
+class FixedDate extends Date {
+  constructor(...args) { super(...(args.length ? args : ['2026-10-02T12:00:00Z'])); }
+  static now() { return new FixedDate().getTime(); }
+}
 class FakeImage {
   constructor() { images.push(this); }
   set src(url) { this.url = url; }
@@ -45,6 +48,7 @@ const context = createContext({
   window: { innerWidth: 1200, innerHeight: 900, addEventListener: addListener(windowListeners) },
   ResizeObserver: class { constructor(callback) { this.callback = callback; this.cards = new Set(); this.disconnects = 0; observers.push(this); } observe(card) { this.cards.add(card); } disconnect() { this.cards.clear(); this.disconnects++; } },
   setTimeout: fn => { const id = ++timerId; timers.set(id, fn); return id; }, clearTimeout: id => timers.delete(id),
+  setInterval: fn => { const id = ++timerId; intervals.set(id, fn); return id; },
   requestAnimationFrame: fn => { const id = ++timerId; frames.set(id, fn); return id; }, cancelAnimationFrame: id => frames.delete(id),
 });
 const escapeHtml = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -116,6 +120,30 @@ await snapshot([], { title: 'Pinned only', body: 'Text' });
 const digest = createHash('sha256').update(JSON.stringify(snapshots)).digest('hex');
 
 if (!baseline) {
+  {
+    const now = new Element();
+    const minutes = new Element();
+    const hours = new Element();
+    const days = new Element();
+    for (const [el, timestamp] of [[now, '2026-10-02T11:59:30Z'], [minutes, '2026-10-02T11:48:00Z'],
+      [hours, '2026-10-02T10:00:00Z'], [days, '2026-09-29T12:00:00Z']]) el.dateTime = timestamp;
+    const selector = '.feed-entry-time';
+    const timeRoot = new Element();
+    timeRoot.queries.set(selector, [now, minutes, hours, days]);
+    const { updateFeedTimes, renderFeedTime } = moduleAt(resolve(root, 'feed/timestamps.js')).namespace;
+    updateFeedTimes(timeRoot, [timeRoot]);
+    assert.deepEqual([now, minutes, hours, days].map(el => el.textContent),
+      ['feed.age.now', 'feed.age.minutes|n=12', 'feed.age.hours|n=2', 'feed.age.days|n=3']);
+    assert.equal(renderFeedTime('invalid'), '');
+    assert.match(renderFeedTime(1780653600000), /<time.*datetime="2026-06-05T10:00:00.000Z"/);
+    feed.getClientRects = () => [{}];
+    feed.queries.set(selector, [minutes]);
+    minutes.dateTime = '2026-10-02T11:47:00Z';
+    const [refresh] = intervals.values();
+    refresh();
+    assert.equal(minutes.textContent, 'feed.age.minutes|n=13');
+    feed.queries.delete(selector);
+  }
   {
   const anthologyDay = modules.get(resolve(root, 'feed/groups.js')).namespace.createDayRenderer();
   const anthology = { ...base, type: 'book_created', bookId: 400, bookName: 'Issue Seven', isContainer: true, parentBookId: null, parentBookName: null };

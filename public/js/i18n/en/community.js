@@ -43,6 +43,10 @@ export default {
     'feed.loading':    'Loading activity…',
     'feed.day_today':     'Today',
     'feed.day_yesterday': 'Yesterday',
+    'feed.age.now': 'now',
+    'feed.age.minutes': '{n}m',
+    'feed.age.hours': '{n}h',
+    'feed.age.days': '{n}d',
 
     'feed.verb.won':  'won',
     'feed.verb.died': 'died',

@@ -6,6 +6,7 @@ import { replaceDayCoverLists, _applyDayCoverFlows } from './day-covers.js';
 import { bindFeedInteractions } from './bindings.js';
 import { bindFeedPreviews, _hideFeedPreview } from './previews.js';
 import { updateFeedContents } from './update.js';
+import { updateFeedTimes } from './timestamps.js';
 import { FEED_FILTERS, filterFeedEntries, feedHeaderHtml, bindFeedFilters } from './filters.js';
 
 // Reuse the in-flight feed refresh to avoid duplicate requests and DOM rebuilds.
@@ -47,6 +48,7 @@ function _renderFeed({ entries, pinned, token }) {
   if (_renderedFeedToken !== token) _expandedGroupKeys.clear();
   const update = updateFeedContents(el, blocks, _renderedFeedToken !== token);
   _renderedFeedToken = token;
+  updateFeedTimes(el, update.changedRoots);
   if (!update.changed) return;
   replaceDayCoverLists(dayCoverLists);
   _hideFeedPreview();

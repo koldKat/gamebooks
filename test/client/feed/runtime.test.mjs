@@ -12,6 +12,6 @@ test('feed preserves rendering, loading, interactions, previews and day covers',
   assert.equal(result.status, 0, result.stdout + result.stderr);
   const { digest, cases } = JSON.parse(result.stdout);
   assert.equal(cases, 38);
-  // Includes filter ordering and native fieldset/legend announcement borders.
-  assert.equal(digest, 'fb7ad58b67893ca5842dbc82a4358286a1be0b01745fe734f06459309997e729');
+  // Includes filters, activity timestamps, and native announcement borders.
+  assert.equal(digest, '59eb1533c88bb26f96f1248d1e589edaa80572b6fde9ec8880ace093d236504b');
 });

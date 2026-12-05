@@ -2,8 +2,9 @@ import { feedHooks as _hooks } from './state.js';
 import { escapeHtml } from '../core/util.js';
 import { publicName } from '../core/public-name.js';
 import { t } from '../i18n.js';
-import { renderEntry, _makeEntryHtml } from './entries.js';
+import { _makeEntryHtml } from './entries.js';
 import { nsfwTag } from './formatting.js';
+import { renderFeedTime } from './timestamps.js';
 
 export function createDayRenderer() {
   const COLLAPSE_THRESHOLD = 6;
@@ -150,30 +151,22 @@ export function createDayRenderer() {
       const loose = !nested && looseBatchChildren.has(e);
       const children = loose ? looseBatchChildren.get(e) : batchChildrenByContainer.get(e);
       const entry = (loose && looseBatchHeads.get(e)) || e;
-      const { html: body, isParty, extraClass } = renderEntry(children?.length ? { ...entry, isNsfw: children.every(child => child.isNsfw) } : entry);
-      if (!body) return '';
-      let out = '';
-      if (children) {
-        const seriesClass = extraClass.includes('feed-created--series') ? ' feed-created--series' : '';
-        out += `<div class="feed-catalog-group${seriesClass}">`;
-        const containerKey = loose ? looseKeyOf(e) + (e.isContainer ? ':anthologies' : '') : e.type === 'series_created' ? `s:${e.seriesId}`
-          : e.isContainer ? `a:${e.bookId}` : looseKeyOf(e);
-        const batchKey = 'batch:' + JSON.stringify([e.username, containerKey]);
-        const id = groupId(batchKey);
-        const childHtml = children.map(child => renderCatalogEntry(child, true)).join('');
-        out += `<div class="feed-entry${isParty ? ' feed-entry--party' : ''}${extraClass ? ' ' + extraClass : ''}">${body} `;
-        out += `<button class="feed-group-toggle feed-group-toggle--inline" data-target="${id}" data-group-key="${escapeHtml(thisDayIndex + ':' + batchKey)}" aria-expanded="false">`;
-        const countKey = children.every(child => child.isContainer)
-          ? (children.length === 1 ? 'feed.anthology_in_batch' : 'feed.anthologies_in_batch')
-          : children.some(child => child.isContainer) ? 'feed.items_in_batch'
-            : (children.length === 1 ? 'feed.book_in_batch' : 'feed.books_in_batch');
-        out += `<span class="feed-group-chevron">▶</span><span class="feed-group-count">${t(countKey, { n: children.length })}</span>`;
-        out += `</button></div>`;
-        out += `<div class="feed-group-body" id="${id}" hidden>${childHtml}</div></div>`;
-      } else {
-        out += `<div class="feed-entry${isParty ? ' feed-entry--party' : ''}${extraClass ? ' ' + extraClass : ''}">${body}</div>`;
-      }
-      return out;
+      if (!children?.length) return _makeEntryHtml(entry);
+      const seriesClass = ['series_created', 'series_books_created', 'series_anthologies_created'].includes(entry.type)
+        ? ' feed-created--series' : '';
+      const containerKey = loose ? looseKeyOf(e) + (e.isContainer ? ':anthologies' : '') : e.type === 'series_created' ? `s:${e.seriesId}`
+        : e.isContainer ? `a:${e.bookId}` : looseKeyOf(e);
+      const batchKey = 'batch:' + JSON.stringify([e.username, containerKey]);
+      const id = groupId(batchKey);
+      const countKey = children.every(child => child.isContainer)
+        ? (children.length === 1 ? 'feed.anthology_in_batch' : 'feed.anthologies_in_batch')
+        : children.some(child => child.isContainer) ? 'feed.items_in_batch'
+          : (children.length === 1 ? 'feed.book_in_batch' : 'feed.books_in_batch');
+      const toggle = ` <button class="feed-group-toggle feed-group-toggle--inline" data-target="${id}" data-group-key="${escapeHtml(thisDayIndex + ':' + batchKey)}" aria-expanded="false"><span class="feed-group-chevron">▶</span><span class="feed-group-count">${t(countKey, { n: children.length })}</span></button>`;
+      const row = _makeEntryHtml({ ...entry, isNsfw: children.every(child => child.isNsfw) }, toggle,
+        loose ? catalogTime(e) : entry.completedAt);
+      const childHtml = children.map(child => renderCatalogEntry(child, true)).join('');
+      return `<div class="feed-catalog-group${seriesClass}">${row}<div class="feed-group-body" id="${id}" hidden>${childHtml}</div></div>`;
     }
 
     const rendered = new Set();
@@ -191,6 +184,7 @@ export function createDayRenderer() {
         out += `<button class="feed-group-toggle" data-target="${id}" data-group-key="${escapeHtml(thisDayIndex + ':' + key)}" aria-expanded="false">`;
         out += `<span class="feed-group-chevron">▶</span>${renderGroupLabel(e, e.username)}<span class="feed-group-count">${t('feed.' + creationGroup.kind + '_created_today', { n: creationGroup.count })}</span>`;
         out += nsfwTag(creationGroup.items.every(item => (looseBatchHeads.get(item) || item).isNsfw));
+        out += renderFeedTime(creationTimes.get(creationGroup));
         out += '</button>';
         out += `<div class="feed-group-body" id="${id}" hidden>${creationGroup.items.map(item => renderCatalogEntry(item)).join('')}</div></div>`;
         continue;
@@ -205,18 +199,16 @@ export function createDayRenderer() {
           if (joinGroupRendered) continue;
           joinGroupRendered = true;
           const id = groupId('__joins');
-          const preview = joinItems.slice(0, 2).map(_makeEntryHtml).join('');
-          const rest    = joinItems.slice(2).map(_makeEntryHtml).join('');
+          const children = joinItems.map(item => _makeEntryHtml(item)).join('');
           out += `<div class="feed-user-group feed-user-group--joins">`;
           out += `<button class="feed-group-toggle" data-target="${id}" data-group-key="${escapeHtml(thisDayIndex + ':__joins')}" aria-expanded="false">`;
           out += `<span class="feed-group-chevron">▶</span><span class="feed-group-name">${t('feed.new_adventurers')}</span><span class="feed-group-count">${t('feed.joined_today', { n: joinItems.length })}</span>`;
-          out += `</button>`;
-          out += `<div class="feed-group-body" id="${id}" hidden>${preview}${rest}</div>`;
+          out += `${renderFeedTime(e.completedAt)}</button>`;
+          out += `<div class="feed-group-body" id="${id}" hidden>${children}</div>`;
           out += `</div>`;
           continue;
         }
-        const { html: body, isParty, extraClass } = renderEntry(e);
-        if (body) out += `<div class="feed-entry${isParty ? ' feed-entry--party' : ''}${extraClass ? ' ' + extraClass : ''}">${body}</div>`;
+        out += _makeEntryHtml(e);
         continue;
       }
       const k = entryUserKey(e);
@@ -225,21 +217,19 @@ export function createDayRenderer() {
         rendered.add(k);
         const userItems = items.filter(x => !skipTypes.has(x.type) && entryUserKey(x) === k);
         const id = groupId('user:' + k);
-        const preview = userItems.slice(0, 2).map(_makeEntryHtml).join('');
-        const rest    = userItems.slice(2).map(_makeEntryHtml).join('');
+        const children = userItems.map(item => _makeEntryHtml(item)).join('');
         const isPartyGroup = !!(e.usernames && e.usernames.length > 1);
         const label = renderGroupLabel(e, k);
         const partyTag = isPartyGroup ? ' <span class="feed-party-badge">party</span>' : '';
         out += `<div class="feed-user-group${isPartyGroup ? ' feed-user-group--party' : ''}">`;
         out += `<button class="feed-group-toggle" data-target="${id}" data-group-key="${escapeHtml(thisDayIndex + ':user:' + k)}" aria-expanded="false">`;
         out += `<span class="feed-group-chevron">▶</span>${label}<span class="feed-group-count">${t('feed.actions_today', { n: userItems.length })}</span>${partyTag}${nsfwTag(userItems.every(item => item.isNsfw))}`;
-        out += `</button>`;
-        out += `<div class="feed-group-body" id="${id}" hidden>${preview}${rest}</div>`;
+        out += `${renderFeedTime(e.completedAt)}</button>`;
+        out += `<div class="feed-group-body" id="${id}" hidden>${children}</div>`;
         out += `</div>`;
         continue;
       }
-      const { html: body, isParty, extraClass } = renderEntry(e);
-      if (body) out += `<div class="feed-entry${isParty ? ' feed-entry--party' : ''}${extraClass ? ' ' + extraClass : ''}">${body}</div>`;
+      out += _makeEntryHtml(e);
     }
     return out;
   }

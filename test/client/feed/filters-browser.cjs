@@ -11,6 +11,7 @@ const creationBindings = fs.readFileSync('public/js/feed/bindings.js', 'utf8').r
 const script = `
 import {renderFeedContents} from 'file://${repo}/public/js/feed/render.js';
 import {updateFeedContents} from 'file://${repo}/public/js/feed/update.js';
+import {updateFeedTimes} from 'file://${repo}/public/js/feed/timestamps.js';
 import {FEED_FILTERS,filterFeedEntries,feedHeaderHtml,bindFeedFilters} from 'file://${repo}/public/js/feed/filters.js';
 import {t} from 'file://${repo}/public/js/i18n.js';
 const check=(ok,label)=>{if(!ok)throw Error(label);};
@@ -52,6 +53,13 @@ try{
  host.innerHTML='';
  await loadFeed();
  check(document.querySelectorAll('[data-feed-filter]').length===7,'ordinary players have filters');
+ const times=[...host.querySelectorAll('.feed-entry > time')];
+ check(times.length===3&&times.every(t=>t.dateTime&&t.textContent==='now'),'every activity shows its relative time');
+ for(const time of times){
+  const row=time.closest('.feed-entry');
+  check(time.getBoundingClientRect().right<=row.getBoundingClientRect().right+1,'activity timestamp fits at right');
+  check(time.getBoundingClientRect().left>=row.querySelector('.feed-entry-content').getBoundingClientRect().right,'activity timestamp stays beside the text');
+ }
  admin=true;refreshFeedFilters();
  await document.fonts.ready;
  const buttons=()=>[...document.querySelectorAll('[data-feed-filter]')];

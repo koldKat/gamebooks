@@ -4,10 +4,14 @@ import { publicName } from '../core/public-name.js';
 import { t } from '../i18n.js';
 import { _runTooltip, _runN, _firstResultRunLabel, _seriesTag, formatAnnBody, nsfwTag } from './formatting.js';
 import { adaptationTag, fanTranslationTag } from '../content/book-labels.js';
+import { renderFeedTime } from './timestamps.js';
 
-export function _makeEntryHtml(x) {
-  const { html: b, isParty, extraClass } = renderEntry(x);
-  return b ? `<div class="feed-entry${isParty ? ' feed-entry--party' : ''}${extraClass ? ' ' + extraClass : ''}">${b}</div>` : '';
+export function _makeEntryHtml(entry, trailing = '', at = entry.completedAt) {
+  const { html, isParty, extraClass } = renderEntry(entry);
+  if (!html) return '';
+  const classes = `feed-entry${isParty ? ' feed-entry--party' : ''}${extraClass ? ' ' + extraClass : ''}`;
+  if (entry.type === 'announcement') return `<div class="${classes}">${html}</div>`;
+  return `<div class="${classes}"><div class="feed-entry-content">${html}${trailing}</div>${renderFeedTime(at)}</div>`;
 }
 
 export function renderEntry(e) {
@@ -174,7 +178,7 @@ export function renderEntry(e) {
     html = t('feed.tmpl.rated_series', { user: userEl, series: _seriesTag(e), stars: _hooks.starsHtml?.(e.rating) ?? '' });
     extraClass = 'feed-entry--rated';
   } else if (e.type === 'announcement') {
-    html = `<fieldset class="feed-announcement"><legend class="feed-ann-title">${escapeHtml(e.title)}${nsfwTag(e.isNsfw)}</legend><div class="feed-ann-body">${formatAnnBody(e.body, e.bookCovers)}</div></fieldset>`;
+    html = `<fieldset class="feed-announcement"><legend class="feed-ann-title">${escapeHtml(e.title)}${nsfwTag(e.isNsfw)}</legend><div class="feed-ann-content"><div class="feed-ann-body">${formatAnnBody(e.body, e.bookCovers)}</div>${renderFeedTime(e.completedAt)}</div></fieldset>`;
   }
   if (html && e.type !== 'announcement') html += nsfwTag(e.isNsfw)
     + fanTranslationTag(e.isFanTranslation) + adaptationTag(e.isAdaptation);
