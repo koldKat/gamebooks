@@ -195,7 +195,13 @@ test('regular companion XP awards alternating crystals once per owned type', t =
   store.grant(1, 1.5);
   assert.equal(store.rewardSnapshot(1).pumpkin.rubies, 1);
   assert.equal(store.rewardSnapshot(1).mummy.rubies, 1);
-  store.grant(1, 3000000);
+  assert.equal(db.prepare('SELECT rubies_earned FROM user_rubies WHERE user_id=1').pluck().get(), 2);
+  assert.equal(db.prepare('SELECT diamonds_earned FROM user_diamonds WHERE user_id=1').pluck().get(), undefined);
+  store.grant(1, 1000000);
+  assert.equal(store.rewardSnapshot(1).pumpkin.diamonds, 1);
+  assert.equal(db.prepare('SELECT diamonds_earned FROM user_diamonds WHERE user_id=1').pluck().get(), 2);
+  assert.equal(db.prepare('SELECT rubies_earned FROM user_rubies WHERE user_id=1').pluck().get(), 2);
+  store.grant(1, 2000000);
   assert.equal(store.rewardSnapshot(1).pumpkin.diamonds, 2);
   assert.equal(store.rewardSnapshot(1).mummy.diamonds, 2);
   assert.equal(db.prepare('SELECT diamonds_earned FROM user_diamonds WHERE user_id=1').pluck().get(), 4);

@@ -12,10 +12,11 @@ function initializeCompanionXpGems(db) {
       created_at INTEGER NOT NULL DEFAULT (unixepoch()),
       PRIMARY KEY(user_id,item_id,milestone)
     );
-    CREATE TRIGGER IF NOT EXISTS credit_companion_xp_gem AFTER INSERT ON companion_xp_gem_rewards BEGIN
-      INSERT INTO user_diamonds(user_id,diamonds_earned) SELECT NEW.user_id,1 WHERE NEW.currency='rubies'
+    DROP TRIGGER IF EXISTS credit_companion_xp_gem;
+    CREATE TRIGGER IF NOT EXISTS credit_companion_xp_gem_wallet AFTER INSERT ON companion_xp_gem_rewards BEGIN
+      INSERT INTO user_diamonds(user_id,diamonds_earned) SELECT NEW.user_id,1 WHERE NEW.currency='diamonds'
         ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+1;
-      INSERT INTO user_rubies(user_id,rubies_earned) SELECT NEW.user_id,1 WHERE NEW.currency='diamonds'
+      INSERT INTO user_rubies(user_id,rubies_earned) SELECT NEW.user_id,1 WHERE NEW.currency='rubies'
         ON CONFLICT(user_id) DO UPDATE SET rubies_earned=rubies_earned+1;
     END;`);
 
