@@ -7,9 +7,4 @@ export const definition = Object.freeze({
   "i18nPrefix": "battlesim212"
 });
 
-export const MODES = [
-  ['person', 'battlesim212.mode.person'],
-  ['crew',   'battlesim212.mode.crew'],
-];
-
-export const ESCAPE_CREW_COST = 2;
+export { MODES, ESCAPE_CREW_COST } from '../../engines/seas-of-blood/config.js';

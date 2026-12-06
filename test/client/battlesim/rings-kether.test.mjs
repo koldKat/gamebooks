@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCombat } from '../../../public/js/battlesim/books/211/combat.js';
-import { createState } from '../../../public/js/battlesim/books/211/state.js';
+import { createCombat } from '../../../public/js/battlesim/engines/rings-of-kether/combat.js';
+import { createState } from '../../../public/js/battlesim/engines/rings-of-kether/state.js';
+import { createEffects } from '../../../public/js/battlesim/engines/rings-of-kether/effects.js';
 
 function fight(legacy = false) {
   const data = {
@@ -22,7 +23,9 @@ function fight(legacy = false) {
     _renderAll() {}, saveState() {}, t: key => key,
   };
   Object.assign(ctx, createCombat(() => ctx));
+  Object.assign(ctx, createEffects(() => ctx));
   ctx._roll2d6 = () => { used++; return rolls.shift() ?? 2; };
+  ctx._roll1d6 = () => rolls.shift() ?? 1;
   return { data, ...ctx, dice: (...values) => { rolls = values; }, used: () => used };
 }
 
@@ -145,4 +148,86 @@ test('an unconfigured enemy cannot award a victory or consume a missile', () => 
   f._fireMissile();
   assert.equal(JSON.stringify(f.data), before);
   assert.equal(f.used(), 0);
+});
+
+test('a blaster round hits the selected member and all surviving enemies return fire', () => {
+  const f = fight();
+  f.data.mode = 'blaster';
+  f.data.personTarget = 1;
+  f.data.personGroup = [
+    { name: 'Target', skill: 7, stamina: 4, staminaMax: 4 },
+    { name: 'Second survivor', skill: 8, stamina: 6, staminaMax: 6 },
+  ];
+  f.dice(2, 2, 2);
+  f._runRound();
+  assert.equal(f.data.personGroup[0].stamina, 0);
+  assert.equal(f.data.enemy.stamina, 4);
+  assert.equal(f.data.player.stamina, 4);
+  assert.deepEqual(f.data.history, []);
+  assert.equal(f.used(), 3);
+});
+
+test('a ship round fires on two targets and excludes the destroyed ship from retaliation', () => {
+  const f = fight();
+  f.data.shipGroup = [{ name: 'Missile target', weaponsStrength: 9, shields: 3, shieldsMax: 3 }];
+  f.dice(2, 2);
+  f._runRound(1);
+  assert.equal(f.data.roundsShip, 1);
+  assert.equal(f.data.ship.smartMissiles, 1);
+  assert.equal(f.data.shipGroup[0].destroyed, true);
+  assert.equal(f.data.enemyShip.shields, 0);
+  assert.equal(f.data.ship.shields, 1);
+  assert.deepEqual(f.data.history, []);
+  assert.equal(f.used(), 2);
+});
+
+test('group melee uses the printed sequence and reports one outcome', () => {
+  const f = fight();
+  f.data.mode = 'handtohand';
+  f.data.personTarget = 1;
+  f.data.personGroup = [{ name: 'Second monk', skill: 7, stamina: 2, staminaMax: 2 }];
+  f.data.enemy.stamina = 2;
+  f.dice(12, 2, 12, 2);
+  f._runRound();
+  assert.equal(f.data.enemy.stamina, 0);
+  assert.equal(f.data.personGroup[0].stamina, 2);
+  assert.deepEqual(f.data.history, []);
+  f._runRound();
+  assert.equal(f.data.personGroup[0].stamina, 0);
+  assert.deepEqual(f.data.history, ['win']);
+});
+
+test('winning the guard encounter restores only temporary wounds', () => {
+  const f = fight();
+  f.data.mode = 'handtohand';
+  f.data.personDamageTemporary = true;
+  f.dice(2, 12, 12, 2, 12, 2);
+  f._runRound();
+  assert.equal(f.data.player.stamina, 10);
+  f._runRound();
+  f._runRound();
+  assert.equal(f.data.player.stamina, 12);
+  assert.deepEqual(f.data.history, ['win']);
+});
+
+test('the automatic blaster changes only its own shot and the grenade damages all living opponents once', () => {
+  const f = fight();
+  f.data.mode = 'blaster';
+  f.data.automaticBlaster = true;
+  f.data.grenade = true;
+  f.data.enemy.stamina = f.data.enemy.staminaMax = 6;
+  f.data.personGroup = [
+    { name: 'Thug', skill: 9, stamina: 9, staminaMax: 9, blasterDamage: 6 },
+    { name: 'Guard', skill: 5, stamina: 9, staminaMax: 9 },
+  ];
+  f.dice(2, 2, 12);
+  f._runRound();
+  assert.equal(f.data.enemy.stamina, 0);
+  assert.equal(f.data.player.stamina, 6);
+  f.dice(3, 3, 3);
+  f._useGrenade();
+  f._useGrenade();
+  assert.equal(f.data.grenadeSpent, true);
+  assert.deepEqual(f.data.personGroup.map(foe => foe.stamina), [0, 0]);
+  assert.deepEqual(f.data.history, ['win']);
 });

@@ -43,7 +43,6 @@ body.sidebar-collapsed #play-bottom-stack {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   cursor: pointer;
-  backdrop-filter: blur(6px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
   white-space: nowrap;
 }
@@ -77,7 +76,6 @@ body.sidebar-collapsed #play-bottom-stack {
   border: 1px solid #374151;
   border-radius: 8px;
   padding: 0.2rem 0.6rem;
-  backdrop-filter: blur(6px);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
   display: flex;
   flex-direction: column;
@@ -804,7 +802,6 @@ body.sidebar-collapsed #notes-display {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   cursor: pointer;
-  backdrop-filter: blur(6px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
   /* Do not shrink buttons below their label width at reverse-wrap boundaries. */
   flex-shrink: 0;

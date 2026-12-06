@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as definition from '../../../public/js/battlesim/books/213/definition.js';
+import {definition as translated} from '../../../public/js/battlesim/books/4196/definition.js';
 import {createCombat} from '../../../public/js/battlesim/books/213/combat.js';
 import {createState} from '../../../public/js/battlesim/books/213/state.js';
 import {loadFixtureRoster} from './roster-fixtures.mjs';
@@ -77,4 +78,39 @@ test('custom incoming wounds, saved Luck and advisory round limits retain their 
   assert.equal(d.player.stamina, 13); assert.equal(d.player.luck, 6);
   assert.ok(d.log.includes('battlesim213.log.round_limit'));
   ctx._runRound(); assert.equal(d.roundsThisBattle, 7); assert.equal(d.player.stamina, 8);
+});
+
+test('printed round and wound stops preserve combat totals without awarding a result', () => {
+  for (const encounter of [{rounds: 6}, {outgoingWounds: 4}, {incomingWounds: 4}]) {
+    const {ctx, d} = fixture();
+    d.encounter = encounter;
+    d.woundsDealt = 3;
+    d.woundsTaken = 3;
+    d.enemy.stamina = 10;
+    if (encounter.incomingWounds) d.enemy.skill = 20;
+    ctx._runRound();
+    assert.ok(!d.handoff, 'Resolve the current wound and its Luck choice first');
+    ctx._skipLuck();
+    assert.ok(d.handoff);
+    assert.equal(d.history.length, 0);
+    assert.equal(d.player.heroPoints, 3);
+    assert.equal(d.enemy.stamina, encounter.incomingWounds ? 10 : 8);
+    const halted = JSON.stringify(d);
+    ctx._runRound();
+    assert.equal(JSON.stringify(d), halted);
+    ctx._resetBattle();
+    assert.equal(d.handoff, false);
+    assert.equal(d.woundsTaken + d.woundsDealt, 0);
+  }
+});
+
+test('Bulgarian and English simulators keep independent progress keys', () => {
+  const {ctx, run} = fixture();
+  const original = JSON.stringify(run.sim213);
+  const bgState = createState(() => ({...ctx, definition: translated}));
+  const bg = bgState._data();
+  assert.equal(bg, run.sim4196);
+  assert.notEqual(bg, run.sim213);
+  bg.player.heroPoints = 7;
+  assert.equal(JSON.stringify(run.sim213), original);
 });

@@ -11,7 +11,6 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
   cursor: pointer;
-  backdrop-filter: blur(6px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
   /* Do not shrink shortcut buttons below their label width at flex-wrap boundaries. */
   flex-shrink: 0;
@@ -127,7 +126,6 @@
   text-transform: none;
   letter-spacing: normal;
   cursor: pointer;
-  backdrop-filter: blur(6px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
   flex-shrink: 0;
 }
@@ -163,7 +161,6 @@
   text-transform: none;
   letter-spacing: normal;
   cursor: pointer;
-  backdrop-filter: blur(6px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
   flex-shrink: 0;
 }
@@ -248,7 +245,6 @@
   text-transform: none;
   letter-spacing: normal;
   cursor: pointer;
-  backdrop-filter: blur(6px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
   flex-shrink: 0;
 }
@@ -341,7 +337,6 @@
   text-transform: none;
   letter-spacing: normal;
   cursor: pointer;
-  backdrop-filter: blur(6px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
   flex-shrink: 0;
 }
@@ -387,7 +382,6 @@
   text-transform: none;
   letter-spacing: normal;
   cursor: pointer;
-  backdrop-filter: blur(6px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
   flex-shrink: 0;
 }
@@ -445,7 +439,6 @@
   text-transform: none;
   letter-spacing: normal;
   cursor: pointer;
-  backdrop-filter: blur(6px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
   flex-shrink: 0;
 }
@@ -865,7 +858,6 @@
   text-transform: none;
   letter-spacing: normal;
   cursor: pointer;
-  backdrop-filter: blur(6px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
   flex-shrink: 0;
 }
@@ -1074,6 +1066,7 @@
 #sim202-close,
 #sim203-close,
 #sim204-close,
+#sim4192-close,
 #sim205-close,
 #sim231-close,
 #sim232-close {

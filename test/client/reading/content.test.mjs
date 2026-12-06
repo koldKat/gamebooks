@@ -134,7 +134,7 @@ test('printed previous-entry instructions retain only the exact local fragment a
 });
 
 test('printed number-and-letter map references remain safe section fragments', () => {
-  for (const marker of ['1A', '6D', '105b']) {
+  for (const marker of ['1A', '6D', '105b', '61-A', '107-b']) {
     for (const sectionLinks of [true, false]) {
       const href = '#section-' + marker;
       const { mount, document } = setup([source('P', [source('A', [textNode(marker)], { href })])]);
@@ -142,7 +142,7 @@ test('printed number-and-letter map references remain safe section fragments', (
       assert.equal(mount.children[0].children[0].attrs.href, sectionLinks ? href : undefined);
     }
   }
-  for (const marker of ['0A', '1A extra', '1A/../../other', '1234567A']) {
+  for (const marker of ['0A', '0-A', '1--A', '1-A extra', '1A/../../other', '1234567A']) {
     const { mount, document } = setup([source('P', [source('A', [], { href: '#section-' + marker })])]);
     assert.equal(renderReadingMatter(mount, 1496, '<p>Location</p>', document), false);
     assert.equal(mount.children.length, 0);

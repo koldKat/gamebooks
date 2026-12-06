@@ -1627,7 +1627,6 @@ body {
   border: 1px solid #374151;
   border-radius: 8px;
   padding: 0.5rem 0.85rem 0.6rem;
-  backdrop-filter: blur(6px);
   pointer-events: none;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
   transition:
@@ -1744,7 +1743,6 @@ body {
   border: 1px solid #374151;
   border-radius: 8px;
   padding: 0.5rem 0.85rem 0.6rem;
-  backdrop-filter: blur(6px);
   pointer-events: none;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
   flex-direction: column;

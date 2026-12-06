@@ -3585,26 +3585,39 @@ for(const id of BOOK_IDS){
       }
     }finally{Math.random=originalRandom;}
   }
-  if(id===206){
-    const el=key=>document.getElementById('sim206-'+key), state=()=>app.currentPlaythrough().sim206;
-    const {KRIS_KNIFE_RULES,FIRESPRITE_LUCKY_DMG,FIRESPRITE_UNLUCKY_DMG,FIRESPRITE_BASELINE_DMG,GHOUL_PARALYSIS_THRESHOLD}=await import('REPO/public/js/battlesim/books/206/definition.js');
-    const {createCombat}=await import('REPO/public/js/battlesim/books/206/combat.js');
-    check(KRIS_KNIFE_RULES.length===3&&requestedRosters.has(206),'House of Hell loads database knife rules');
+  if(id===206||id===4193){
+    const key=module.definition.stateKey;
+    const otherKey=id===206?'sim4193':'sim206';
+    const run=app.currentPlaythrough();
+    const otherFight={history:[{outcome:'win'}],enemy:{stamina:3}};
+    run[otherKey]=otherFight;
+    const untouched=JSON.stringify(otherFight);
+    const el=field=>document.getElementById(key+'-'+field), state=()=>run[key];
+    const {readRoster}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
+    const {KRIS_KNIFE_RULES,FIRESPRITE_LUCKY_DMG,FIRESPRITE_UNLUCKY_DMG,FIRESPRITE_BASELINE_DMG,GHOUL_PARALYSIS_THRESHOLD}=readRoster();
+    const {createCombat}=await import('REPO/public/js/battlesim/engines/house-of-hell/combat.js');
+    const skillLabel=id===206?'Skill':'Умение';
+    const staminaLabel=id===206?'Stamina':'Издръжливост';
+    const demon=id===206?'Hell Demon':'Адски демон';
+    const earl=id===206?'Earl of Drumer':'Графът на Друмър';
+    const butler=id===206?'Franklins':'Франклинс';
+    check(KRIS_KNIFE_RULES.length===3&&requestedRosters.has(id),'House of Hell loads database knife rules');
+    if(id===4193)check(overlay.textContent.includes('Максимален Страх'),'Bulgarian House of Hell loads translated fields');
     const ctx={KRIS_KNIFE_RULES,t:key=>key};Object.assign(ctx,createCombat(()=>ctx));
     Object.assign(state(),{rolled:true});Object.assign(state().player,{skill:7,skillInitial:10,stamina:20,staminaInitial:20,luck:12,luckInitial:12,hasKrisKnife:true});
     for(const row of rosterSeeds[id]){
       const input=el('enemy-pick');input.value=row.name;input.dispatchEvent(new FocusEvent('focus'));input.dispatchEvent(new Event('input',{bubbles:true}));
       let option;
       for(let attempt=0;attempt<50;attempt++){
-        option=[...overlay.querySelectorAll('#sim206-enemy-pick-dropdown [role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.textContent.endsWith('Skill:'+row.attack+' Stamina:'+row.hp));
+        option=[...el('enemy-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.textContent.endsWith(skillLabel+':'+row.attack+' '+staminaLabel+':'+row.hp));
         if(option)break;await new Promise(resolve=>setTimeout(resolve,20));
       }
       check(option,'House of Hell installed opponent '+row.name);option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
       check(state().enemy.name===row.name&&state().enemy.skill===row.attack&&state().enemy.stamina===row.hp,'House of Hell original stats '+row.name);
-      const expected=row.name==='Hell Demon'?6:['Earl of Drumer','Franklins'].includes(row.name)?3:0;
+      const expected=row.name===demon?6:[earl,butler].includes(row.name)?3:0;
       check(ctx._krisBonus(state())===expected,'House of Hell knife bonus '+row.name);
     }
-    const input=el('enemy-pick');input.value='  FRANKLINS, a Hell Demon in disguise  ';input.dispatchEvent(new Event('input',{bubbles:true}));
+    const input=el('enemy-pick');input.value='  '+butler.toUpperCase()+', '+demon+'  ';input.dispatchEvent(new Event('input',{bubbles:true}));
     check(ctx._krisBonus(state())===6,'House of Hell custom name keeps demon precedence');
     el('item-kris').checked=false;el('item-kris').dispatchEvent(new Event('change',{bubbles:true}));
     check(ctx._krisBonus(state())===0,'House of Hell knife toggle updates immediately');
@@ -3622,11 +3635,12 @@ for(const id of BOOK_IDS){
       check(game.player.stamina===17&&game.player.woundEventsThisFight===3&&game.pendingLuckQueue[0].kind==='fire-sprite-wound'&&game.roundsThisBattle===8,'House of Hell next sprite wound stays deferred until its Luck choice');
       el('luck-no').click();module.render();module.render();
       check(game.player.stamina===0&&game.player.woundEventsThisFight===4&&game.history.length===1&&game.history[0].outcome==='loss'&&game.pendingLuckQueue.length===0&&game.player.fear===3&&game.player.skillStarting===9&&game.extension.kept&&game.player.extension.kept&&game.enemy.extension.kept&&el('round').disabled,'House of Hell saved fourth wound paralyses once preserving fear, starting skill and extensions');
-      const unlucky=JSON.parse(wound);app.currentPlaythrough().sim206=unlucky;module.render();Math.random=()=>0.99;el('luck-yes').click();
+      const unlucky=JSON.parse(wound);run[key]=unlucky;module.render();Math.random=()=>0.99;el('luck-yes').click();
       check(unlucky.player.stamina===13&&unlucky.player.luck===6&&unlucky.player.woundEventsThisFight===3&&unlucky.history.length===0,'House of Hell unlucky saved sprite wound uses four-point damage');
-      const declined=JSON.parse(wound);app.currentPlaythrough().sim206=declined;module.render();el('luck-no').click();
+      const declined=JSON.parse(wound);run[key]=declined;module.render();el('luck-no').click();
       check(declined.player.stamina===14&&declined.player.luck===7&&declined.player.woundEventsThisFight===3&&declined.history.length===0,'House of Hell declined saved sprite wound uses three-point damage without Luck cost');
     }finally{Math.random=random;}
+    check(run[otherKey]===otherFight&&JSON.stringify(run[otherKey])===untouched,'House of Hell leaves the other edition’s fight alone');
   }
   if(id===207){
     const el=key=>document.getElementById('sim207-'+key),state=()=>app.currentPlaythrough().sim207;
@@ -3786,7 +3800,54 @@ for(const id of BOOK_IDS){
       check(el('round').disabled&&el('missile').disabled,'Kether empty enemy setup cannot start combat');
     }finally{Math.random=random;}
   }
-  if(id===212){
+  if((id===212||id===4195)&&rosterSeeds[id]?.some(row=>row.stats?.seas)){
+    const el=key=>document.getElementById('sim'+id+'-'+key);
+    const game=app.currentPlaythrough()['sim'+id];
+    const select=async(mode,section)=>{
+      const field=el('mode');
+      field.value=mode;
+      field.dispatchEvent(new Event('change',{bubbles:true}));
+      const key=mode==='crew'?'enemycrew-pick':'enemy-pick';
+      const input=el(key);
+      input.value='';
+      input.dispatchEvent(new FocusEvent('focus'));
+      for(let attempt=0;attempt<50;attempt++){
+        const option=[...el(key+'-dropdown').children].find(item=>item.textContent.includes(' '+section+')'));
+        if(option){option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));return;}
+        await new Promise(resolve=>setTimeout(resolve,20));
+      }
+      throw Error('Seas missing encounter '+section);
+    };
+    if(id===4195)check(el('round').textContent==='Следващ рунд','Seas Bulgarian controls load through the shared engine');
+    else check(el('round').textContent==='Round','Seas original controls load through the shared engine');
+    el('roll').click();
+    const random=Math.random;
+    Math.random=()=>0;
+    try{
+      await select('person',81);
+      check(game.encounterPerson.enemies.length===4&&game.enemyPerson.stamina===4,'Seas pirates load in original order');
+      game.player.skill=12;
+      el('round').click();el('round').click();
+      check(game.encounterPerson.index===1&&game.enemyPerson.stamina===6&&game.history.length===0,'Seas advances to second pirate without awarding a fight');
+      for(let round=0;round<9;round++)el('round').click();
+      check(game.encounterPerson.outcome==='win'&&game.history.length===1&&el('round').disabled,'Seas awards one group victory');
+      await select('person',48);
+      game.player.skill=1;
+      const stamina=game.player.stamina;
+      el('round').click();
+      check(game.encounterPerson.outcome==='loss'&&game.player.stamina===stamina,'Seas punch-out ends on first hit without narrative damage');
+      await select('crew',107);
+      game.crew.strike=12;
+      module.render();
+      check(el('escape').disabled,'Seas fleeing is disabled until a successful hit');
+      el('round').click();
+      check(!el('escape').disabled,'Seas permits escape at the printed encounter after a hit');
+      const strength=game.crew.strength;
+      el('escape').click();
+      check(game.encounterCrew.outcome==='escaped'&&game.crew.strength===strength-2&&el('round').disabled,'Seas escape charges once and ends the engagement');
+    }finally{Math.random=random;}
+  }
+  if(id===212&&!rosterSeeds[id]?.some(row=>row.stats?.seas)){
     const el=key=>document.getElementById('sim212-'+key),game=app.currentPlaythrough().sim212;
     for(const suffix of ['enemy','enemycrew'])for(const row of rosterSeeds[id]){
       const input=el(suffix+'-pick');input.value=row.name;input.dispatchEvent(new FocusEvent('focus'));input.dispatchEvent(new Event('input',{bubbles:true}));
@@ -3821,26 +3882,49 @@ for(const id of BOOK_IDS){
       el('reset').click();module.render();module.render();check(game.player.stamina===24&&game.enemyPerson.stamina===10&&game.enemyPerson.skill===7&&game.roundsPerson===0&&game.crew.strength===18&&game.player.gold===53&&game.player.luck===7&&!game.player.hasStaff&&game.history.length===4&&JSON.stringify(game.history.slice(0,2))===JSON.stringify(legacy)&&game.extension.kept&&game.player.extension.kept&&game.crew.extension.kept&&game.enemyPerson.extension.kept&&game.enemyCrew.extension.kept,'Seas explicit person reset preserves drained opponent skill, resources, old outcomes and all actor extensions');
     }finally{Math.random=random;}
   }
-  if(id===213){
-    const el=key=>document.getElementById('sim213-'+key),state=()=>app.currentPlaythrough().sim213;
-    const {FEAR_RULES}=await import('REPO/public/js/battlesim/books/213/definition.js');
-    check(requestedRosters.has(213)&&FEAR_RULES.surrenderStaminaMax===2,'FEAR surrender setting loaded through actual lazy entry');
-    for(const row of rosterSeeds[id]){
+  if(id===213||id===4196){
+    const stateKey='sim'+id,el=key=>document.getElementById(stateKey+'-'+key),state=()=>app.currentPlaythrough()[stateKey];
+    const {FEAR_RULES}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
+    const skill=id===4196?'Умение':'Skill',stamina=id===4196?'Издръжливост':'Stamina';
+    const pick=async row=>{
       const input=el('enemy-pick');input.value=row.name;input.dispatchEvent(new FocusEvent('focus'));input.dispatchEvent(new Event('input',{bubbles:true}));
       let option;
       for(let attempt=0;attempt<50;attempt++){
-        option=[...el('enemy-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.textContent.endsWith('Skill:'+row.attack+' Stamina:'+row.hp));
+        option=[...el('enemy-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.querySelector('.ac-sub')?.textContent===skill+' '+row.attack+' · '+stamina+' '+row.hp);
         if(option)break;await new Promise(resolve=>setTimeout(resolve,20));
       }
       check(option,'FEAR installed opponent '+row.name);option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
+    };
+    check(requestedRosters.has(id)&&FEAR_RULES.surrenderStaminaMax===2,'FEAR surrender setting loaded through actual lazy entry');
+    for(const row of rosterSeeds[id]){
+      await pick(row);
       check(state().enemy.name===row.name&&state().enemy.skill===row.attack&&state().enemy.stamina===row.hp,'FEAR original opponent columns '+row.name);
     }
+    if(id===4196){
+      check(el('round').textContent==='Следващ рунд','FEAR Bulgarian controls use the book language');
+      const run=app.currentPlaythrough();
+      run.sim213={history:[{enemy:'English history'}]};
+      const old=JSON.stringify(run.sim213);
+      const cyborg=rosterSeeds[id].find(row=>row.stats?.fear?.section===87);
+      check(cyborg?.attack===18,'FEAR translated roster uses the verified printed value');
+      await pick(cyborg);
+      const player=state().player;Object.assign(player,{skill:18,stamina:20,staminaInitial:20});
+      state().rolled=true;module.render();
+      const random=Math.random;Math.random=()=>0;
+      try{
+        for(let i=0;i<3;i++)el('round').click();
+      }finally{Math.random=random;}
+      check(state().handoff&&state().history.length===0&&el('round').disabled&&state().enemy.stamina===20,'FEAR scripted transition stops without a recorded outcome');
+      check(JSON.stringify(run.sim213)===old,'FEAR Bulgarian fight preserves separate English history');
+      el('reset').click();
+    }
     const game=state();Object.assign(game,{rolled:true,pendingLuckQueue:[{kind:'player-hit',extension:true}],pendingSurrender:false,roundsThisBattle:5,extension:{kept:true}});
+    delete game.encounter;
     Object.assign(game.player,{skill:10,skillInitial:12,stamina:17,staminaInitial:24,luck:7,luckInitial:12,heroPoints:3,superPower:'energyblast',attackModifier:-1,enemyWoundDamage:5,forceLossAfterRounds:6,extension:{kept:true}});
     Object.assign(game.enemy,{name:'Saved rival',skill:8,stamina:2,staminaMax:10,extension:{kept:true}});
     const saved=JSON.stringify(game);module.render();module.render();check(JSON.stringify(game)===saved&&el('round').disabled&&el('eblast-use').disabled,'FEAR saved pending Luck and surrender threshold render without changing Hero Points');
     const random=Math.random;
-    const restore=()=>{const value=JSON.parse(saved);app.currentPlaythrough().sim213=value;return value;};
+    const restore=()=>{const value=JSON.parse(saved);app.currentPlaythrough()[stateKey]=value;return value;};
     try{
       Math.random=()=>0.99;el('luck-yes').click();
       check(game.enemy.stamina===3&&game.player.luck===6&&!game.pendingSurrender&&game.roundsThisBattle===5,'FEAR unlucky saved outgoing Luck moves enemy out of surrender window');
@@ -4857,8 +4941,13 @@ for(const id of BOOK_IDS){
       check(game.enemy.stamina===0&&game.player.stamina===14&&game.player.hitsLandedThisFight===3&&game.history.length===1&&game.pendingLuckQueue.length===0&&game.player.potionUsesLeft===0&&game.player.provisionsLeft===3&&game.player.enemyWoundDamage===5&&game.extension.kept&&game.player.extension.kept&&game.enemy.extension.kept&&game.sideEnemy.extension.kept&&el('round').disabled,'Snow Witch victory retains gas then unblocked breath damage without extra Luck or duplicate outcome');
     }finally{Math.random=random;}
   }
-  if(id===204){
-    const el=key=>document.getElementById('sim204-'+key),game=app.currentPlaythrough().sim204;
+  if(id===204||id===4192){
+    const run=app.currentPlaythrough(),stateKey='sim'+id;
+    const el=key=>document.getElementById(stateKey+'-'+key),game=run[stateKey];
+    if(id===4192){
+      check(el('roll').textContent.includes('начални показатели'),'Scorpion Swamp Bulgarian setup strings load');
+      check(run.sim204===undefined,'Bulgarian Scorpion Swamp uses a separate fight state');
+    }
     Object.assign(game,{rolled:true,pendingLuckQueue:[{kind:'side-hit',extension:true},{kind:'side2-hit'}],roundsThisBattle:7,pairedFight:true,tripleFight:true,extension:{kept:true}});
     Object.assign(game.player,{skill:10,skillInitial:12,stamina:17,staminaInitial:24,luck:7,luckInitial:12,attackModifier:0,enemyWoundDamage:5,winAfterHits:3,enemyStaminaFloor:4,hitsLandedThisFight:2,hasHealingPowder:true,healingPowderUsed:true,hasMistressPotion:true,mistressPotionUsed:true,extension:{kept:true}});
     Object.assign(game.enemy,{name:'Saved rival',skill:8,stamina:10,staminaMax:15,extension:{kept:true}});
@@ -4874,12 +4963,17 @@ for(const id of BOOK_IDS){
       check(game.enemy.stamina===4&&game.player.hitsLandedThisFight===3&&game.player.stamina===14&&game.pendingLuckQueue.length===2&&game.pendingLuckQueue[0].kind==='side-hit'&&game.pendingLuckQueue[1].kind==='side2-hit'&&game.history.length===1,'Scorpion Swamp saved hit threshold stops at floor while both side attackers still wound');
       Math.random=()=>0;el('luck-yes').click();el('luck-no').click();module.render();module.render();
       check(game.player.stamina===15&&game.player.luck===5&&game.pendingLuckQueue.length===0&&game.history.length===1&&game.enemy.stamina===4&&game.player.healingPowderUsed&&game.player.mistressPotionUsed&&game.extension.kept&&game.player.extension.kept&&game.enemy.extension.kept&&game.sideEnemy.extension.kept&&game.sideEnemy2.extension.kept&&el('round').disabled,'Scorpion Swamp postvictory Luck preserves floor, consumed items and all attacker extensions');
-      const wound=JSON.parse(saved);wound.pendingLuckQueue=[{kind:'player-hit'}];wound.enemy.stamina=6;wound.player.winAfterHits=0;app.currentPlaythrough().sim204=wound;module.render();el('luck-yes').click();module.render();module.render();
+      const wound=JSON.parse(saved);wound.pendingLuckQueue=[{kind:'player-hit'}];wound.enemy.stamina=6;wound.player.winAfterHits=0;run[stateKey]=wound;module.render();el('luck-yes').click();module.render();module.render();
       check(wound.enemy.stamina===4&&wound.history.length===1&&wound.roundsThisBattle===7&&wound.player.hitsLandedThisFight===2&&el('round').disabled,'Scorpion Swamp saved outgoing Luck reaches floor without inventing another round or hit');
     }finally{Math.random=random;}
   }
-  if(id===203){
-    const el=key=>document.getElementById('sim203-'+key),game=app.currentPlaythrough().sim203;
+  if(id===203||id===4191){
+    const run=app.currentPlaythrough(),stateKey='sim'+id;
+    const el=key=>document.getElementById(stateKey+'-'+key),game=run[stateKey];
+    if(id===4191){
+      check(el('roll').textContent.includes('начални показатели'),'Lizard King Bulgarian setup strings load');
+      check(run.sim203===undefined,'Bulgarian Lizard King uses a separate fight state');
+    }
     Object.assign(game,{rolled:true,pendingLuckQueue:[{kind:'side-hit',extension:true}],roundsThisBattle:5,pairedFight:true,extension:{kept:true}});
     Object.assign(game.player,{skill:10,skillInitial:12,stamina:17,staminaInitial:24,luck:7,luckInitial:12,potionUsesLeft:0,provisionsLeft:3,attackModifier:0,enemyWoundDamage:5,winAfterHits:3,hitsLandedThisFight:2,enemyAutoWinFirstRound:true,hasSogsHelmet:true,hasClumsinessCurse:true,hasBoneCharm:true,hasFireSword:true,hasMagicSword:false,hasRingOfConfusion:false,extension:{kept:true}});
     Object.assign(game.enemy,{name:'Saved rival',skill:20,stamina:10,staminaMax:15,extension:{kept:true}});
@@ -4894,7 +4988,7 @@ for(const id of BOOK_IDS){
       check(game.player.stamina===13&&game.enemy.stamina===10&&game.roundsThisBattle===6&&game.pendingLuckQueue[0].kind==='enemy-hit','Lizard King resumed later round does not replay helmet or first-strike overrides');
       el('luck-yes').click();game.enemy.skill=0;el('round').click();module.render();module.render();
       check(game.enemy.stamina===0&&game.player.stamina===14&&game.player.hitsLandedThisFight===3&&game.player.luck===7&&game.history.length===1&&game.player.potionUsesLeft===0&&game.player.provisionsLeft===3&&game.player.enemyWoundDamage===5&&game.extension.kept&&game.player.extension.kept&&game.enemy.extension.kept&&game.sideEnemy.extension.kept&&el('round').disabled,'Lizard King saved final hit preserves captured threshold, supplies, custom wounds and extensions');
-      const opening=JSON.parse(saved);opening.roundsThisBattle=0;opening.pendingLuckQueue=[];opening.player.hitsLandedThisFight=0;opening.player.winAfterHits=0;app.currentPlaythrough().sim203=opening;module.render();el('round').click();
+      const opening=JSON.parse(saved);opening.roundsThisBattle=0;opening.pendingLuckQueue=[];opening.player.hitsLandedThisFight=0;opening.player.winAfterHits=0;run[stateKey]=opening;module.render();el('round').click();
       check(opening.enemy.stamina===8&&opening.player.stamina===17&&opening.roundsThisBattle===1&&opening.pendingLuckQueue[0].kind==='player-hit','Lizard King first-round helmet retains precedence over curse and enemy first strike');
     }finally{Math.random=random;}
   }
@@ -4964,8 +5058,12 @@ for(const id of BOOK_IDS){
       check(game.player.stamina===18&&game.player.luck===4&&game.pendingLuckQueue.length===0&&game.history.length===1&&game.player.potionUsesLeft===1&&game.player.woundsTakenThisFight===5&&game.extension.kept&&game.player.extension.kept&&game.enemy.extension.kept&&game.sideEnemy.extension.kept&&el('round').disabled,'Forest postvictory Luck preserves resources, wounds and extensions without duplicate outcome');
     }finally{Math.random=random;}
   }
-  if(id===199){
-    const el=key=>document.getElementById('sim199-'+key),game=app.currentPlaythrough().sim199;
+  if(id===199||id===4190){
+    const prefix='sim'+id,el=key=>document.getElementById(prefix+'-'+key),game=app.currentPlaythrough()[prefix];
+    if(id===4190){
+      check(overlay.textContent.includes('Издръжливост')&&!app.currentPlaythrough().sim199,'Citadel Bulgarian text and independent state');
+      check(el('item-list').textContent.includes('(пасаж 315)'),'Sun-Sword points to its printed passage');
+    }
     Object.assign(game,{rolled:true,pendingLuck:'enemy-hit',roundsThisBattle:6,extension:{kept:true}});
     Object.assign(game.player,{skill:9,skillInitial:12,stamina:17,staminaInitial:24,luck:7,luckInitial:12,magic:5,magicInitial:8,hasSunSword:true,hasEnchantedSword:true,magikHave:true,magikUsed:1,extension:{kept:true}});
     Object.assign(game.player.spells.staminaSpell,{have:3,used:1});
@@ -5269,14 +5367,14 @@ for(const id of BOOK_IDS){
     check(app.currentPlaythrough().sim903.character.strength===5&&app.currentPlaythrough().sim903.history.length===0,'new run has independent character and history');
     check(overlay.textContent.includes('Сенки от Ада')&&!overlay.textContent.includes('battlesim903.'),'Bulgarian simulator translations loaded');
   }
-  if(id===199){
-    const game=app.currentPlaythrough().sim199;
+  if(id===199||id===4190){
+    const game=app.currentPlaythrough()['sim'+id];
     Object.assign(game.player,{skill:10,skillInitial:10,stamina:20,staminaInitial:20,luck:12,luckInitial:12});
     Object.assign(game.enemy,{name:'Test opponent',skill:0,stamina:20,staminaMax:20});game.rolled=true;
     module.render();Math.random=()=>0.5;
-    document.getElementById('sim199-round').click();
+    document.getElementById('sim'+id+'-round').click();
     check(game.enemy.stamina===18&&game.pendingLuck==='player-hit','extracted round');
-    document.getElementById('sim199-luck-yes').click();
+    document.getElementById('sim'+id+'-luck-yes').click();
     check(game.enemy.stamina===16&&game.player.luck===11&&!game.pendingLuck,'extracted Luck');
   }
   if(id>=674&&id<=680||id===710){
@@ -9314,6 +9412,66 @@ for(const id of BOOK_IDS){
     check(overlay.querySelectorAll('.bsim-opponent-row').length === 3, 'All three guards are visible before combat');
     action('start').click();
     check(run.sim2162.fight.waveSize === 1 && !field('targetOpponent'), 'Fantom fights the guards one at a time');
+  }
+  if ([161, 4189].includes(id) && !PRESENTATION_ONLY) {
+    const field = name => document.getElementById(`sim${id}-${name}`);
+    const run = app.currentPlaythrough();
+    const key = 'sim' + id;
+    const otherKey = id === 161 ? 'sim4189' : 'sim161';
+    run[otherKey] = { playerStamina: 11, history: [{ outcome: 'loss' }] };
+    const otherState = JSON.stringify(run[otherKey]);
+    const title = overlay.querySelector('.inv-modal-title').textContent;
+    check(title.includes(id === 161 ? 'Blood of the Zombies' : 'Кръвта на зомбитата'), 'zombies book uses its own title');
+    const edit = (name, value) => {
+      field(name).value = value;
+      field(name).dispatchEvent(new Event('change'));
+    };
+    edit('mode', 'duel');
+    check(run[key].mode === 'duel' && field('duel-fields').getClientRects().length, 'zombies duel controls');
+    edit('mode', 'horde');
+    edit('player-stamina', '17');
+    edit('medkit-amount', '4');
+    field('medkit').click();
+    check(run[key].playerStamina === 21, 'zombies med kit uses configured amount');
+    edit('weapon-pick', 'handgun');
+    edit('enemy-count', '1');
+    field('start').click();
+    field('round').click();
+    check(run[key].history.length === 1 && run[key].history[0].outcome === 'win', 'zombies records a horde victory');
+    check(field('status').textContent.includes(id === 161 ? 'Victory' : 'Победа'), 'zombies displays localized result');
+    check(JSON.stringify(run[otherKey]) === otherState && run.path.join(',') === '1', 'zombies editions retain separate fights and do not change navigation');
+  }
+  if ([154, 4188].includes(id) && !PRESENTATION_ONLY) {
+    const field = key => document.getElementById(`sim${id}-${key}`);
+    const select = (key, value) => {
+      field(key).value = value;
+      field(key).dispatchEvent(new Event('change'));
+    };
+    const run = app.currentPlaythrough();
+    const key = 'sim' + id;
+    check(field('encounter').options.length === 15 && requestedRosters.has(id), 'city loads its installed roster and custom fight');
+    check(id !== 4188 || field('encounter').options[1].textContent.includes('Червения лотос'), 'city roster uses Bulgarian names');
+    select('encounter', '18-A');
+    select('quarters', '3');
+    field('start').click();
+    check(field('encounter').disabled && field('quarters').disabled, 'city locks setup during a fight');
+    for (const faces of [['heads','heads','heads'],['heads','tails','tails'],['heads','tails','tails']]) {
+      field('toss').click();
+      faces.forEach((face, index) => select('coin-' + index, face));
+      field('accept').click();
+    }
+    check(field('result').textContent.includes('61-A') && field('result').querySelector('[data-bsim-outcome-icon]'), 'city scores Red Lotus by tosses and shows a victory destination');
+    field('save').click();
+    field('save').click();
+    check(run[key].quarters === 4 && run[key].history.length === 1 && run.path.join(',') === '1', 'city records once and leaves navigation to the player');
+    select('encounter', '111');
+    field('start').click();
+    field('toss').click();
+    ['tails','tails','tails','heads','tails'].forEach((face, index) => select('coin-' + index, face));
+    field('ally').checked = true;
+    field('accept').click();
+    check(run[key].fight.rounds[0].allyUsed && run[key].fight.rounds[0].itemLost === 'first', 'city applies the ally and makes the printed item check');
+    check(!run[id === 154 ? 'sim4188' : 'sim154'], 'city editions keep distinct saved fights');
   }
   const before=JSON.stringify(app.currentPlaythrough());module.render();
   await Promise.resolve();

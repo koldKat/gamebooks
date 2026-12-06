@@ -38,3 +38,79 @@ test('recording another outcome preserves existing legacy history and unrelated 
   assert.equal(d.player.gold, 53); assert.equal(d.player.luck, 7);
   assert.deepEqual(d.extension, {kept: true});
 });
+
+test('a translated edition uses a separate saved state', () => {
+  const run = {sim212: {kept: true}};
+  const context = {stateKey: 'sim4195', currentPlaythrough: () => run};
+  const state = createState(() => context);
+  assert.equal(state._data(), run.sim4195);
+  assert.deepEqual(run.sim212, {kept: true});
+});
+
+test('a sequential preset records one victory after its last enemy', () => {
+  const {ctx, d} = fixture('person');
+  ctx._selectEncounter(d, 'person', [
+    {name: 'First pirate', attack: 8, hp: 2},
+    {name: 'Second pirate', attack: 8, hp: 2},
+  ], {section: 81});
+  ctx._runRound();
+  assert.equal(d.enemyPerson.name, 'Second pirate');
+  assert.equal(d.history.length, 0);
+  ctx._runRound();
+  assert.equal(d.encounterPerson.outcome, 'win');
+  assert.equal(d.history.length, 1);
+  ctx._runRound();
+  assert.equal(d.history.length, 1);
+});
+
+test('an arena loss is decided by the first hit without applying its later narrative penalty', () => {
+  const {ctx, d} = fixture('person');
+  ctx._selectEncounter(d, 'person', [{name: 'Ogre', attack: 11, hp: 2}], {section: 48, rules: {firstHit: true}});
+  const stamina = d.player.stamina;
+  ctx._runRound();
+  assert.equal(d.encounterPerson.outcome, 'loss');
+  assert.equal(d.history[0].outcome, 'loss');
+  assert.equal(d.player.stamina, stamina);
+});
+
+test('the Awkmute attacks Skill or Luck according to its staff die', () => {
+  const {ctx, d} = fixture('person');
+  ctx._selectEncounter(d, 'person', [{name: 'Awkmute', attack: 11, hp: 8}], {section: 63, rules: {awkmuteStaff: true}});
+  ctx._roll1d6 = () => 3;
+  ctx._runRound();
+  assert.equal(d.player.skill, 9);
+  assert.equal(d.player.stamina, 17);
+  ctx._roll1d6 = () => 5;
+  ctx._runRound();
+  assert.equal(d.player.luck, 6);
+  ctx._roll1d6 = () => 2;
+  ctx._runRound();
+  assert.equal(d.player.stamina, 15);
+});
+
+test('a living leech drains Stamina and a slain leech does not', () => {
+  const {ctx, d} = fixture('person');
+  ctx._selectEncounter(d, 'person', [{name: 'Leech', attack: 8, hp: 4}], {section: 85, rules: {leechDrain: 2}});
+  ctx._runRound();
+  assert.equal(d.player.stamina, 15);
+  ctx._runRound();
+  assert.equal(d.player.stamina, 15);
+  assert.equal(d.history[0].outcome, 'win');
+});
+
+test('printed crew escape requires permission and a hit, and charges once', () => {
+  const {ctx, d} = fixture('crew');
+  const enemies = [{name: 'Warship', attack: 8, hp: 8}];
+  ctx._selectEncounter(d, 'crew', enemies, {section: 159});
+  ctx._runRound();
+  assert.equal(ctx._canEscape(d), false);
+  ctx._selectEncounter(d, 'crew', enemies, {section: 107, rules: {escapeAllowed: true}});
+  assert.equal(ctx._canEscape(d), false);
+  ctx._runRound();
+  assert.equal(ctx._canEscape(d), true);
+  ctx._escape();
+  assert.equal(d.encounterCrew.outcome, 'escaped');
+  assert.equal(d.crew.strength, 7);
+  ctx._escape();
+  assert.equal(d.crew.strength, 7);
+});

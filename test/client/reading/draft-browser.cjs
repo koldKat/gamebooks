@@ -12,6 +12,7 @@ const publicRoot = path.resolve('public');
 const sha = data => crypto.createHash('sha256').update(data).digest('hex');
 const mobile = process.env.READER_MODE === 'mobile';
 const preview = process.env.READER_PREVIEW;
+const sampleImages = process.env.READER_SAMPLE_IMAGES === '1' || !!draft.referencePanels;
 const paneClass = mobile ? 'm-top' : 'liveread-body';
 const sources = [mobile ? 'css/mobile/app.css' : 'css/layouts/liveread.css', 'css/components/reading-access.css', 'js/reading/content.js', 'js/reading/map-entry.js'];
 const hashes = Object.fromEntries(sources.map(file => [file, sha(fs.readFileSync(path.join(publicRoot, file)))]));
@@ -28,7 +29,7 @@ import {bindReadingMapEntry,isReadingMapSection} from 'file://${publicRoot}/js/r
 const draft=${payload},pane=document.getElementById('pane');
 const imageFiles=new Map(draft.images.map(image=>[image.url,'file://'+image.path]));
 const sectionIds=new Set(draft.rows.map(row=>row.section_id));
-const imagesToLoad=draft.referencePanels
+const imagesToLoad=${sampleImages}
   ? new Set([draft.images[1]?.url, draft.images[3]?.url, draft.images.at(-1)?.url])
   : null;
 const check=(condition,label)=>{if(!condition)throw Error(label);};

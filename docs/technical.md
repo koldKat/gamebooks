@@ -267,7 +267,7 @@ Party encounters can define opening fire, reinforcement checks, damage allocatio
 
 Extend an existing family when its combat model fits. Add family behavior through explicit options or encounter metadata rather than checks for a particular book ID. Separate setup values, captured encounter rules, mutable combat state, and confirmed outcomes. Undefined source values require explicit player input; rendering must not invent them.
 
-The Fighting Fantasy family accepts fixed starting scores, player Stamina stop conditions, wound amounts, and independent simultaneous attack rolls as explicit options. Its optional group-target control permits changes between rounds only; waiting opponents enter the active group as vacancies appear. Existing encounters retain their configured roll behavior.
+The Fighting Fantasy family accepts fixed starting scores, player Stamina stop conditions, wound amounts, and independent simultaneous attack rolls as explicit options. Its optional group-target control permits changes between rounds only; waiting opponents enter the active group as vacancies appear. Existing encounters retain their configured roll behavior. The Appointment with F.E.A.R., House of Hell, and Rings of Kether engines support multiple editions with separate identities, localized rosters, and saved-state keys. Appointment with F.E.A.R. encounter data can end a fight at the printed round or wound count without recording an outcome.
 
 Encounter options also support Skill loss on wounds, ally damage and item costs at the end of a complete round, required combat equipment, and round-limited Luck outcomes. Recovery options can override the family’s default potion behavior without changing other books.
 

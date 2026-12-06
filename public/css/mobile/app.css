@@ -75,7 +75,6 @@ input {
   padding-top: calc(0.75rem + env(safe-area-inset-top));
   background: rgba(17, 24, 39, 0.95);
   border-bottom: 1px solid #374151;
-  backdrop-filter: blur(6px);
 }
 .m-topbar button {
   background: rgba(55, 65, 81, 0.6);

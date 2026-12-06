@@ -38,6 +38,8 @@ export default {
     'battlesim203.history.empty':     'No finished battles yet.',
     'battlesim203.history.won':       'won',
     'battlesim203.history.lost':      'lost',
+    'battlesim203.ui.second_attacker': 'the second attacker',
+    'battlesim203.ui.section': '(sec. {n})',
     'battlesim203.ui.you':            'You',
     'battlesim203.ui.enemy':          'Enemy',
     'battlesim203.ui.pick':           'Pick',

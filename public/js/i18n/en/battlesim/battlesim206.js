@@ -1,5 +1,6 @@
 // English translations: simulator 206.
 export default {
+    'battlesim206.ui.section': 'sec. {n}',
     'battlesim206.status.not_ready':  'Roll your starting Skill, Stamina, Luck and Fear to begin.',
     'battlesim206.status.frightened': '{skull} Frightened to death.',
     'battlesim206.status.fallen':     '{skull} You have fallen in battle.',

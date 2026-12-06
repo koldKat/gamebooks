@@ -226,6 +226,8 @@ if (!baseline) {
   for(let i=1;i<newsOrder.length;i++)assert.ok(newsHtml.indexOf(newsOrder[i-1])<newsHtml.indexOf(newsOrder[i]),'news leads its publication day in last-updated order');
   assert.equal(originalNews[2].completedAt,Date.parse('2026-10-02T09:00:00Z'),'rendering does not rewrite publication times');
   assert.ok(newsHtml.indexOf('feed.day_yesterday')<newsHtml.indexOf('yesterday-edited'),'an older announcement stays under its original day heading');
+  assert.match(newsHtml, /today-edited<\/span><time[^>]+datetime="2026-10-02T11:00:00\.000Z"/);
+  assert.match(newsHtml, /today-unchanged<\/span><time[^>]+datetime="2026-10-02T10:00:00\.000Z"/);
   const cutoff = Date.parse('2026-09-02T12:00:00Z');
   const oldestNews = {...news(906,'last-day-news','2026-09-02T09:00:00Z'), activityCutoff:cutoff};
   const oldestActivity = activity('last-day-activity','2026-09-02T17:00:00Z');

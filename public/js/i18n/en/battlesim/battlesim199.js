@@ -37,6 +37,7 @@ export default {
     'battlesim199.history.empty':     'No finished battles yet.',
     'battlesim199.history.won':       'won',
     'battlesim199.history.lost':      'lost',
+    'battlesim199.ui.section':        '(sec. {n})',
     'battlesim199.ui.you':            'You',
     'battlesim199.ui.enemy':          'Enemy',
     'battlesim199.ui.pick':           'Pick',

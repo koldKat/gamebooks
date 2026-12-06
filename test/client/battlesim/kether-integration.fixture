@@ -1,0 +1,77 @@
+localStorage.setItem('gamebook_lang', 'LANGUAGE');
+const app = await import('REPO/public/js/core/state.js');
+const desktop = await import('REPO/public/js/battlesim/loader.js');
+const mobile = await import('REPO/public/mobile/js/battlesim-dispatch.js');
+const books = BOOK_IDS;
+const rosters = ROSTER_SEEDS;
+const requested = new Set();
+const checks = [];
+const check = (condition, name) => { if (!condition) throw Error(name); checks.push(name); };
+window.fetch = async (url, options = {}) => {
+  const match = /^\/api\/books\/(\d+)\/enemies$/.exec(url);
+  if (match) {
+    requested.add(Number(match[1]));
+    return new Response(JSON.stringify(rosters[match[1]]));
+  }
+  check(!options.method || options.method === 'PUT', 'only run saves use a mutating request');
+  return new Response('{}');
+};
+Math.random = () => 0;
+const run = { startedAt: 123, path: [1] };
+app.state.playthroughs = [run];
+app.state.activePtIndex = 0;
+const mode = 'MODE';
+for (const id of books) {
+  app.setCurrentBookId(id);
+  const el = key => document.getElementById(`sim${id}-${key}`);
+  const selectPreset = async (key, section) => {
+    el(key).value = '';
+    el(key).dispatchEvent(new Event('input'));
+    for (let retry = 0; retry < 100; retry++) {
+      const option = [...el(key + '-dropdown').children].find(row => row.textContent.includes(` ${section})`));
+      if (option) {
+        option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, 5));
+    }
+    throw Error(`Missing preset ${section} in book ${id}`);
+  };
+  if (mode === 'mobile') await mobile.openSimForBook(id);
+  else { await desktop.showBattleSimForBook(id); el('btn').click(); }
+  const state = run[`sim${id}`];
+  check(el('overlay').classList.contains('active') && state, 'launcher opens its own state');
+  if (id === 4194) check(el('round').textContent === 'Рунд', 'Bulgarian copy loads through the real locale loader');
+  el('roll').click();
+  await selectPreset('enemyship-pick', 50);
+  check(requested.has(id), 'roster fetched from its own book');
+  check(state.mode === 'ship' && state.shipGroup.length === 1, 'paired fighters load together');
+  check(el('primary-target').options.length === 2 && el('missile-target').options.length === 1, 'distinct targets offered');
+  el('missile').click();
+  check(state.roundsShip === 1 && state.ship.smartMissiles === 1, 'combined attack consumes one round and missile');
+  check(state.enemyShip.shields === 0 && state.shipGroup[0].destroyed === true, 'phasers and missile reach different ships');
+  check(el('enemyship-pick').disabled, 'opponent setup is locked during combat');
+  el('reset').click();
+  await selectPreset('enemyship-pick', 312);
+  check(state.missileDamage === 2 && state.enemyShip.shields === 6, 'asteroid preset limits missile damage');
+  el('missile').click();
+  check(state.enemyShip.shields === 4 && state.ship.smartMissiles === 0, 'asteroid missile removes two shields');
+  el('reset').click();
+  await selectPreset('enemy-pick', 67);
+  check(state.mode === 'blaster' && state.personGroup.length === 3, 'all four warehouse guards load');
+  el('grenade').checked = true;
+  el('grenade').dispatchEvent(new Event('change'));
+  el('throw-grenade').click();
+  const opponents = [state.enemy, ...state.personGroup];
+  check(state.grenadeSpent && opponents.map(foe => foe.stamina).join(',') === '3,3,1,1', 'one grenade roll applies to every opponent');
+  check(el('throw-grenade').disabled, 'grenade cannot be reused');
+  await selectPreset('enemy-pick', 63);
+  check(state.mode === 'handtohand' && state.personGroup.length === 1, 'both monks load for sequential melee');
+  check(el('primary-target').parentElement.style.display === 'none', 'sequential melee has no target override');
+  const modal = el('overlay').querySelector('.bsim-modal');
+  check(modal.getBoundingClientRect().width <= innerWidth, 'simulator fits the viewport');
+  check(document.documentElement.scrollWidth <= innerWidth, 'simulator does not cause horizontal overflow');
+  el('close').click();
+}
+check(run.sim211 && run.sim4194 && run.sim211 !== run.sim4194, 'editions do not share character or fight state');
+document.body.dataset.test = JSON.stringify({ mode, language: 'LANGUAGE', width: innerWidth, checks: checks.length, productionWrites: 0 });

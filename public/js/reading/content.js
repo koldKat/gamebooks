@@ -2,7 +2,7 @@ import { copySourceSheet } from './source-sheet.js';
 import { bindReadingImageZoom } from './image-zoom.js';
 import { copySourceFlipbook } from './source-flipbook.js';
 
-const ELEMENTS = new Set(['P', 'H2', 'H3', 'H4', 'OL', 'UL', 'LI', 'STRONG', 'EM', 'U', 'SMALL', 'SUP', 'BR', 'HR', 'FIGURE', 'FIGCAPTION', 'IMG',
+const ELEMENTS = new Set(['P', 'H2', 'H3', 'H4', 'OL', 'UL', 'LI', 'STRONG', 'EM', 'U', 'S', 'SMALL', 'SUP', 'BR', 'HR', 'FIGURE', 'FIGCAPTION', 'IMG',
   'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD', 'CAPTION', 'A']);
 
 function proseStyle(tag, input) {
@@ -96,7 +96,7 @@ export function renderReadingMatter(mount, bookId, text, document, { sectionLink
       if (node.tagName === 'A' && attr.name === 'href' && (attr.value === '#reading-previous-entry'
           || /^#map\d{1,6}$/.test(attr.value)
           || /^#reference-[1-9]\d{0,5}$/.test(attr.value)
-          || /^#section-(?:[1-9]\d{0,5}[a-zA-Z]?|[a-zA-Z][a-zA-Z0-9_-]{0,63})$/.test(attr.value))) {
+          || /^#section-(?:[1-9]\d{0,5}(?:-?[a-zA-Z])?|[a-zA-Z][a-zA-Z0-9_-]{0,63})$/.test(attr.value))) {
         if (sectionLinks) target.setAttribute('href', attr.value);
         continue;
       }

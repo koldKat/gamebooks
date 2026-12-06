@@ -107,7 +107,7 @@ export function copySourceSheet(node, document, imagePath, { sectionLinks = true
       layer.setAttribute('style', layer.getAttribute('style') + `;position:absolute;left:${100 * x / width}%;top:${100 * y / height}%;width:${100 * (right - x) / width}%;height:${100 * (bottom - y) / height}%;max-width:none;margin:0`);
     } else if (child.tagName === 'A') {
       const href = child.getAttribute('href'), label = child.getAttribute('aria-label');
-      if ((!/^#section-(?:[1-9]\d{0,5}[a-zA-Z]?|[a-zA-Z][a-zA-Z0-9_-]{0,63})$/.test(href)
+      if ((!/^#section-(?:[1-9]\d{0,5}(?:-?[a-zA-Z])?|[a-zA-Z][a-zA-Z0-9_-]{0,63})$/.test(href)
           && !/^#map\d{1,6}$/.test(href))
           || !label.trim() || label.length > 2000 || child.childNodes.length) throw new Error('Invalid source sheet choice');
       layer = document.createElement(sectionLinks ? 'a' : 'span');

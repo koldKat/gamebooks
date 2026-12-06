@@ -149,7 +149,6 @@
   box-shadow:
     0 24px 48px rgba(0, 0, 0, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  backdrop-filter: blur(8px);
   overflow: hidden;
   position: relative;
 }
@@ -2670,7 +2669,6 @@ body.promo-active circle.lgp-p34 {
   position: absolute;
   inset: 0;
   background: rgba(0, 0, 0, 0.88);
-  backdrop-filter: blur(4px);
 }
 #video-modal-inner {
   position: relative;
@@ -2702,7 +2700,6 @@ body.promo-active circle.lgp-p34 {
   display: flex;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(4px);
   transition: background 0.15s;
   font-family: inherit;
 }
