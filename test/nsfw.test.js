@@ -6,6 +6,35 @@ const vm = require('node:vm');
 const Database = require('better-sqlite3');
 const { initializeNsfw, getNsfwCatalog, markNsfwFeedEntries } = require('../server/db/nsfw');
 const { initializeReaderAdaptations, getPublicAdaptationSeriesIds } = require('../server/db/reader-adaptations');
+const { initializeBookAgeRatings } = require('../server/db/book-age-ratings');
+
+test('sashii includes explicitly selected imported translations only through age 7', () => {
+  const db = new Database(':memory:');
+  try {
+    db.exec(`
+      CREATE TABLE books (id INTEGER PRIMARY KEY, name TEXT, is_public INTEGER, is_container INTEGER, cover_path TEXT, series_id INTEGER);
+      CREATE TABLE series (id INTEGER PRIMARY KEY, is_public INTEGER);
+      CREATE TABLE book_sections (book_id INTEGER);
+      CREATE TABLE custom_book_translations (
+        book_id INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+        show_in_sashii_search INTEGER DEFAULT 1
+      );
+      INSERT INTO books (id,name,is_public,is_container,cover_path) VALUES
+        (1,'Three',1,0,'cover'), (2,'Seven',1,0,'cover'), (3,'Twelve',1,0,'cover'), (4,'Unrated',1,0,'cover'),
+        (5,'Unselected',1,0,'cover'), (6,'Private',0,0,'cover'), (7,'Future',1,0,'cover'), (8,'Without reader',1,0,'cover');
+      INSERT INTO book_sections VALUES (1),(2),(3),(4),(5),(6),(7);
+      INSERT INTO custom_book_translations VALUES (1,1),(2,1),(3,1),(4,1),(5,0),(6,1),(8,1);
+    `);
+    initializeBookAgeRatings(db);
+    db.exec("INSERT INTO book_age_ratings VALUES (1,3,'Reason'),(2,7,'Reason'),(3,12,'Reason'),(5,3,'Reason'),(6,7,'Reason'),(7,7,'Reason'),(8,7,'Reason')");
+    const context = vm.createContext({ module: { exports: {} }, require: () => ({ db }) });
+    vm.runInContext(readFileSync('server/db/custom-book-translations.js', 'utf8'), context);
+    db.exec('INSERT INTO custom_book_translations (book_id) VALUES (7)');
+    assert.deepEqual(context.module.exports.resolveCoverSearchAlias(' Sashii '), [1, 2]);
+    assert.equal(context.module.exports.resolveCoverSearchAlias('other'), null);
+    assert.deepEqual(context.module.exports.getPublicTranslationIds(), [1, 2, 3, 4, 5, 7, 8]);
+  } finally { db.close(); }
+});
 
 test('series adaptation badge requires at least one public book and no unadapted public books', () => {
   const db = new Database(':memory:');
@@ -29,8 +58,8 @@ test('collapsed feed headings are NSFW only when every grouped item is NSFW', ()
   const tag = flagged => flagged ? '<span class="feed-nsfw-tag">NSFW</span>' : '';
   const renderEntry = e => ({ html: `${e.type}:${e.bookId || ''}${tag(e.isNsfw)}`, extraClass: 'feed-entry--created' });
   const context = vm.createContext({
-    _hooks: {}, escapeHtml: String, publicName: String, t: String, nsfwTag: tag,
-    renderEntry, _makeEntryHtml: e => `<div>${renderEntry(e).html}</div>`,
+    _hooks: {}, escapeHtml: String, publicName: String, t: String, nsfwTag: tag, renderFeedTime: () => '',
+    renderEntry, _makeEntryHtml: (e, trailing = '') => `<div>${renderEntry(e).html}${trailing}</div>`,
   });
   vm.runInContext(readFileSync('public/js/feed/groups.js', 'utf8')
     .replace(/^import .*;\n/gm, '').replace('export function', 'function'), context);
@@ -228,6 +257,7 @@ test('classification endpoint allows only admins and Lorekeepers and validates b
       all:()=>[{ user_id: 2 }, { user_id: 3 }],
     })}},
     '../db/nsfw': {getNsfwCatalog(){}},
+    '../db/book-age-ratings': {getPublicBookAgeRatings: () => []},
     '../db/custom-book-translations': {getPublicTranslationIds: () => [], getPublicTranslationSeriesIds: () => []},
     '../db/reader-adaptations': {getPublicAdaptationIds: () => [], getPublicAdaptationSeriesIds: () => []},
     '../request-helpers': {authenticate:async()=>1,requireLocalhost:()=>local,readBody:async()=>body,send:(res,status,data)=>({status,data})},

@@ -18,12 +18,19 @@ export function renderFeedContents(entries, pinned, feedHeaderHtml, emptyMessage
     return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   }
 
-  // Group by day label (already sorted desc)
+  const activityDays = new Set(entries.filter(e => e.type !== 'announcement')
+    .map(e => new Date(e.completedAt).toDateString()));
+
+  // Group by day label (already sorted desc).
   const groups = [];
   let lastLabel = null;
   for (const e of entries) {
+    const key = new Date(e.completedAt).toDateString();
+    const cutoff = e.activityCutoff;
+    const atWindowEdge = cutoff && (e.completedAt < cutoff || new Date(cutoff).toDateString() === key);
+    if (atWindowEdge && !activityDays.has(key)) continue;
     const label = dayLabel(e.completedAt);
-    if (label !== lastLabel) { groups.push({ label, key: new Date(e.completedAt).toDateString(), items: [] }); lastLabel = label; }
+    if (label !== lastLabel) { groups.push({ label, key, items: [] }); lastLabel = label; }
     groups[groups.length - 1].items.push(e);
   }
   // Keep the original local-calendar day, then order edits within that day.
@@ -75,7 +82,7 @@ export function renderFeedContents(entries, pinned, feedHeaderHtml, emptyMessage
     html += `</div></div>`;
     blocks.push({ key: 'day:' + g.key, html: html.slice(start), covers });
   }
-  if (!entries.length && !pinned) {
+  if (!groups.length && !pinned) {
     const empty = `<p class="feed-empty">${escapeHtml(emptyMessage)}</p>`;
     html += empty;
     blocks.push({ key: 'empty', html: empty });

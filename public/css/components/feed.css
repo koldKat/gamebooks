@@ -74,7 +74,7 @@
   background-color: #1f2937;
   border: 1px solid #374151;
   border-radius: 8px;
-  padding: 0.8rem 1rem;
+  padding: 0.45rem 1rem;
   margin-bottom: 0.6rem;
   overflow: hidden;
 }
@@ -152,17 +152,16 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
   text-shadow:
     0 1px 2px rgba(0, 0, 0, 0.85),
     0 0 6px rgba(0, 0, 0, 0.65);
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.35rem;
 }
 
 .feed-entry {
   font-size: 0.85rem;
   color: #d1d5db;
-  padding: 0.2rem 0;
-  line-height: 1.4;
+  padding: 0.125rem 0;
+  line-height: 1.35;
 }
-.feed-entry:has(> .feed-entry-content),
-.feed-ann-content {
+.feed-entry:has(> .feed-entry-content) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
@@ -173,7 +172,7 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
   overflow-wrap: anywhere;
 }
 .feed-entry-time {
-  color: #a7afbb;
+  color: #737f8e;
   font-size: 0.7rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
@@ -476,7 +475,7 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
   font-size: 0.8rem;
   font-weight: 600;
   color: #9ca3af;
-  padding: 0.2rem 0;
+  padding: 0.125rem 0;
   width: 100%;
   text-align: left;
 }
@@ -549,16 +548,37 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
   min-inline-size: 0;
   border: 1.5px solid #f59e0b;
   border-radius: 7px;
-  padding: 0 0.5rem 0.5rem;
+  padding: 0 0.5rem 0.25rem;
   margin: 0 -0.5rem 0.15rem;
 }
 .feed-ann-title {
-  margin-left: -0.1rem;
-  padding: 0 0.35rem;
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: 0;
   font-size: 0.72rem;
+  line-height: 1.15;
   font-weight: 700;
   color: #f59e0b;
   letter-spacing: 0.04em;
+}
+.feed-ann-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.feed-ann-heading::after {
+  content: "";
+  flex: 1;
+  border-top: 1.5px solid currentColor;
+}
+.feed-ann-name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.feed-ann-heading > .feed-entry-time {
+  order: 1;
+  font-weight: 400;
+  letter-spacing: normal;
 }
 .feed-ann-body {
   font-size: 0.85rem;
@@ -587,7 +607,7 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
   min-inline-size: 0;
   border: 1.5px solid #f59e0b;
   border-radius: 7px;
-  padding: 0 0.8rem 0.5rem;
+  padding: 0 0.8rem 0.25rem;
   margin: 0 0 0.4rem;
 }
 .feed-pinned-legend {
@@ -597,6 +617,7 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
   gap: 0.35rem;
   padding: 0 0.35rem;
   font-size: 0.82rem;
+  line-height: 1.15;
   font-weight: 700;
   color: #f3f4f6;
 }
@@ -664,6 +685,7 @@ body.right-collapsed #landing-right {
 }
 .feed-nsfw-tag,
 .pub-nsfw-tag,
+.book-age-tag,
 .book-ft-tag,
 .book-adaptation-tag {
   display: inline-block;
@@ -681,9 +703,27 @@ body.right-collapsed #landing-right {
 }
 
 .book-ft-tag {
-  border-color: #8a743e;
-  background: #503c18;
-  color: #f0d275;
+  border-color: #3e8271;
+  background: #183e35;
+  color: #a4ead5;
+}
+
+.book-age-tag:is([data-age="3"], [data-age="7"]) {
+  border-color: #617941;
+  background: #334321;
+  color: #c1e18f;
+}
+
+.book-age-tag:is([data-age="12"], [data-age="16"]) {
+  border-color: #946936;
+  background: #50351d;
+  color: #efbc81;
+}
+
+.book-age-tag[data-age="18"] {
+  border-color: #964650;
+  background: #522831;
+  color: #f1a4ad;
 }
 
 .book-adaptation-tag {

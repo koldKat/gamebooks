@@ -47,6 +47,7 @@ export default {
     'feed.age.minutes': '{n}m',
     'feed.age.hours': '{n}h',
     'feed.age.days': '{n}d',
+    'feed.age.days_hours': '{days}d {hours}h',
 
     'feed.verb.won':  'won',
     'feed.verb.died': 'died',
@@ -67,6 +68,7 @@ export default {
     'feed.nsfw_tooltip': 'Not safe for work',
     'books.fan_translation_tag': 'FT',
     'books.fan_translation_tooltip': 'Fan translation',
+    'books.age_guidance_tooltip': 'Content guidance for ages {age} and up',
     'books.adaptation_tag': 'A',
     'books.adaptation_tooltip': 'Adaptation of the original work',
 

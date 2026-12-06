@@ -145,7 +145,9 @@ export function createDayRenderer() {
       creationTimes.set(group, group.items.reduce((latest, e) => Math.max(latest, catalogTime(e)), 0));
     }
     const displayTime = e => creationGroupFor.has(e) ? creationTimes.get(creationGroupFor.get(e)) : catalogTime(e);
-    const orderedItems = items.filter(e => !batchConsumedChildren.has(e)).sort((a, b) => displayTime(b) - displayTime(a));
+    const announcementPriority = e => Number(e.type === 'announcement');
+    const orderedItems = items.filter(e => !batchConsumedChildren.has(e)).sort((a, b) =>
+      announcementPriority(b) - announcementPriority(a) || displayTime(b) - displayTime(a));
 
     function renderCatalogEntry(e, nested = false) {
       const loose = !nested && looseBatchChildren.has(e);
@@ -184,7 +186,7 @@ export function createDayRenderer() {
         out += `<button class="feed-group-toggle" data-target="${id}" data-group-key="${escapeHtml(thisDayIndex + ':' + key)}" aria-expanded="false">`;
         out += `<span class="feed-group-chevron">▶</span>${renderGroupLabel(e, e.username)}<span class="feed-group-count">${t('feed.' + creationGroup.kind + '_created_today', { n: creationGroup.count })}</span>`;
         out += nsfwTag(creationGroup.items.every(item => (looseBatchHeads.get(item) || item).isNsfw));
-        out += renderFeedTime(creationTimes.get(creationGroup));
+        out += renderFeedTime(creationTimes.get(creationGroup), { insideButton: true });
         out += '</button>';
         out += `<div class="feed-group-body" id="${id}" hidden>${creationGroup.items.map(item => renderCatalogEntry(item)).join('')}</div></div>`;
         continue;
@@ -203,7 +205,7 @@ export function createDayRenderer() {
           out += `<div class="feed-user-group feed-user-group--joins">`;
           out += `<button class="feed-group-toggle" data-target="${id}" data-group-key="${escapeHtml(thisDayIndex + ':__joins')}" aria-expanded="false">`;
           out += `<span class="feed-group-chevron">▶</span><span class="feed-group-name">${t('feed.new_adventurers')}</span><span class="feed-group-count">${t('feed.joined_today', { n: joinItems.length })}</span>`;
-          out += `${renderFeedTime(e.completedAt)}</button>`;
+          out += `${renderFeedTime(e.completedAt, { insideButton: true })}</button>`;
           out += `<div class="feed-group-body" id="${id}" hidden>${children}</div>`;
           out += `</div>`;
           continue;
@@ -224,7 +226,7 @@ export function createDayRenderer() {
         out += `<div class="feed-user-group${isPartyGroup ? ' feed-user-group--party' : ''}">`;
         out += `<button class="feed-group-toggle" data-target="${id}" data-group-key="${escapeHtml(thisDayIndex + ':user:' + k)}" aria-expanded="false">`;
         out += `<span class="feed-group-chevron">▶</span>${label}<span class="feed-group-count">${t('feed.actions_today', { n: userItems.length })}</span>${partyTag}${nsfwTag(userItems.every(item => item.isNsfw))}`;
-        out += `${renderFeedTime(e.completedAt)}</button>`;
+        out += `${renderFeedTime(e.completedAt, { insideButton: true })}</button>`;
         out += `<div class="feed-group-body" id="${id}" hidden>${children}</div>`;
         out += `</div>`;
         continue;

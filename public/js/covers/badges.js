@@ -1,12 +1,15 @@
 import { escapeHtml } from '../core/util.js';
 import { t } from '../i18n.js';
-import { hasAdaptationLabel, hasFanTranslationLabel, hasNsfwLabel } from '../content/nsfw.js';
-import { adaptationTag, fanTranslationTag, nsfwTag } from '../content/book-labels.js';
+import { getBookAgeRating, hasAdaptationLabel, hasFanTranslationLabel, hasNsfwLabel } from '../content/nsfw.js';
+import { bookContentTags } from '../content/book-labels.js';
 
 export function publicBookTags(item) {
-  return nsfwTag(item?.is_nsfw || hasNsfwLabel(item))
-    + fanTranslationTag(item?.is_fan_translation || hasFanTranslationLabel(item))
-    + adaptationTag(item?.is_adaptation || hasAdaptationLabel(item));
+  return bookContentTags({
+    age: getBookAgeRating(item),
+    adapted: item?.is_adaptation || hasAdaptationLabel(item),
+    nsfw: item?.is_nsfw || hasNsfwLabel(item),
+    translated: item?.is_fan_translation || hasFanTranslationLabel(item),
+  });
 }
 
 export function combinedReadingBadge(readers) {

@@ -1,10 +1,10 @@
 // runs.js - Internal play-screen module; use ../play.js externally.
 
-import { state, viewingPt, setViewingPt, saveState, isValidSecId, currentPlaythrough, currentSection, apiFetch } from '../core/state.js';
+import { state, viewingPt, setViewingPt, saveState, flushStateSaves, currentBookId, isValidSecId, currentPlaythrough, currentSection, apiFetch } from '../core/state.js';
 import { network, visNodes } from '../graph.js';
 import { t } from '../i18n.js';
 import { instantiateLoadout } from '../equipment.js';
-import { showConfirm } from '../ui-helpers/confirm.js';
+import { showAlert, showConfirm } from '../ui-helpers/confirm.js';
 import { playContext } from './context.js';
 import { render } from './render.js';
 import { wouldAutoNav } from './navigation.js';
@@ -108,19 +108,38 @@ export function loadRun(index) {
 
 export function deleteRun(index) {
   const bookState = state;
+  const bookId = currentBookId;
   const pt = state.playthroughs[index];
   if (!pt) return;
   showConfirm(t('confirm.delete_run', { n: index + 1 }), async () => {
     // Confirmation must still refer to the same book and run slot.
     if (state !== bookState || state.playthroughs[index] !== pt) return;
-    if (viewingPt === state.playthroughs[index]) setViewingPt(null);
+    // Deleting the only run in an unmapped book looks like a reset in a canvas
+    // snapshot. Send the run's identity so the server can delete it explicitly.
+    const deletingLastRun = bookId && state.playthroughs.length === 1 && !Object.keys(state.graph || {}).length;
+    if (deletingLastRun) {
+      try {
+        await flushStateSaves();
+        if (state !== bookState || state.playthroughs[index] !== pt) return;
+        const response = await apiFetch(`/api/books/${bookId}/state`, {
+          method: 'PUT',
+          body: JSON.stringify({ deleteLastRunStartedAt: pt.startedAt ?? null }),
+        });
+        if (!response.ok) throw new Error('Run deletion failed');
+      } catch {
+        if (state === bookState) showAlert(t('play.delete_run_failed'));
+        return;
+      }
+      if (state !== bookState || state.playthroughs[index] !== pt) return;
+    }
+    if (viewingPt === pt) setViewingPt(null, true);
     state.playthroughs.splice(index, 1);
     if (state.activePtIndex === index) {
       state.activePtIndex = null;
     } else if (state.activePtIndex > index) {
       state.activePtIndex -= 1;
     }
-    saveState();
+    if (!deletingLastRun) saveState();
     if (playContext._owIsOpenWorld && playContext._owSeriesId !== null) {
       const seriesId = playContext._owSeriesId, onRunDeleted = playContext._onRunDeleted;
       await apiFetch(`/api/series/${seriesId}/runs/${index}`, { method: 'DELETE' }).catch(() => {});

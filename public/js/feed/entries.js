@@ -3,7 +3,7 @@ import { escapeHtml } from '../core/util.js';
 import { publicName } from '../core/public-name.js';
 import { t } from '../i18n.js';
 import { _runTooltip, _runN, _firstResultRunLabel, _seriesTag, formatAnnBody, nsfwTag } from './formatting.js';
-import { adaptationTag, fanTranslationTag } from '../content/book-labels.js';
+import { bookContentTags } from '../content/book-labels.js';
 import { renderFeedTime } from './timestamps.js';
 
 export function _makeEntryHtml(entry, trailing = '', at = entry.completedAt) {
@@ -178,10 +178,15 @@ export function renderEntry(e) {
     html = t('feed.tmpl.rated_series', { user: userEl, series: _seriesTag(e), stars: _hooks.starsHtml?.(e.rating) ?? '' });
     extraClass = 'feed-entry--rated';
   } else if (e.type === 'announcement') {
-    html = `<fieldset class="feed-announcement"><legend class="feed-ann-title">${escapeHtml(e.title)}${nsfwTag(e.isNsfw)}</legend><div class="feed-ann-content"><div class="feed-ann-body">${formatAnnBody(e.body, e.bookCovers)}</div>${renderFeedTime(e.completedAt)}</div></fieldset>`;
+    html = `<fieldset class="feed-announcement"><legend class="feed-ann-title"><span class="feed-ann-heading"><span class="feed-ann-name">${escapeHtml(e.title)}${nsfwTag(e.isNsfw)}</span>${renderFeedTime(e.completedAt)}</span></legend><div class="feed-ann-body">${formatAnnBody(e.body, e.bookCovers)}</div></fieldset>`;
   }
-  if (html && e.type !== 'announcement') html += nsfwTag(e.isNsfw)
-    + fanTranslationTag(e.isFanTranslation) + adaptationTag(e.isAdaptation);
   if (isParty && html && e.type !== 'party_formed') html += ` <span class="feed-party-badge">${t('feed.party_badge')}</span>`;
+  if (html && e.type !== 'announcement') html += bookContentTags({
+    age: e.ageRating,
+    adapted: e.isAdaptation,
+    nsfw: e.isNsfw,
+    translated: e.isFanTranslation,
+    nsfwClass: 'feed-nsfw-tag',
+  });
   return { html, isParty, extraClass };
 }

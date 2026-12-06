@@ -543,8 +543,8 @@ body.sidebar-collapsed {
 
 .reward-float--level,
 .reward-float--companion-level {
-  gap: 0.55rem;
-  padding-inline: 0.9rem;
+  gap: 0.4rem;
+  padding-inline: 0.65rem;
   border-color: rgba(245, 158, 11, 0.62);
   background: rgba(69, 26, 3, 0.94);
   color: #fde68a;
@@ -590,9 +590,7 @@ body.sidebar-collapsed {
 .app-reward-float {
   display: inline-flex;
   align-items: center;
-  gap: 0.42rem;
   max-width: min(320px, 78vw);
-  padding: 0.45rem 0.72rem;
   border-radius: 999px;
   border: 1px solid rgba(167, 139, 250, 0.55);
   background: rgba(46, 16, 74, 0.94);

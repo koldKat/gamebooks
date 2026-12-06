@@ -49,7 +49,7 @@ function getBooks(userId, hasPdfAccess = false) {
   const rows = db.prepare(`
     SELECT b.id, b.name, b.total_sections, b.max_section_number, b.discoverable_sections,
            b.isbn, b.issn, b.asin, b.cover_path, b.pdf_path, b.created_at, b.created_by, b.is_public, b.is_nsfw,
-           b.pages, b.authors, b.description,
+           b.pages, b.authors, b.description, age.age AS age_rating,
            EXISTS(SELECT 1 FROM custom_book_translations t WHERE t.book_id = b.id) AS is_fan_translation,
            EXISTS(SELECT 1 FROM book_reader_adaptations a WHERE a.book_id = b.id) AS is_adaptation,
            b.series_id, b.series_number, b.is_container, b.parent_book_id, b.book_order, b.has_battle_sim, b.has_live_reading,
@@ -61,6 +61,8 @@ function getBooks(userId, hasPdfAccess = false) {
     JOIN books b ON b.id = ub.book_id
     LEFT JOIN series s ON s.id = b.series_id
     LEFT JOIN book_reading_entries e ON e.book_id = b.id
+    LEFT JOIN book_age_ratings age ON age.book_id = b.id AND b.is_container = 0
+      AND EXISTS (SELECT 1 FROM book_sections imported WHERE imported.book_id = b.id)
     WHERE ub.user_id = ?
     ORDER BY ub.created_at ASC
   `).all(userId);

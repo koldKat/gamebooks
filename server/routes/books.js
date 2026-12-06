@@ -702,12 +702,22 @@ async function handleSaveState(req, res, bookId) {
   const userId = await authenticate(req, res);
   if (userId === null) return;
   const impersonating = isRequestImpersonating(req);
-  const stateObj = await readBody(req);
+  let stateObj = await readBody(req);
   if (!stateObj || typeof stateObj !== 'object' || Array.isArray(stateObj)) return send(res, 400, { error: 'Invalid state' });
   const oldState = db.getBookState(userId, bookId);
+  const deletingLastRun = Object.hasOwn(stateObj, 'deleteLastRunStartedAt');
+  if (deletingLastRun) {
+    const startedAt = stateObj.deleteLastRunStartedAt;
+    if (!oldState) return send(res, 404, { error: 'Not found' });
+    if (!Number.isSafeInteger(startedAt) || oldState.playthroughs?.length !== 1
+        || oldState.playthroughs[0].startedAt !== startedAt || Object.keys(oldState.graph || {}).length) {
+      return send(res, 409, { error: 'Run changed. Reopen the book and try again.' });
+    }
+    stateObj = { ...oldState, playthroughs: [], activePtIndex: null };
+  }
   // An ordinary canvas save must never clear all progress. Explicit resets use
   // POST /reset; failed loads and stale party tabs can otherwise erase every member.
-  if ((oldState?.playthroughs?.length || Object.keys(oldState?.graph || {}).length)
+  if (!deletingLastRun && (oldState?.playthroughs?.length || Object.keys(oldState?.graph || {}).length)
       && !(stateObj.playthroughs?.length) && !Object.keys(stateObj.graph || {}).length) {
     return send(res, 409, { error: 'Progress cannot be cleared by an ordinary save. Reload the book.' });
   }

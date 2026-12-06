@@ -178,7 +178,10 @@ function servePublicFeedPage(req, res) {
   for (const e of entries) {
     const label = dayLabel(e.completedAt);
     if (label !== lastLabel) { groups.push({ label, items: [] }); lastLabel = label; }
-    groups[groups.length - 1].items.push(e);
+    const body = renderEntryText(e);
+    const cutoff = e.activityCutoff;
+    const requiresDayActivity = cutoff && (e.completedAt < cutoff || dayLabel(cutoff) === label);
+    if (body) groups[groups.length - 1].items.push({ ...e, html: body, requiresDayActivity });
   }
 
   function renderEntryText(e) {
@@ -211,14 +214,18 @@ function servePublicFeedPage(req, res) {
   if (pinned) {
     feedHtml += `<div class="pinned-card"><div class="pinned-legend">Pinned</div><div class="pinned-title">${escape(pinned.title)}</div><div class="pinned-body">${fmtAnnBody(pinned.body)}</div></div>`;
   }
-  if (groups.length === 0 && !pinned) {
+  const visibleGroups = groups.filter(g => g.items.some(e => !e.requiresDayActivity));
+  if (visibleGroups.length === 0 && !pinned) {
     feedHtml += `<p class="empty">No activity in the last 30 days.</p>`;
   }
-  for (const g of groups) {
+  for (const g of visibleGroups) {
     feedHtml += `<div class="day-card"><div class="day-header">${escape(g.label)}</div>`;
-    for (const e of g.items) {
-      const body = renderEntryText(e);
-      if (body) feedHtml += `<div class="entry">${body}</div>`;
+    const activities = g.items.filter(e => e.type !== 'announcement');
+    const news = g.items.filter(e => e.type === 'announcement' && (!e.requiresDayActivity || activities.length));
+    news.sort((a, b) => (b.updatedAt || b.completedAt) - (a.updatedAt || a.completedAt));
+    const newsFirst = news.concat(activities);
+    for (const e of newsFirst) {
+      feedHtml += `<div class="entry">${e.html}</div>`;
     }
     feedHtml += `</div>`;
   }

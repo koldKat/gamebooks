@@ -125,17 +125,23 @@ if (!baseline) {
     const minutes = new Element();
     const hours = new Element();
     const days = new Element();
+    const daysHours = new Element();
     for (const [el, timestamp] of [[now, '2026-10-02T11:59:30Z'], [minutes, '2026-10-02T11:48:00Z'],
-      [hours, '2026-10-02T10:00:00Z'], [days, '2026-09-29T12:00:00Z']]) el.dateTime = timestamp;
+      [hours, '2026-10-02T10:00:00Z'], [days, '2026-09-29T12:00:00Z'],
+      [daysHours, '2026-09-30T09:00:00Z']]) el.dateTime = timestamp;
     const selector = '.feed-entry-time';
     const timeRoot = new Element();
-    timeRoot.queries.set(selector, [now, minutes, hours, days]);
+    timeRoot.queries.set(selector, [now, minutes, hours, days, daysHours]);
     const { updateFeedTimes, renderFeedTime } = moduleAt(resolve(root, 'feed/timestamps.js')).namespace;
     updateFeedTimes(timeRoot, [timeRoot]);
-    assert.deepEqual([now, minutes, hours, days].map(el => el.textContent),
-      ['feed.age.now', 'feed.age.minutes|n=12', 'feed.age.hours|n=2', 'feed.age.days|n=3']);
+    assert.deepEqual([now, minutes, hours, days, daysHours].map(el => el.textContent),
+      ['feed.age.now', 'feed.age.minutes|n=12', 'feed.age.hours|n=2', 'feed.age.days|n=3', 'feed.age.days_hours|days=2|hours=3']);
     assert.equal(renderFeedTime('invalid'), '');
     assert.match(renderFeedTime(1780653600000), /<time.*datetime="2026-06-05T10:00:00.000Z"/);
+    assert.match(renderFeedTime(1780653600000), /data-tooltip-focus tabindex="0"/);
+    assert.doesNotMatch(renderFeedTime(1780653600000, { insideButton: true }), /tabindex/);
+    assert.equal(now.dataset.tooltip, new Date(now.dateTime).toLocaleString());
+    assert.equal(now.title, undefined);
     feed.getClientRects = () => [{}];
     feed.queries.set(selector, [minutes]);
     minutes.dateTime = '2026-10-02T11:47:00Z';
@@ -175,6 +181,10 @@ if (!baseline) {
     assert.equal((flagged.match(/class="feed-nsfw-tag"/g)||[]).length,1,type+' has one NSFW tag');
     assert.ok(!renderEntry({...base,type,creationBookCount:2}).html.includes('feed-nsfw-tag'),type+' safe entry stays untagged');
   }
+  const labeled = renderEntry({ ...base, type:'book_created', ageRating:18, isAdaptation:true,
+    isNsfw:true, isFanTranslation:true }).html;
+  assert.deepEqual(labeled.match(/book-age-tag|book-adaptation-tag|feed-nsfw-tag|book-ft-tag/g),
+    ['book-age-tag','book-adaptation-tag','feed-nsfw-tag','book-ft-tag']);
   const nsfwDay = modules.get(resolve(root,'feed/groups.js')).namespace.createDayRenderer();
   const mixedActions = Array.from({length:6},(_,i)=>({...base,type:'run_started',isNsfw:i===5}));
   assert.ok(!nsfwDay(mixedActions,'nsfw-actions').split('</button>')[0].includes('feed-nsfw-tag'),'mixed actions do not label the entire group NSFW');
@@ -207,11 +217,29 @@ if (!baseline) {
     news(904,'yesterday-unchanged','2026-10-01T11:00:00Z'),
     news(905,'yesterday-edited','2026-10-01T09:00:00Z','2026-10-02T12:00:00Z'),
   ];
-  const newsHtml=render(originalNews,{title:'pinned-news',body:'Pinned body'},'').html;
-  const newsOrder=['pinned-news','today-later','today-edited','today-unchanged','yesterday-edited','yesterday-unchanged'];
-  for(let i=1;i<newsOrder.length;i++)assert.ok(newsHtml.indexOf(newsOrder[i-1])<newsHtml.indexOf(newsOrder[i]),'edited news rises only within its original day');
+  const activity=(bookName, date)=>({...base, type:'run_started', bookName, completedAt:Date.parse(date)});
+  const newsHtml=render([
+    activity('today-activity','2026-10-02T11:50:00Z'), ...originalNews.slice(0,3),
+    activity('yesterday-activity','2026-10-01T11:50:00Z'), ...originalNews.slice(3),
+  ],{title:'pinned-news',body:'Pinned body'},'').html;
+  const newsOrder=['pinned-news','today-later','today-edited','today-unchanged','today-activity','yesterday-edited','yesterday-unchanged','yesterday-activity'];
+  for(let i=1;i<newsOrder.length;i++)assert.ok(newsHtml.indexOf(newsOrder[i-1])<newsHtml.indexOf(newsOrder[i]),'news leads its publication day in last-updated order');
   assert.equal(originalNews[2].completedAt,Date.parse('2026-10-02T09:00:00Z'),'rendering does not rewrite publication times');
   assert.ok(newsHtml.indexOf('feed.day_yesterday')<newsHtml.indexOf('yesterday-edited'),'an older announcement stays under its original day heading');
+  const cutoff = Date.parse('2026-09-02T12:00:00Z');
+  const oldestNews = {...news(906,'last-day-news','2026-09-02T09:00:00Z'), activityCutoff:cutoff};
+  const oldestActivity = activity('last-day-activity','2026-09-02T17:00:00Z');
+  const nextDayActivity = activity('next-day-activity','2026-09-03T17:00:00Z');
+  const lastDay = render([nextDayActivity, oldestActivity, oldestNews],null,'');
+  assert.ok(lastDay.blocks[2].html.includes('last-day-news'),'the oldest day keeps its announcement while it has visible activity');
+  const expiredDay = render([nextDayActivity, oldestNews],null,'');
+  assert.equal(expiredDay.blocks.length,2,'another day cannot keep the expired day card visible');
+  assert.ok(!expiredDay.html.includes('last-day-news'));
+  assert.ok(render([oldestNews],null,'').html.includes('feed-empty'),'an expired announcement alone cannot keep a day card open');
+  const laterNews = {...oldestNews, completedAt:Date.parse('2026-09-02T20:00:00Z')};
+  assert.ok(render([laterNews],null,'').html.includes('feed-empty'),'the cutoff day needs activity even if its announcement was published later');
+  const nextDayNews = {...oldestNews, completedAt:Date.parse('2026-09-03T08:00:00Z')};
+  assert.ok(render([nextDayNews],null,'').html.includes('last-day-news'),'more recent news can have its own card');
   const renderDay = modules.get(resolve(root, 'feed/groups.js')).namespace.createDayRenderer();
   const creations = (kind, count, overrides = {}) => Array.from({ length: count }, (_, i) => ({
     ...base, username: 'Creator', parentBookId: null, parentBookName: null,
@@ -249,7 +277,7 @@ if (!baseline) {
   for (const kind of ['books','series','anthologies']) {
     const time=hour=>Date.parse(`2026-10-02T${hour}:00:00Z`);
     const old=creations(kind,6).map((entry,index)=>({...entry,completedAt:time('08')+index}));
-    const marker={...base,type:'announcement',title:'group-sort-marker',body:'Sorting marker',completedAt:time('09')};
+    const marker={...base,type:'run_started',bookName:'group-sort-marker',completedAt:time('09')};
     const before=renderDay([marker,...old],'sorting-'+kind);
     assert.ok(before.indexOf('group-sort-marker')<before.indexOf('feed-user-group--created'),kind+': older group starts below newer activity');
     const target=old[0];

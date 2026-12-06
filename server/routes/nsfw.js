@@ -4,6 +4,7 @@
 const database = require('../db');
 const { db } = require('../db/connection');
 const { getNsfwCatalog } = require('../db/nsfw');
+const { getPublicBookAgeRatings } = require('../db/book-age-ratings');
 const { getPublicTranslationIds, getPublicTranslationSeriesIds } = require('../db/custom-book-translations');
 const { getPublicAdaptationIds, getPublicAdaptationSeriesIds } = require('../db/reader-adaptations');
 const { authenticate, requireLocalhost, send, readBody } = require('../request-helpers');
@@ -13,6 +14,7 @@ function handleNsfwCatalog(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   return send(res, 200, {
     ...getNsfwCatalog(db),
+    bookAgeRatings: getPublicBookAgeRatings(db),
     fanTranslationIds: getPublicTranslationIds(),
     fanTranslationSeriesIds: getPublicTranslationSeriesIds(),
     adaptationIds: getPublicAdaptationIds(db),

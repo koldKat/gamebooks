@@ -811,12 +811,16 @@ function getFeed() {
   }
 
   // ── Announcements ─────────────────────────────────────────────────────────
+  // The oldest visible local day may start before the rolling cutoff.
+  // Allow for a clock change, then let the renderer match its local day cards.
+  const dayMarginSec = 26 * 60 * 60;
   const annRows = db.prepare(
     'SELECT id, title, body, published_at, updated_at FROM announcements WHERE is_draft = 0 AND pinned = 0 AND published_at >= ?'
-  ).all(cutoffSec);
+  ).all(cutoffSec - dayMarginSec);
   for (const row of annRows) {
     entries.push({ type: 'announcement', id: row.id, title: row.title, body: row.body,
-      completedAt: row.published_at * 1000, updatedAt: row.updated_at });
+      completedAt: row.published_at * 1000, updatedAt: row.updated_at,
+      activityCutoff: row.published_at <= cutoffSec + dayMarginSec ? cutoffMs : null });
   }
 
   // Resolve collection context consistently for every book-scoped activity.
@@ -986,6 +990,9 @@ function getFeedVersion() {
   const an = db.prepare(
     'SELECT COUNT(*) AS n, COALESCE(MAX(published_at), 0) AS m, COALESCE(SUM(updated_at), 0) AS u FROM announcements WHERE is_draft = 0'
   ).get();
+  const ageRatings = db.prepare(
+    'SELECT COUNT(*) AS n, COALESCE(SUM(book_id * age), 0) AS total FROM book_age_ratings'
+  ).get();
   const pin = db.prepare(
     'SELECT id FROM announcements WHERE pinned = 1 AND is_draft = 0 LIMIT 1'
   ).get();
@@ -993,9 +1000,9 @@ function getFeedVersion() {
   return [
     jobs.n, jobs.m, xe.n, xe.m, us.n, us.m, us.p, sr.n, sr.s, sr.c,
     ub.n, ub.m, ub.r, ub.v, ub.scores, publicBooks.n, publicBooks.p,
-    us.r, us.v, us.scores, uu.n, uu.m, an.n, an.m, an.u, pin?.id ?? 0,
+    us.r, us.v, us.scores, uu.n, uu.m, an.n, an.m, an.u, pin?.id ?? 0, ageRatings.n, ageRatings.total,
     // Invalidate cached feeds when the public feed format or ordering changes.
-    new Date().toISOString().slice(0, 10), _squireRevision, 'collection-context-book-labels-7',
+    new Date().toISOString().slice(0, 10), _squireRevision, 'book-age-badges-9',
   ].join(':');
 }
 

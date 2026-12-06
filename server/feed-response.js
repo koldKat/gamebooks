@@ -34,9 +34,18 @@ function getFeedResponse() {
   if (!shared) {
     const db = require('./db');
     const connection = require('./db/connection').db;
+    const { getPublicBookAgeRatings } = require('./db/book-age-ratings');
     const { addAnnouncementCovers } = require('./announcement-covers');
     shared = createFeedResponseCache({
-      build: () => addAnnouncementCovers(db.getFeed(), db.getPinnedAnnouncement()),
+      build: () => {
+        const ages = new Map(getPublicBookAgeRatings(connection));
+        const entries = db.getFeed();
+        for (const entry of entries) {
+          const age = ages.get(Number(entry.bookId));
+          if (age) entry.ageRating = age;
+        }
+        return addAnnouncementCovers(entries, db.getPinnedAnnouncement());
+      },
       version: () => db.getFeedVersion(),
       // Direct admin/audit writes use other connections, outside the SSE hooks.
       externalVersion: () => connection.pragma('data_version', { simple: true }),

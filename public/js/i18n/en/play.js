@@ -12,6 +12,7 @@ export default {
     'runs.header':  'Runs',
     'runs.new':     '+ New',
     'runs.empty':   'No runs yet.',
+    'play.delete_run_failed': 'Could not delete the run. Reopen the book and try again.',
     'runs.run':     'Run {n}',
     'runs.section': 'Section {n}',
     'runs.victory':     '★ Victory',

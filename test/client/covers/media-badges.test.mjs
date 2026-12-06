@@ -17,10 +17,15 @@ test('anthology cover badges include contained media', async () => {
     assert.notEqual(_coversFingerprint([], [anthology], []), _coversFingerprint([], [hidden], []));
     assert.match(_makeCoverThumbHTML({ id: 2, name: 'Direct PDF', pdfPath: 'direct.pdf' }), /cover-pdf-badge/);
     assert.doesNotMatch(_makeCoverThumbHTML({ ...anthology, isSeries: true }), /cover-pdf-badge/);
-    const labels = _makeCoverThumbHTML({ id: 2, name: 'Translation', is_nsfw: true, is_fan_translation: true, is_adaptation: true });
+    const labels = _makeCoverThumbHTML({ id: 2, name: 'Translation', age_rating: 18,
+      is_nsfw: true, is_fan_translation: true, is_adaptation: true });
+    assert.match(labels, /class="book-age-tag" data-age="18"[^>]*>18\+/);
     assert.match(labels, /class="book-ft-tag" data-tooltip="Fan translation">FT</);
     assert.match(labels, /class="pub-nsfw-tag" data-tooltip="Not safe for work">NSFW</);
     assert.match(labels, /class="book-adaptation-tag" data-tooltip="Adaptation of the original work">A</);
+    const tagOrder = ['book-age-tag', 'book-adaptation-tag', 'pub-nsfw-tag', 'book-ft-tag'];
+    assert.deepEqual(labels.match(/(?:book-age-tag|book-adaptation-tag|pub-nsfw-tag|book-ft-tag)/g), tagOrder);
+    assert.doesNotMatch(_makeCoverThumbHTML({ id: 3, name: 'Unrated' }), /book-age-tag/);
     const translatedSeries = _makeCoverThumbHTML({ isSeries: true, entityId: 10, name: 'Translated series', is_fan_translation: true });
     assert.match(translatedSeries, /class="cover-content-tags"><span class="cover-series-badge">series<\/span>\s*<span class="book-ft-tag"[^>]*>FT<\/span><\/div>/);
     const mosaic = _makeCoverThumbHTML({ isSeries: true, entityId: 10, name: 'Series',

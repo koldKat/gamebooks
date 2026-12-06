@@ -40,6 +40,8 @@ Gamemasters can also see the app-wide XP and average-player-level widgets in the
 
 The Players tab shows identity, registration and activity dates, library and run totals, level, currency activity, sessions, approximate location, and the last app domain used. Click a username for account details, refunds, and a searchable library.
 
+Expand **Diamonds** or **Rubies** in Account details to see balances, rewards, and trade history. Both sections start collapsed.
+
 | Action | Effect |
 |--------|--------|
 | **Edit** | Change account details, password, email, public profile, or feed visibility |

@@ -65,6 +65,25 @@ test('ordinary moves and deleting the final run while keeping the map remain val
   }
 });
 
+test('deleting the only unmapped run requires its current identity and preserves other progress', async () => {
+  const old = { ...existing, graph: {}, positions: { 1: { x: 4, y: 8 } }, charSheetTemplate: { fields: [] } };
+  const deletion = await save(old, { deleteLastRunStartedAt: 1, positions: {} });
+  assert.equal(deletion.response.status, 200);
+  assert.equal(deletion.fanouts, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(deletion.saved)), { ...old, playthroughs: [], activePtIndex: null });
+  for (const [state, request] of [
+    [old, { playthroughs: [], graph: {} }],
+    [old, { deleteLastRunStartedAt: 2 }],
+    [existing, { deleteLastRunStartedAt: 1 }],
+    [{ ...old, playthroughs: [...old.playthroughs, { startedAt: 2 }] }, { deleteLastRunStartedAt: 1 }],
+  ]) {
+    const refused = await save(state, request);
+    assert.equal(refused.response.status, 409);
+    assert.equal(refused.writes, 0);
+    assert.equal(refused.fanouts, 0);
+  }
+});
+
 test('new untouched books may save their initial empty layout', async () => {
   const empty = { graph: {}, playthroughs: [] };
   assert.equal((await save(empty, empty)).response.status, 200);

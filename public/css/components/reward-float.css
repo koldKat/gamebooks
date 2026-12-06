@@ -11,6 +11,8 @@
 
 .reward-float,
 .app-reward-float {
+  gap: 0.34rem;
+  padding: 0.26rem 0.55rem;
   /* These short-lived chips own their compositor layer, not the graph canvas. */
   will-change: transform, opacity;
 }
@@ -41,9 +43,7 @@
 .reward-float {
   display: inline-flex;
   align-items: center;
-  gap: 0.42rem;
   max-width: min(280px, 72vw);
-  padding: 0.45rem 0.72rem;
   border-radius: 999px;
   border: 1px solid rgba(103, 232, 249, 0.55);
   background: rgba(8, 47, 73, 0.94);

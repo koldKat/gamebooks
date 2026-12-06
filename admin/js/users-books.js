@@ -614,6 +614,8 @@ document.getElementById('ubooks-search-clear').addEventListener('click', () => {
 export async function loadUserDetail(userId, edit = false) {
   if (edit && (_openingUserEditor || _userEditor?.dialog.open)) return;
   if (edit) _openingUserEditor = true;
+  const refreshingAccount = _currentUserId === userId && document.getElementById('view-user').style.display !== 'none';
+  const metaBar = document.getElementById('user-meta-bar');
   if (_currentUserId !== userId) {
     _userBooksPage = 0;
     document.getElementById('ubooks-search').value = '';
@@ -628,7 +630,7 @@ export async function loadUserDetail(userId, edit = false) {
   document.getElementById('ubooks-pagination').replaceChildren();
 
   document.getElementById('user-crumb').textContent     = '…';
-  document.getElementById('user-meta-bar').innerHTML    = '';
+  if (!refreshingAccount) metaBar.replaceChildren();
   document.getElementById('user-action-bar').innerHTML  = '';
   document.getElementById('user-books-body').innerHTML  = '';
   document.getElementById('gift-gc-amount').value  = '';
@@ -674,7 +676,10 @@ export async function loadUserDetail(userId, edit = false) {
 
     populateUserEditForm(user);
 
-    const metaBar = document.getElementById('user-meta-bar');
+    const openCurrencies = new Set(
+      Array.from(metaBar.querySelectorAll('details[data-currency][open]'), panel => panel.dataset.currency),
+    );
+    metaBar.replaceChildren();
     // Use permanent ledger totals, not the live per-book breakdown.
     const totalRuns    = totals.runs;
     const totalWins    = totals.wins;
@@ -778,8 +783,12 @@ export async function loadUserDetail(userId, edit = false) {
       ['rubies', 'Diamonds', 'ruby', user.diamondWalletRewards || []],
       ['diamonds', 'Rubies', 'diamond', user.diamondRewards || []],
     ]) {
-      const column = el('div', `user-currency-column user-currency-column--${currency}`);
-      column.appendChild(el('div', 'label', title));
+      const panel = el('details', `user-trade-history user-trade-history--${currency}`);
+      panel.dataset.currency = title.toLowerCase();
+      panel.open = openCurrencies.has(panel.dataset.currency);
+      panel.appendChild(el('summary', '', title));
+      const column = el('div', 'user-currency-column');
+      panel.appendChild(column);
       column.appendChild(currencyTable(['Balance', 'Earned', 'Sold', 'Bought', `GC per ${prefix === 'diamond' ? 'ruby' : 'diamond'}`], [
         ['Balance', 'Earned', 'Exchanged', 'Bought', 'ExchangeRate'].map(key =>
           Number(user[`${key === 'ExchangeRate' ? prefix : currency}${key}`] || 0).toLocaleString()),
@@ -815,11 +824,9 @@ export async function loadUserDetail(userId, edit = false) {
         history.appendChild(el('p', 'user-trade-empty', 'No recorded rewards yet.'));
       }
       column.appendChild(history);
-      currencies.appendChild(column);
+      currencies.appendChild(panel);
       currencyColumns.set(currency, column);
     }
-    metaBar.appendChild(currencies);
-
     const purchases = user.shopPurchases || [];
     if (purchases.length) {
       const shopMeta = el('div', 'meta-item user-shop-purchases user-refund-details');

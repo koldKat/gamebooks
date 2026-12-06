@@ -16,10 +16,12 @@ export function initTooltip() {
   let lastMoveAt    = 0;
   let lastDismissAt = -1;
   let tapTarget = null;
+  let focusTarget = null;
   function dismiss() {
     lastDismissAt = Date.now();
     tapTarget?.setAttribute('aria-expanded', 'false');
     tapTarget = null;
+    focusTarget = null;
     tip.classList.remove('tip-interactive');
     tip.style.display = 'none';
   }
@@ -34,8 +36,17 @@ export function initTooltip() {
     tip.classList.toggle('tip-wrap-wide', el.dataset.tooltipWrap === 'wide');
     tip.style.display = 'block';
   }
+  function anchorTo(el) {
+    const rect = el.getBoundingClientRect();
+    const x = Math.max(8, Math.min(rect.left, window.innerWidth - tip.offsetWidth - 8));
+    const below = rect.bottom + 8;
+    const y = below + tip.offsetHeight <= window.innerHeight - 8 ? below
+      : Math.max(8, rect.top - tip.offsetHeight - 8);
+    tip.style.left = `${x}px`;
+    tip.style.top = `${y}px`;
+  }
   document.addEventListener('mouseover', e => {
-    if (tapTarget) return;
+    if (tapTarget || focusTarget) return;
     const el = e.target.closest('[data-tooltip]');
     // Require pointer movement after dismissal so synthetic mouseovers cannot reopen the tooltip.
     if (el && lastMoveAt <= lastDismissAt) { tip.style.display = 'none'; return; }
@@ -44,7 +55,7 @@ export function initTooltip() {
   });
   document.addEventListener('mousemove', e => {
     lastMoveAt = Date.now();
-    if (!tapTarget && tip.style.display === 'block') {
+    if (!tapTarget && !focusTarget && tip.style.display === 'block') {
       const tw = tip.offsetWidth;
       const th = tip.offsetHeight;
       const x = Math.min(e.clientX + 14, window.innerWidth  - tw - 8);
@@ -53,7 +64,19 @@ export function initTooltip() {
       tip.style.top  = `${y}px`;
     }
   });
-  document.addEventListener('mouseleave', () => { if (!tapTarget) tip.style.display = 'none'; });
+  document.addEventListener('mouseleave', () => { if (!tapTarget && !focusTarget) tip.style.display = 'none'; });
+  document.addEventListener('focusin', e => {
+    if (tapTarget || !e.target.matches?.(':focus-visible')) return;
+    const selector = '[data-tooltip-focus][data-tooltip]';
+    const el = e.target.matches(selector) ? e.target : e.target.querySelector(`:scope > ${selector}`);
+    if (!el) return;
+    focusTarget = e.target;
+    show(el);
+    anchorTo(el);
+  });
+  document.addEventListener('focusout', e => {
+    if (e.target === focusTarget) dismiss();
+  });
   document.addEventListener('click', e => {
     if (tapTarget && tip.contains(e?.target)) return;
     const el = e?.target?.closest?.('[data-tooltip-tap]');
@@ -63,22 +86,16 @@ export function initTooltip() {
     tip.classList.add('tip-interactive');
     show(el);
     el.setAttribute('aria-expanded', 'true');
-    const rect = el.getBoundingClientRect();
-    const x = Math.max(8, Math.min(rect.left, window.innerWidth - tip.offsetWidth - 8));
-    const below = rect.bottom + 8;
-    const y = below + tip.offsetHeight <= window.innerHeight - 8 ? below
-      : Math.max(8, rect.top - tip.offsetHeight - 8);
-    tip.style.left = `${x}px`;
-    tip.style.top = `${y}px`;
+    anchorTo(el);
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && tapTarget) { dismiss(); e.preventDefault(); e.stopPropagation(); }
+    if (e.key === 'Escape' && (tapTarget || focusTarget)) { dismiss(); e.preventDefault(); e.stopPropagation(); }
     else if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-tooltip-tap]')) {
       e.preventDefault(); e.target.closest('[data-tooltip-tap]').click();
     }
   }, true);
   document.addEventListener('scroll', e => {
-    if (tapTarget && !tip.contains(e.target)) dismiss();
+    if ((tapTarget || focusTarget) && !tip.contains(e.target)) dismiss();
   }, true);
   document.addEventListener('close', event => {
     if (event.target.matches?.('dialog') && !event.target.open && event.target.contains(tip)) {
