@@ -99,8 +99,8 @@ test('named section links remain inert fragments and can be disabled in access p
   }
 });
 
-test('frontmatter map references allow only bounded local map IDs and become inert in previews', () => {
-  for (const href of ['#map0', '#map1', '#map999999']) {
+test('reading matter accepts bounded map and reference links and disables them in previews', () => {
+  for (const href of ['#map0', '#map1', '#map999999', '#reference-1', '#reference-999999']) {
     for (const sectionLinks of [true, false]) {
       const { mount, document } = setup([source('P', [source('A', [textNode('Map')], { href })])]);
       assert.equal(renderReadingMatter(mount, 1585, '<p>Map</p>', document, { sectionLinks }), true);
@@ -109,7 +109,8 @@ test('frontmatter map references allow only bounded local map IDs and become ine
       assert.equal(link.attrs.href, sectionLinks ? href : undefined);
     }
   }
-  for (const href of ['#map', '#map-1', '#map1000000', '#map1/extra', '#map1 extra', 'https://example.com/#map1']) {
+  for (const href of ['#map', '#map-1', '#map1000000', '#map1/extra', '#map1 extra', 'https://example.com/#map1',
+    '#reference-0', '#reference-1000000', '#reference-1/extra', 'https://example.com/#reference-1']) {
     const { mount, document } = setup([source('P', [source('A', [], { href })])]);
     assert.equal(renderReadingMatter(mount, 1585, '<p></p>', document), false, href);
     assert.equal(mount.children.length, 0);

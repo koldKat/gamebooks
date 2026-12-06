@@ -787,7 +787,7 @@ function _showMatter(which) {
       e.preventDefault();
       if (token !== _showToken || bookId !== currentBookId || authToken !== getToken()) return;
       const href = a.getAttribute('href');
-      if (/^#map\d{1,6}$/.test(href)) {
+      if (/^#(?:map\d{1,6}|reference-[1-9]\d{0,5})$/.test(href)) {
         if (run !== currentPlaythrough() || sec !== currentSection()) return;
         _showExtra(href.slice(1), readOnly);
         return;

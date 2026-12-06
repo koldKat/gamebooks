@@ -127,14 +127,14 @@ test('matter opened from a preview or nested read-only aside stays read-only', a
   assert.deepEqual(s.navigated, []);
 });
 
-test('matter maps open reference asides without navigation and keep preview restrictions', async () => {
-  for (const readOnly of [false, true]) {
-    const s = setup(['#map0']);
+test('matter links to maps and fact panels preserve navigation and preview restrictions', async () => {
+  for (const [href, readOnly] of [['#map0', false], ['#map0', true], ['#reference-110', false], ['#reference-110', true]]) {
+    const s = setup([href]);
     if (readOnly) await s.show(true);
     s.matter('front');
     s.links[0].click();
     await new Promise(resolve => setImmediate(resolve));
-    assert.ok(s.requests.at(-1).endsWith('/sections/map0'));
+    assert.ok(s.requests.at(-1).endsWith('/sections/' + href.slice(1)));
     assert.deepEqual(s.navigated, []);
     s.links[0].click();
     assert.deepEqual(s.navigated, readOnly ? [] : [100]);

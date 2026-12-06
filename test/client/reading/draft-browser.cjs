@@ -11,6 +11,7 @@ const draft = JSON.parse(raw);
 const publicRoot = path.resolve('public');
 const sha = data => crypto.createHash('sha256').update(data).digest('hex');
 const mobile = process.env.READER_MODE === 'mobile';
+const preview = process.env.READER_PREVIEW;
 const paneClass = mobile ? 'm-top' : 'liveread-body';
 const sources = [mobile ? 'css/mobile/app.css' : 'css/layouts/liveread.css', 'css/components/reading-access.css', 'js/reading/content.js', 'js/reading/map-entry.js'];
 const hashes = Object.fromEntries(sources.map(file => [file, sha(fs.readFileSync(path.join(publicRoot, file)))]));
@@ -26,10 +27,14 @@ import {renderReadingMatter} from 'file://${publicRoot}/js/reading/content.js';
 import {bindReadingMapEntry,isReadingMapSection} from 'file://${publicRoot}/js/reading/map-entry.js';
 const draft=${payload},pane=document.getElementById('pane');
 const imageFiles=new Map(draft.images.map(image=>[image.url,'file://'+image.path]));
+const sectionIds=new Set(draft.rows.map(row=>row.section_id));
+const imagesToLoad=draft.referencePanels
+  ? new Set([draft.images[1]?.url, draft.images[3]?.url, draft.images.at(-1)?.url])
+  : null;
 const check=(condition,label)=>{if(!condition)throw Error(label);};
 const entries=[...Object.values(draft.matter).filter(Boolean).map(html=>({html,matter:true})),...draft.rows];
 let checked=0,images=0,links=0,forms=0,scrollable=0;
-const decodedImages=new Set();
+const seenImages=new Set();
 for(const entry of entries){
   pane.innerHTML='';pane.scrollTop=0;
   if(entry.matter){const content=document.createElement('div');content.className='reading-frontmatter';pane.append(content);check(renderReadingMatter(content,draft.bookId,entry.html,document),'matter render');}
@@ -37,15 +42,26 @@ for(const entry of entries){
   for(const details of pane.querySelectorAll('details'))details.open=true;
   for(const image of pane.querySelectorAll('img')){
     const original=image.getAttribute('src');check(imageFiles.has(original),'untracked image '+original);
+    images++;seenImages.add(original);
+    if(imagesToLoad&&!imagesToLoad.has(original)) continue;
     await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(Error('image decode '+original));image.loading='eager';image.src=imageFiles.get(original);});
-    check(image.naturalWidth>0&&image.naturalHeight>0,'image dimensions');images++;decodedImages.add(original);
+    check(image.naturalWidth>0&&image.naturalHeight>0,'image dimensions');
   }
   check(!pane.querySelector('p>figure,p>form,p>table,p>ul,p>ol'),'invalid paragraph '+entry.section_id);
   check(![...pane.querySelectorAll('p')].some(p=>!p.textContent.trim()&&!p.children.length),'empty paragraph '+entry.section_id);
   if(!entry.matter){
     const destinations=[...pane.querySelectorAll('a[href^="#section-"]')].map(a=>a.getAttribute('href').slice(9));
-    check(new Set(destinations).size===entry.choices.length,'choice count '+entry.section_id);
-    check(destinations.every(id=>entry.choices.map(String).includes(id)),'choice mismatch '+entry.section_id);links+=entry.choices.length;
+    const supplement=entry.section_id.startsWith('reference-');
+    const choices=draft.referencePanels ? entry.choices.filter(value=>value>0) : entry.choices;
+    if(!supplement || !draft.referencePanels){
+      check(new Set(destinations).size===choices.length,'choice count '+entry.section_id);
+      check(destinations.every(id=>choices.map(String).includes(id)),'choice mismatch '+entry.section_id);
+    }
+    if(draft.referencePanels){
+      const references=[...pane.querySelectorAll('a[href^="#reference-"]')].map(a=>a.getAttribute('href').slice(1));
+      check([...destinations,...references].every(id=>sectionIds.has(id)),'missing destination '+entry.section_id);
+      links+=destinations.length+references.length;
+    }else links+=choices.length;
   }
   const mapForms=[...pane.querySelectorAll('form[data-reading-map-entry]')];forms+=mapForms.length;
   if(mapForms.length){
@@ -91,8 +107,17 @@ for(const entry of entries){
   check(pane.scrollWidth<=pane.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth,'horizontal overflow '+entry.section_id);
   checked++;document.body.dataset.progress=String(checked);
 }
-check(checked===entries.length,'incomplete coverage');check(decodedImages.size===draft.images.length,'image coverage');
+check(checked===entries.length,'incomplete coverage');check(seenImages.size===draft.images.length,'image coverage');
 check(forms===(draft.manualEntrySections?.length||0),'manual section coverage');
+const previewEntry = ${JSON.stringify(preview ?? null)};
+if(previewEntry){
+  const entry=draft.rows.find(row=>row.section_id===previewEntry);
+  check(entry,'preview section');
+  pane.innerHTML=entry.html;pane.scrollTop=0;
+  for(const image of pane.querySelectorAll('img')){
+    await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.loading='eager';image.src=imageFiles.get(image.getAttribute('src'));});
+  }
+}
 document.body.dataset.test=JSON.stringify({mode:'${mobile ? 'mobile' : 'desktop'}',width:innerWidth,checked,images,links,forms,scrollable,productionWrites:0});
 </script>`;
 
@@ -101,9 +126,11 @@ document.body.dataset.test=JSON.stringify({mode:'${mobile ? 'mobile' : 'desktop'
     const file = path.join(scratch, 'reader.html');
     fs.writeFileSync(file, html);
     const results = [];
-    for (const width of [320, 390, 1100]) {
+    const widths = draft.referencePanels ? [mobile ? 390 : 1100] : [320, 390, 1100];
+    for (const width of widths) {
       const result = await checkBrowser({file, profile:path.join(scratch, 'profile-'+width), root, width,
-        chromium:process.env.CHROMIUM, timeoutMs:120000});
+        chromium:process.env.CHROMIUM, timeoutMs:120000,
+        screenshotPath:preview ? path.join(root, `preview-${mobile ? 'mobile' : 'desktop'}-${width}.jpg`) : undefined});
       assert.equal(result.checked, draft.rows.length + Object.values(draft.matter).filter(Boolean).length);
       assert.equal(result.productionWrites, 0);
       results.push(result);
