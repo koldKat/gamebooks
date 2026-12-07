@@ -1126,19 +1126,21 @@ for(const id of BOOK_IDS){
       check(el('protection-row').style.display==='none'&&!data().enemy.group&&!data().enemy.incomingDamage,'Royal Blood ordinary encounter clears optional effects');
     }finally{Math.random=random;}
   }
-  if(id===233){
-    const run=app.currentPlaythrough(),data=()=>run.sim233,el=key=>document.getElementById('sim233-'+key);
-    const initialGame=structuredClone(run.sim233);
+  if(id===233||id===4211){
+    const run=app.currentPlaythrough(),stateKey='sim'+id,data=()=>run[stateKey],el=key=>document.getElementById(stateKey+'-'+key);
+    const otherKey=id===233?'sim4211':'sim233';
+    run[otherKey]={preserved:true};
+    const initialGame=structuredClone(run[stateKey]);
     run.inventory=[{name:'Unrelated equipment'}];run.sim222={preserved:true};
     const unrelated=JSON.stringify([run.inventory,run.sim222,run.path]);
     const choose=async name=>{
       const input=el('enemy-pick');input.value=name;input.dispatchEvent(new FocusEvent('focus'));
       input.dispatchEvent(new Event('input',{bubbles:true}));
-      for(let i=0;i<50&&![...overlay.querySelectorAll('#sim233-enemy-pick-dropdown.open [role="option"]')].some(node=>node.textContent.includes(name));i++)await new Promise(r=>setTimeout(r,20));
-      const option=[...overlay.querySelectorAll('#sim233-enemy-pick-dropdown [role="option"]')].find(node=>node.textContent.includes(name));
+      for(let i=0;i<50&&![...el('enemy-pick-dropdown').querySelectorAll('[role="option"]')].some(node=>node.textContent.includes(name));i++)await new Promise(r=>setTimeout(r,20));
+      const option=[...el('enemy-pick-dropdown').querySelectorAll('[role="option"]')].find(node=>node.textContent.includes(name));
       check(option,'Portal installed encounter '+name);option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
     };
-    await choose('METAMAGGOT §125');
+    await choose(id===4211?'Металарва §125':'METAMAGGOT §125');
     check(data().enemy.skill===6&&data().enemy.stamina===7&&data().encounterRules.roundLimit===4,'Portal source Metamaggot stats and limit');
     Object.assign(data().player,{skill:6,skillInitial:12,stamina:40,staminaInitial:40,luck:0});data().rolled=true;data().roundsThisBattle=3;module.render();
     const random=Math.random;
@@ -1147,20 +1149,21 @@ for(const id of BOOK_IDS){
       check(data().encounterStopped==='paused'&&data().history.length===0&&el('round').disabled,'Portal fourth round pauses without a false result');
       check(el('status').textContent.includes('321'),'Portal printed continuation shown');
       const paused=JSON.stringify(data());module.render();check(JSON.stringify(data())===paused,'Portal paused encounter survives render');
-      await choose('First SLAVE WARRIOR §280');
+      await choose(id===4211?'Първи воин роб §280':'First SLAVE WARRIOR §280');
       check(data().pairedFight&&data().sideEnemy.skill===4&&data().sideEnemy.stamina===7,'Portal paired source preset');
       Object.assign(data().player,{skill:12,skillInitial:12,stamina:40,staminaInitial:40,luck:0});module.render();
       check(!el('swap').hidden&&!el('swap').disabled,'Portal target control visible');el('swap').click();
-      check(data().enemy.name.includes('Second SLAVE WARRIOR'),'Portal target selection reaches actual panel');el('swap').click();
+      check(data().enemy.name.includes(id===4211?'Втори воин роб':'Second SLAVE WARRIOR'),'Portal target selection reaches actual panel');el('swap').click();
       Math.random=()=>.99;data().enemy.stamina=1;module.render();el('round').click();
-      check(data().history.length===0&&data().enemy.name.includes('Second SLAVE WARRIOR')&&data().enemy.stamina===7,'Portal first kill keeps second warrior active');
+      check(data().history.length===0&&data().enemy.name.includes(id===4211?'Втори воин роб':'Second SLAVE WARRIOR')&&data().enemy.stamina===7,'Portal first kill keeps second warrior active');
       data().enemy.stamina=1;module.render();el('round').click();
       check(data().history.length===1&&data().history[0].outcome==='win','Portal both kills yield one battle result');
       el('reset').click();check(data().pairedFight&&data().enemy.stamina===7&&data().sideEnemy.stamina===7,'Portal reset restores full pair');
       const active=JSON.stringify(data());module.render();check(JSON.stringify(data())===active,'Portal saved pair survives render');
     }finally{Math.random=random;}
     check(JSON.stringify([run.inventory,run.sim222,run.path])===unrelated,'Portal unrelated inventory, fight and path preserved');
-    run.sim233=initialGame;module.render();
+    check(JSON.stringify(run[otherKey])==='{"preserved":true}','Portal editions preserve separate fight state');
+    run[stateKey]=initialGame;module.render();
   }
   if(id===1587){
     const run=app.currentPlaythrough(),data=()=>run.sim1587,el=key=>document.getElementById('sim1587-'+key);
@@ -3544,46 +3547,83 @@ for(const id of BOOK_IDS){
       for(let n=0;n<3;n++){el('round').click();el('luck-no').click();}check(!state().specialRules&&state().player.stamina===94,'Blood Island old fights do not acquire new flags');
     }finally{Math.random=originalRandom;}
   }
-  if(id===236){
-    const el=key=>document.getElementById('sim236-'+key), state=()=>app.currentPlaythrough().sim236;
-    const {SERVANT_NAME_RULES,MYURR_RULES}=await import('REPO/public/js/battlesim/books/236/definition.js');
-    check(SERVANT_NAME_RULES.length===1&&MYURR_RULES.extraAttacks===1&&requestedRosters.has(236),'Dead of Night loads installed name predicate');
+  if(id===236||id===4214){
+    const key=module.definition.stateKey, other=id===236?'sim4214':'sim236';
+    const run=app.currentPlaythrough(), game=run[key];
+    run[other]={untouched:true};
+    const el=name=>document.getElementById(key+'-'+name);
+    const {rosterRules}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
+    check(rosterRules.servantRules.length===1&&rosterRules.myurrRules.extraAttacks===1&&requestedRosters.has(id),
+      'Dead of Night loads separate installed roster and settings');
+    const skill=id===236?'Skill':'Умение', stamina=id===236?'Stamina':'Издръжливост';
     const select=async row=>{
-      Object.assign(state(),{rolled:true});Object.assign(state().player,{skill:12,skillInitial:12,stamina:100,staminaInitial:100,luck:12,luckInitial:12});
-      const input=el('enemy-pick');input.value=row.name;input.dispatchEvent(new FocusEvent('focus'));input.dispatchEvent(new Event('input',{bubbles:true}));
-      let option;for(let attempt=0;attempt<50;attempt++){
-        option=[...overlay.querySelectorAll('#sim236-enemy-pick-dropdown [role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.textContent.endsWith('Skill:'+row.attack+' Stamina:'+row.hp));
-        if(option)break;await new Promise(resolve=>setTimeout(resolve,20));
+      const rules=row.stats?.deadOfNight, label=rules?.label||row.name;
+      game.rolled=true;
+      Object.assign(game.player,{skill:12,skillInitial:12,stamina:24,staminaInitial:24,luck:12,luckInitial:12,holyWater:3});
+      const input=el('enemy-pick');
+      input.value='';
+      input.dispatchEvent(new FocusEvent('focus'));
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      let option;
+      for(let attempt=0;attempt<50;attempt++){
+        option=[...el('enemy-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>
+          item.textContent.startsWith(label)&&item.textContent.endsWith(skill+' '+row.attack+' · '+stamina+' '+row.hp));
+        if(option)break;
+        await new Promise(resolve=>setTimeout(resolve,20));
       }
-      check(option,'Dead of Night installed opponent '+row.name);option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
-      check(state().enemy.skill===row.attack&&state().enemy.stamina===row.hp,'Dead of Night original opponent stats '+row.name);
-      Object.assign(state().enemy,{stamina:100,staminaMax:100});
+      check(option,'Dead of Night installed opponent '+label);
+      option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
+      check(game.enemy.name===row.name&&game.enemy.skill===row.attack&&game.enemy.stamina===row.hp,'Dead of Night printed stats '+label);
     };
-    for(const row of rosterSeeds[id])await select(row);
-    const originalRandom=Math.random;
+    const rows=rosterSeeds[id].filter(row=>!row.stats?.deadOfNightGroupMember);
+    const find=section=>rows.find(row=>row.name.endsWith('(§'+section+')'));
+    for(const row of rows) await select(row);
+    const saved=JSON.stringify(game);module.render();module.render();
+    check(JSON.stringify(game)===saved,'Dead of Night rendering leaves fight state unchanged');
+    const random=Math.random;
     try{
-      Math.random=()=>0.5;
-      const servants=rosterSeeds[id].filter(row=>/\bdemonic servant\b/i.test(row.name));check(servants.length===7,'Dead of Night all original Servant profiles');
-      for(const row of servants){
-        await select(row);state().player.thickArmour=true;module.render();
-        const history=state().history.length;el('round').click();check(state().lastServantHit?.round===1,'Dead of Night records first blow');el('luck-no').click();
-        const saved=JSON.stringify(state());app.currentPlaythrough().sim236=JSON.parse(saved);module.render();check(JSON.stringify(state())===saved,'Dead of Night reload preserves pending two-hit state');
-        el('round').click();check(state().enemy.stamina===0&&state().history.length===history+1,'Dead of Night second blow defeats selected Servant');
+      Math.random=()=>0;
+      const wolves=find(63);await select(wolves);
+      check(game.encounterProgress.opponents.length===2,'Dead of Night wolf preset contains three opponents');
+      el('swap-target').click();
+      check(game.enemy.name===wolves.stats.deadOfNight.group.opponents[0].name,'Dead of Night changes the primary target');
+      game.enemy.stamina=2;module.render();el('round').click();
+      check(game.encounterProgress.opponents.length===1&&game.history.length===0,'Dead of Night advances after defeating only one wolf');
+      el('reset').click();
+      check(game.enemy.name===wolves.name&&game.encounterProgress.opponents.length===2,'Dead of Night resets the group to its original order');
+
+      await select(find(335));el('holy-water').click();
+      check(game.player.holyWater===2&&game.encounterProgress.preparationUsed&&game.encounterProgress.opponents.length===0
+        &&game.roundsThisBattle===0&&el('holy-water').disabled,'Dead of Night causeway vial destroys only the first zombie');
+      await select(find(328));el('holy-water').click();
+      check(game.encounterProgress.waterDamage===1&&el('round').disabled,'Dead of Night blocks combat while holy-water damage is unallocated');
+      el('water-allocation').querySelectorAll('button')[1].click();
+      check(!game.encounterProgress.waterDamage&&game.encounterProgress.opponents[0].stamina===4
+        &&game.player.holyWater===2&&!el('round').disabled,'Dead of Night allocates the rolled damage to the selected zombie');
+
+      await select(find(65));
+      el('heroism').click();
+      for(let round=0;round<2;round++){el('round').click();el('luck-no').click();}
+      check(game.encounterProgress.destination==='248'&&game.heroismSkillBonus===2,'Dead of Night stops the first Abomination phase after two rounds');
+      const carried=game.enemy.stamina;
+      const phase=find(248);
+      const input=el('enemy-pick');input.value=phase.name;input.dispatchEvent(new Event('input',{bubbles:true}));
+      let option;
+      for(let attempt=0;attempt<50;attempt++){
+        option=[...el('enemy-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(phase.name));
+        if(option)break;
+        await new Promise(resolve=>setTimeout(resolve,20));
       }
-      for(const [name,matches] of [['CUSTOM DEMONIC SERVANT',true],['Notademonic Servant',false],['Demonic Servants',false]]){
-        await select(servants[0]);state().player.thickArmour=false;el('enemy-pick').value=name;el('enemy-pick').dispatchEvent(new Event('input',{bubbles:true}));module.render();
-        el('round').click();el('luck-no').click();el('round').click();check(state().enemy.stamina===(matches?0:96),'Dead of Night custom word-boundary rule '+name);
-      }
-      await select(servants[0]);state().player.thickArmour=false;delete state().consecutiveServantHits;delete state().lastServantHit;module.render();
-      el('round').click();el('luck-no').click();el('round').click();check(state().enemy.stamina===96&&!state().consecutiveServantHits,'Dead of Night legacy saved fight keeps old rule');
-      const game=state();Object.assign(game,{rolled:true,roundsThisBattle:4,temporaryHeroism:true,heroismSkillBonus:2,consecutiveServantHits:true,lastServantHit:{enemy:'Earlier',round:3},pendingLuckQueue:[{kind:'enemy-hit',extension:true},{kind:'enemy-hit',extension:true}],extension:{kept:true},history:[]});
-      Object.assign(game.player,{skill:8,skillInitial:12,stamina:17,staminaInitial:24,luck:7,luckInitial:12,attackModifier:-1,thickArmour:true,demonSlayingSword:true,myurrFight:true,heroismUsedThisFight:true,extension:{kept:true}});Object.assign(game.enemy,{name:'Saved Myurr',skill:20,stamina:25,staminaMax:25,extension:{kept:true}});
-      const saved=JSON.stringify(game);module.render();module.render();check(JSON.stringify(game)===saved,'Dead of Night saved Heroism, two incoming Luck choices, armour and Myurr settings render unchanged');let calls=0;Math.random=()=>{calls++;return 0;};el('luck-yes').click();el('luck-no').click();check(game.player.stamina===18&&game.player.luck===6&&game.roundsThisBattle===4&&game.heroismSkillBonus===2,'Dead of Night saved dual incoming Luck resolves without another attack or temporary bonus change');calls=0;el('round').click();check(calls===8&&game.player.stamina===14&&game.enemy.stamina===25&&game.pendingLuckQueue.length===2&&game.roundsThisBattle===5,'Dead of Night installed extra attack makes two independent incoming wounds');el('luck-no').click();el('luck-no').click();
-      game.player.demonSlayingSword=false;game.enemy.skill=0;module.render();calls=0;el('round').click();check(calls===8&&game.enemy.stamina===25&&game.player.stamina===14&&game.pendingLuckQueue.length===0,'Dead of Night Myurr remains immune to ordinary weapon and secondary attack cannot wound him back');game.player.demonSlayingSword=true;game.enemy.stamina=1;module.render();calls=0;el('round').click();module.render();check(calls===4&&game.enemy.stamina===0&&game.player.skill===8&&game.heroismSkillBonus===0&&game.history.length===1&&game.player.heroismUsedThisFight&&game.extension.kept&&game.player.extension.kept&&game.enemy.extension.kept&&el('round').disabled,'Dead of Night armoured one-point killing blow skips Myurr extra attack and clears only temporary Heroism');const won=JSON.stringify(game);el('round').dispatchEvent(new MouseEvent('click',{bubbles:true}));check(JSON.stringify(game)===won,'Dead of Night completed Myurr fight rejects duplicate outcomes');el('reset').click();check(game.player.stamina===24&&game.enemy.stamina===25&&game.history.length===1&&game.player.heroismUsedThisFight&&game.heroismSkillBonus===0&&game.lastServantHit===null&&game.consecutiveServantHits,'Dead of Night reset retains consumed Heroism, history and existing explicit Servant-reset semantics');
-      for(const legacy of [false,true]){
-        const recovered=JSON.parse(saved);recovered.pendingLuckQueue=[];recovered.roundsThisBattle=0;recovered.player.heroismUsedThisFight=false;recovered.heroismSkillBonus=0;if(legacy)for(const key of ['temporaryHeroism','heroismSkillBonus','consecutiveServantHits','lastServantHit'])delete recovered[key];app.currentPlaythrough().sim236=recovered;const old=JSON.stringify(recovered);module.render();module.render();check(JSON.stringify(recovered)===old,'Dead of Night missing legacy flags and new saved flags remain unchanged '+legacy);el('heroism').click();check(recovered.player.stamina===19&&recovered.player.skill===(legacy?10:8)&&recovered.heroismSkillBonus===(legacy?undefined:2)&&recovered.player.heroismUsedThisFight,'Dead of Night Heroism retains legacy permanent versus current temporary skill behavior '+legacy);const used=JSON.stringify(recovered);el('heroism').dispatchEvent(new MouseEvent('click',{bubbles:true}));check(JSON.stringify(recovered)===used,'Dead of Night consumed Heroism cannot be used again '+legacy);
-      }
-    }finally{Math.random=originalRandom;}
+      check(option,'Dead of Night second phase is selectable');
+      option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
+      check(game.enemy.stamina===carried&&game.heroismSkillBonus===2&&game.player.heroismUsedThisFight,'Dead of Night continuation retains Stamina and potion effects');
+      el('reset').click();
+
+      await select(find(398));el('holy-water').click();
+      check(game.player.stamina===24&&game.enemy.stamina===24&&game.player.holyWater===2
+        &&game.roundsThisBattle===1,'Dead of Night holy water replaces both Myurr attacks');
+      check(JSON.stringify(run[other])==='{"untouched":true}'&&run.path.length===1,'Dead of Night saves no other edition or story movement');
+    }finally{Math.random=random;}
   }
   if(id===206||id===4193){
     const key=module.definition.stateKey;
@@ -4654,15 +4694,20 @@ for(const id of BOOK_IDS){
     }finally{Math.random=random;}
     check(playthrough[otherKey]===sibling&&JSON.stringify(sibling)==='{"preserved":true}','Stealer preserves the other edition’s fight state');
   }
-  if(id===231){
-    const el=key=>document.getElementById('sim231-'+key),game=app.currentPlaythrough().sim231;
+  if(id===231||id===4209){
+    const stateKey='sim'+id, playthrough=app.currentPlaythrough();
+    const otherKey=id===231?'sim4209':'sim231';
+    const sibling={preserved:true};
+    playthrough[otherKey]=sibling;
+    const el=key=>document.getElementById(stateKey+'-'+key),game=playthrough[stateKey];
+    const skillLabel=id===231?'Skill':'Умение', staminaLabel=id===231?'Stamina':'Издръжливост';
     el('item-necro').value='7';el('item-necro').dispatchEvent(new Event('input',{bubbles:true}));check(game.player.necromancerLevel===7,'Daggers regenerated Necromancer input persists');
-    module.render();document.querySelector('[data-id="sim231-item-necro"][data-delta="1"]').click();check(game.player.necromancerLevel===8,'Daggers regenerated Necromancer plus stepper persists once');
+    module.render();document.querySelector(`[data-id="${stateKey}-item-necro"][data-delta="1"]`).click();check(game.player.necromancerLevel===8,'Daggers regenerated Necromancer plus stepper persists once');
     for(const suffix of ['enemy','side'])for(const row of rosterSeeds[id]){
       const input=el(suffix+'-pick');input.value=row.name;input.dispatchEvent(new FocusEvent('focus'));input.dispatchEvent(new Event('input',{bubbles:true}));
       let option;
       for(let attempt=0;attempt<50;attempt++){
-        option=[...el(suffix+'-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.textContent.endsWith('Skill:'+row.attack+' Stamina:'+row.hp));
+        option=[...el(suffix+'-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.textContent.endsWith(skillLabel+':'+row.attack+' '+staminaLabel+':'+row.hp));
         if(option)break;await new Promise(resolve=>setTimeout(resolve,20));
       }
       check(option,'Daggers installed '+suffix+' opponent '+row.name);option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
@@ -4679,18 +4724,24 @@ for(const id of BOOK_IDS){
       el('luck-yes').click();el('luck-no').click();check(game.player.stamina===18&&game.player.luck===6&&game.roundsThisBattle===5,'Daggers saved incoming Luck resolves without replay');calls=0;el('round').click();check(calls===8&&game.enemy.stamina===4&&game.player.stamina===16&&game.player.hitsLandedThisFight===3&&game.history.length===1&&game.pendingLuckQueue[0].kind==='side-hit','Daggers Necromancer12 replaces skill then darkness subtracts two and modifier minus one, third hit reaches floor before independent side wound');el('luck-yes').click();check(game.player.stamina===17&&game.history.length===1&&game.player.luck===5&&el('round').disabled,'Daggers postvictory side Luck preserves single outcome');
       const won=JSON.stringify(game);el('round').dispatchEvent(new MouseEvent('click',{bubbles:true}));check(JSON.stringify(game)===won,'Daggers positive-threshold victory blocks repeated rounds');el('potion-use').click();check(game.player.luckInitial===13&&game.player.luck===13&&game.player.potionUsesLeft===0&&game.player.necromancerLevel===12,'Daggers final Fortune measure increases initial Luck once without altering Necromancer level');el('provisions').click();check(game.player.stamina===21&&game.player.provisionsLeft===2,'Daggers post-threshold meal heals four');el('reset').click();check(game.player.stamina===24&&game.enemy.stamina===20&&game.player.hitsLandedThisFight===0&&game.player.drawThreshold===4&&game.player.necromancerLevel===12&&game.player.potionUsesLeft===0&&game.player.provisionsLeft===2&&game.history.length===1&&game.extension.kept&&game.player.extension.kept&&game.enemy.extension.kept&&game.sideEnemy.extension.kept,'Daggers reset retains supplies, advancement, settings, history and extensions');
       calls=0;el('round').click();check(calls===4&&game.player.stamina===17&&game.pendingLuckQueue.length===2,'Daggers actual first strike applies custom five then independent side two without primary dice');el('luck-no').click();el('luck-no').click();
-      const modes=JSON.parse(saved);modes.pendingLuckQueue=[];modes.pairedFight=false;modes.player.winAfterHits=0;app.currentPlaythrough().sim231=modes;module.render();el('item-necro').value='9';el('item-necro').dispatchEvent(new Event('input',{bubbles:true}));el('round').click();check(modes.player.stamina===12&&modes.player.necromancerLevel===9,'Daggers regenerated input changes effective combat level');el('luck-no').click();const darkfight=el('item-darkfight');darkfight.checked=true;darkfight.dispatchEvent(new Event('change',{bubbles:true}));el('round').click();check(modes.player.stamina===12&&modes.enemy.stamina===12&&modes.pendingLuckQueue.length===0&&modes.player.hasDarkfight,'Daggers Darkfight removes only darkness penalty producing equal attack tie');document.querySelector('[data-id="sim231-item-necro"][data-delta="1"]').click();el('round').click();check(modes.player.necromancerLevel===10&&modes.enemy.stamina===10,'Daggers recreated stepper changes level once and combat uses updated value');
-      const drowned=JSON.parse(saved);drowned.pendingLuckQueue=[];drowned.player.doubleOneDrowns=true;app.currentPlaythrough().sim231=drowned;module.render();calls=0;el('round').click();check(calls===4&&drowned.player.stamina===0&&drowned.history.length===1&&drowned.history[0].outcome==='loss'&&drowned.pendingLuckQueue.length===0&&el('round').disabled,'Daggers double-one drowning bypasses side rolls and records one loss');
+      const modes=JSON.parse(saved);modes.pendingLuckQueue=[];modes.pairedFight=false;modes.player.winAfterHits=0;playthrough[stateKey]=modes;module.render();el('item-necro').value='9';el('item-necro').dispatchEvent(new Event('input',{bubbles:true}));el('round').click();check(modes.player.stamina===12&&modes.player.necromancerLevel===9,'Daggers regenerated input changes effective combat level');el('luck-no').click();const darkfight=el('item-darkfight');darkfight.checked=true;darkfight.dispatchEvent(new Event('change',{bubbles:true}));el('round').click();check(modes.player.stamina===12&&modes.enemy.stamina===12&&modes.pendingLuckQueue.length===0&&modes.player.hasDarkfight,'Daggers Darkfight removes only darkness penalty producing equal attack tie');document.querySelector(`[data-id="${stateKey}-item-necro"][data-delta="1"]`).click();el('round').click();check(modes.player.necromancerLevel===10&&modes.enemy.stamina===10,'Daggers recreated stepper changes level once and combat uses updated value');
+      const drowned=JSON.parse(saved);drowned.pendingLuckQueue=[];drowned.player.doubleOneDrowns=true;playthrough[stateKey]=drowned;module.render();calls=0;el('round').click();check(calls===4&&drowned.player.stamina===0&&drowned.history.length===1&&drowned.history[0].outcome==='loss'&&drowned.pendingLuckQueue.length===0&&el('round').disabled,'Daggers double-one drowning bypasses side rolls and records one loss');
     }finally{Math.random=random;}
+    check(playthrough[otherKey]===sibling&&JSON.stringify(sibling)==='{"preserved":true}','Daggers preserves the other edition’s fight state');
   }
-  if(id===232){
-    const el=key=>document.getElementById('sim232-'+key),game=app.currentPlaythrough().sim232;
+  if(id===232||id===4210){
+    const stateKey='sim'+id, playthrough=app.currentPlaythrough();
+    const siblingKey=id===232?'sim4210':'sim232';
+    const sibling={preserved:true};
+    playthrough[siblingKey]=sibling;
+    const el=key=>document.getElementById(stateKey+'-'+key),game=playthrough[stateKey];
+    const skillLabel=id===232?'Skill':'Умение', staminaLabel=id===232?'Stamina':'Издръжливост';
     check(game.player.potionUsesLeft===0&&game.player.provisionsLeft===0,'Armies new character has no invented potion or provisions');
-    for(const suffix of ['enemy','side'])for(const row of rosterSeeds[id]){
+    for(const suffix of ['enemy','side'])for(const row of rosterSeeds[id].filter(row=>!row.stats?.kind)){
       const input=el(suffix+'-pick');input.value=row.name;input.dispatchEvent(new FocusEvent('focus'));input.dispatchEvent(new Event('input',{bubbles:true}));
       let option;
       for(let attempt=0;attempt<50;attempt++){
-        option=[...el(suffix+'-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.textContent.endsWith('Skill:'+row.attack+' Stamina:'+row.hp));
+        option=[...el(suffix+'-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.textContent.endsWith(skillLabel+':'+row.attack+' '+staminaLabel+':'+row.hp));
         if(option)break;await new Promise(resolve=>setTimeout(resolve,20));
       }
       check(option,'Armies installed '+suffix+' opponent '+row.name);option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
@@ -4705,17 +4756,38 @@ for(const id of BOOK_IDS){
     try{
       el('luck-yes').click();el('luck-no').click();check(game.player.stamina===18&&game.player.luck===6&&game.roundsThisBattle===5,'Armies saved incoming Luck resolves without replay');calls=0;el('round').click();check(calls===8&&game.enemy.stamina===4&&game.player.stamina===16&&game.pendingLuckQueue.map(e=>e.kind).join(',')==='player-hit,side-hit','Armies later round bypasses first-strike replay and rolls main plus branch independently');el('luck-yes').click();el('luck-no').click();check(game.enemy.stamina===2&&game.player.stamina===16&&game.player.luck===5,'Armies outgoing Luck adds ordinary two damage');el('round').click();el('luck-yes').click();module.render();module.render();
       check(game.enemy.stamina===0&&game.player.stamina===15&&game.player.luck===4&&game.history.length===1&&game.pendingLuckQueue.length===0&&game.player.potionUsesLeft===0&&game.player.provisionsLeft===3&&game.player.enemyWoundDamage===5&&game.player.enemyAutoWinFirstRound&&game.extension.kept&&game.player.extension.kept&&game.enemy.extension.kept&&game.sideEnemy.extension.kept&&el('round').disabled,'Armies victory and postvictory branch Luck retain one outcome, consumed supplies and all extensions');const won=JSON.stringify(game);el('round').dispatchEvent(new MouseEvent('click',{bubbles:true}));check(JSON.stringify(game)===won,'Armies completed fight blocks extra rounds');el('provisions').click();check(game.player.stamina===19&&game.player.provisionsLeft===2&&game.player.potionUsesLeft===0,'Armies legacy meal heals four without restoring consumed potion');el('reset').click();calls=0;el('round').click();check(calls===4&&game.player.stamina===17&&game.enemy.stamina===15&&game.roundsThisBattle===1&&game.pendingLuckQueue.map(e=>e.kind).join(',')==='enemy-hit,side-hit','Armies actual opening strike uses custom five damage without primary dice while branch rolls independently for two');el('luck-no').click();el('luck-no').click();check(game.player.provisionsLeft===2&&game.player.potionUsesLeft===0&&game.history.length===1,'Armies reset retains legacy supply balances and lifetime history');
-      const potion=JSON.parse(saved);potion.enemy.stamina=0;potion.pendingLuckQueue=[];potion.player.potionUsesLeft=1;app.currentPlaythrough().sim232=potion;module.render();el('potion-use').click();check(potion.player.potionUsesLeft===0&&potion.player.luckInitial===13&&potion.player.luck===13&&potion.player.provisionsLeft===3,'Armies existing legacy Fortune bottle remains usable exactly once');
+      const potion=JSON.parse(saved);potion.enemy.stamina=0;potion.pendingLuckQueue=[];potion.player.potionUsesLeft=1;playthrough[stateKey]=potion;module.render();el('potion-use').click();check(potion.player.potionUsesLeft===0&&potion.player.luckInitial===13&&potion.player.luck===13&&potion.player.provisionsLeft===3,'Armies existing legacy Fortune bottle remains usable exactly once');
     }finally{Math.random=random;}
+    check(playthrough[siblingKey]===sibling&&JSON.stringify(sibling)==='{"preserved":true}','Armies localized and original fights use separate saved keys');
+    const group=el('skirmish-section');
+    group.open=true;
+    group.dispatchEvent(new Event('toggle'));
+    const preset=el('skirmish-preset');
+    for(let i=0;i<50&&!preset.querySelector('option[value="252"]');i++)await new Promise(resolve=>setTimeout(resolve,20));
+    check(preset.options.length===9,'Armies has eight verified troop presets');
+    preset.value='252';preset.dispatchEvent(new Event('change'));
+    check(el('skirmish-allies').value==='25'&&el('skirmish-enemies').value==='15','Armies printed detachment sizes load');
+    check(el('skirmish-allies').disabled&&el('skirmish-enemies').disabled,'Armies fixed preset sizes are locked');
+    const troopRun=playthrough[stateKey];
+    const beforeDuel=JSON.stringify(troopRun.player),oldHistory=troopRun.history.length;
+    Math.random=()=>.99;
+    try{el('skirmish-round').click();}finally{Math.random=random;}
+    check(troopRun.skirmish.allies===25&&troopRun.skirmish.enemies===0&&troopRun.history.length===oldHistory+1&&troopRun.history.at(-1).outcome==='win','Armies applies the printed majority roll and records a single skirmish victory');
+    check(el('skirmish-round').disabled&&JSON.stringify(troopRun.player)===beforeDuel,'Armies troop victory leaves personal combat stats alone');
+    module.render();
+    check(el('skirmish-enemies').value==='0','Armies skirmish survives reopening');
+    el('skirmish-reset').click();
+    check(troopRun.skirmish.enemies===15&&troopRun.history.length===oldHistory+1,'Armies reset preserves previous combat outcomes');
   }
-  if(id===233){
-    const el=key=>document.getElementById('sim233-'+key),game=app.currentPlaythrough().sim233;
+  if(id===233||id===4211){
+    const stateKey='sim'+id,el=key=>document.getElementById(stateKey+'-'+key),game=app.currentPlaythrough()[stateKey];
+    const skill=id===4211?'Умение':'Skill',stamina=id===4211?'Издръжливост':'Stamina';
     check(game.player.provisionsLeft===2&&!el('potion'),'Portal new character starts with two provisions and no potion selector');
     for(const suffix of ['enemy','side'])for(const row of rosterSeeds[id]){
       const input=el(suffix+'-pick');input.value=row.name;input.dispatchEvent(new FocusEvent('focus'));input.dispatchEvent(new Event('input',{bubbles:true}));
       let option;
       for(let attempt=0;attempt<50;attempt++){
-        option=[...el(suffix+'-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.textContent.endsWith('Skill:'+row.attack+' Stamina:'+row.hp));
+        option=[...el(suffix+'-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.textContent.endsWith(skill+': '+row.attack+' · '+stamina+': '+row.hp));
         if(option)break;await new Promise(resolve=>setTimeout(resolve,20));
       }
       check(option,'Portal installed '+suffix+' opponent '+row.name);option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
@@ -4733,13 +4805,20 @@ for(const id of BOOK_IDS){
 
     }finally{Math.random=random;}
   }
-  if(id===234){
-    const el=key=>document.getElementById('sim234-'+key),game=app.currentPlaythrough().sim234;
+  if(id===234||id===4212){
+    const stateKey='sim'+id, otherKey=id===234?'sim4212':'sim234';
+    const run=app.currentPlaythrough(), game=run[stateKey];
+    const el=key=>document.getElementById(stateKey+'-'+key);
+    const skill=id===4212?'Умение':'Skill', stamina=id===4212?'Издръжливост':'Stamina';
+    run[otherKey]={unchanged:true};
+    const faith=el('player-faith');
+    faith.value='12';faith.dispatchEvent(new Event('input',{bubbles:true}));
+    check(game.player.faith===12,'Vault Faith can exceed its initial value');
     for(const suffix of ['enemy','side'])for(const row of rosterSeeds[id]){
       const input=el(suffix+'-pick');input.value=row.name;input.dispatchEvent(new FocusEvent('focus'));input.dispatchEvent(new Event('input',{bubbles:true}));
       let option;
       for(let attempt=0;attempt<50;attempt++){
-        option=[...el(suffix+'-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.textContent.endsWith('Skill:'+row.attack+' Stamina:'+row.hp));
+        option=[...el(suffix+'-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.textContent.endsWith(skill+':'+row.attack+' '+stamina+':'+row.hp));
         if(option)break;await new Promise(resolve=>setTimeout(resolve,20));
       }
       check(option,'Vault installed '+suffix+' opponent '+row.name);option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
@@ -4753,19 +4832,23 @@ for(const id of BOOK_IDS){
     const random=Math.random;let calls=0;Math.random=()=>{calls++;return 0;};
     try{
       el('luck-yes').click();el('luck-yes').click();check(game.sideEnemy.stamina===2&&game.enemy.stamina===0&&game.player.stamina===18&&game.player.luck===5&&game.roundsThisBattle===5&&game.history.length===0,'Vault saved side-target Luck and drain Luck resolve without replaying attacks');const between=JSON.stringify(game);el('provisions').click();check(el('provisions').disabled&&JSON.stringify(game)===between,'Vault provisions remain blocked while the surviving side opponent lives');calls=0;el('round').click();check(calls===5&&game.enemy.stamina===0&&game.sideEnemy.stamina===0&&game.player.stamina===17&&game.history.length===1&&game.pendingLuckQueue.length===1&&game.pendingLuckQueue[0].kind==='drain-hit','Vault dead main never rolls or attacks, living side falls and independent drain remains eligible');el('luck-yes').click();module.render();module.render();check(game.player.stamina===18&&game.player.luck===4&&game.history.length===1&&game.pendingLuckQueue.length===0&&game.player.faith===6&&game.player.faithInitial===9&&game.extension.kept&&game.player.extension.kept&&game.enemy.extension.kept&&game.sideEnemy.extension.kept&&el('round').disabled,'Vault postvictory drain Luck preserves one win, Faith and extensions');const won=JSON.stringify(game);el('round').dispatchEvent(new MouseEvent('click',{bubbles:true}));check(JSON.stringify(game)===won,'Vault completed pair blocks extra rounds');el('provisions').click();check(game.player.stamina===22&&game.player.provisionsLeft===2,'Vault provisions heal four after both opponents fall');el('reset').click();check(game.enemy.stamina===10&&game.sideEnemy.stamina===8&&game.player.stamina===24&&game.player.provisionsLeft===2&&game.player.hasNightstar&&game.player.vsVampire&&game.player.drainEffect&&game.player.faith===6&&game.history.length===1,'Vault reset restores both opponent HP pools and retains items, drain, Faith, supplies and history');
-      const old=JSON.parse(saved);old.pendingLuckQueue=[{kind:'player-hit',hitSide:false,extension:true},{kind:'drain-hit',extension:true}];app.currentPlaythrough().sim234=old;const prior=JSON.stringify(old);module.render();module.render();check(JSON.stringify(old)===prior,'Vault obsolete saved outgoing choice renders without a silent migration');calls=0;el('luck-yes').click();check(calls===0&&old.enemy.stamina===0&&old.player.luck===7&&old.pendingLuckQueue.length===1&&old.pendingLuckQueue[0].kind==='drain-hit'&&old.pendingLuckQueue[0].extension&&old.history.length===0,'Vault explicitly clearing obsolete outgoing Luck costs no roll or Luck and preserves incoming drain event');
-      const targeting=JSON.parse(saved);targeting.pendingLuckQueue=[];targeting.enemy.stamina=6;targeting.enemy.skill=0;targeting.sideEnemy.stamina=6;targeting.sideEnemy.skill=0;targeting.randomTarget=true;targeting.player.drainEffect=false;app.currentPlaythrough().sim234=targeting;module.render();Math.random=()=>0.99;el('round').click();check(targeting.enemy.stamina===6&&targeting.sideEnemy.stamina===4&&targeting.pendingLuckQueue[0].hitSide===true,'Vault database random-target threshold directs high die roll to side opponent');Math.random=()=>0;el('luck-yes').click();check(targeting.sideEnemy.stamina===2&&targeting.enemy.stamina===6,'Vault random-target Luck stays on the original side opponent');
-      const kill=JSON.parse(saved);kill.pendingLuckQueue=[];kill.enemy.stamina=2;kill.enemy.skill=0;kill.sideEnemy.stamina=6;kill.sideEnemy.skill=0;kill.player.drainEffect=false;app.currentPlaythrough().sim234=kill;module.render();el('round').click();check(kill.enemy.stamina===0&&kill.sideEnemy.stamina===6&&kill.pendingLuckQueue.length===0&&kill.history.length===0,'Vault killing only the main opponent creates no outgoing Luck that could resurrect it');
-      const fatal=JSON.parse(saved);fatal.pendingLuckQueue=[];fatal.pairedFight=false;fatal.enemy.stamina=2;fatal.enemy.skill=0;fatal.player.stamina=1;app.currentPlaythrough().sim234=fatal;module.render();el('round').click();module.render();check(fatal.player.stamina===0&&fatal.enemy.stamina===0&&fatal.history.length===1&&fatal.history[0].outcome==='loss'&&fatal.pendingLuckQueue.length===0&&el('round').disabled,'Vault fatal independent drain overrides a last-enemy killing blow with one loss');
+      const old=JSON.parse(saved);old.pendingLuckQueue=[{kind:'player-hit',hitSide:false,extension:true},{kind:'drain-hit',extension:true}];run[stateKey]=old;const prior=JSON.stringify(old);module.render();module.render();check(JSON.stringify(old)===prior,'Vault obsolete saved outgoing choice renders without a silent migration');calls=0;el('luck-yes').click();check(calls===0&&old.enemy.stamina===0&&old.player.luck===7&&old.pendingLuckQueue.length===1&&old.pendingLuckQueue[0].kind==='drain-hit'&&old.pendingLuckQueue[0].extension&&old.history.length===0,'Vault explicitly clearing obsolete outgoing Luck costs no roll or Luck and preserves incoming drain event');
+      const targeting=JSON.parse(saved);targeting.pendingLuckQueue=[];targeting.enemy.stamina=6;targeting.enemy.skill=0;targeting.sideEnemy.stamina=6;targeting.sideEnemy.skill=0;targeting.randomTarget=true;targeting.player.drainEffect=false;run[stateKey]=targeting;module.render();Math.random=()=>0.99;el('round').click();check(targeting.enemy.stamina===6&&targeting.sideEnemy.stamina===4&&targeting.pendingLuckQueue[0].hitSide===true,'Vault database random-target threshold directs high die roll to side opponent');Math.random=()=>0;el('luck-yes').click();check(targeting.sideEnemy.stamina===2&&targeting.enemy.stamina===6,'Vault random-target Luck stays on the original side opponent');
+      const kill=JSON.parse(saved);kill.pendingLuckQueue=[];kill.enemy.stamina=2;kill.enemy.skill=0;kill.sideEnemy.stamina=6;kill.sideEnemy.skill=0;kill.player.drainEffect=false;run[stateKey]=kill;module.render();el('round').click();check(kill.enemy.stamina===0&&kill.sideEnemy.stamina===6&&kill.pendingLuckQueue.length===0&&kill.history.length===0,'Vault killing only the main opponent creates no outgoing Luck that could resurrect it');
+      const fatal=JSON.parse(saved);fatal.pendingLuckQueue=[];fatal.pairedFight=false;fatal.enemy.stamina=2;fatal.enemy.skill=0;fatal.player.stamina=1;run[stateKey]=fatal;module.render();el('round').click();module.render();check(fatal.player.stamina===0&&fatal.enemy.stamina===0&&fatal.history.length===1&&fatal.history[0].outcome==='loss'&&fatal.pendingLuckQueue.length===0&&el('round').disabled,'Vault fatal independent drain overrides a last-enemy killing blow with one loss');
+      check(JSON.stringify(run[otherKey])==='{"unchanged":true}','Vault editions have independent saved state');
     }finally{Math.random=random;}
   }
-  if(id===235){
-    const el=key=>document.getElementById('sim235-'+key),game=app.currentPlaythrough().sim235;
+  if(id===235||id===4213){
+    const stateKey=module.definition.stateKey,run=app.currentPlaythrough();
+    const el=key=>document.getElementById(stateKey+'-'+key),game=run[stateKey];
+    const otherKey=id===235?'sim4213':'sim235';
+    run[otherKey]={unchanged:true};
     for(const row of rosterSeeds[id]){
       const input=el('enemy-pick');input.value=row.name;input.dispatchEvent(new FocusEvent('focus'));input.dispatchEvent(new Event('input',{bubbles:true}));
       let option;
       for(let attempt=0;attempt<50;attempt++){
-        option=[...el('enemy-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.textContent.endsWith('Skill:'+row.attack+' Stamina:'+row.hp));
+        option=[...el('enemy-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.textContent.endsWith(`${id===235?'Skill':'Умение'}: ${row.attack} · ${id===235?'Stamina':'Издръжливост'}: ${row.hp}`));
         if(option)break;await new Promise(resolve=>setTimeout(resolve,20));
       }
       check(option,'Fangs installed opponent '+row.name);option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
@@ -4784,40 +4867,98 @@ for(const id of BOOK_IDS){
       el('reset').click();check(game.player.stamina===24&&game.enemy.stamina===20&&game.roundsThisBattle===0&&game.player.enemyWoundDamage===5&&game.player.provisionsLeft===2&&game.history.length===1,'Fangs explicit reset retains captured settings and lifetime history');
       game.enemy.skill=20;module.render();el('round').click();check(game.player.stamina===19&&game.pendingLuckQueue[0].kind==='enemy-hit'&&game.roundsThisBattle===1,'Fangs custom incoming five-point damage survives reset');
       el('luck-yes').click();check(game.player.stamina===20&&game.player.luck===5&&game.history.length===1,'Fangs incoming lucky wound restores one and costs one Luck');
-      const fatal=JSON.parse(saved);fatal.pendingLuckQueue=[{kind:'enemy-hit',extension:true}];fatal.player.stamina=1;fatal.player.luck=1;app.currentPlaythrough().sim235=fatal;module.render();Math.random=()=>0.99;el('luck-yes').click();module.render();module.render();check(fatal.player.stamina===0&&fatal.history.length===1&&fatal.history[0].outcome==='loss'&&fatal.pendingLuckQueue.length===0&&fatal.roundsThisBattle===5&&fatal.player.provisionsLeft===3&&el('round').disabled,'Fangs saved fatal incoming Luck records one defeat without replaying combat');
+      const fatal=JSON.parse(saved);fatal.pendingLuckQueue=[{kind:'enemy-hit',extension:true}];fatal.player.stamina=1;fatal.player.luck=1;run[stateKey]=fatal;module.render();Math.random=()=>0.99;el('luck-yes').click();module.render();module.render();check(fatal.player.stamina===0&&fatal.history.length===1&&fatal.history[0].outcome==='loss'&&fatal.pendingLuckQueue.length===0&&fatal.roundsThisBattle===5&&fatal.player.provisionsLeft===3&&el('round').disabled,'Fangs saved fatal incoming Luck records one defeat without replaying combat');
+      check(JSON.stringify(run[otherKey])==='{"unchanged":true}','Fangs editions have independent saved state');
     }finally{Math.random=random;}
   }
-  if(id===237){
-    const el=key=>document.getElementById('sim237-'+key),game=app.currentPlaythrough().sim237;
-    for(const row of rosterSeeds[id]){
+  if(id===237||id===4215){
+    const stateKey=module.definition.stateKey, otherKey=id===237?'sim4215':'sim237';
+    const run=app.currentPlaythrough(), game=run[stateKey];
+    run[otherKey]={unchanged:true};
+    const el=key=>document.getElementById(stateKey+'-'+key);
+    const skill=id===237?'Skill':'Умение', stamina=id===237?'Stamina':'Издръжливост';
+    const select=async row=>{
+      check(row,'Chaos staged encounter '+id);
       const input=el('enemy-pick');input.value=row.name;input.dispatchEvent(new FocusEvent('focus'));input.dispatchEvent(new Event('input',{bubbles:true}));
       let option;
       for(let attempt=0;attempt<50;attempt++){
-        option=[...el('enemy-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.textContent.endsWith('Skill:'+row.attack+' Stamina:'+row.hp));
+        option=[...el('enemy-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.firstChild?.textContent===row.name && item.querySelector('.ac-sub')?.textContent.endsWith(skill+': '+row.attack+' · '+stamina+': '+(row.hp??'–')));
         if(option)break;await new Promise(resolve=>setTimeout(resolve,20));
       }
       check(option,'Chaos installed opponent '+row.name);option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
-      check(game.enemy.name===row.name&&game.enemy.skill===row.attack&&game.enemy.stamina===row.hp,'Chaos original opponent columns '+row.name);
+      check(game.enemy.name===row.name&&game.enemy.skill===row.attack&&game.enemy.stamina===(row.hp??1),'Chaos original opponent columns '+row.name);
+    };
+    for(const row of rosterSeeds[id])await select(row);
+    const rules=row=>row.stats?.masterOfChaos;
+    if(rosterSeeds[id]?.some(rules)){
+      check(rosterSeeds[id].length===50,'Chaos reviewed roster count '+id);
+      game.rolled=true;
+      Object.assign(game.player,{skill:12,skillInitial:12,stamina:24,staminaInitial:24,luck:7,luckInitial:7});
+      await select(rosterSeeds[id].find(row=>rules(row)?.rules.mode==='sequential'));
+      check(game.secondEnemy.active && game.secondEnemy.stamina===6 && el('second-toggle').disabled,'Chaos loads sequential pair '+id);
+      await select(rosterSeeds[id].find(row=>rules(row)?.section===93));
+      check(el('round').disabled,'Chaos waits for printed parakeet choice '+id);
+      overlay.querySelector('[data-encounter-option="parakeet-skill"]').click();
+      check(game.player.attackModifier===-1 && !el('round').disabled,'Chaos option applies its printed penalty '+id);
+      await select(rosterSeeds[id].find(row=>rules(row)?.section===369));
+      check(!el('withdraw').hidden && el('enemy-staminamax').disabled,'Chaos mule has an escape control and no editable HP '+id);
+      check(requestedRosters.has(id),'Chaos requests the correct book roster '+id);
     }
+    delete game.encounter;
     Object.assign(game,{rolled:true,correctedCombatRules:true,pendingLuckQueue:[{kind:'player-hit',on:'second',extension:true}],roundsThisBattle:5,extension:{kept:true}});Object.assign(game.player,{skill:10,skillInitial:12,stamina:17,staminaInitial:24,luck:7,luckInitial:12,attackModifier:-1,yourDamage:3,enemyDamage:5,extension:{kept:true}});Object.assign(game.enemy,{name:'Main',skill:8,stamina:6,staminaMax:20,extension:{kept:true}});Object.assign(game.secondEnemy,{active:true,name:'Second',skill:8,stamina:4,staminaMax:10,target:'enemy',extension:{kept:true}});
     const saved=JSON.stringify(game),random=Math.random;let calls=0;Math.random=()=>{calls++;return 0;};
     try{
       for(const legacy of [false,true]){
-        const active=JSON.parse(saved);if(legacy)delete active.correctedCombatRules;app.currentPlaythrough().sim237=active;const before=JSON.stringify(active);module.render();module.render();check(JSON.stringify(active)===before,'Chaos saved target-specific Luck, custom wounds and legacy/current flags render unchanged '+legacy);el('luck-yes').click();check(active.enemy.stamina===6&&active.secondEnemy.stamina===(legacy?3:2)&&active.player.luck===6&&active.roundsThisBattle===5,'Chaos saved outgoing Luck stays on second target and retains legacy1/current2 adjustment '+legacy);
+        const active=JSON.parse(saved);if(legacy)delete active.correctedCombatRules;run[stateKey]=active;const before=JSON.stringify(active);module.render();module.render();check(JSON.stringify(active)===before,'Chaos saved target-specific Luck, custom wounds and legacy/current flags render unchanged '+legacy);el('luck-yes').click();check(active.enemy.stamina===6&&active.secondEnemy.stamina===(legacy?3:2)&&active.player.luck===6&&active.roundsThisBattle===5,'Chaos saved outgoing Luck stays on second target and retains legacy1/current2 adjustment '+legacy);
         el('second-target-second').checked=true;el('second-target-second').dispatchEvent(new Event('change',{bubbles:true}));calls=0;el('round').click();check(calls===6&&active.secondEnemy.stamina===0&&active.enemy.stamina===6&&active.history.length===0&&active.pendingLuckQueue.length===0,'Chaos selected second enemy takes custom three damage without premature pair victory '+legacy);calls=0;el('round').click();check(calls===4&&active.enemy.stamina===3&&active.player.stamina===17&&active.pendingLuckQueue[0].on==='enemy','Chaos dead second enemy drops out of rolls and survivor becomes ordinary fight '+legacy);el('luck-yes').click();el('round').click();module.render();module.render();check(active.enemy.stamina===0&&active.history.length===1&&active.player.luck===5&&active.player.yourDamage===3&&active.player.enemyDamage===5&&active.extension.kept&&active.player.extension.kept&&active.enemy.extension.kept&&active.secondEnemy.extension.kept&&el('round').disabled,'Chaos both targets defeated records one win and preserves custom settings/extensions '+legacy);const won=JSON.stringify(active);el('round').dispatchEvent(new MouseEvent('click',{bubbles:true}));check(JSON.stringify(active)===won,'Chaos completed pair blocks repeated rounds '+legacy);el('reset').click();check(active.enemy.stamina===20&&active.secondEnemy.stamina===10&&active.player.stamina===24&&active.history.length===1&&active.correctedCombatRules===(legacy?undefined:true)&&active.secondEnemy.target==='second','Chaos reset restores both HP pools without upgrading saved rules or losing target/history '+legacy);
         active.enemy.skill=20;active.secondEnemy.skill=25;module.render();calls=0;el('round').click();check(calls===6&&active.player.stamina===19&&active.pendingLuckQueue.length===1,'Chaos uniquely strongest second enemy deals only one custom five-point wound '+legacy);el('luck-yes').click();check(active.player.stamina===20&&active.player.luck===4&&active.history.length===1,'Chaos incoming lucky wound restores one without adding an outcome '+legacy);
-        const tie=JSON.parse(saved);if(legacy)delete tie.correctedCombatRules;tie.pendingLuckQueue=[];tie.player.attackModifier=0;tie.enemy.skill=tie.secondEnemy.skill=10;app.currentPlaythrough().sim237=tie;module.render();el('round').click();check(tie.enemy.stamina===(legacy?3:6)&&tie.secondEnemy.stamina===4&&tie.player.stamina===17&&tie.pendingLuckQueue.length===(legacy?1:0),'Chaos highest ties preserve legacy player-hit versus current no-hit behavior '+legacy);
+        const tie=JSON.parse(saved);if(legacy)delete tie.correctedCombatRules;tie.pendingLuckQueue=[];tie.player.attackModifier=0;tie.enemy.skill=tie.secondEnemy.skill=10;run[stateKey]=tie;module.render();el('round').click();check(tie.enemy.stamina===(legacy?3:6)&&tie.secondEnemy.stamina===4&&tie.player.stamina===17&&tie.pendingLuckQueue.length===(legacy?1:0),'Chaos highest ties preserve legacy player-hit versus current no-hit behavior '+legacy);
         for(const paired of [false,true]){
-          const fatal=JSON.parse(saved);if(legacy)delete fatal.correctedCombatRules;fatal.secondEnemy.active=paired;fatal.player.stamina=1;fatal.player.luck=1;fatal.pendingLuckQueue=[{kind:'enemy-hit',extension:true}];app.currentPlaythrough().sim237=fatal;const old=JSON.stringify(fatal);module.render();module.render();check(JSON.stringify(fatal)===old,'Chaos saved fatal incoming Luck renders byte-exact '+legacy+' '+paired);Math.random=()=>0.99;el('luck-yes').click();module.render();module.render();check(fatal.player.stamina===0&&fatal.history.length===1&&fatal.history[0].outcome==='loss'&&fatal.pendingLuckQueue.length===0&&fatal.roundsThisBattle===5&&fatal.correctedCombatRules===(legacy?undefined:true)&&el('round').disabled,'Chaos fatal incoming Luck records exactly one defeat in single/paired legacy/current fights '+legacy+' '+paired);const lost=JSON.stringify(fatal);el('luck-yes').dispatchEvent(new MouseEvent('click',{bubbles:true}));el('round').dispatchEvent(new MouseEvent('click',{bubbles:true}));check(JSON.stringify(fatal)===lost,'Chaos completed defeat cannot append another loss '+legacy+' '+paired);Math.random=()=>{calls++;return 0;};
+          const fatal=JSON.parse(saved);if(legacy)delete fatal.correctedCombatRules;fatal.secondEnemy.active=paired;fatal.player.stamina=1;fatal.player.luck=1;fatal.pendingLuckQueue=[{kind:'enemy-hit',extension:true}];run[stateKey]=fatal;const old=JSON.stringify(fatal);module.render();module.render();check(JSON.stringify(fatal)===old,'Chaos saved fatal incoming Luck renders byte-exact '+legacy+' '+paired);Math.random=()=>0.99;el('luck-yes').click();module.render();module.render();check(fatal.player.stamina===0&&fatal.history.length===1&&fatal.history[0].outcome==='loss'&&fatal.pendingLuckQueue.length===0&&fatal.roundsThisBattle===5&&fatal.correctedCombatRules===(legacy?undefined:true)&&el('round').disabled,'Chaos fatal incoming Luck records exactly one defeat in single/paired legacy/current fights '+legacy+' '+paired);const lost=JSON.stringify(fatal);el('luck-yes').dispatchEvent(new MouseEvent('click',{bubbles:true}));el('round').dispatchEvent(new MouseEvent('click',{bubbles:true}));check(JSON.stringify(fatal)===lost,'Chaos completed defeat cannot append another loss '+legacy+' '+paired);Math.random=()=>{calls++;return 0;};
         }
       }
+      check(JSON.stringify(run[otherKey])==='{\"unchanged\":true}','Chaos keeps saved state independent '+id);
     }finally{Math.random=random;}
+  }
+  if(id===238||id===4216){
+    const key=module.definition.stateKey,otherKey=id===238?'sim4216':'sim238';
+    const run=app.currentPlaythrough(), game=run[key], el=suffix=>document.getElementById(key+'-'+suffix);
+    run[otherKey]={unchanged:true};
+    const presets=rosterSeeds[id].filter(row=>row.stats?.blackVein);
+    if(presets.length){
+      check(presets.length===25,'Black Vein reviewed encounter count '+id);
+      const {ALL_PANEL_OVERLAY_IDS}=await import('REPO/public/js/core/util.js');
+      check(ALL_PANEL_OVERLAY_IDS.includes(overlay.id),'Black Vein overlay participates in panel mutual exclusion '+id);
+      if(id===4216)check(overlay.querySelector('.inv-modal-title').textContent==='Боен симулатор','Black Vein Bulgarian title');
+      game.rolled=true;
+      Object.assign(game.player,{skill:12,skillInitial:12,stamina:24,staminaInitial:24,luck:7,luckInitial:7});
+      const choose=async section=>{
+        const row=presets.find(entry=>entry.stats.blackVein.section===section),input=el('enemy-pick');
+        input.value=row.name;input.dispatchEvent(new FocusEvent('focus'));input.dispatchEvent(new Event('input',{bubbles:true}));
+        for(let attempt=0;attempt<50;attempt++){
+          const option=[...el('enemy-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.firstChild?.textContent===row.name);
+          if(option){option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));return;}
+          await new Promise(resolve=>setTimeout(resolve,20));
+        }
+        throw Error('Black Vein missing preset '+section+' for '+id);
+      };
+      await choose(75);
+      check(game.enemy.stamina===6&&game.secondEnemy.stamina===8&&game.secondEnemy.active&&el('second-toggle').disabled,'Black Vein bath house pair '+id);
+      await choose(289);
+      check(game.encounter.rules.foes.length===3&&!game.secondEnemy.active,'Black Vein three sequential Kreehuls '+id);
+      await choose(270);
+      check(!el('flee').hidden&&el('flee').disabled,'Black Vein escape requires two rounds '+id);
+      el('custom').click();
+      check(!game.encounter&&!el('enemy-stamina').disabled&&requestedRosters.has(id),'Black Vein custom fight and correct roster route '+id);
+      check(JSON.stringify(run[otherKey])==='{"unchanged":true}'&&run.path.join(',')==='1','Black Vein independent save and story state '+id);
+      game.rolled=false;
+    }
   }
   if(id===238){
     const el=key=>document.getElementById('sim238-'+key),game=app.currentPlaythrough().sim238;
     for(const suffix of ['enemy','second']){
       if(suffix==='second'){game.secondEnemy.active=true;module.render();}
-      for(const row of rosterSeeds[id]){
+      for(const row of rosterSeeds[id].filter(row=>!row.stats?.blackVein)){
         const input=el(suffix==='enemy'?'enemy-pick':'second-name');input.value=row.name;input.dispatchEvent(new FocusEvent('focus'));input.dispatchEvent(new Event('input',{bubbles:true}));let option;
         for(let attempt=0;attempt<50;attempt++){option=[...el(suffix==='enemy'?'enemy-pick-dropdown':'second-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.textContent.endsWith('Skill:'+row.attack+' Stamina:'+row.hp));if(option)break;await new Promise(resolve=>setTimeout(resolve,20));}
         check(option,'Black Vein installed '+suffix+' opponent '+row.name);option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));const actor=suffix==='enemy'?game.enemy:game.secondEnemy;check(actor.name===row.name&&actor.skill===row.attack&&actor.stamina===row.hp&&actor.staminaMax===row.hp,'Black Vein original '+suffix+' opponent columns '+row.name);

@@ -18,7 +18,10 @@ export const SIDE_WOUND_DMG = 2;
 export const DRAIN_DMG = 2;
 
 export const VAMPIRE_RULES = {};
-export const loadRoster = createRosterLoader(234, 'VAMPIRE_RULES', entries => {
-  if (entries.length !== 1 || !['drainHitMax', 'drainDamage', 'randomTargetSideMin'].every(key => Number.isSafeInteger(entries[0][key]) && entries[0][key] >= 0)) throw new Error('Incomplete Vault of the Vampire settings');
-  Object.assign(VAMPIRE_RULES, entries[0]);
-});
+export function createVaultRosterLoader(bookId, rules) {
+  return createRosterLoader(bookId, 'VAMPIRE_RULES', entries => {
+    if (entries.length !== 1 || !['drainHitMax', 'drainDamage', 'randomTargetSideMin'].every(key => Number.isSafeInteger(entries[0][key]) && entries[0][key] >= 0)) throw new Error('Incomplete Vault of the Vampire settings');
+    Object.assign(rules, entries[0]);
+  });
+}
+export const loadRoster = createVaultRosterLoader(234, VAMPIRE_RULES);

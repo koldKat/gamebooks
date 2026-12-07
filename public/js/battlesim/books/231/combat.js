@@ -17,15 +17,15 @@ function _roll2d6() {
 
 function _enemyName(d) {
   const { t } = getContext();
- return d.enemy.name.trim() || t('battlesim.default_enemy'); }
+ return d.enemy.name.trim() || t('battlesim231.ui.default_enemy'); }
 
 function _enemyNameSafe(d) {
   const { _enemyName, escapeHtml } = getContext();
  return escapeHtml(_enemyName(d)); }
 
 function _sideEnemyNameSafe(d) {
-  const { escapeHtml } = getContext();
- return escapeHtml(d.sideEnemy.name.trim() || 'the second attacker'); }
+  const { escapeHtml, t } = getContext();
+ return escapeHtml(d.sideEnemy.name.trim() || t('battlesim231.ui.default_side_enemy')); }
 
 function _effectiveSkill(d) {
 

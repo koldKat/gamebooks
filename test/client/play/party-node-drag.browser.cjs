@@ -41,6 +41,7 @@ document.getElementById('login-screen').style.display = 'none';
 document.getElementById('books-screen').style.display = 'none';
 document.getElementById('main-screen').style.display = 'flex';
 graph.initGraph(); play.render();
+graph.network.redraw();
 Object.assign(parent.clients[id], {data, graph, play, party});
 await party.connectPartySSE(1);
 parent.clients[id].ready = true;
@@ -51,7 +52,7 @@ window.fail = error => document.body.dataset.failure = error;
 window.saved = {bookName:'Party fixture',totalSections:10,startSection:1,positions:{1:{x:0,y:0},2:{x:100,y:100},3:{x:200,y:100},4:{x:100,y:200},5:{x:200,y:200}},graph:{1:{choices:[2,3]},2:{choices:[4,5]},3:{choices:[]},4:{choices:[]},5:{choices:[]}},playthroughs:[{startedAt:123,path:[1],completed:false,charSheet:{fields:[]}}],activePtIndex:0};
 const shell = ${JSON.stringify(shell)}, child = ${JSON.stringify(childScript)};
 for (let id = 0; id < 2; id++) {
- const frame = document.createElement('iframe'); frame.width = 650; frame.height = 700;
+ const frame = document.createElement('iframe'); frame.width = 900; frame.height = 700;
  frame.srcdoc = shell.replace('<body', '<body data-client="'+id+'"') + '<script src="${base}/vendor/vis-network/vis-network.min.js"><'+'/script><script type="module">'+child+'<'+'/script>';
  document.body.append(frame);
 }
@@ -62,6 +63,38 @@ for (let id = 0; id < 2; id++) {
  await wait(100);
  const [a,b] = clients;
  const check = (condition, label) => {if(!condition) throw Error(label)};
+ const graphA = a.graph.network;
+ graphA.moveTo({position: {x: 0, y: 0}, scale: 1, animation: false});
+ graphA.redraw();
+ const hammer = graphA.canvas.hammer;
+ const canvasRect = graphA.canvas.frame.canvas.getBoundingClientRect();
+ const point = (x, y) => ({
+   center: {x: x + canvasRect.left, y: y + canvasRect.top},
+   srcEvent: {shiftKey: false, preventDefault() {}},
+ });
+ const beginPan = async position => {
+   await wait(60);
+   graphA.body.eventListeners.onTouch(position);
+   hammer.emit('panstart', position);
+ };
+ const centerBeforePan = graphA.getViewPosition();
+ const empty = graphA.canvasToDOM({x: centerBeforePan.x - 125, y: centerBeforePan.y - 100});
+ await beginPan(point(empty.x, empty.y));
+ hammer.emit('pancancel', point(empty.x, empty.y));
+ check(!graphA.interactionHandler.drag.dragging, 'Cancelled pan releases drag state');
+ await beginPan(point(empty.x, empty.y));
+ hammer.emit('panmove', point(empty.x + 65, empty.y + 40));
+ hammer.emit('panend', point(empty.x + 65, empty.y + 40));
+ check(graphA.getViewPosition().x !== centerBeforePan.x, 'Panning works after cancellation');
+ const startNode = graphA.getPositions([1])[1];
+ const startNodePoint = graphA.canvasToDOM(startNode);
+ await beginPan(point(startNodePoint.x, startNodePoint.y));
+ hammer.emit('pancancel', point(startNodePoint.x, startNodePoint.y));
+ await beginPan(point(startNodePoint.x, startNodePoint.y));
+ check(graphA.interactionHandler.drag.nodeId === 1, 'Node selected for drag after cancellation');
+ hammer.emit('panmove', point(startNodePoint.x + 55, startNodePoint.y + 45));
+ hammer.emit('panend', point(startNodePoint.x + 55, startNodePoint.y + 45));
+ check(graphA.getPositions([1])[1].x !== startNode.x, 'Node dragging works after cancellation');
  const drag = async (client, ids, x, y) => {
    client.graph.network.body.emitter.emit('dragStart',{nodes:ids});
    await wait(50);

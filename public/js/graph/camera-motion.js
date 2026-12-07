@@ -60,16 +60,23 @@ export function trackCameraMotion(network) {
   // redraw callback fighting the focus that restores the current section.
   const view=network.view, animateView=view?.animateView;
   let viewAnimating=false;
+  let dragging=false;
   const viewFinished=()=>{viewAnimating=false;};
+  const cancelViewAnimation=()=>{
+    if (!viewAnimating || !view?.viewFunction) return;
+    const transition=view.viewFunction;
+    view.releaseNode?.();
+    network.body.emitter.off('initRedraw',transition);
+    view.viewFunction=undefined;
+    view.easingTime=0;
+    viewAnimating=false;
+    network.body.emitter.emit('_stopRendering');
+  };
   if (typeof animateView==='function') {
     view.animateView=function(options) {
       if (options===undefined) return animateView.call(this,options);
-      if (this.viewFunction) {
-        network.body.emitter.off('initRedraw',this.viewFunction);
-        this.viewFunction=undefined;
-        this.easingTime=0;
-        if (viewAnimating) network.body.emitter.emit('_stopRendering');
-      }
+      if (dragging && options.animation.duration!==0) return;
+      cancelViewAnimation();
       viewAnimating=options.animation.duration!==0;
       if (viewAnimating) {
         moving=true;animationEnded=false;lastView=null;stableFrames=0;
@@ -101,6 +108,7 @@ export function trackCameraMotion(network) {
       }
       const animation=(method==='focus'?args[1]:args[0])?.animation;
       const animated=!!animation && (typeof animation!=='object' || animation.duration!==0);
+      if (dragging && animated) return;
       if (animated) {
         moving=true;animationEnded=false;lastView=null;stableFrames=0;
         const duration=typeof animation==='object' && Number.isFinite(animation.duration) ? Math.max(0,animation.duration) : 1000;
@@ -115,8 +123,17 @@ export function trackCameraMotion(network) {
     };
   }
   network.on('animationFinished',finished);
-  const interrupted=()=>{minimumStopAt=0;finished();};
+  const interrupted=()=>{
+    // Dragging takes over at the camera's current position. Leaving the redraw
+    // callback attached lets it overwrite the player's pan on the next frame.
+    dragging=true;
+    cancelViewAnimation();
+    minimumStopAt=0;
+    finished();
+  };
+  const endDrag=()=>{dragging=false;};
   network.on('dragStart',interrupted);
+  network.on('dragEnd',endDrag);
   release=()=>{
     if (typeof animateView==='function') {
       view.animateView=animateView;
@@ -124,6 +141,7 @@ export function trackCameraMotion(network) {
     }
     network.off('animationFinished',finished);
     network.off('dragStart',interrupted);
+    network.off('dragEnd',endDrag);
     for (const [method,fn] of original) network[method]=fn;
     generation++;watching=false;observedNetwork=null;
     moving=false;release=null;if(waiting.size)requestAnimationFrame(flush);

@@ -2,12 +2,12 @@
 export function createState(getContext) {
 // BEGIN EXTRACTED RULES
 function _data() {
-  const { MAX_PROVISIONS, currentPlaythrough } = getContext();
+  const { MAX_PROVISIONS, currentPlaythrough, stateKey } = getContext();
 
   const pt = currentPlaythrough();
   if (!pt) return null;
-  if (!pt.sim231) {
-    pt.sim231 = {
+  if (!pt[stateKey]) {
+    pt[stateKey] = {
       player: {
         skill: 0, skillInitial: 0,
         stamina: 0, staminaInitial: 0,
@@ -36,7 +36,7 @@ function _data() {
       history: [],
     };
   }
-  const d = pt.sim231;
+  const d = pt[stateKey];
   if (d.rolled === undefined) d.rolled = false;
   if (!Array.isArray(d.pendingLuckQueue)) d.pendingLuckQueue = [];
   if (d.roundsThisBattle === undefined) d.roundsThisBattle = 0;

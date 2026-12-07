@@ -138,7 +138,7 @@ export function initGraphBindings() {
       return;
     }
     network.selectNodes([id]);
-    network.focus(id, { scale: Math.max(network.getScale(), 1.2), animation: { duration: 400, easingFunction: 'easeInOutQuad' } });
+    network.focus(id, { locked: false, scale: Math.max(network.getScale(), 1.2), animation: { duration: 400, easingFunction: 'easeInOutQuad' } });
   }
 
   document.getElementById('export-book-btn').addEventListener('click', exportBook);

@@ -889,21 +889,49 @@ function getBookState(userId, bookId) {
   restoreCompletedEndingMappings(s);
   // Always use the authoritative values from the books table so that a stale
   // saveState() call cannot overwrite a newer updateBook() result.
-  const book = db.prepare(`SELECT b.name, b.total_sections, b.max_section_number,
-    CASE WHEN e.counts_as_section = 0 THEN e.section_id END AS uncounted_entry,
-    COALESCE(e.start_section_id, e.section_id) AS reading_start_section
-    FROM books b LEFT JOIN book_reading_entries e ON e.book_id = b.id WHERE b.id = ?`).get(bookId);
-  if (book) {
-    s.bookName      = book.name;
-    s.totalSections = book.total_sections;
-    s.maxSectionNumber = book.max_section_number ?? book.total_sections;
-    s.uncountedSections = uncountedReadingSections(db, bookId, book.uncounted_entry);
-    if (book.reading_start_section != null && (s.startSection == null || String(s.startSection) === '1')) {
-      const start = book.reading_start_section;
-      s.startSection = /^\d+$/.test(start) ? Number(start) : start;
-    }
-  }
+  const book = _getBookStateMetadata(bookId);
+  if (book) _applyBookStateMetadata(s, bookId, book);
   return s;
+}
+
+function _getBookStateMetadata(bookId) {
+  return db.prepare(`SELECT b.name, b.total_sections, b.max_section_number,
+    CASE WHEN e.counts_as_section = 0 THEN e.section_id END AS uncounted_entry,
+    COALESCE(e.start_section_id, e.section_id) AS reading_start_section,
+    EXISTS (SELECT 1 FROM book_sections WHERE book_id = b.id AND section_id = '1') AS has_section_one
+    FROM books b LEFT JOIN book_reading_entries e ON e.book_id = b.id WHERE b.id = ?`).get(bookId);
+}
+
+function _applyBookStateMetadata(state, bookId, book) {
+  state.bookName = book.name || '';
+  state.totalSections = book.total_sections || 0;
+  state.maxSectionNumber = book.max_section_number ?? book.total_sections;
+  state.uncountedSections = uncountedReadingSections(db, bookId, book.uncounted_entry);
+  const start = book.reading_start_section;
+  state.readingStartSection = start == null ? null : /^\d+$/.test(start) ? Number(start) : start;
+  if (state.readingStartSection != null && (state.startSection == null || String(state.startSection) === '1')) {
+    state.startSection = state.readingStartSection;
+  }
+
+  // Recover runs stranded on the pre-fix default. Leave actual section 1
+  // mappings, deliberate alternate starts and progressed runs intact.
+  if (state.readingStartSection == null || state.startSection !== state.readingStartSection
+      || state.startSection === 1 || book.has_section_one) return;
+  const graph = state.graph || {};
+  const node = graph[1];
+  if (node?.choices?.length || Object.keys(node || {}).some(key => key !== 'choices' && key !== 'discovered')
+      || Object.values(graph).some(section => section?.choices?.some(choice => String(choice) === '1'))) return;
+  const runs = state.playthroughs || [];
+  const run = runs[state.activePtIndex];
+  if (run && !run.completed && !run.portalEntry && run.path?.length === 1 && String(run.path[0]) === '1'
+      && !run.mVisited?.some(section => String(section) !== '1')) {
+    run.path[0] = state.readingStartSection;
+    if (Array.isArray(run.mVisited)) run.mVisited = [state.readingStartSection];
+  }
+  if (!runs.some(run => run?.path?.some(section => String(section) === '1') || run?.mVisited?.some(section => String(section) === '1'))) {
+    if (state.graph) delete state.graph[1];
+    if (state.positions) delete state.positions[1];
+  }
 }
 
 // Portal-paused books retain activePtIndex; follow the latest unfinished run instead.
@@ -984,17 +1012,10 @@ const RESETTABLE_PROGRESS_EVENTS = [
 ];
 
 function resetBookProgress(userId, bookId) {
-  const book = db.prepare(`
-    SELECT name, total_sections, max_section_number
-    FROM books
-    WHERE id = ?
-  `).get(bookId);
+  const book = _getBookStateMetadata(bookId);
   if (!book) return null;
 
   const stateObj = {
-    bookName: book.name || '',
-    totalSections: book.total_sections || 0,
-    maxSectionNumber: book.max_section_number ?? book.total_sections,
     graph: {},
     playthroughs: [],
     activePtIndex: null,
@@ -1002,6 +1023,7 @@ function resetBookProgress(userId, bookId) {
     charSheetTemplate: null,
     alphanumericSections: false,
   };
+  _applyBookStateMetadata(stateObj, bookId, book);
 
   const tx = db.transaction(() => {
     const saved = saveBookState(userId, bookId, stateObj);

@@ -21,5 +21,5 @@ function adaptationTag(flagged) {
 }
 
 export function bookContentTags({ age, adapted, nsfw, translated, nsfwClass }) {
-  return ageRatingTag(age) + adaptationTag(adapted) + nsfwTag(nsfw, nsfwClass) + fanTranslationTag(translated);
+  return fanTranslationTag(translated) + adaptationTag(adapted) + nsfwTag(nsfw, nsfwClass) + ageRatingTag(age);
 }

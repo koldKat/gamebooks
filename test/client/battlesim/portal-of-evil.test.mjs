@@ -6,11 +6,13 @@ import { createCombat } from '../../../public/js/battlesim/books/233/combat.js';
 import { createState } from '../../../public/js/battlesim/books/233/state.js';
 
 const source = readFileSync(new URL('../../../public/js/battlesim/battlesim233.js', import.meta.url), 'utf8')
-  .replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
+  .replace(/^import .*;\n/gm, '').replace(/^export /gm, '')
+  .replace(/function createPortalOfEvilPanel\([\s\S]*?(?=const SVG_SKULL)/, '')
+  .replace(/\n  return \{ init: initSim233[\s\S]*$/, '');
 
 function fixture(saved) {
   const pt = saved ? { sim233: structuredClone(saved) } : {};
-  const context = vm.createContext({ currentPlaythrough: () => pt, saveState: () => {}, t: k => k,
+  const context = vm.createContext({ stateKey: 'sim233', currentPlaythrough: () => pt, saveState: () => {}, t: k => k,
     structuredClone, escapeHtml: value => String(value) });
   vm.runInContext(source + '\n_renderAll = () => {};', context);
   const run = s => vm.runInContext(s, context);
@@ -169,6 +171,7 @@ test('actual injected factories complete a pair only after both opponents fall',
   const pt = {};
   let rolls = [];
   const ctx = { MAX_PROVISIONS: 10, STARTING_PROVISIONS: 2, SIDE_WOUND_DMG: 2,
+    stateKey: 'sim233',
     currentPlaythrough: () => pt, saveState() {}, _renderAll() {}, t: key => key,
     escapeHtml: String, SVG_TROPHY: '', SVG_SKULL: '' };
   Object.assign(ctx, createState(() => ctx), createCombat(() => ctx));

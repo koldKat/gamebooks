@@ -23,7 +23,7 @@ test('anthology cover badges include contained media', async () => {
     assert.match(labels, /class="book-ft-tag" data-tooltip="Fan translation">FT</);
     assert.match(labels, /class="pub-nsfw-tag" data-tooltip="Not safe for work">NSFW</);
     assert.match(labels, /class="book-adaptation-tag" data-tooltip="Adaptation of the original work">A</);
-    const tagOrder = ['book-age-tag', 'book-adaptation-tag', 'pub-nsfw-tag', 'book-ft-tag'];
+    const tagOrder = ['book-ft-tag', 'book-adaptation-tag', 'pub-nsfw-tag', 'book-age-tag'];
     assert.deepEqual(labels.match(/(?:book-age-tag|book-adaptation-tag|pub-nsfw-tag|book-ft-tag)/g), tagOrder);
     assert.doesNotMatch(_makeCoverThumbHTML({ id: 3, name: 'Unrated' }), /book-age-tag/);
     const translatedSeries = _makeCoverThumbHTML({ isSeries: true, entityId: 10, name: 'Translated series', is_fan_translation: true });

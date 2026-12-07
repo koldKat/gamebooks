@@ -1,4 +1,4 @@
-import { state, viewingPt, currentPlaythrough, allDiscoveredSections, isTerminal, parseSecId, saveState } from '../core/state.js';
+import { state, viewingPt, currentPlaythrough, graphSections, isTerminal, parseSecId, saveState } from '../core/state.js';
 import { network, visNodes, visEdges, graphRuntime } from './runtime.js';
 import { _hasValidPos, _effectiveStartSec } from './helpers.js';
 import { nodeColor, nodeLabel, nodeTitle } from './appearance.js';
@@ -15,7 +15,7 @@ const shapeRenderer = createNodeShapeRenderer(id => network?.body.nodes[id]?.sha
 export function syncGraph() {
   if (!visNodes || !visEdges) return;
 
-  const allSections = allDiscoveredSections();
+  const allSections = graphSections();
   const startSec = _effectiveStartSec(currentPlaythrough() || viewingPt);
 
   const hasSavedPositions = Object.keys(state.positions).length > 0;

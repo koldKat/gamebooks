@@ -4,6 +4,7 @@ import { clampViewportScale, enforceSnapZoomFloor, minSnapScale, GRID_SIZE } fro
 import { drawGrid, drawOverlays } from './overlays.js';
 import { _smoothOption } from './connectors.js';
 import { trackCameraMotion, stopTrackingCameraMotion } from './camera-motion.js';
+import { handleCancelledGraphDrag } from './drag-cancel.js';
 
 export function destroyNetwork() {
   stopTrackingCameraMotion();
@@ -86,6 +87,7 @@ export function initGraph() {
     { nodes: visNodes, edges: visEdges },
     options
   ));
+  handleCancelledGraphDrag(network);
   trackCameraMotion(network);
   // The floor-revert anchor is canvas coords for THIS graph only - a stale
   // position from a previous book would teleport the view.

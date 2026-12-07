@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import {trackCameraMotion,stopTrackingCameraMotion,waitForCameraIdle} from '../../../public/js/graph/camera-motion.js';
 
 test('camera work waits for the latest animation and coalesces repeated callbacks',()=>{
@@ -49,4 +50,49 @@ test('an early completion event cannot release feedback while the view is still 
     tick(1500,50,1.1);tick(1600,50,1.2);tick(1700,50);tick(1800,50);assert.equal(called,0);
     tick(1900,50);assert.equal(called,1,'feedback waits for stable position and zoom');
   } finally {stopTrackingCameraMotion();globalThis.requestAnimationFrame=oldRaf;}
+});
+
+test('panning interrupts a section focus before its redraw can restore the center', () => {
+  const emitter = new EventEmitter();
+  let center = 0;
+  let renderRequests = 0;
+  const view = {
+    animateView({ position }) {
+      this.viewFunction = () => { center = position.x; };
+      emitter.on('initRedraw', this.viewFunction);
+      renderRequests++;
+    },
+  };
+  emitter.on('_stopRendering', () => { renderRequests--; });
+  const network = {
+    body: { emitter },
+    view,
+    on: emitter.on.bind(emitter),
+    off: emitter.off.bind(emitter),
+    focus(id, options) {
+      view.animateView({ ...options, position: { x: id } });
+    },
+  };
+
+  try {
+    trackCameraMotion(network);
+    network.focus(20, { animation: { duration: 400 } });
+    emitter.emit('initRedraw');
+    assert.equal(center, 20);
+
+    emitter.emit('dragStart');
+    network.focus(50, { animation: { duration: 400 } });
+    center = 35;
+    emitter.emit('initRedraw');
+    assert.equal(center, 35);
+    assert.equal(renderRequests, 0);
+    assert.equal(emitter.listenerCount('initRedraw'), 0);
+
+    emitter.emit('dragEnd');
+    network.focus(60, { animation: { duration: 400 } });
+    emitter.emit('initRedraw');
+    assert.equal(center, 60, 'later progress can center the graph again');
+  } finally {
+    stopTrackingCameraMotion();
+  }
 });

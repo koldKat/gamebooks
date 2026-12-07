@@ -21,7 +21,7 @@ function render({ moderator = true, admin = false, isPublic = true, loggedIn = t
     data: { id: 12, name: 'Series', description: 'Blurb', isPublic, isOwner, isOpenWorld: true, books },
     document: { getElementById: id => id === 'pub-modal-body' ? body : id === 'pub-modal-title' ? title : { style: {} } },
     getToken: () => loggedIn ? 'token' : null, escapeHtml: String, t: key => key, publicEntryLinks: () => '',
-    _seriesRowBadges: () => '',
+    _seriesRowBadges: item => item.hasLiveReading ? '<span class="reading-badge">Reading</span>' : '',
     publicBookTags: item => (item.isSeries ? nsfwSeries : nsfwBooks.includes(item.id)) ? '<span class="pub-nsfw-tag">NSFW</span>' : '',
     openSeriesActivity: (...values) => refreshes.push(values),
     coversState: { _hooks: { getIsModerator: () => moderator, getIsAdmin: () => admin,
@@ -30,10 +30,10 @@ function render({ moderator = true, admin = false, isPublic = true, loggedIn = t
   return { body, title, click, refreshes, get args() { return args; } };
 }
 test('mixed public series label only flagged members, and flagged series label the header', () => {
-  const books = [{ id: 1, name: 'Flagged' }, { id: 2, name: 'Unflagged' }];
+  const books = [{ id: 1, name: 'Flagged', hasLiveReading: true }, { id: 2, name: 'Unflagged' }];
   const mixed = render({ books, nsfwBooks: [1] });
   assert.doesNotMatch(mixed.title.innerHTML, /pub-nsfw-tag/);
-  assert.match(mixed.body.html, /Flagged<\/span>\s*<span class="child-row-badges"><span class="pub-nsfw-tag">NSFW/);
+  assert.match(mixed.body.html, /Flagged<\/span>\s*<span class="child-row-badges"><span class="pub-nsfw-tag">NSFW<\/span><span class="reading-badge">/);
   assert.equal(mixed.body.html.match(/pub-nsfw-tag/g).length, 1);
   assert.match(render({ books, nsfwBooks: [1, 2], nsfwSeries: true }).title.innerHTML, /pub-nsfw-tag/);
 });

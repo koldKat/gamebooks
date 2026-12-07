@@ -1,13 +1,13 @@
 // Saved-state access and compatibility; UI and persistence callbacks are injected.
-export function createState(getContext) {
+export function createState(getContext, stateKey = "sim238") {
 // BEGIN EXTRACTED RULES
 function _data() {
   const { currentPlaythrough } = getContext();
 
   const pt = currentPlaythrough();
   if (!pt) return null;
-  if (!pt.sim238) {
-    pt.sim238 = {
+  if (!pt[stateKey]) {
+    pt[stateKey] = {
       player: {
         skill: 0, skillInitial: 0,
         stamina: 0, staminaInitial: 0,
@@ -27,7 +27,7 @@ function _data() {
       history: [],
     };
   }
-  const d = pt.sim238;
+  const d = pt[stateKey];
   if (d.rolled === undefined) d.rolled = false;
   if (!Array.isArray(d.pendingLuckQueue)) d.pendingLuckQueue = [];
   if (d.roundsThisBattle === undefined) d.roundsThisBattle = 0;
@@ -53,7 +53,7 @@ function _recordOutcome(d, outcome) {
   const { _enemyName, _secondName } = getContext();
 
   d.history.push({
-    enemy: d.secondEnemy.active ? `${_enemyName(d)} & ${_secondName(d)}` : _enemyName(d), outcome,
+    enemy: d.encounter?.name || (d.secondEnemy.active ? `${_enemyName(d)} & ${_secondName(d)}` : _enemyName(d)), outcome,
     playerStamina: d.player.stamina, playerStaminaMax: d.player.staminaInitial,
     ts: Date.now(),
   });

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { sectionLabel } from '../../../public/js/core/section-labels.js';
+import { skullIconPath } from '../../../public/js/battlesim/outcome.js';
 
 function setup() {
   const state = { graph: {}, playthroughs: [{ path: ['opening'], completed: false }], activePtIndex: 0,
@@ -38,9 +39,21 @@ test('noncounting opening waits for a choice and string choices navigate to nume
   assert.equal(s.saves(), saves);
 });
 
+test('imported non-counting start stays on the graph before and after mapping its first choice', () => {
+  const context = vm.createContext({});
+  const source = readFileSync(new URL('../../../public/js/core/state.js', import.meta.url), 'utf8');
+  vm.runInContext(source.replace(/^export /gm, ''), context);
+  vm.runInContext("Object.assign(state, {startSection:5, readingStartSection:5, uncountedSections:['5','reference-1']})", context);
+  assert.deepEqual(Array.from(vm.runInContext('graphSections()',context)),[5]);
+  vm.runInContext("state.graph={5:{choices:[31]},'reference-1':{choices:[]}}; state.playthroughs=[{path:[5]}]",context);
+  assert.deepEqual(Array.from(vm.runInContext('graphSections()',context)),[5,31]);
+  assert.deepEqual(Array.from(vm.runInContext('allDiscoveredSections()',context)),[31]);
+  assert.equal(vm.runInContext('mappedCount()',context),0);
+});
+
 test('reopening after reader discovery does not walk into an unmapped destination', () => {
   const scheduled = [];
-  const context = vm.createContext({ console, Date, Set, String,
+  const context = vm.createContext({ console, Date, Set, String, skullIconPath,
     localStorage: { getItem: () => null },
     setTimeout: fn => scheduled.push(fn), clearTimeout() {},
     network: null, playContext: {}, render() {}, showAlert() {}, endPlaythrough() {},

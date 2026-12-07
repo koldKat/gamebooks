@@ -2,9 +2,10 @@
 // Use shared positions/colors, deterministic placement, and grid-snapped dragging; physics stays off.
 
 import {
-  state, currentBookId, currentPlaythrough, viewingPt, isTerminal, parseSecId, allDiscoveredSections, savePositions,
+  state, currentBookId, currentPlaythrough, viewingPt, isTerminal, parseSecId, graphSections, savePositions,
 } from '../../js/core/state.js';
 import { sectionLabel } from '../../js/core/section-labels.js';
+import { handleCancelledGraphDrag } from '../../js/graph/drag-cancel.js';
 import { COLORS } from '../../js/core/constants.js';
 import { t } from '../../js/i18n.js';
 import { _getPositionedNeighbors } from '../../js/graph/layout-helpers.js';
@@ -261,6 +262,7 @@ export function initGraphView(container, onTap, onHold, onDragStart) {
     layout: { improvedLayout: false },
     interaction: { dragNodes: true, tooltipDelay: 99999 },
   });
+  handleCancelledGraphDrag(network);
   // Consume the next synthetic click after hold/drag, with a timeout if no click arrives.
   let _suppressNextClick = false;
   let _suppressResetTimer = null;
@@ -296,7 +298,7 @@ export function initGraphView(container, onTap, onHold, onDragStart) {
     visNodes.update(params.nodes.map(id => ({ id, x: positions[id].x, y: positions[id].y, physics: false })));
     Object.assign(state.positions, positions);
     // Keep the zoom-reset signature current - see _computeSig's own comment.
-    if (_lastSig !== null) _lastSig = _computeSig([...allDiscoveredSections()]);
+    if (_lastSig !== null) _lastSig = _computeSig([...graphSections()]);
     savePositions(positions);
     if (_pendingRefresh) { _pendingRefresh = false; refreshGraph(); }
   });
@@ -311,7 +313,7 @@ export function refreshGraph(centerOnSec) {
   const livePt    = currentPlaythrough();
   const displayPt = livePt || viewingPt;
   const startSec  = displayPt?.path?.[0] ?? state.startSection ?? 1;
-  const sections  = [...allDiscoveredSections()];
+  const sections  = [...graphSections()];
   _layout(sections, startSec, displayPt?.path);
 
   const curSec     = (livePt && livePt.path.length) ? livePt.path[livePt.path.length - 1] : null;

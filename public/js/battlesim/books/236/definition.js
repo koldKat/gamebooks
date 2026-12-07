@@ -9,22 +9,35 @@ export const definition = Object.freeze({
   "i18nPrefix": "battlesim236"
 });
 
-export let SERVANT_NAME_RULES = [];
-export const MYURR_RULES = {};
-const loadServantRules = createRosterLoader(236, 'SERVANT_NAME_RULES', entries => {
-  SERVANT_NAME_RULES = entries.map(entry => new RegExp(entry.namePattern, entry.flags));
-});
-const loadMyurrRules = createRosterLoader(236, 'MYURR_RULES', entries => {
-  if (entries.length !== 1 || !Number.isSafeInteger(entries[0].extraAttacks) || entries[0].extraAttacks < 0) throw new Error('Incomplete Myurr attack settings');
-  Object.assign(MYURR_RULES, entries[0]);
-});
+export function createDeadOfNightRoster(bookId) {
+  const servantRules = [];
+  const myurrRules = {};
+  let enemies;
+  const loadServantRules = createRosterLoader(bookId, 'SERVANT_NAME_RULES', entries => {
+    // Older English catalog rows escaped the regular expression twice.
+    const patterns = entries.map(entry => new RegExp(entry.namePattern.replaceAll('\\\\b', '\\b'), entry.flags));
+    servantRules.splice(0, servantRules.length, ...patterns);
+  });
+  const loadMyurrRules = createRosterLoader(bookId, 'MYURR_RULES', entries => {
+    if (entries.length !== 1 || !Number.isSafeInteger(entries[0].extraAttacks) || entries[0].extraAttacks < 0) {
+      throw new Error('Incomplete Myurr attack settings');
+    }
+    Object.assign(myurrRules, entries[0]);
+  });
 
-export async function loadRoster(fetcher) {
-  let response;
-  const fetchOnce = async path => {
-    response ||= Promise.resolve(fetcher(path)).then(async result => ({ ok: result.ok, rows: result.ok ? await result.json() : [] }));
-    const result = await response;
-    return { ok: result.ok, json: async () => result.rows };
-  };
-  await Promise.all([loadServantRules(fetchOnce), loadMyurrRules(fetchOnce)]);
+  async function loadRoster(fetcher) {
+    let response;
+    const fetchOnce = async path => {
+      response ||= Promise.resolve(fetcher(path)).then(async result => ({ ok: result.ok, rows: result.ok ? await result.json() : [] }));
+      const { ok, rows } = await response;
+      if (ok) enemies = rows;
+      return { ok, json: async () => rows };
+    };
+    await Promise.all([loadServantRules(fetchOnce), loadMyurrRules(fetchOnce)]);
+  }
+
+  return { servantRules, myurrRules, loadRoster, getEnemies: () => enemies };
 }
+
+export const rosterRules = createDeadOfNightRoster(definition.id);
+export const { servantRules: SERVANT_NAME_RULES, myurrRules: MYURR_RULES, loadRoster } = rosterRules;

@@ -52,7 +52,7 @@ export function renderSeriesActivity(data) {
     html += `<div class="book-modal-children-section"><div class="book-modal-children-header">${t('covers.books_in_series')}</div><div class="book-modal-children-list">`;
     for (const b of data.books) {
       const num = b.seriesNumber ? ` <span class="child-row-num">#${escapeHtml(b.seriesNumber)}</span>` : '';
-      const badges = _seriesRowBadges(b) + publicBookTags(b);
+      const badges = publicBookTags(b) + _seriesRowBadges(b);
       if (b.isContainer) {
         const sub = `<span class="child-row-sections">${b.childCount} ${b.childCount === 1 ? 'book' : 'books'}</span>`;
         html += `<div class="book-modal-anthology-row" data-anthology-id="${b.id}">
@@ -70,7 +70,7 @@ export function renderSeriesActivity(data) {
             const csub = c.totalSections ? `<span class="child-row-sections">${c.totalSections} sections</span>` : '';
             html += `<button class="book-modal-child-row anthology-child-btn" data-book-id="${c.id}" data-book-name="${escapeHtml(c.name)}">
               <span class="child-row-name">${escapeHtml(c.name)}</span>
-              <span class="child-row-badges">${_seriesRowBadges(c)}${publicBookTags(c)}</span>
+              <span class="child-row-badges">${publicBookTags(c)}${_seriesRowBadges(c)}</span>
               ${csub}
               <span class="child-row-arrow">&#x203a;</span>
             </button>`;

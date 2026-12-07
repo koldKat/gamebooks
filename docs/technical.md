@@ -256,7 +256,7 @@ Desktop and mobile load simulator modules and translations lazily. Launcher regi
 
 The Combat Heroes family keeps ground and aerial rules separate. The aerial roster supplies a firing grid and critical-hit charts for each ship. The panel resolves combat and records damage on the active run while players select their printed picture-views in the reader.
 
-Simulator panels access runs through `battlesim/run-context.js`. Localized editions can share one panel and rules engine while keeping edition-specific translation prefixes, opponent data, and saved-state keys. With no active run, it supplies an isolated display copy and blocks saves and mutating requests. The shared layout disables editing controls while preserving close controls and expandable reports.
+Simulator panels access runs through `battlesim/run-context.js`. Localized editions can instantiate the original panel from their own definition, which supplies the book ID for opponent data, the translation prefix, and the saved-state key. A localized roster can use a stable roster key to link paired opponents within its edition. Army skirmishes load their casualty table and encounter sizes from the roster and keep troop counts separate from personal combat. With no active run, the run context supplies an isolated display copy and blocks saves and mutating requests. The shared layout disables editing controls while preserving close controls and expandable reports.
 
 The shared group battle panel applies optional `groupBattle` rules from the opponent preset at selection time and persists their progress in the run. A printed round or hit limit can stop an encounter without awarding victory. The reader handles the next story choice.
 

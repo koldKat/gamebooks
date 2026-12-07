@@ -71,9 +71,9 @@ function dialog({ loggedIn = false, owned = false, mobile = true, admin = false,
 
 test('public dialogs label the book and individual anthology children', () => {
   assert.match(dialog({ nsfw: [42] }).title.innerHTML, /pub-nsfw-tag/);
-  const anthology = dialog({ nsfw: [1], meta: { isContainer: true, children: [{ id: 1, name: 'Flagged' }, { id: 2, name: 'Unflagged' }] } });
+  const anthology = dialog({ nsfw: [1], meta: { isContainer: true, children: [{ id: 1, name: 'Flagged', hasLiveReading: true }, { id: 2, name: 'Unflagged' }] } });
   assert.doesNotMatch(anthology.title.innerHTML, /pub-nsfw-tag/);
-  assert.match(anthology.body.html, /Flagged<\/span>\s*<span class="child-row-badges"><span class="pub-nsfw-tag">NSFW/);
+  assert.match(anthology.body.html, /Flagged<\/span>\s*<span class="child-row-badges"><span class="pub-nsfw-tag">NSFW<\/span><span class="reading-badge">/);
   assert.equal(anthology.body.html.match(/pub-nsfw-tag/g).length, 1);
 });
 

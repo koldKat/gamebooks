@@ -1,15 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from './simulator-source.mjs';
+import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { createState } from '../../../public/js/battlesim/books/237/state.js';
+import { definition as english } from '../../../public/js/battlesim/books/237/definition.js';
+import { definition as bulgarian } from '../../../public/js/battlesim/books/4215/definition.js';
 
-const source = readFileSync(new URL('../../../public/js/battlesim/battlesim237.js', import.meta.url), 'utf8')
-  .replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
+const source = ['state', 'combat'].map(module =>
+  readFileSync(new URL(`../../../public/js/battlesim/books/237/${module}.js`, import.meta.url), 'utf8')
+    .split('// BEGIN EXTRACTED RULES\n')[1].split('// END EXTRACTED RULES')[0]
+    .replace(/^  const \{ [^\n]+ \} = getContext\(\);\n/gm, '')
+).join('\n');
 
 function fixture(saved) {
   const pt = saved ? { sim237: structuredClone(saved) } : {};
-  const context = vm.createContext({ currentPlaythrough: () => pt, saveState: () => {}, t: k => k, escapeHtml: s => s });
-  vm.runInContext(source + '\n_renderAll = () => {}; _roll2d6 = () => 7;', context);
+  const context = vm.createContext({ stateKey: 'sim237', SVG_SKULL: '', SVG_TROPHY: '', _renderAll() {}, currentPlaythrough: () => pt, saveState: () => {}, t: k => k, escapeHtml: s => s });
+  vm.runInContext(source + '\n_roll2d6 = () => 7;', context);
   const run = s => vm.runInContext(s, context);
   const d = run('_data()');
   if (!saved) {
@@ -20,6 +26,89 @@ function fixture(saved) {
   }
   return { run, d };
 }
+
+test('English and Bulgarian editions keep independent saved fighters and Luck queues', () => {
+  const run = {};
+  const context = () => ({ currentPlaythrough: () => run });
+  const source = createState(context, english.stateKey)._data();
+  const translated = createState(context, bulgarian.stateKey)._data();
+  source.player.skill = 12;
+  source.pendingLuckQueue.push({ kind: 'player-hit', on: 'enemy' });
+  assert.equal(translated.player.skill, 0);
+  assert.deepEqual(translated.pendingLuckQueue, []);
+  assert.equal(run.sim237, source);
+  assert.equal(run.sim4215, translated);
+});
+
+function encounter(rules, attack = 8, hp = 10) {
+  const { d, run } = fixture();
+  run(`_useEncounter(_data(), ${JSON.stringify({
+    name: 'Preset', attack, hp, stats: { masterOfChaos: { section: 12, rules } },
+  })})`);
+  return { d, run };
+}
+
+test('sequential opponents fight individually and retain the second opponent after the first falls', () => {
+  const { d, run } = encounter({ mode: 'sequential', pair: { name: 'Second', skill: 14, stamina: 4 } }, 6, 2);
+  run('_runRound()');
+  assert.deepEqual([d.player.stamina, d.enemy.stamina, d.secondEnemy.stamina], [20, 0, 4]);
+  assert.equal(d.history.length, 0);
+  run('_runRound()');
+  assert.equal(d.player.stamina, 18);
+});
+
+test('a spell result and a Stamina threshold end the encounter without counting as wins', () => {
+  const { d, run } = encounter({ stop: { enemy: 2, section: 342 } }, 6, 4);
+  run('_runRound()');
+  assert.equal(d.encounter.destination, undefined);
+  run('_skipLuck()');
+  assert.equal(d.encounter.destination, 342);
+  assert.equal(d.history.length, 0);
+  run('_runRound()');
+  assert.equal(d.roundsThisBattle, 1);
+  const spell = encounter({ firstEnemyWinSection: 63 }, 10);
+  spell.run('_runRound()');
+  assert.equal(spell.d.encounter.destination, 63);
+  assert.equal(spell.d.player.stamina, 20);
+});
+
+test('opening blows and bonus damage use the preset rules instead of standard damage', () => {
+  const first = encounter({ openingHits: { count: 3, damage: 4 } }, 9);
+  first.run('for (let i=0; i<4; i++) { _runRound(); _skipLuck(); }');
+  assert.equal(first.d.player.stamina, 6);
+  const venom = encounter({ enemyRoll: { max: 2, damage: 4 } }, 9);
+  venom.run('_roll1d6 = () => 2; _runRound()');
+  assert.equal(venom.d.player.stamina, 16);
+  assert.equal(venom.d.encounter.hits, 1);
+});
+
+test('the Fire Demon can burn on a tied round and pauses at the first successful strike', () => {
+  const { d, run } = encounter({ firstPlayerHit: 137, roundRoll: { max: 4, damage: 2 } });
+  run('_roll1d6 = () => 4; _runRound()');
+  assert.equal(d.player.stamina, 18);
+  assert.equal(d.enemy.stamina, 10);
+  d.player.skill = 9;
+  run('_runRound()');
+  assert.equal(d.player.stamina, 16);
+  assert.equal(d.enemy.stamina, 8);
+  assert.equal(d.encounter.destination, 137);
+  assert.equal(d.pendingLuckQueue.length, 0);
+});
+
+test('the runaway mule requires two consecutive wins', () => {
+  const { d, run } = encounter({ subdueConsecutive: 2, attackModifier: -2 }, 7, null);
+  d.player.skill = 10;
+  run('_runRound()');
+  assert.equal(d.encounter.consecutive, 1);
+  assert.equal(d.enemy.stamina, 1);
+  d.player.skill = 9;
+  run('_runRound()');
+  assert.equal(d.encounter.consecutive, 0);
+  d.player.skill = 10;
+  run('_runRound(); _runRound()');
+  assert.equal(d.encounter.finished, true);
+  assert.equal(d.history.length, 1);
+});
 
 test('highest ties cause no damage or Luck prompt, including enemy-only ties', () => {
   for (const skills of [[8, 8, 8], [8, 8, 7], [8, 7, 8], [7, 8, 8]]) {

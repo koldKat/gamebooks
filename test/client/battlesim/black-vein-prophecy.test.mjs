@@ -3,12 +3,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from './simulator-source.mjs';
 import vm from 'node:vm';
 
-const source = readFileSync(new URL('../../../public/js/battlesim/battlesim238.js', import.meta.url), 'utf8')
+const encounters = readFileSync(new URL('../../../public/js/battlesim/books/238/encounters.js', import.meta.url), 'utf8');
+const source = encounters.replace(/^export /gm, '') + readFileSync(new URL('../../../public/js/battlesim/battlesim238.js', import.meta.url), 'utf8')
+  .replace(/export function createBlackVeinProphecyPanel\([^\n]+\n[^\n]+\n[^\n]+\n/, '')
+  .replace(/\n  return \{ init: initSim238,[\s\S]*$/, '')
   .replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
 
 function fixture(saved) {
   const pt = saved ? { sim238: structuredClone(saved) } : {};
-  const context = vm.createContext({ currentPlaythrough: () => pt, saveState: () => {}, t: k => k, escapeHtml: s => s });
+  const context = vm.createContext({ stateKey: 'sim238', currentPlaythrough: () => pt, saveState: () => {}, t: k => k, escapeHtml: s => s });
   vm.runInContext(source + '\n_renderAll = () => {}; _roll2d6 = () => 7;', context);
   const run = s => vm.runInContext(s, context);
   const d = run('_data()');
@@ -214,7 +217,7 @@ test('legacy paired fight has no added fields on load/reset and retains first-de
 });
 
 test('new character rolls SKILL die plus four without rerolling saved characters', () => {
-  const handler = source.match(/document\.getElementById\('sim238-roll'\)\.addEventListener\('click', \(\) => \{([\s\S]*?)\n  \}\);/)[1];
+  const handler = source.match(/document\.getElementById\(field\('roll'\)\)\.addEventListener\('click', \(\) => \{([\s\S]*?)\n    \}\);/)[1];
   for (const die of [1, 6]) {
     const { d, run } = fixture();
     d.rolled = false;
@@ -238,6 +241,70 @@ test('new character rolls SKILL die plus four without rerolling saved characters
   assert.deepEqual(JSON.parse(JSON.stringify(d)), saved);
 });
 
+test('translated simulator state has its own persistent key', async () => {
+  const { createState } = await import('../../../public/js/battlesim/books/238/state.js');
+  const run = {};
+  const getContext = () => ({ currentPlaythrough: () => run });
+  const original = createState(getContext, 'sim238')._data();
+  const translated = createState(getContext, 'sim4216')._data();
+  original.player.skill = 8;
+  assert.equal(translated.player.skill, 0);
+  assert.equal(createState(getContext, 'sim4216')._data(), translated);
+  assert.deepEqual(Object.keys(run), ['sim238', 'sim4216']);
+});
+
+test('printed sequential fights advance after Luck and record one victory', () => {
+  const { d, run } = fixture();
+  run(`selectEncounter(_data(), {name: '§11 Soldiers', stats: {blackVein: {
+    mode: 'sequential', victory: 169,
+    foes: [{name: 'First soldier', skill: 6, stamina: 3}, {name: 'Second soldier', skill: 5, stamina: 2}],
+  }}}); _runRound(); _testLuck()`);
+  assert.equal(d.enemy.name, 'Second soldier');
+  assert.equal(d.enemy.stamina, 2);
+  assert.equal(d.history.length, 0);
+  run('_runRound(); _runRound()');
+  assert.equal(d.history.length, 1);
+  assert.equal(d.history[0].enemy, '§11 Soldiers');
+  assert.equal(d.encounter.destination, 169);
+  run('_resetBattle()');
+  assert.equal(d.enemy.name, 'First soldier');
+  assert.equal(d.encounter.destination, undefined);
+});
+
+test('printed double four is natural and bypasses the rest of the round', () => {
+  const { d, run } = fixture();
+  run(`selectEncounter(_data(), {name: '§190 Bandits', stats: {blackVein: {
+    doubleFourSection: 385, victory: 29, foes: [{name: 'Bandit', skill: 7, stamina: 5}],
+  }}}); _roll1d6 = () => 4; _runRound(); _runRound()`);
+  assert.equal(d.encounter.destination, 385);
+  assert.equal(d.enemy.stamina, 5);
+  assert.equal(d.roundsThisBattle, 1);
+  assert.equal(d.history.length, 0);
+});
+
+test('printed hazard damages even on a killing blow and death overrides victory', () => {
+  const { d, run } = fixture();
+  d.player.stamina = 2;
+  run(`selectEncounter(_data(), {name: 'Polybleb', stats: {blackVein: {
+    roundDamage: 2, victory: 245, foes: [{name: 'Polybleb', skill: 5, stamina: 2}],
+  }}}); _runRound()`);
+  assert.equal(d.player.stamina, 0);
+  assert.equal(d.history[0].outcome, 'loss');
+  assert.equal(d.encounter.destination, undefined);
+});
+
+test('slave trader route waits for applied Luck and triggers above six damage', () => {
+  const { d, run } = fixture();
+  run(`selectEncounter(_data(), {name: 'Slave Trader', stats: {blackVein: {
+    traderDamageLimit: 6, traderDamageSection: 381, victory: 139,
+    foes: [{name: 'Slave Trader', skill: 7, stamina: 6}],
+  }}}); _data().player.skill = 6;
+  _runRound(); _skipLuck(); _runRound(); _skipLuck(); _runRound(); _skipLuck(); _runRound(); _testLuck()`);
+  assert.equal(d.encounter.traderDamage, 7);
+  assert.equal(d.encounter.destination, 381);
+  assert.equal(d.history.length, 0);
+});
+
 test('paired UI exposes STAMINA, roster selection and target control without changing legacy UI state', async () => {
   for (const legacy of [false, true]) {
     const f = pair();
@@ -252,7 +319,8 @@ test('paired UI exposes STAMINA, roster selection and target control without cha
     const get = id => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); };
     const document = { getElementById: get, createElement: element, addEventListener() {}, body: element() };
     // Inject the same DOM methods used by initialization and real event handlers.
-    const context = vm.createContext({ currentPlaythrough: () => ({ sim238: f.d }), saveState() {}, t: k => k, escapeHtml: s => s,
+    const context = vm.createContext({ stateKey: 'sim238', language: 'en', field: name => `sim238-${name}`,
+      currentPlaythrough: () => ({ sim238: f.d }), saveState() {}, t: k => k, escapeHtml: s => s,
       document, getPlayBtnRow: () => element(), registerPanelShortcut() {}, shortcutLabel: s => s, ALL_PANEL_OVERLAY_IDS: [] });
     vm.runInContext(source + '\ninitSim238(); _renderAll();', context);
     assert.equal(get('sim238-paired-fields').style.display, legacy ? 'none' : '');

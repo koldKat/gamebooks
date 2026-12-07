@@ -1,19 +1,29 @@
 import { readRosterDocument } from '../../helpers/roster-db.cjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from './simulator-source.mjs';
+import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { applyGroupBattlePreset, canSwapGroupTarget } from '../../../public/js/battlesim/engines/fighting-fantasy/group-battle-combat.js';
 const roster = readRosterDocument(236);
 
-const source = readFileSync(new URL('../../../public/js/battlesim/battlesim236.js', import.meta.url), 'utf8')
-  .replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
+const source = ['state', 'combat', 'effects'].map(module =>
+  readFileSync(new URL(`../../../public/js/battlesim/books/236/${module}.js`, import.meta.url), 'utf8')
+    .split('// BEGIN EXTRACTED RULES\n')[1].split('// END EXTRACTED RULES')[0]
+    .replace(/^  const \{ [^\n]+ \} = getContext\(\);\n/gm, '')
+).join('\n');
 
 function fixture(saved) {
   const pt = saved ? { sim236: structuredClone(saved) } : {};
-  const context = vm.createContext({ currentPlaythrough: () => pt, saveState: () => {}, t: k => k, escapeHtml: s => s, showAlert: () => {},
-    createRosterLoader: (_id, dataset, install) => { install(roster.enemies.filter(row => row.stats.dataset === dataset).map(row => row.stats.entry)); return () => Promise.resolve(); } });
-  vm.runInContext(source + '\n_renderAll = () => {};', context);
-  const run = s => vm.runInContext(s, context);
+  const rules = dataset => roster.enemies.filter(row => row.stats?.dataset === dataset).map(row => row.stats.entry);
+  const context = vm.createContext({
+    stateKey: 'sim236', currentPlaythrough: () => pt, saveState: () => {}, t: k => k,
+    escapeHtml: s => s, showAlert: () => {}, _renderAll: () => {}, SVG_SKULL: '', SVG_TROPHY: '',
+    applyGroupBattlePreset, canSwapGroupTarget,
+    MYURR_RULES: { ...rules('MYURR_RULES')[0] },
+    SERVANT_NAME_RULES: rules('SERVANT_NAME_RULES').map(entry => new RegExp(entry.namePattern.replaceAll('\\\\b', '\\b'), entry.flags)),
+  });
+  vm.runInContext(source, context);
+  const run = script => vm.runInContext(script, context);
   const d = run('_data()');
   return { run, d };
 }
@@ -277,4 +287,85 @@ test('both database datasets share one roster fetch and parsed response',async()
   await rules.loadRoster(fetcher);assert.equal(requests,1);assert.equal(parses,1);
   assert.equal(rules.SERVANT_NAME_RULES.length,1);assert.equal(rules.MYURR_RULES.extraAttacks,1);
   await rules.loadRoster(fetcher);assert.equal(requests,1);
+});
+
+test('holy water spends a vial and replaces both of Myurr’s attacks that round', () => {
+  const f = ready();
+  f.d.player.myurrFight = true;
+  f.d.player.holyWater = 2;
+  f.d.enemy.stamina = 5;
+  const stamina = f.d.player.stamina;
+  f.run('_roll2d6 = () => 12; _useHolyWater()');
+  assert.equal(f.d.player.holyWater, 1);
+  assert.equal(f.d.roundsThisBattle, 1);
+  assert.equal(f.d.enemy.stamina, 5);
+  assert.equal(f.d.player.stamina, stamina);
+  f.run('_roll2d6 = () => 7; _roll1d6 = () => 5; _useHolyWater()');
+  assert.equal(f.d.player.holyWater, 0);
+  assert.equal(f.d.enemy.stamina, 0);
+  assert.equal(f.d.player.stamina, stamina);
+  assert.equal(f.d.history.at(-1).outcome, 'win');
+  f.run('_useHolyWater()');
+  assert.equal(f.d.roundsThisBattle, 2);
+});
+
+test('the two editions keep independent saved fights and roster metadata', async () => {
+  const { createState } = await import('../../../public/js/battlesim/books/236/state.js');
+  const source = await import('../../../public/js/battlesim/books/236/definition.js');
+  const translated = await import('../../../public/js/battlesim/books/4214/definition.js');
+  const playthrough = {};
+  const context = () => ({ currentPlaythrough: () => playthrough });
+  const originalBattle = createState(context, source.definition.stateKey)._data();
+  const translatedBattle = createState(context, translated.definition.stateKey)._data();
+  originalBattle.player.holyWater = 1;
+  assert.equal(translatedBattle.player.holyWater, 3);
+  assert.notEqual(source.rosterRules.servantRules, translated.rosterRules.servantRules);
+  assert.notEqual(source.rosterRules.myurrRules, translated.rosterRules.myurrRules);
+});
+
+test('only the targeted opponent can be wounded in simultaneous combat', () => {
+  const f = ready();
+  f.d.enemy.name = 'First wolf';
+  f.d.enemy.skill = 4;
+  f.d.enemy.stamina = 2;
+  f.d.enemy.staminaMax = 2;
+  f.run(`_useEncounter(_data(), { stats: { deadOfNight: { win: '265', group: {
+    simultaneous: true, opponents: [{ name: 'Second wolf', skill: 14, stamina: 5 }],
+  } } } }); _roll2d6 = () => 7; _runRound()`);
+  assert.equal(f.d.enemy.stamina, 0);
+  assert.equal(f.d.player.stamina, 10);
+  assert.equal(f.d.encounterProgress.opponents[0].stamina, 5);
+  assert.equal(f.d.pendingLuckQueue[0].enemy, 'Second wolf');
+  f.run('_skipLuck()');
+  assert.equal(f.d.enemy.name, 'Second wolf');
+  assert.equal(f.d.history.length, 0);
+});
+
+test('sequential opponents wait their turn and reset restores the whole group', () => {
+  const f = ready();
+  f.d.enemy.name = 'First orc';
+  f.d.enemy.skill = 4;
+  f.d.enemy.stamina = 2;
+  f.d.enemy.staminaMax = 2;
+  f.run(`_useEncounter(_data(), { stats: { deadOfNight: { win: '313', group: {
+    simultaneous: false, opponents: [{ name: 'Second orc', skill: 20, stamina: 5 }],
+  } } } }); _roll2d6 = () => 7; _runRound()`);
+  assert.equal(f.d.player.stamina, 12);
+  assert.equal(f.d.enemy.name, 'Second orc');
+  f.run('_resetBattle()');
+  assert.equal(f.d.enemy.name, 'First orc');
+  assert.equal(f.d.encounterProgress.opponents[0].name, 'Second orc');
+  assert.equal(f.d.roundsThisBattle, 0);
+});
+
+test('a printed round limit settles after Luck and does not award a combat win', () => {
+  const f = ready();
+  f.run(`_useEncounter(_data(), { stats: { deadOfNight: { win: '248', roundLimit: 2 } } });
+    _roll2d6 = () => 7; _runRound(); _skipLuck(); _runRound()`);
+  assert.equal(f.d.encounterProgress.stopped, false);
+  f.run('_skipLuck()');
+  assert.equal(f.d.encounterProgress.destination, '248');
+  assert.equal(f.d.history.length, 0);
+  f.run('_runRound()');
+  assert.equal(f.d.roundsThisBattle, 2);
 });

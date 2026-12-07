@@ -36,7 +36,10 @@ function _selectEncounter(d, enemy, roster) {
   _resetEncounterKnobs(d);
   d.enemy = { name: enemy.name, skill: enemy.attack ?? 0, stamina: enemy.hp ?? 0, staminaMax: enemy.hp ?? 0 };
   d.encounterRules = { ...enemy.stats?.rules };
-  const other = roster.find(row => row.id === d.encounterRules.pairedOpponentId);
+  const { pairedOpponentId, pairedOpponentKey } = d.encounterRules;
+  const other = roster.find(row => pairedOpponentKey != null
+    ? row.stats?.roster?.key === pairedOpponentKey
+    : row.id === pairedOpponentId);
   if (other) {
     d.pairedFight = true;
     d.sideEnemy = { name: other.name, skill: other.attack, stamina: other.hp, staminaMax: other.hp };

@@ -1,5 +1,18 @@
 // English translations: simulator 237.
 export default {
+    'battlesim237.ui.title':          'Simulator',
+    'battlesim237.btn.close':         'Close',
+    'battlesim237.status.no_active':  'Start or load a run to use the simulator.',
+    'battlesim237.status.continue':   'Continue in the reader at section {section}.',
+    'battlesim237.log.round_damage': 'Encounter effect: {n} damage. Stamina: {stamina}.',
+    'battlesim237.log.subdue':       'Consecutive rounds won: {n}/{total}.',
+    'battlesim237.log.ally_hits':    'Your unseen ally hits {enemy} for 2. Stamina: {stamina}.',
+    'battlesim237.ui.ally':          'Unseen ally',
+    'battlesim237.btn.withdraw':     'Withdraw',
+    'battlesim237.option.parakeet-skill': 'Ignore the parakeet (−1 Skill)',
+    'battlesim237.option.parakeet-damage': 'Remove the parakeet (4 damage)',
+    'battlesim237.option.darkness':  'Fight in darkness (−2 Skill)',
+    'battlesim237.option.blindsight': 'Use Blindsight',
     'battlesim237.status.not_ready':  'Roll your starting Skill, Stamina and Luck to begin.',
     'battlesim237.status.fallen':     '{skull} You have fallen in battle.',
     'battlesim237.status.victory':    '{trophy} Victory!',

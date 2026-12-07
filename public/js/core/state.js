@@ -146,6 +146,12 @@ export function allDiscoveredSections() {
   return discoveredSectionsFor(state.graph, state.playthroughs, state.startSection, state.uncountedSections);
 }
 
+export function graphSections() {
+  const opening = parseSecId(state.readingStartSection ?? state.startSection);
+  const excluded = (state.uncountedSections || []).filter(section => parseSecId(section) !== opening);
+  return discoveredSectionsFor(state.graph, state.playthroughs, state.startSection, excluded);
+}
+
 export function discoveredSectionsFor(graph, playthroughs, startSection, excluded = []) {
   const startSec = isValidSecId(startSection) ? parseSecId(startSection) : 1;
   const set = new Set([startSec]);
