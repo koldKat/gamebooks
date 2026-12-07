@@ -4,7 +4,8 @@ export const definition = Object.freeze({
   "title": "Phantoms of Fear",
   "family": "fighting-fantasy",
   "stateKey": "sim224",
-  "i18nPrefix": "battlesim224"
+  "i18nPrefix": "battlesim224",
+  "maxExtraAttackers": 1
 });
 
 export const SIDE_WOUND_DMG = 2;

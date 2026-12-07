@@ -1,5 +1,7 @@
 // English translations: simulator 219.
 export default {
+    "battlesim219.ui.title": "Battle Simulator",
+    "battlesim219.ui.side_attacker": "the second attacker",
     'battlesim219.potion.skill':      'Potion of Skill',
     'battlesim219.potion.strength':   'Potion of Strength',
     'battlesim219.potion.fortune':    'Potion of Fortune',

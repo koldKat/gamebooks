@@ -1,4 +1,4 @@
-import { createRosterLoader } from '../../roster-data.js';
+import { createRebelPlanetConfig } from '../../engines/rebel-planet/config.js';
 
 // Book identity and declarative defaults; no DOM or saved-state access.
 export const definition = Object.freeze({
@@ -9,8 +9,5 @@ export const definition = Object.freeze({
   "i18nPrefix": "battlesim214"
 });
 
-export const REBEL_RULES = {};
-export const loadRoster = createRosterLoader(214, 'REBEL_RULES', entries => {
-  if (entries.length !== 1 || !['escalatingBaseDamage', 'escalatingPerHit', 'tailHitMin', 'tailDamage'].every(key => Number.isSafeInteger(entries[0][key]) && entries[0][key] >= 0)) throw new Error('Incomplete Rebel Planet settings');
-  Object.assign(REBEL_RULES, entries[0]);
-});
+export const config = createRebelPlanetConfig(definition.id);
+export const { REBEL_RULES, loadRoster } = config;

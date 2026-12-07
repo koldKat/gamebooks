@@ -358,6 +358,10 @@
   outline: 2px solid #38bdf8;
   outline-offset: 2px;
 }
+.reading-dice-table th:first-child {
+  width: 3.25rem;
+}
+
 .liveread-body table.reading-reference-table,
 .m-top table.reading-reference-table,
 .reading-frontmatter--structured table.reading-reference-table {

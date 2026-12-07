@@ -55,8 +55,9 @@ for(const entry of entries){
     const supplement=entry.section_id.startsWith('reference-');
     const choices=draft.referencePanels ? entry.choices.filter(value=>value>0) : entry.choices;
     if(!supplement || !draft.referencePanels){
-      check(new Set(destinations).size===choices.length,'choice count '+entry.section_id);
-      check(destinations.every(id=>choices.map(String).includes(id)),'choice mismatch '+entry.section_id);
+      const expected=new Set(choices.map(String));
+      check(new Set(destinations).size===expected.size,'choice count '+entry.section_id);
+      check(destinations.every(id=>expected.has(id)),'choice mismatch '+entry.section_id);
     }
     if(draft.referencePanels){
       const references=[...pane.querySelectorAll('a[href^="#reference-"]')].map(a=>a.getAttribute('href').slice(1));

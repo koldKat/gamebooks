@@ -11,6 +11,7 @@ import { canReach, findPathTo } from '../../js/graph.js';
 import { sectionLabel } from '../../js/core/section-labels.js';
 import { showAlert, showConfirm } from '../../js/ui-helpers/confirm.js';
 import { initGraphView, refreshGraph, applyRemotePositions } from './graph-view.js';
+import { ensureGraphLibrary } from '../../js/core/graph-library.js';
 import { connectRunSync } from './run-sync.js';
 import { openNotebook } from './notebook.js';
 import { openMobileItems, closeMobileItems, refreshMobileItems } from './items/panel.js';
@@ -319,6 +320,8 @@ export async function renderReader(mount, book, onBack, { startAtOne = false } =
 
   // Keep stable hook references for the session's one-time dialog bindings.
   const ctxHooks = { checkXpReward: _checkXpReward, maxFastTravels: _maxFastTravels, doFastTravel: _doFastTravel };
+  await ensureGraphLibrary().catch(() => {});
+  if (!isCurrent()) return;
   initGraphView(
     document.getElementById('m-graph'),
     sec => _onGraphTap(parseSecId(sec) ?? sec),

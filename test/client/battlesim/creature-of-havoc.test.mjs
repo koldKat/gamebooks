@@ -3,25 +3,46 @@ import assert from 'node:assert/strict';
 import { readFileSync } from './simulator-source.mjs';
 import vm from 'node:vm';
 
-const source = readFileSync(new URL('../../../public/js/battlesim/battlesim220.js', import.meta.url), 'utf8')
-  .replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
+const source = ['config', 'state', 'combat'].map(module =>
+  readFileSync(new URL(`../../../public/js/battlesim/engines/creature-of-havoc/${module}.js`, import.meta.url), 'utf8')
+    .replace(/^export /gm, '')
+).join('\n');
 
-function fixture(saved) {
-  const pt = saved ? { sim220: structuredClone(saved) } : {};
+function fixture(saved, stateKey = 'sim220', pt = {}) {
+  if (saved) pt[stateKey] = structuredClone(saved);
   const random = [];
   const context = vm.createContext({
-    currentPlaythrough: () => pt, saveState: () => {}, escapeHtml: value => value,
+    currentPlaythrough: () => pt, saveState: () => {}, escapeHtml: value => value, stateKey,
     t: (key, params) => JSON.stringify({key, params}),
     Math: Object.assign(Object.create(Math), {random: () => {
       assert.ok(random.length, 'unexpected dice roll');
       return (random.shift() - 1) / 6;
     }}),
   });
-  vm.runInContext(source + '\n_renderAll = () => {};', context);
+  vm.runInContext(source + `
+    let _renderAll = () => {};
+    const getContext = () => ({ MAX_EXTRA_ATTACKERS, SIDE_WOUND_DMG, SVG_SKULL: '', SVG_TROPHY: '',
+      _appendLog, _data, _emptySideEnemy, _enemyDefeated, _enemyName, _enemyNameSafe, _notReady,
+      _recordOutcome, _renderAll, _roll1d6, _roll2d6, _sideEnemyNameSafe, currentPlaythrough,
+      escapeHtml, saveState, stateKey, t });
+    const { _data, _notReady, _appendLog, _recordOutcome } = createState(getContext);
+    let { _emptySideEnemy, _roll2d6, _roll1d6, _enemyName, _enemyNameSafe, _sideEnemyNameSafe,
+      _enemyDefeated, _resetEncounterKnobs, _runRound, _testLuck, _skipLuck, _resetBattle } = createCombat(getContext);
+  `, context);
   const run = expression => vm.runInContext(expression, context);
   const d = run('_data()');
   return {d, run, roll: (...dice) => {random.push(...dice); run('_runRound()'); assert.equal(random.length, 0);}};
 }
+
+test('English and Bulgarian books retain independent fight state', () => {
+  const playthrough = {};
+  const en = ready(fixture(undefined, 'sim220', playthrough));
+  const bg = ready(fixture(undefined, 'sim4199', playthrough));
+  bg.roll(1,1,5,6);
+  assert.equal(bg.d.history[0].outcome, 'win');
+  assert.equal(en.d.enemy.stamina, 12);
+  assert.equal(en.d.history.length, 0);
+});
 
 function ready(f) {
   Object.assign(f.d.player, {skill:6, stamina:20, staminaInitial:20, luck:6, luckInitial:6});

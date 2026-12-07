@@ -40,6 +40,8 @@ export default {
     'battlesim227.ui.wound_dmg':      'Wound damage',
     'battlesim227.ui.win_after_hits': 'Win after N landed hits (0=off)',
     'battlesim227.ui.stamina_floor':  'Battle ends at N Stamina (0=normal)',
+    'battlesim227.ui.second_attacker': 'the second attacker',
+    'battlesim227.ui.third_attacker': 'the third attacker',
     'battlesim227.ui.paired_toggle':  'Second attacker fights alongside (never woundable)',
     'battlesim227.ui.triple_toggle':  'Third attacker also fights alongside',
     'battlesim227.ui.items':          'Provisions',

@@ -7,18 +7,18 @@ function _eatProvisions() {
   const d = _data();
   if (!d || _notReady(d)) return;
   if (d.roundsThisBattle > 0 && d.player.stamina > 0 && d.enemy.stamina > 0) {
-    showAlert(t('battlesim226.alert.provisions_midfight'));
+    showAlert(t('alert.provisions_midfight'));
     return;
   }
   if (d.player.provisionsLeft <= 0) return;
   if (d.player.stamina >= d.player.staminaInitial) {
-    showAlert(t('battlesim226.alert.stamina_full'));
+    showAlert(t('alert.stamina_full'));
     return;
   }
   d.player.provisionsLeft--;
   const before = d.player.stamina;
   d.player.stamina = Math.min(d.player.staminaInitial, d.player.stamina + PROVISIONS_HEAL);
-  _appendLog(d, t('battlesim226.log.provisions', { before, stamina: d.player.stamina, staminaMax: d.player.staminaInitial }));
+  _appendLog(d, t('log.provisions', { before, stamina: d.player.stamina, staminaMax: d.player.staminaInitial }));
   saveState();
   _renderAll();
 }

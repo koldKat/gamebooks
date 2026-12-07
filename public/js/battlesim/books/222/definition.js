@@ -4,9 +4,6 @@ export const definition = Object.freeze({
   "title": "Crypt of the Sorcerer",
   "family": "fighting-fantasy",
   "stateKey": "sim222",
-  "i18nPrefix": "battlesim222"
+  "i18nPrefix": "battlesim222",
+  "maxExtraAttackers": 1
 });
-
-export const SIDE_WOUND_DMG = 2;
-
-export const MAX_EXTRA_ATTACKERS = 1;

@@ -4,7 +4,8 @@ export const definition = Object.freeze({
   "title": "Midnight Rogue",
   "family": "fighting-fantasy",
   "stateKey": "sim225",
-  "i18nPrefix": "battlesim225"
+  "i18nPrefix": "battlesim225",
+  "maxExtraAttackers": 1
 });
 
 export const SIDE_WOUND_DMG = 2;

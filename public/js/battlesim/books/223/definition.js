@@ -4,9 +4,6 @@ export const definition = Object.freeze({
   "title": "Star Strider",
   "family": "fighting-fantasy",
   "stateKey": "sim223",
-  "i18nPrefix": "battlesim223"
+  "i18nPrefix": "battlesim223",
+  "maxExtraAttackers": 3
 });
-
-export const SIDE_WOUND_DMG = 2;
-
-export const MAX_EXTRA_ATTACKERS = 3;

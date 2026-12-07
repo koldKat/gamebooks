@@ -1,5 +1,10 @@
 // English translations: simulator 226.
 export default {
+  'battlesim226.log.one_strike_progress': 'Duels won: {won}/{total}.',
+    'battlesim226.ui.one_strike': 'One-Strike Combat',
+    'battlesim226.ui.default_enemy': 'enemy',
+    'battlesim226.ui.second_attacker': 'the second attacker',
+    'battlesim226.log.one_strike_tie': 'The rolls tie. Roll again.',
     'battlesim226.status.not_ready':  'Roll your starting Skill, Stamina and Luck to begin.',
     'battlesim226.status.fallen':     '{skull} You have fallen in battle.',
     'battlesim226.status.victory':    '{trophy} Victory!',

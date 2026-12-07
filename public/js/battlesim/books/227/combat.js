@@ -13,12 +13,12 @@ function _enemyNameSafe(d) {
  return escapeHtml(_enemyName(d)); }
 
 function _sideEnemyNameSafe(d) {
-  const { escapeHtml } = getContext();
- return escapeHtml(d.sideEnemy.name.trim() || 'the second attacker'); }
+  const { escapeHtml, t } = getContext();
+ return escapeHtml(d.sideEnemy.name.trim() || t('battlesim227.ui.second_attacker')); }
 
 function _sideEnemy2NameSafe(d) {
-  const { escapeHtml } = getContext();
- return escapeHtml(d.sideEnemy2.name.trim() || 'the third attacker'); }
+  const { escapeHtml, t } = getContext();
+ return escapeHtml(d.sideEnemy2.name.trim() || t('battlesim227.ui.third_attacker')); }
 
 function _effectiveSkill(d) {
 

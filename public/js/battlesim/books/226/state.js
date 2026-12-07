@@ -2,12 +2,12 @@
 export function createState(getContext) {
 // BEGIN EXTRACTED RULES
 function _data() {
-  const { MAX_PROVISIONS, MAX_TABASHA_USES, currentPlaythrough } = getContext();
+  const { MAX_PROVISIONS, MAX_TABASHA_USES, currentPlaythrough, stateKey } = getContext();
 
   const pt = currentPlaythrough();
   if (!pt) return null;
-  if (!pt.sim226) {
-    pt.sim226 = {
+  if (!pt[stateKey]) {
+    pt[stateKey] = {
       player: {
         skill: 0, skillInitial: 0,
         stamina: 0, staminaInitial: 0,
@@ -23,6 +23,9 @@ function _data() {
       },
       enemy: { name: '', skill: 0, stamina: 0, staminaMax: 0 },
       pairedFight: false,
+      oneStrike: false,
+      oneStrikeCount: 1,
+      oneStrikeWins: 0,
       sideEnemy: { name: '', skill: 0, staminaMax: 0 },
       rolled: false,
       pendingLuckQueue: [],
@@ -31,7 +34,7 @@ function _data() {
       history: [],
     };
   }
-  const d = pt.sim226;
+  const d = pt[stateKey];
   if (d.rolled === undefined) d.rolled = false;
   if (!Array.isArray(d.pendingLuckQueue)) d.pendingLuckQueue = [];
   if (d.roundsThisBattle === undefined) d.roundsThisBattle = 0;
@@ -44,6 +47,9 @@ function _data() {
   if (d.player.hitsLandedThisFight === undefined) d.player.hitsLandedThisFight = 0;
   if (d.player.tabashaStat === undefined) d.player.tabashaStat = 'skill';
   if (d.player.tabashaUsesLeft === undefined) d.player.tabashaUsesLeft = MAX_TABASHA_USES;
+  if (d.oneStrike === undefined) d.oneStrike = false;
+  if (d.oneStrikeCount === undefined) d.oneStrikeCount = 1;
+  if (d.oneStrikeWins === undefined) d.oneStrikeWins = 0;
   if (d.pairedFight === undefined) d.pairedFight = false;
   if (!d.sideEnemy) d.sideEnemy = { name: '', skill: 0, staminaMax: 0 };
   return d;

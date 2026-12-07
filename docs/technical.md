@@ -176,7 +176,7 @@ Version-change recovery belongs to the main app lifecycle. It must not refresh t
 
 The feed combines public activity, announcements, and account-visible events. Privacy filtering belongs in the server queries. Template assignments remain stable across feed reads; rendering must not randomly rewrite past activity.
 
-Cover and background modules own image loading, visibility, preview cleanup, and object URLs. Replacing content must release obsolete listeners and resources. Lazy loading should defer offscreen images; hiding a panel should not trigger unnecessary redraws.
+The covers grid uses small JPEG thumbnails near the viewport. The browser caches thumbnail responses and releases image references when tiles scroll out of range. Previews, book pages, feed and library card artwork, and the play-area sidebar use the same thumbnails. Full-size covers are reserved for wallpaper. The server serves saved JPEG thumbnails from `public/covers/thumbs/`. Uploads prepare the thumbnail before publishing the new cover. A low-priority background job picks up filesystem changes and reconciles missing, stale, and orphaned thumbnails. Run `nice -n 15 node server/cover-thumbnails.js` to populate the thumbnail directory before deploying to an existing catalogue.
 
 `server/public-seo.js` renders crawlable public catalog metadata into the application shell. Client enhancement retains useful content and normal link behavior while loading. Registration, login, and recovery retain their existing forms and handlers.
 
@@ -256,7 +256,9 @@ Desktop and mobile load simulator modules and translations lazily. Launcher regi
 
 The Combat Heroes family keeps ground and aerial rules separate. The aerial roster supplies a firing grid and critical-hit charts for each ship. The panel resolves combat and records damage on the active run while players select their printed picture-views in the reader.
 
-Simulator panels access runs through `battlesim/run-context.js`. With no active run, it supplies an isolated display copy and blocks saves and mutating requests. The shared layout disables editing controls while preserving close controls and expandable reports.
+Simulator panels access runs through `battlesim/run-context.js`. Localized editions can share one panel and rules engine while keeping edition-specific translation prefixes, opponent data, and saved-state keys. With no active run, it supplies an isolated display copy and blocks saves and mutating requests. The shared layout disables editing controls while preserving close controls and expandable reports.
+
+The shared group battle panel applies optional `groupBattle` rules from the opponent preset at selection time and persists their progress in the run. A printed round or hit limit can stop an encounter without awarding victory. The reader handles the next story choice.
 
 Shared engine families live under `engines/`. Engines own combat calculations, phases, actions, validation, and reusable panel behavior. Book adapters supply identity, application wiring, source-language strings, and declarative options. Opponents, charts, encounter exceptions, and printed combat notes remain in the database.
 

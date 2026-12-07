@@ -1,15 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from './simulator-source.mjs';
+import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const source = readFileSync(new URL('../../../public/js/battlesim/battlesim227.js', import.meta.url), 'utf8')
-  .replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
+const simDirectory = new URL('../../../public/js/battlesim/books/227/', import.meta.url);
+const read = file => readFileSync(new URL(file, simDirectory), 'utf8');
+const constants = read('definition.js').split('});')[1].replace(/^export /gm, '');
+const rules = ['state.js', 'combat.js', 'effects.js'].map(file => read(file)
+  .split('// BEGIN EXTRACTED RULES\n')[1].split('// END EXTRACTED RULES')[0]
+  .replace(/^  const \{ [^\n]+ \} = getContext\(\);\n/gm, '')).join('\n');
+const source = constants + rules;
 
-function fixture(saved) {
-  const pt = saved ? {sim227:structuredClone(saved)} : {};
+function fixture(saved, stateKey = 'sim227') {
+  const pt = saved ? { [stateKey]: structuredClone(saved) } : {};
   const dice = [];
   const context = vm.createContext({
+    stateKey, _renderAll: () => {}, SVG_TROPHY: '', SVG_SKULL: '',
     currentPlaythrough:()=>pt, saveState:()=>{}, showAlert:()=>{}, escapeHtml:v=>v,
     t:(key,params)=>JSON.stringify({key,params}),
     Math:Object.assign(Object.create(Math),{random:()=>{
@@ -17,10 +23,10 @@ function fixture(saved) {
       return (dice.shift()-1)/6;
     }}),
   });
-  vm.runInContext(source+'\n_renderAll = () => {};',context);
+  vm.runInContext(source, context);
   const run = s=>vm.runInContext(s,context);
   const d = run('_data()');
-  return {d,run,roll:(...values)=>{dice.push(...values);run('_runRound()');assert.equal(dice.length,0);}};
+  return {d,pt,run,roll:(...values)=>{dice.push(...values);run('_runRound()');assert.equal(dice.length,0);}};
 }
 
 function ready(f) {
@@ -100,3 +106,10 @@ for (const legacy of [false,true]) {
     assert.equal(f.d.player.hitsLandedThisFight,3);assert.equal(f.d.extension.kept,true);
   });
 }
+
+test('the Bulgarian edition keeps its fight state under its own key', () => {
+  const f = ready(fixture(undefined, 'sim4206'));
+  f.roll(6, 6, 1, 1);
+  assert.equal(f.pt.sim4206.enemy.stamina, 10);
+  assert.equal(f.pt.sim227, undefined);
+});

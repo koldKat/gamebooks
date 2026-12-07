@@ -2,12 +2,12 @@
 export function createState(getContext) {
 // BEGIN EXTRACTED RULES
 function _data() {
-  const { MAX_EXTRA_ATTACKERS, _emptySideEnemy, currentPlaythrough } = getContext();
+  const { MAX_EXTRA_ATTACKERS, _emptySideEnemy, currentPlaythrough, stateKey } = getContext();
 
   const pt = currentPlaythrough();
   if (!pt) return null;
-  if (!pt.sim228) {
-    pt.sim228 = {
+  if (!pt[stateKey]) {
+    pt[stateKey] = {
       combatRulesVersion: 2,
       player: {
         skill: 0, skillInitial: 0,
@@ -29,7 +29,7 @@ function _data() {
       history: [],
     };
   }
-  const d = pt.sim228;
+  const d = pt[stateKey];
   if (d.rolled === undefined) d.rolled = false;
   if (!Array.isArray(d.pendingLuckQueue)) d.pendingLuckQueue = [];
   if (d.roundsThisBattle === undefined) d.roundsThisBattle = 0;

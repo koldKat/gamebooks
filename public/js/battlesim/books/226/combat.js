@@ -9,15 +9,15 @@ function _roll1d6() {
 
 function _enemyName(d) {
   const { t } = getContext();
- return d.enemy.name.trim() || t('battlesim.default_enemy'); }
+ return d.enemy.name.trim() || t('ui.default_enemy'); }
 
 function _enemyNameSafe(d) {
   const { _enemyName, escapeHtml } = getContext();
  return escapeHtml(_enemyName(d)); }
 
 function _sideEnemyNameSafe(d) {
-  const { escapeHtml } = getContext();
- return escapeHtml(d.sideEnemy.name.trim() || 'the second attacker'); }
+  const { escapeHtml, t } = getContext();
+ return escapeHtml(d.sideEnemy.name.trim() || t('ui.second_attacker')); }
 
 function _resetEncounterKnobs(d) {
 
@@ -26,6 +26,9 @@ function _resetEncounterKnobs(d) {
   d.player.winAfterHits = 0;
   d.player.enemyAutoWinFirstRound = false;
   d.player.hitsLandedThisFight = 0;
+  d.oneStrike = false;
+  d.oneStrikeCount = 1;
+  d.oneStrikeWins = 0;
   d.pairedFight = false;
   d.sideEnemy = { name: '', skill: 0, staminaMax: 0 };
 }
@@ -34,7 +37,7 @@ function _firstRoundOverride(d) {
   const { _appendLog, _enemyNameSafe, t } = getContext();
 
   if (d.player.enemyAutoWinFirstRound) {
-    _appendLog(d, t('battlesim226.log.enemy_firststrike', { enemy: _enemyNameSafe(d) }));
+    _appendLog(d, t('log.enemy_firststrike', { enemy: _enemyNameSafe(d) }));
     return 'enemy';
   }
   return null;
@@ -48,6 +51,31 @@ function _runRound() {
   const isFirstRound = d.roundsThisBattle === 0;
   d.roundsThisBattle++;
 
+  if (d.oneStrike) {
+    const playerAS = _roll2d6();
+    const enemyAS = _roll2d6();
+    _appendLog(d, t('log.round', { round: d.roundsThisBattle, playerAS, enemy: _enemyNameSafe(d), enemyAS }));
+    if (playerAS === enemyAS) {
+      _appendLog(d, t('log.one_strike_tie'));
+    } else if (playerAS > enemyAS) {
+      d.oneStrikeWins++;
+      if (d.oneStrikeWins >= d.oneStrikeCount) {
+        d.enemy.stamina = 0;
+        _appendLog(d, t('log.defeated', { trophy: SVG_TROPHY, enemy: _enemyNameSafe(d) }));
+        _recordOutcome(d, 'win');
+      } else {
+        _appendLog(d, t('log.one_strike_progress', { won: d.oneStrikeWins, total: d.oneStrikeCount }));
+      }
+    } else {
+      d.player.stamina = 0;
+      _appendLog(d, t('log.fallen', { skull: SVG_SKULL }));
+      _recordOutcome(d, 'loss');
+    }
+    saveState();
+    _renderAll();
+    return;
+  }
+
   const woundDmg = Math.max(1, d.player.enemyWoundDamage || 2);
   const override = isFirstRound ? _firstRoundOverride(d) : null;
 
@@ -57,25 +85,25 @@ function _runRound() {
   } else {
     const playerAS = _roll2d6() + d.player.skill + (d.player.attackModifier || 0);
     const enemyAS  = _roll2d6() + d.enemy.skill;
-    _appendLog(d, t('battlesim226.log.round', { round: d.roundsThisBattle, playerAS, enemy: _enemyNameSafe(d), enemyAS }));
+    _appendLog(d, t('log.round', { round: d.roundsThisBattle, playerAS, enemy: _enemyNameSafe(d), enemyAS }));
     if (playerAS === enemyAS) tie = true;
     else playerWins = playerAS > enemyAS;
   }
 
   if (tie) {
-    _appendLog(d, t('battlesim226.log.both_avoided'));
+    _appendLog(d, t('log.both_avoided'));
   } else if (playerWins) {
     d.enemy.stamina = Math.max(0, d.enemy.stamina - 2);
     d.player.hitsLandedThisFight++;
-    _appendLog(d, t('battlesim226.log.you_wound', { enemy: _enemyNameSafe(d), n: 2, stamina: d.enemy.stamina, staminaMax: d.enemy.staminaMax }));
+    _appendLog(d, t('log.you_wound', { enemy: _enemyNameSafe(d), n: 2, stamina: d.enemy.stamina, staminaMax: d.enemy.staminaMax }));
     if (d.player.winAfterHits > 0 && d.player.hitsLandedThisFight >= d.player.winAfterHits && d.enemy.stamina > 0) {
       d.enemy.stamina = 0;
-      _appendLog(d, t('battlesim226.log.press_advantage'));
+      _appendLog(d, t('log.press_advantage'));
     }
     if (d.enemy.stamina > 0) d.pendingLuckQueue.push({ kind: 'player-hit' });
   } else {
     d.player.stamina = Math.max(0, d.player.stamina - woundDmg);
-    _appendLog(d, t('battlesim226.log.enemy_wounds', { enemy: _enemyNameSafe(d), n: woundDmg, stamina: d.player.stamina, staminaMax: d.player.staminaInitial }));
+    _appendLog(d, t('log.enemy_wounds', { enemy: _enemyNameSafe(d), n: woundDmg, stamina: d.player.stamina, staminaMax: d.player.staminaInitial }));
     if (d.player.stamina > 0) d.pendingLuckQueue.push({ kind: 'enemy-hit' });
   }
 
@@ -83,21 +111,21 @@ function _runRound() {
   if (d.pairedFight && d.sideEnemy.staminaMax > 0 && d.player.stamina > 0) {
     const sidePlayerAS = _roll2d6() + d.player.skill + (d.player.attackModifier || 0);
     const sideAS = _roll2d6() + d.sideEnemy.skill;
-    _appendLog(d, t('battlesim226.log.side_round', { enemy: _sideEnemyNameSafe(d), playerAS: sidePlayerAS, enemyAS: sideAS }));
+    _appendLog(d, t('log.side_round', { enemy: _sideEnemyNameSafe(d), playerAS: sidePlayerAS, enemyAS: sideAS }));
     if (sideAS > sidePlayerAS) {
       d.player.stamina = Math.max(0, d.player.stamina - SIDE_WOUND_DMG);
-      _appendLog(d, t('battlesim226.log.side_wounds', { enemy: _sideEnemyNameSafe(d), n: SIDE_WOUND_DMG, stamina: d.player.stamina, staminaMax: d.player.staminaInitial }));
+      _appendLog(d, t('log.side_wounds', { enemy: _sideEnemyNameSafe(d), n: SIDE_WOUND_DMG, stamina: d.player.stamina, staminaMax: d.player.staminaInitial }));
       if (d.player.stamina > 0) d.pendingLuckQueue.push({ kind: 'side-hit' });
     } else {
-      _appendLog(d, t('battlesim226.log.side_fend', { enemy: _sideEnemyNameSafe(d) }));
+      _appendLog(d, t('log.side_fend', { enemy: _sideEnemyNameSafe(d) }));
     }
   }
 
   if (d.enemy.stamina <= 0) {
-    _appendLog(d, t('battlesim226.log.defeated', { trophy: SVG_TROPHY, enemy: _enemyNameSafe(d) }));
+    _appendLog(d, t('log.defeated', { trophy: SVG_TROPHY, enemy: _enemyNameSafe(d) }));
     _recordOutcome(d, 'win');
   } else if (d.player.stamina <= 0) {
-    _appendLog(d, t('battlesim226.log.fallen', { skull: SVG_SKULL }));
+    _appendLog(d, t('log.fallen', { skull: SVG_SKULL }));
     _recordOutcome(d, 'loss');
     d.pendingLuckQueue = [];
   }
@@ -118,23 +146,23 @@ function _testLuck() {
   if (event.kind === 'player-hit') {
     if (lucky) {
       d.enemy.stamina = Math.max(0, d.enemy.stamina - 2);
-      _appendLog(d, t('battlesim226.log.luck_player_hit_lucky', { roll, enemy: _enemyNameSafe(d), stamina: d.enemy.stamina, staminaMax: d.enemy.staminaMax }));
+      _appendLog(d, t('log.luck_player_hit_lucky', { roll, enemy: _enemyNameSafe(d), stamina: d.enemy.stamina, staminaMax: d.enemy.staminaMax }));
     } else {
       d.enemy.stamina = Math.min(d.enemy.staminaMax, d.enemy.stamina + 1);
-      _appendLog(d, t('battlesim226.log.luck_player_hit_unlucky', { roll, enemy: _enemyNameSafe(d), stamina: d.enemy.stamina, staminaMax: d.enemy.staminaMax }));
+      _appendLog(d, t('log.luck_player_hit_unlucky', { roll, enemy: _enemyNameSafe(d), stamina: d.enemy.stamina, staminaMax: d.enemy.staminaMax }));
     }
-    if (d.enemy.stamina <= 0) { _appendLog(d, t('battlesim226.log.defeated', { trophy: SVG_TROPHY, enemy: _enemyNameSafe(d) })); _recordOutcome(d, 'win'); }
+    if (d.enemy.stamina <= 0) { _appendLog(d, t('log.defeated', { trophy: SVG_TROPHY, enemy: _enemyNameSafe(d) })); _recordOutcome(d, 'win'); }
   } else {
     const source = event.kind === 'side-hit' ? _sideEnemyNameSafe(d) : _enemyNameSafe(d);
     if (lucky) {
       d.player.stamina = Math.min(d.player.staminaInitial, d.player.stamina + 1);
-      _appendLog(d, t('battlesim226.log.luck_hit_lucky', { roll, source, stamina: d.player.stamina, staminaMax: d.player.staminaInitial }));
+      _appendLog(d, t('log.luck_hit_lucky', { roll, source, stamina: d.player.stamina, staminaMax: d.player.staminaInitial }));
     } else {
       d.player.stamina = Math.max(0, d.player.stamina - 1);
-      _appendLog(d, t('battlesim226.log.luck_hit_unlucky', { roll, source, stamina: d.player.stamina, staminaMax: d.player.staminaInitial }));
+      _appendLog(d, t('log.luck_hit_unlucky', { roll, source, stamina: d.player.stamina, staminaMax: d.player.staminaInitial }));
     }
     if (d.player.stamina <= 0) {
-      _appendLog(d, t('battlesim226.log.fallen', { skull: SVG_SKULL }));
+      _appendLog(d, t('log.fallen', { skull: SVG_SKULL }));
       _recordOutcome(d, 'loss');
       d.pendingLuckQueue = [];
     }
@@ -161,10 +189,11 @@ function _resetBattle() {
   d.enemy.stamina = d.enemy.staminaMax;
   d.player.stamina = d.player.staminaInitial;
   d.roundsThisBattle = 0;
+  d.oneStrikeWins = 0;
   d.player.hitsLandedThisFight = 0;
   d.pendingLuckQueue = [];
-  if (d.log.length) _appendLog(d, t('battlesim226.log.reset_sep'));
-  _appendLog(d, t('battlesim226.log.reset', { enemy: _enemyNameSafe(d) }));
+  if (d.log.length) _appendLog(d, t('log.reset_sep'));
+  _appendLog(d, t('log.reset', { enemy: _enemyNameSafe(d) }));
   saveState();
   _renderAll();
 }
@@ -175,16 +204,16 @@ function _callTabasha() {
   const d = _data();
   if (!d || _notReady(d) || d.player.tabashaUsesLeft <= 0) return;
   if (d.roundsThisBattle > 0 && d.player.stamina > 0 && d.enemy.stamina > 0) {
-    showAlert(t('battlesim226.alert.tabasha_midfight'));
+    showAlert(t('alert.tabasha_midfight'));
     return;
   }
   d.player.tabashaUsesLeft--;
   if (d.player.tabashaStat === 'skill') {
     d.player.skill = d.player.skillInitial;
-    _appendLog(d, t('battlesim226.log.tabasha_skill', { n: d.player.skillInitial }));
+    _appendLog(d, t('log.tabasha_skill', { n: d.player.skillInitial }));
   } else {
     d.player.luck = d.player.luckInitial;
-    _appendLog(d, t('battlesim226.log.tabasha_luck', { n: d.player.luckInitial }));
+    _appendLog(d, t('log.tabasha_luck', { n: d.player.luckInitial }));
   }
   saveState();
   _renderAll();
