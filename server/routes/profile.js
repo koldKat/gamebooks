@@ -13,6 +13,7 @@ const {
 } = require('../request-helpers');
 const { feedPush, userBadgePush, publicCatalogPush } = require('../sse');
 const { MIME } = require('../runtime-state');
+const { prepareCoverThumbnail } = require('../cover-thumbnails');
 const COVER_UPLOAD_MAX = 512 * 1024;
 
 // ── Profile handlers ──────────────────────────────────────────────────────────
@@ -253,6 +254,7 @@ async function handleUploadCover(req, res, bookId) {
   const filepath = path.join(COVERS_DIR, filename);
   fs.writeFileSync(filepath, buf);
 
+  await prepareCoverThumbnail(filename);
   db.setBookCover(userId, bookId, filename, isAdmin || isModerator);
   send(res, 200, { coverUrl: `/covers/${filename}` });
   if (!fromLocalhost) db.awardXp(userId, 'upload_cover', bookId);

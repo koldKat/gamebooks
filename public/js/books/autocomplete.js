@@ -1,3 +1,4 @@
+import { coverThumbnailUrl } from '../covers/thumbnail.js';
 // autocomplete.js - Book/author/series autocomplete dropdowns and data loading
 
 import { apiFetch } from '../core/state.js';
@@ -85,7 +86,7 @@ export function _setModalCover(imgId, placeholderId, coverUrl) {
   const img = document.getElementById(imgId);
   const ph  = document.getElementById(placeholderId);
   if (coverUrl) {
-    img.src = coverUrl; img.style.display = 'block'; ph.style.display = 'none';
+    img.src = coverThumbnailUrl(coverUrl); img.style.display = 'block'; ph.style.display = 'none';
   } else {
     img.src = ''; img.style.display = 'none'; ph.style.display = 'block';
   }

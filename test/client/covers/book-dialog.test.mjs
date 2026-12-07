@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { coverThumbnailUrl } from '../../../public/js/covers/thumbnail.js';
 
 const source = readFileSync(new URL('../../../public/js/covers/book-dialog.js', import.meta.url), 'utf8')
   .replace(/^import .*;\n/gm, '').replace('export function ', 'function ');
@@ -30,6 +31,7 @@ function dialog({ loggedIn = false, owned = false, mobile = true, admin = false,
   const window = { location: {} };
   const title = {};
   const context = {
+    coverThumbnailUrl,
     document: {
       body: { classList: { remove: (...names) => names.forEach(name => panels.delete(name)) } },
       getElementById: id => id === 'pub-modal-body' ? body : id === 'pub-modal-title' ? title : { style: {}, classList: { remove() {} } },
@@ -141,14 +143,14 @@ test('private metadata does not offer guests a library action', () => {
 test('anthology child inherits missing display metadata without copying it into edit fields', async () => {
   const d = dialog({loggedIn: true, admin: true, meta: {parentId: 7, parentName: 'Anthology',
     parentCoverUrl: '/covers/anthology.jpg', parentDescription: 'Anthology description'}});
-  assert.match(d.body.html, /src="\/covers\/anthology.jpg"/);
+  assert.match(d.body.html, /src="\/cover-thumbs\/anthology.jpg"/);
   assert.match(d.body.html, /book-modal-description">Anthology description/);
   await d.buttons.get('.catalog-admin-edit-btn').click();
   assert.equal(d.editOptions.initialDescription, '');
   assert.equal(d.editOptions.initialCoverUrl, null);
   const own = dialog({meta: {coverUrl: '/covers/own.jpg', description: 'Own description',
     parentCoverUrl: '/covers/anthology.jpg', parentDescription: 'Anthology description'}});
-  assert.match(own.body.html, /src="\/covers\/own.jpg"/);
+  assert.match(own.body.html, /src="\/cover-thumbs\/own.jpg"/);
   assert.match(own.body.html, /book-modal-description">Own description/);
   assert.doesNotMatch(own.body.html, /anthology.jpg|Anthology description/);
 });

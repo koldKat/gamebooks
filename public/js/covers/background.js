@@ -216,10 +216,12 @@ function _paintLandingCover(pick, generation) {
   _rotationFadeTimer = setTimeout(() => {
     if (generation !== _rotationGeneration) return;
     _rotationFadeTimer = null;
+    root.style.removeProperty('--landing-cover-url-prev');
     cur.style.opacity = '0';
     _rotationFinishTimer = setTimeout(() => {
       if (generation !== _rotationGeneration) return;
       _rotationFinishTimer = null;
+      cur.style.backgroundImage = '';
       cur.style.willChange = 'auto';
       _finishLandingRotation(generation);
     }, LANDING_FADE_MS + 100);
@@ -255,7 +257,11 @@ export function _stopLandingCoverRotation() {
   _resetLandingCoverQueue();
   ['a','b'].forEach(l => {
     const el = document.getElementById(`landing-bg-${l}`);
-    if (el) { el.style.opacity = '0'; el.style.willChange = 'auto'; }
+    if (el) {
+      el.style.opacity = '0';
+      el.style.backgroundImage = '';
+      el.style.willChange = 'auto';
+    }
   });
   const root = document.documentElement;
   root.style.setProperty('--landing-cover-url', '');

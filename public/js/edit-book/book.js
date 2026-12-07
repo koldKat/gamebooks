@@ -1,3 +1,4 @@
+import { coverThumbnailUrl } from '../covers/thumbnail.js';
 import { editState } from './state.js';
 import { state, apiFetch } from '../core/state.js';
 import { resetNsfwToggle } from '../content/nsfw-toggle.js';
@@ -53,7 +54,7 @@ export function openEditBookModal({ bookId, initialName, initialSections, initia
   const coverImg = document.getElementById('edit-book-cover-img');
   const coverPh  = document.getElementById('edit-book-cover-placeholder');
   if (initialCoverUrl) {
-    coverImg.src = initialCoverUrl; coverImg.style.display = 'block'; coverPh.style.display = 'none';
+    coverImg.src = coverThumbnailUrl(initialCoverUrl); coverImg.style.display = 'block'; coverPh.style.display = 'none';
   } else {
     coverImg.src = ''; coverImg.style.display = 'none'; coverPh.style.display = 'block';
   }

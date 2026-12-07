@@ -1,3 +1,4 @@
+import { coverThumbnailUrl } from '/js/covers/thumbnail.js';
 // User/book drill-down views and the shared gift dialog.
 
 import {
@@ -1097,7 +1098,7 @@ function _populateBookEditForm(d) {
   const coverRemove = document.getElementById('bef-cover-remove');
   coverPh.textContent = 'No cover';
   if (d.cover_path) {
-    coverImg.src           = `/covers/${d.cover_path}`;
+    coverImg.src           = coverThumbnailUrl(`/covers/${d.cover_path}`);
     coverImg.style.display = 'block';
     coverPh.style.display  = 'none';
     coverRemove.style.display = '';
@@ -1341,7 +1342,7 @@ export async function loadBookDetail(bookId, backCtx, edit = false) {
       const coverWrap = document.createElement('div');
       coverWrap.style.cssText = 'flex-shrink:0;align-self:center';
       const coverImg = document.createElement('img');
-      coverImg.src = `/covers/${d.cover_path}`;
+      coverImg.src = coverThumbnailUrl(`/covers/${d.cover_path}`);
       coverImg.alt = d.name;
       coverImg.style.cssText = 'width:72px;height:96px;object-fit:cover;border-radius:5px;border:1px solid #374151;display:block';
       coverWrap.appendChild(coverImg);

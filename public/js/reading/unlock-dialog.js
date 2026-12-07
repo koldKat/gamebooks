@@ -1,3 +1,4 @@
+import { coverThumbnailUrl } from '../covers/thumbnail.js';
 // Show the themed book preview and permanent reading purchase confirmation.
 import { t } from '../i18n.js';
 import { COIN_SVG } from '../ui-helpers/coin-icon.js';
@@ -13,8 +14,9 @@ export function openReadingUnlock(access, { onConfirm, isCurrent, onCancel }) {
   const preview = document.createElement('div');
   preview.className = 'reading-unlock-preview';
   if (access.coverUrl) {
+    const coverUrl = coverThumbnailUrl(access.coverUrl);
     const cover = document.createElement('img');
-    cover.src = access.coverUrl;
+    cover.src = coverUrl;
     cover.alt = access.name;
     const enlarged = document.createElement('img');
     enlarged.className = 'reading-unlock-cover-hover';
@@ -22,7 +24,7 @@ export function openReadingUnlock(access, { onConfirm, isCurrent, onCancel }) {
     const hideCover = () => { enlarged.removeAttribute('src'); enlarged.remove(); };
     cover.addEventListener('mouseenter', () => {
       if (!matchMedia('(hover: hover)').matches) return;
-      enlarged.src = access.coverUrl;
+      enlarged.src = coverUrl;
       dialog.append(enlarged);
       const box = cover.getBoundingClientRect();
       const width = Math.min(280, innerWidth - 16);

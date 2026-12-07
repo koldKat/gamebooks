@@ -45,7 +45,11 @@ function setup(size = 2000) {
     ResizeObserver: class { observe() {} disconnect() {} },
     getComputedStyle: () => ({ paddingTop: '0', paddingBottom: '0', gap: '8', rowGap: '8' }),
     _makeCoverThumbHTML: item => { built.push(item.id); return `<thumb ${item.id}>`; },
-    _enqueueCoverLoad: (url, img) => { img._coverLoadVersion = 1; requests.push(url); },
+    showCoverTile: (url, img) => {
+      if (img.src) return;
+      img.src = url;
+      requests.push(url);
+    },
     _ensureThumbVisibilityObserver: () => null,
     _visibleCoverItems: () => items,
     _randomizedCoverItems: () => items,

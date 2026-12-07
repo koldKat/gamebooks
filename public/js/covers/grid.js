@@ -1,4 +1,4 @@
-import { _ensureThumbVisibilityObserver, _enqueueCoverLoad, _setSeriesCoverVisibility } from './images.js';
+import { _ensureThumbVisibilityObserver, _setSeriesCoverVisibility, showCoverTile } from './images.js';
 import { _visibleCoverItems, _sortedAllBooks, _randomizedCoverItems, _isNotInMyBooks } from './filters.js';
 import { _makeCoverThumbHTML } from './markup.js';
 import { _landingCoverPool, _startLandingCoverRotation } from './background.js';
@@ -87,9 +87,7 @@ export function _stopLazy() {
   coversState._lazyOffset   = 0;
   coversState._lazyScrollFn = null;
   coversState._lazyGrid     = null;
-  coversState._coversPanelQueue = [];
   coversState._coversPanelGen++;
-  coversState._coversPanelRunning = false;
   coversState._thumbVisibilityObserver?.disconnect();
   coversState._thumbVisibilityObserver = null;
 }
@@ -222,8 +220,8 @@ export function _trimCoversToFit() {
           return;
         }
         const img = thumb.querySelector('img');
-        if (item.coverUrl && img && !img._coverLoadVersion) {
-          _enqueueCoverLoad(item.coverUrl, img, thumb.querySelector('.cover-load-bar'));
+        if (item.coverUrl && img) {
+          showCoverTile(item.coverUrl, img, thumb.querySelector('.cover-load-bar'));
         }
       });
     } else {

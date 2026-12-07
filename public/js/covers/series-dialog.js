@@ -1,3 +1,4 @@
+import { coverThumbnailUrl } from './thumbnail.js';
 import { _syncCoverLibraryMembership } from './grid.js';
 import { openCoverActivity, openSeriesActivity } from './activity.js';
 import { _seriesRowBadges, publicBookTags } from './badges.js';
@@ -25,7 +26,7 @@ export function renderSeriesActivity(data) {
     [coverBooks[i], coverBooks[pick]] = [coverBooks[pick], coverBooks[i]];
   }
   let html = coverCount ? '<div class="series-modal-covers">' + coverBooks.slice(0, coverCount).map(book =>
-    `<img class="book-modal-cover" src="${escapeHtml(book.coverUrl)}" alt="${escapeHtml(book.name)}" decoding="async">`
+    `<img class="book-modal-cover" src="${escapeHtml(coverThumbnailUrl(book.coverUrl))}" alt="${escapeHtml(book.name)}" decoding="async">`
   ).join('') + '</div>' : '';
   html += '<div class="book-modal-header series-modal-header"><div class="book-modal-meta">';
   if (data.description) html += `<div class="book-modal-description">${escapeHtml(data.description)}</div>`;

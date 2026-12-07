@@ -21,13 +21,13 @@ test('book responses contain unique search/social metadata, actual cover type an
   const html = renderPublicPage(template, book, 'book');
   assert.equal((html.match(/name="description"/g) || []).length, 1);
   assert.match(html, /name="description" content="A voyage into danger\."/);
-  assert.match(html, /og:image" content="https:\/\/pathmap.net\/covers\/book.png"/);
-  assert.match(html, /og:image:type" content="image\/png"/);
+  assert.match(html, /og:image" content="https:\/\/pathmap.net\/cover-thumbs\/book.png"/);
+  assert.match(html, /og:image:type" content="image\/jpeg"/);
   assert.match(html, /<h1 id="pub-modal-title">The Test Adventure<\/h1>/);
   assert.match(html, /id="public-modal-overlay" class="pub-overlay active"/);
   assert.match(html, /data-server-entry="book:7"/);
   assert.match(html, /<a href="\/series\/3">Adventures<\/a>/);
-  assert.equal(data(html).image, 'https://pathmap.net/covers/book.png');
+  assert.equal(data(html).image, 'https://pathmap.net/cover-thumbs/book.png');
   assert.equal(data(html).publisher, undefined);
   assert.equal(data(html).author[0].name, 'A. Writer');
 });
@@ -129,5 +129,6 @@ test('sitemap omits invented modification dates and robots allows only named pub
   assert.ok(output.startsWith('User-agent: *\nAllow: /\n'));
   assert.match(output, /Disallow: \/covers\//);
   assert.match(output, /Allow: \/covers\/public%20book.png\$/);
+  assert.match(output, /Allow: \/cover-thumbs\/public%20book.png\$/);
   assert.doesNotMatch(output, /private.png/);
 });

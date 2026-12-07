@@ -241,6 +241,7 @@ const {
 } = require('./server/routes/forum');
 
 const { serveStatic, serveSitemap, serveRobots } = require('./server/static');
+const { startCoverThumbnailMaintenance } = require('./server/cover-thumbnails');
 const { isDocumentNavigation, serveNotFoundPage } = require('./server/not-found');
 
 const {
@@ -704,4 +705,5 @@ httpServer.listen(PORT, '0.0.0.0', () => {
   console.log(`Gamebook Tracker running on port ${PORT}`);
   startInformationalStats();
   startAppSizeStats();
+  startCoverThumbnailMaintenance();
 });

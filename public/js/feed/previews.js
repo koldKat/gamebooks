@@ -1,3 +1,4 @@
+import { coverThumbnailUrl } from '../covers/thumbnail.js';
 import { escapeHtml } from '../core/util.js';
 import { t } from '../i18n.js';
 
@@ -18,7 +19,10 @@ export function _hideFeedPreview() {
   const previewImg = document.getElementById('feed-img-preview-img');
   const previewFooter = document.getElementById('feed-img-preview-footer');
   const previewLevel = document.getElementById('feed-img-preview-level');
-  if (previewImg) previewImg.style.display = 'block';
+  if (previewImg) {
+    previewImg.removeAttribute('src');
+    previewImg.style.display = 'block';
+  }
   if (previewFooter) previewFooter.style.display = 'none';
   if (previewLevel) { previewLevel.textContent = ''; previewLevel.style.display = 'none'; }
   const bar = document.getElementById('feed-img-bar');
@@ -61,8 +65,8 @@ export function bindFeedPreviews(el) {
   const previewFooter = document.getElementById('feed-img-preview-footer');
   const previewLevel = document.getElementById('feed-img-preview-level');
   if (window.innerWidth > 768) el.querySelectorAll('.feed-user, [data-cover]').forEach(item => {
-    const url = item.dataset.avatar || item.dataset.cover;
     const isCover = !!item.dataset.cover;
+    const url = item.dataset.avatar || (isCover ? coverThumbnailUrl(item.dataset.cover) : null);
     const userLevel = item.dataset.userLevel || '';
     const userTitle = item.dataset.userTitle || '';
     item.addEventListener('mouseenter', ev => {

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { coverThumbnailUrl } from '../../../public/js/covers/thumbnail.js';
 
 function moduleSource(name) {
   return readFileSync(new URL(`../../../public/js/feed/${name}.js`, import.meta.url), 'utf8')
@@ -27,7 +28,7 @@ test('expanded cards cycle distinct covers evenly while short cards prioritize t
     constructor() { this.naturalWidth = 100; this.naturalHeight = 150; }
     set src(url) { queueMicrotask(() => url === 'broken' ? this.onerror() : this.onload()); }
   }
-  const context = { Image, queueMicrotask, setTimeout, clearTimeout, escapeHtml: String, isHiddenNsfwCover: () => false,
+  const context = { Image, coverThumbnailUrl, queueMicrotask, setTimeout, clearTimeout, escapeHtml: String, isHiddenNsfwCover: () => false,
     window: { addEventListener() {} },
     document: { addEventListener() {}, body: { classList: { contains: () => false } } } };
   runInNewContext(moduleSource('day-covers') + '\nthis.apply = _applyDayCoverFlows;', context);
@@ -60,14 +61,14 @@ test('a collapsed day paints its first available cover without requesting the re
     constructor() { this.naturalWidth = 100; this.naturalHeight = 150; }
     set src(url) {
       requests.push(url);
-      queueMicrotask(() => url === 'missing' ? this.onerror() : this.onload());
+      queueMicrotask(() => url === '/cover-thumbs/missing.jpg' ? this.onerror() : this.onload());
     }
   }
-  const context = { Image, setTimeout, clearTimeout, escapeHtml: String, window: { addEventListener() {} },
+  const context = { Image, coverThumbnailUrl, setTimeout, clearTimeout, escapeHtml: String, window: { addEventListener() {} },
     document: { addEventListener() {}, body: { classList: { contains: () => false } } } };
   runInNewContext(moduleSource('day-covers') + '\nthis.apply = _applyDayCoverFlows;', context);
-  const covers = [['missing', 'busiest', ...Array.from({ length: 40 }, (_, i) => `book-${i}`)]];
+  const covers = [['/covers/missing.jpg', '/covers/busiest.jpg', ...Array.from({ length: 40 }, (_, i) => `/covers/book-${i}.jpg`)]];
   await context.apply({ querySelectorAll: () => [card] }, covers);
-  assert.deepEqual(requests, ['missing', 'busiest']);
-  assert.match(stack.innerHTML, /url\('busiest'\)/);
+  assert.deepEqual(requests, ['/cover-thumbs/missing.jpg', '/cover-thumbs/busiest.jpg']);
+  assert.match(stack.innerHTML, /url\('\/cover-thumbs\/busiest\.jpg'\)/);
 });

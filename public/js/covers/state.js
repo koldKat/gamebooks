@@ -21,8 +21,6 @@ export const coversState = {
   _landingBgActive: 'a',
   _landingBgQueue: [],
   _landingBgQueueIdx: 0,
-  _coversPanelQueue: [],
-  _coversPanelRunning: false,
   _coversPanelGen: 0,
   ...coverBrowseDefaults,
   _favoriteBookIds: new Set(),

@@ -28,7 +28,11 @@ test('hide and restart cancel crossfades without resurrecting or blanking a back
     timers.delete(timer[0]); timer[1].fn();
   };
   const vars = new Map();
-  const root = { style: { setProperty: (key, value) => vars.set(key, value), getPropertyValue: key => vars.get(key) || '' } };
+  const root = { style: {
+    setProperty: (key, value) => vars.set(key, value),
+    getPropertyValue: key => vars.get(key) || '',
+    removeProperty: key => vars.delete(key),
+  } };
   const layers = [];
   const layer = () => ({ style: { opacity: '0' }, after(incoming) {
     const index = layers.indexOf(incoming); if (index >= 0) layers.splice(index, 1);
@@ -79,6 +83,11 @@ test('hide and restart cancel crossfades without resurrecting or blanking a back
     assert.equal(coversState._landingBgCurrentKey, '3');
     assert.equal(coversState._landingBgPosY, 80);
     const staleCallback = [...timers.values()].find(timer => timer.ms === 3300).fn;
+    frames.at(-1)();
+    fire(3300); fire(3400);
+    assert.equal(vars.has('--landing-cover-url-prev'), false);
+    assert.equal(b.style.backgroundImage, '', 'the outgoing wallpaper is released after fading');
+    assert.equal(a.style.backgroundImage, 'url(/cover3.jpg)');
     _stopLandingCoverRotation();
     assert.equal(timers.size, 0);
     assert.equal(intervals.size, 0);
@@ -88,6 +97,8 @@ test('hide and restart cancel crossfades without resurrecting or blanking a back
     _rotateLandingCover();
     assert.equal(a.style.opacity, '0');
     assert.equal(b.style.opacity, '0');
+    assert.equal(a.style.backgroundImage, '');
+    assert.equal(b.style.backgroundImage, '');
     assert.equal(vars.get('--landing-cover-url'), '');
     assert.equal(intervals.size, 0, 'refreshes cannot restart a deliberately hidden background');
     coversState._landingBgHidden = false;

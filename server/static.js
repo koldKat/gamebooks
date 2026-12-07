@@ -9,12 +9,18 @@ const { ROOT } = require('./paths');
 const { addSecurityHeaders, authenticate, send } = require('./request-helpers');
 const { getEtagCache, MIME } = require('./runtime-state');
 const { serveFile } = require('./file-transfer');
+const { serveCoverThumbnail } = require('./cover-thumbnails');
+const { coverThumbnailUrl } = require('../public/js/covers/thumbnail.js');
 const { legacyBookDownload } = require('./book-files');
 const { escapeHtml } = require('./html-escape');
 const { serveNotFoundPage, isDocumentNavigation } = require('./not-found');
 
 async function serveStatic(req, res) {
   const _spath  = req.url.split('?')[0];
+  const thumbnail = /^\/cover-thumbs\/([^/]+)$/.exec(_spath);
+  if (thumbnail && (req.method === 'GET' || req.method === 'HEAD')) {
+    return serveCoverThumbnail(req, res, thumbnail[1]);
+  }
   const urlPath = _spath === '/' ? '/index.html' : _spath;
   let filePath = path.join(ROOT, urlPath);
   if (!filePath.startsWith(ROOT + path.sep)) {
@@ -48,8 +54,14 @@ async function serveStatic(req, res) {
 }
 
 function serveRobots(req, res) {
-  const covers = db.getPublicCoverPaths().map(name => 'Allow: /covers/' + name.split('/').map(encodeURIComponent).join('/') + '$');
-  const text = ['User-agent: *', 'Allow: /', 'Disallow: /avatars/', 'Disallow: /covers/', 'Disallow: /api/', ...covers, '', 'Sitemap: https://pathmap.net/sitemap.xml', ''].join('\n');
+  const covers = db.getPublicCoverPaths().flatMap(name => {
+    const original = '/covers/' + name.split('/').map(encodeURIComponent).join('/');
+    const thumbnail = coverThumbnailUrl('/covers/' + name);
+    return thumbnail.startsWith('/cover-thumbs/')
+      ? [`Allow: ${original}$`, `Allow: ${thumbnail}$`]
+      : [`Allow: ${original}$`];
+  });
+  const text = ['User-agent: *', 'Allow: /', 'Disallow: /avatars/', 'Disallow: /covers/', 'Disallow: /cover-thumbs/', 'Disallow: /api/', ...covers, '', 'Sitemap: https://pathmap.net/sitemap.xml', ''].join('\n');
   addSecurityHeaders(res);
   res.writeHead(200, {'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300'});
   res.end(text);

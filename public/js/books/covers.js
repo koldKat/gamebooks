@@ -1,3 +1,5 @@
+import { coverThumbnailUrl, loadCoverThumbnail } from '../covers/thumbnail.js';
+
 let _anthologyFlowRaf = null;
 let _coverMetaCache = new Map();
 let _bookCoverObserver = null;
@@ -21,9 +23,7 @@ export function _drainMetaQueue() {
     _metaActiveCount++;
     const img = new Image();
     const done = meta => { _metaActiveCount--; resolve(meta); _drainMetaQueue(); };
-    img.onload  = () => done({ width: img.naturalWidth || 0, height: img.naturalHeight || 0 });
-    img.onerror = () => done(null);
-    img.src = url;
+    loadCoverThumbnail(url, img, success => done(success ? { width: img.naturalWidth, height: img.naturalHeight } : null));
   }
 }
 
@@ -35,7 +35,10 @@ export async function _applyAnthologyCardCoverFlows(root = document.getElementBy
     card.style.removeProperty('--bk-cover-repeat');
   });
 
-  const containerRows = [...root.querySelectorAll('.book-item--container[data-container-id][data-anthology-cover-url]')];
+  const containerRows = [...root.querySelectorAll('.book-item--container[data-container-id][data-anthology-cover-url]')].filter(row => {
+    const group = row.nextElementSibling;
+    return group?.classList.contains('book-children-group') && group.style.display !== 'none';
+  });
   // Resolve dimensions first, then batch all layout reads before style writes.
   const metas = await Promise.all(containerRows.map(row => _loadCoverMeta(row.dataset.anthologyCoverUrl)));
   const writes = [];
@@ -81,7 +84,7 @@ const _bookCoverPendingQueue     = [];
 const _bookCoverInFlightUrls     = new Map();
 
 export function _loadBookCover(el) {
-  const url = el.dataset.pendingCover;
+  const url = el.dataset.pendingCover && coverThumbnailUrl(el.dataset.pendingCover);
   if (!url) return;
   if (_bookCoverLoadedUrls.has(url)) {
     el.style.setProperty('--bci', `url('${url}')`);
@@ -97,7 +100,7 @@ export function _loadBookCover(el) {
 export function _drainBookCoverQueue() {
   while (_bookCoverActiveCount < _BOOK_COVER_MAX_CONCURRENT && _bookCoverPendingQueue.length) {
     const el = _bookCoverPendingQueue.shift();
-    const url = el.dataset.pendingCover;
+    const url = el.dataset.pendingCover && coverThumbnailUrl(el.dataset.pendingCover);
     if (!url) continue;
     if (_bookCoverLoadedUrls.has(url)) {
       el.style.setProperty('--bci', `url('${url}')`);
@@ -150,7 +153,7 @@ export function _queueBookCovers(container, { reset = true } = {}) {
   const targets = [...container.querySelectorAll('[data-pending-cover]')];
   if (container.matches?.('[data-pending-cover]')) targets.unshift(container);
   targets.forEach(el => {
-    const url = el.dataset.pendingCover;
+    const url = el.dataset.pendingCover && coverThumbnailUrl(el.dataset.pendingCover);
     if (_bookCoverLoadedUrls.has(url)) {
       el.style.setProperty('--bci', `url('${url}')`);
       el.removeAttribute('data-pending-cover');

@@ -1,3 +1,4 @@
+import { coverThumbnailUrl } from '../covers/thumbnail.js';
 import { editState } from './state.js';
 import { apiFetch } from '../core/state.js';
 import { resetNsfwToggle, saveNsfwToggle } from '../content/nsfw-toggle.js';
@@ -34,7 +35,7 @@ export function openEditCompModal({ bookId, initialName, initialIsbn = '', initi
   document.getElementById('ecc-fields-mag').style.display  = pubType === 'magazine' ? '' : 'none';
   const img = document.getElementById('ecc-cover-img');
   const ph  = document.getElementById('ecc-cover-placeholder');
-  if (initialCoverUrl) { img.src = initialCoverUrl; img.style.display = 'block'; ph.style.display = 'none'; }
+  if (initialCoverUrl) { img.src = coverThumbnailUrl(initialCoverUrl); img.style.display = 'block'; ph.style.display = 'none'; }
   else { img.src = ''; img.style.display = 'none'; ph.style.display = 'block'; }
   if (initialPdfPath) {
     document.getElementById('ecc-pdf-link').href = _adminPdfHref(initialPdfPath);

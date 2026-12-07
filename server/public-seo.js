@@ -2,6 +2,7 @@
 
 // Render public catalogue content and search metadata from public-only records.
 const path = require('node:path');
+const { coverThumbnailUrl } = require('../public/js/covers/thumbnail.js');
 const {escapeHtml: esc} = require('./html-escape');
 const SITE = 'https://pathmap.net';
 const bookPath = book => `/${book.isContainer ? 'anthology' : 'book'}/${book.id}`;
@@ -21,7 +22,7 @@ function pageDescription(meta, kind) {
 function structuredData(meta, kind, url) {
   const data = {'@context': 'https://schema.org', '@type': kind === 'series' ? 'BookSeries' : 'Book', name: meta.name, url};
   if (meta.description) data.description = meta.description;
-  if (meta.coverUrl) data.image = SITE + meta.coverUrl;
+  if (meta.coverUrl) data.image = SITE + coverThumbnailUrl(meta.coverUrl);
   if (meta.authors) data.author = meta.authors.split(/[,;]+/).map(name => name.trim()).filter(Boolean).map(name => ({'@type': 'Person', name}));
   if (meta.isbn) data.isbn = meta.isbn;
   if (meta.pages) data.numberOfPages = meta.pages;
@@ -35,7 +36,7 @@ function summary(meta, kind) {
   const related = kind === 'series' ? meta.books : meta.children;
   const facts = [meta.totalSections ? `${meta.totalSections} sections` : '', meta.pages ? `${meta.pages} pages` : '', meta.isbn ? `ISBN ${meta.isbn}` : ''].filter(Boolean);
   return `<article class="public-book-summary">${navigation}<div class="book-modal-header">` +
-    (meta.coverUrl ? `<img class="book-modal-cover" src="${esc(meta.coverUrl)}" alt="${esc(meta.name)} cover">` : '') +
+    (meta.coverUrl ? `<img class="book-modal-cover" src="${esc(coverThumbnailUrl(meta.coverUrl))}" alt="${esc(meta.name)} cover">` : '') +
     `<div class="book-modal-meta">${meta.authors ? `<p>${esc(meta.authors)}</p>` : ''}` +
     (facts.length ? `<p>${esc(facts.join(' · '))}</p>` : '') +
     (meta.description ? `<div class="book-modal-description">${esc(meta.description)}</div>` : `<p>${esc(pageDescription(meta, kind))}</p>`) +
@@ -47,8 +48,9 @@ function summary(meta, kind) {
 function renderPublicPage(html, meta, kind) {
   const route = `/${kind === 'series' ? 'series' : kind === 'anthology' ? 'anthology' : 'book'}/${meta.id}`;
   const url = SITE + route, title = `${meta.name}${kind === 'series' ? ' - Series' : ''} - Gamebook Tracker`, description = pageDescription(meta, kind);
-  const image = SITE + (meta.coverUrl || '/og-image.png');
-  const imageType = ({'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif'})[path.extname(image).toLowerCase()];
+  const cover = meta.coverUrl && coverThumbnailUrl(meta.coverUrl);
+  const image = SITE + (cover || '/og-image.png');
+  const imageType = cover?.startsWith('/cover-thumbs/') ? 'image/jpeg' : ({'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif'})[path.extname(image).toLowerCase()];
   const head = `<meta name="description" content="${esc(description)}">
   <link rel="canonical" href="${esc(url)}">
   <meta property="og:type" content="${kind === 'series' ? 'website' : 'book'}">

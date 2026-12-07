@@ -1,6 +1,7 @@
 // bg.js - Graph background preference, bg/node context menus
 
 import { apiFetch, currentBookId, state } from '../core/state.js';
+import { coverThumbnailUrl } from '../covers/thumbnail.js';
 import { t } from '../i18n.js';
 import { updateNodeShapePicker } from './node-shape-menu.js';
 
@@ -59,7 +60,7 @@ async function _saveBgPref() {
 export function _updateSidebarBookInfo() {
   const img = document.getElementById('sidebar-cover-img');
   if (!img) return;
-  img.src = (_bgHidden && currentBookCover) ? currentBookCover : '';
+  img.src = (_bgHidden && currentBookCover) ? coverThumbnailUrl(currentBookCover) : '';
 }
 
 // ── Toggle/nudge operations (called from DOMContentLoaded handlers) ────────────

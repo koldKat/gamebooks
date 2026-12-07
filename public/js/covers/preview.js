@@ -1,3 +1,4 @@
+import { coverThumbnailUrl } from './thumbnail.js';
 import { _isMobile } from './helpers.js';
 import { escapeHtml } from '../core/util.js';
 
@@ -7,15 +8,20 @@ export function _initCoverPreview() {
   const _coverPopupImg   = document.getElementById('cover-preview-popup-img');
   const _coverPopupSeries = document.getElementById('cover-preview-popup-series');
   const _coverPopupTitle = document.getElementById('cover-preview-popup-title');
+  let activeSeriesThumb = null;
   const _hideCoverPopup = () => {
+    activeSeriesThumb = null;
     _coverPopup.classList.remove('visible', 'series-preview');
+    _coverPopupImg.removeAttribute('src');
     if (_coverPopupSeries) _coverPopupSeries.innerHTML = '';
   };
   // Show the single-cover (non-series) enlarge popup anchored to `anchorEl`.
   // Shared by the covers-panel thumbs and the book info dialog's header cover.
   const _showSingleCoverPopup = (anchorEl, coverUrl, title) => {
+    activeSeriesThumb = null;
+    if (_coverPopupSeries?.firstChild) _coverPopupSeries.replaceChildren();
     _coverPopup.classList.remove('series-preview');
-    _coverPopupImg.src = coverUrl;
+    _coverPopupImg.src = coverThumbnailUrl(coverUrl);
     _coverPopupTitle.textContent = title || '';
     _coverPopup.classList.add('visible');
     const rect = anchorEl.getBoundingClientRect();
@@ -29,21 +35,23 @@ export function _initCoverPreview() {
     const thumb = e.target.closest('.cover-thumb');
     if (!thumb) { _hideCoverPopup(); return; }
     if (thumb.dataset.seriesId) {
+      if (activeSeriesThumb === thumb) return;
       const raw = thumb.dataset.seriesCoverSources;
-      const bookCount = Number(thumb.dataset.seriesBookCount) || 0;
       let sources = [];
       try { sources = raw ? JSON.parse(raw) : []; } catch (_) {}
       if (!sources.length) { _hideCoverPopup(); return; }
+      activeSeriesThumb = thumb;
       const title = thumb.dataset.seriesName || '';
       const useSingleSeriesCover = sources.length < 4;
+      _coverPopupImg.removeAttribute('src');
       _coverPopup.classList.add('series-preview');
       _coverPopupSeries.innerHTML =
         (useSingleSeriesCover
           ? `<div class="cover-series-grid cover-series-grid--single">` +
-              `<div class="cover-series-cell"><img src="${escapeHtml(sources[0])}" alt=""></div>` +
+              `<div class="cover-series-cell"><img src="${escapeHtml(coverThumbnailUrl(sources[0]))}" alt=""></div>` +
             `</div>`
           : `<div class="cover-series-grid">` +
-              sources.map(src => `<div class="cover-series-cell"><img src="${escapeHtml(src)}" alt=""></div>`).join('') +
+              sources.map(src => `<div class="cover-series-cell"><img src="${escapeHtml(coverThumbnailUrl(src))}" alt=""></div>`).join('') +
               Array.from({ length: Math.max(0, 4 - sources.length) }, () => `<div class="cover-series-cell"></div>`).join('') +
             `</div>`);
       _coverPopupTitle.textContent = title;
@@ -74,7 +82,7 @@ export function _initCoverPreview() {
       if (_isMobile()) return;
       const cov = e.target.closest('.book-modal-cover');
       if (!cov) { _hideCoverPopup(); return; }
-      const url = cov.currentSrc || cov.src;
+      const url = cov.getAttribute('src');
       if (!url) { _hideCoverPopup(); return; }
       _showSingleCoverPopup(cov, url, cov.getAttribute('alt') || '');
     });

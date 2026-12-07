@@ -1,3 +1,4 @@
+import { coverThumbnailUrl } from './thumbnail.js';
 import { loadingHtml } from '../ui-helpers/loading.js';
 import { _isMobile, publicEntryLinks, handlePublicEntryClick } from './helpers.js';
 import { _syncCoverLibraryMembership } from './grid.js';
@@ -29,7 +30,7 @@ export function renderCoverActivity(bookId, bookName, entries, userRating, bookM
   if (displayCover) {
     const coverBadges = _seriesRowBadges(bookMeta);
     headerHtml += `<div class="book-modal-cover-col">` +
-      `<img class="book-modal-cover" src="${escapeHtml(displayCover)}" alt="${escapeHtml(bookName)}">` +
+      `<img class="book-modal-cover" src="${escapeHtml(coverThumbnailUrl(displayCover))}" alt="${escapeHtml(bookName)}">` +
       (coverBadges ? `<div class="book-modal-cover-badges">${coverBadges}</div>` : '') +
       `</div>`;
   }
