@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const Database = require('better-sqlite3');
+const { initializeAnnouncementUpdates } = require('../server/db/announcement-updates');
 
 function fixture(t, isDraft=0, pinned=0) {
   const db = new Database(':memory:');
@@ -13,10 +14,9 @@ function fixture(t, isDraft=0, pinned=0) {
     is_draft INTEGER, pinned INTEGER, published_at INTEGER, updated_at INTEGER);`);
   db.prepare('INSERT INTO announcements VALUES (1, ?, ?, ?, ?, ?, NULL)')
     .run('Original title','Original body',isDraft,pinned,isDraft?null:1234);
-  const schema=fs.readFileSync(require.resolve('../server/db'),'utf8');
-  db.exec(schema.match(/CREATE TRIGGER IF NOT EXISTS announcement_edited_at[\s\S]*?END;/)[0]);
+  initializeAnnouncementUpdates(db);
   const admin = fs.readFileSync(require.resolve('../server/db/admin'),'utf8');
-  const dbContext = vm.createContext({db,Date:{now:()=>1800000}});
+  const dbContext = vm.createContext({db});
   vm.runInContext(admin.slice(admin.indexOf('function updateAnnouncement('),admin.indexOf('function publishAnnouncement(')),dbContext);
   const events=[];
   const context = vm.createContext({module:{exports:{}},require:name=>({
@@ -32,11 +32,13 @@ function fixture(t, isDraft=0, pinned=0) {
 }
 
 for (const pinned of [0,1]) test(`editing a published ${pinned?'pinned':'feed'} announcement broadcasts its updated contents`,async t=>{
+  const before = Date.now();
   const f=fixture(t,0,pinned),result=await f.update();
   assert.equal(result.status,200);
   assert.equal(result.body.title,'New title'); assert.equal(result.body.body,'New body');
   assert.equal(result.body.published_at,1234);
-  assert.equal(result.body.updated_at,1800000);
+  assert.ok(result.body.updated_at >= before - 1 && result.body.updated_at <= Date.now() + 1);
+  assert.equal(result.body.edit_revision,1);
   assert.deepEqual(f.events,[{type:'feed_changed',entity:'announcement',action:'update'}]);
   assert.equal(f.db.prepare('SELECT body FROM announcements WHERE id=1').get().body,'New body');
 });
@@ -49,11 +51,40 @@ test('draft edits stay private and do not broadcast',async t=>{
 });
 
 test('unchanged saves do not bump a post, and separate edits remain ordered within the same millisecond',async t=>{
-  const f=fixture(t);const first=await f.update();
+  const f=fixture(t);
+  const timestamp = Date.now() + 1000;
+  f.db.prepare('UPDATE announcements SET updated_at=? WHERE id=1').run(timestamp);
+  const first=await f.update();
+  assert.equal(first.body.updated_at,timestamp+1);
   assert.equal((await f.update()).body.updated_at,first.body.updated_at);
   const second=await f.update({title:'Another edit',body:'A changed body'});
   assert.equal(second.body.updated_at,first.body.updated_at+1);
   assert.equal(second.body.published_at,1234);
+});
+
+test('version-only title corrections preserve the last content edit and still refresh the feed', async t=>{
+  const f=fixture(t);
+  const first=await f.update({title:'v. 1.5.19.2 released',body:'Release notes'});
+  const correction=await f.update({title:'v. 1.5.20.2 released',body:'Release notes'});
+  assert.equal(correction.body.published_at,first.body.published_at);
+  assert.equal(correction.body.updated_at,first.body.updated_at);
+  assert.equal(correction.body.edit_revision,first.body.edit_revision+1);
+  assert.equal(f.events.length,2);
+  const contentEdit=await f.update({title:'v. 1.5.21.2 released',body:'Updated release notes'});
+  assert.ok(contentEdit.body.updated_at>correction.body.updated_at);
+  const titleEdit=await f.update({title:'v. 1.5.21.2 announcement released',body:'Updated release notes'});
+  assert.ok(titleEdit.body.updated_at>contentEdit.body.updated_at);
+});
+
+test('offline version corrections leave untouched announcements at their publication time',t=>{
+  const f=fixture(t);
+  f.db.prepare('UPDATE announcements SET title=? WHERE id=1').run('v. 1.5.19.2 released');
+  f.db.prepare('UPDATE announcements SET updated_at=NULL WHERE id=1').run();
+  f.db.prepare('UPDATE announcements SET title=? WHERE id=1').run('v. 1.5.20.2 released');
+  const changed=f.db.prepare('SELECT * FROM announcements WHERE id=1').get();
+  assert.equal(changed.updated_at,null);
+  assert.equal(changed.edit_revision,2);
+  assert.equal(changed.title,'v. 1.5.20.2 released');
 });
 
 test('release-tool edits receive an ordering time without changing the original publication day',t=>{

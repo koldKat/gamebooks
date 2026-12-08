@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const Database = require('better-sqlite3');
 const { createFeedResponseCache } = require('../server/feed-response');
+const { initializeAnnouncementUpdates } = require('../server/db/announcement-updates');
 
 function fixture() {
   let time = 1_800_000_000_000, revision = 'feed-1', external = 1, builds = 0;
@@ -56,6 +57,28 @@ test('publishing a staged book changes the feed polling version', t => {
   const before = getVersion();
   books.exec('UPDATE books SET is_public = 1, published_at = 1800000000');
   assert.notEqual(getVersion(), before);
+});
+
+test('a version-only announcement correction invalidates the polling version', t => {
+  const announcements = new Database(':memory:');
+  t.after(() => announcements.close());
+  announcements.exec(`CREATE TABLE announcements (id INTEGER PRIMARY KEY, title TEXT, body TEXT,
+    is_draft INTEGER, pinned INTEGER, published_at INTEGER, updated_at INTEGER);
+    INSERT INTO announcements VALUES (1, 'v. 1.5.19.2 released', 'Release notes', 0, 0, 1234, 2345000)`);
+  initializeAnnouncementUpdates(announcements);
+  const source = fs.readFileSync(require.resolve('../server/db/feed'), 'utf8');
+  const getVersion = vm.runInNewContext(`
+    let _squireRevision = 0;
+    ${source.slice(source.indexOf('function getFeedVersion()'), source.indexOf('function setPublicProfile('))}
+    getFeedVersion;
+  `, {
+    db: { prepare: sql => sql.includes('FROM announcements') ? announcements.prepare(sql) : { get: () => ({}) } },
+  });
+  const before = getVersion();
+  announcements.prepare('UPDATE announcements SET title=? WHERE id=1').run('v. 1.5.20.2 released');
+  assert.notEqual(getVersion(), before);
+  assert.deepEqual(announcements.prepare('SELECT published_at,updated_at FROM announcements').get(),
+    { published_at: 1234, updated_at: 2345000 });
 });
 
 test('time alone expires the cache and rolling-window entries', () => {

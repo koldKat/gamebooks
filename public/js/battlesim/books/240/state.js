@@ -1,13 +1,37 @@
+export function setupShadowEncounter(d, encounter, rosterSize = encounter.roster.length) {
+  const members = encounter.roster.slice(0, rosterSize).map(member => ({
+    name: `${member.name} (§${encounter.section})`,
+    skill: member.attack,
+    stamina: member.hp ?? 1,
+    staminaMax: member.hp ?? 1,
+  }));
+  const target = encounter.sequential ? 0 : Math.min(encounter.slot, members.length - 1);
+  d.encounter = encounter;
+  d.encounterRosterSize = rosterSize;
+  d.encounterFinished = false;
+  d.encounterOpeningDone = false;
+  d.disarmMode = !!encounter.disarm;
+  d.immuneToWounds = !!encounter.skull;
+  d.voivodThrives = !!encounter.voivodThrives;
+  d.voivodDefensive = !!encounter.spearDefence;
+  d.groupFight = !!encounter.simultaneous;
+  d.enemy = members.splice(target, 1)[0];
+  d.sideEnemies = members;
+  for (let i = 0; i < (encounter.extraAttacks ?? 0); i++) {
+    d.sideEnemies.push({ name: d.enemy.name, skill: d.enemy.skill });
+  }
+}
+
 // Saved-state access and compatibility; UI and persistence callbacks are injected.
 export function createState(getContext) {
 // BEGIN EXTRACTED RULES
 function _data() {
-  const { MAX_PROVISIONS, currentPlaythrough } = getContext();
+  const { MAX_PROVISIONS, currentPlaythrough, stateKey = 'sim240' } = getContext();
 
   const pt = currentPlaythrough();
   if (!pt) return null;
-  if (!pt.sim240) {
-    pt.sim240 = {
+  if (!pt[stateKey]) {
+    pt[stateKey] = {
       player: {
         skill: 0, skillInitial: 0,
         stamina: 0, staminaInitial: 0,
@@ -31,7 +55,7 @@ function _data() {
       history: [],
     };
   }
-  const d = pt.sim240;
+  const d = pt[stateKey];
   if (d.rolled === undefined) d.rolled = false;
   if (!Array.isArray(d.pendingLuckQueue)) d.pendingLuckQueue = [];
   if (d.roundsThisBattle === undefined) d.roundsThisBattle = 0;

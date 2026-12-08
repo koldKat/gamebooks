@@ -59,12 +59,13 @@ export function createFantasyPanel({document,definition,state,getRoster,getSetti
       if(event.kind==='damage')data.log.push(tk('damage',{name:event.target==='player'?tk('you'):event.target,n:event.damage}));
       if(event.kind==='extraDamage')data.log.push(tk('extraDamage',{n:event.damage}));
       if(event.kind==='skillLoss')data.log.push(tk('skillLoss',{n:event.n}));
+      if(event.kind==='ferocityLoss')data.log.push(tk('ferocityLoss',{n:event.n}));
       if(event.kind==='entry')data.log.push(tk('entryResult',{n:event.damage,luck:event.luck,skillChange:event.skillChange??0}));
       if(event.kind==='outcome')data.log.push(tk('status.'+event.status)+(event.destination?' '+tk('destination',{n:event.destination}):''));
       if(data.log.length>before){
         const tone=event.kind==='outcome'?(event.status==='win'?'success':event.status==='loss'?'danger':'accent')
           :event.kind==='damage'?(event.target==='player'?'danger':'success')
-          :event.kind==='skillLoss'?'danger':event.kind==='luck'?(event.lucky?'success':'danger'):'accent';
+          :event.kind==='skillLoss'||event.kind==='ferocityLoss'?'danger':event.kind==='luck'?(event.lucky?'success':'danger'):'accent';
         data.logTones??=[];data.logTones.length=data.log.length;data.logTones[data.log.length-1]=tone;
       }
     }
@@ -103,11 +104,13 @@ export function createFantasyPanel({document,definition,state,getRoster,getSetti
     el('pending').textContent=fight?.pending?tk('pending.'+fight.pending.direction,combat.pendingWoundValues(fight)):'';
     el('destination').textContent=fight?.destination?tk('destination',{n:fight.destination}):'';
     el('opponents').innerHTML=(fight?.enemies??[]).map((enemy,index)=>'<div>'+escape((index===fight.target&&locked?'› ':'')+tk('enemyStamina',{name:enemy.displayName||enemy.name,n:enemy.stamina,max:enemy.initialStamina}))+'</div>').join('');
-    el('targetRow').hidden = !getSettings().targetSelection || !locked || !fight?.config.simultaneous;
+    const targets = locked && fight.config.simultaneous ? combat.activeFightOpponents(fight) : [];
+    el('targetRow').hidden = !getSettings().targetSelection || targets.length < 2;
     if (!el('targetRow').hidden) {
-      el('target').innerHTML = fight.enemies.flatMap((enemy, index) => enemy.stamina ? [{enemy, index}] : [])
-        .slice(0, fight.config.activeOpponents ?? fight.enemies.length)
-        .map(({enemy, index}) => `<option value="${index}">${escape(enemy.displayName || enemy.name)}</option>`).join('');
+      el('target').innerHTML = targets.map(index => {
+        const enemy = fight.enemies[index];
+        return `<option value="${index}">${escape(enemy.displayName || enemy.name)}</option>`;
+      }).join('');
       el('target').value = String(fight.target);
       el('target').disabled = Boolean(fight.pending || fight.roundSequence?.length);
     }

@@ -1,21 +1,42 @@
 import { readRosterDocument } from '../../helpers/roster-db.cjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from './simulator-source.mjs';
+import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-const roster=readRosterDocument(240);
+import * as rules from '../../../public/js/battlesim/books/240/definition.js';
+import { createState, setupShadowEncounter } from '../../../public/js/battlesim/books/240/state.js';
+import { createCombat } from '../../../public/js/battlesim/books/240/combat.js';
+import { createEffects } from '../../../public/js/battlesim/books/240/effects.js';
 
-const source = readFileSync(new URL('../../../public/js/battlesim/battlesim240.js', import.meta.url), 'utf8')
-  .replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
+const roster = readRosterDocument(240);
+const panel = readFileSync(new URL('../../../public/js/battlesim/books/240/panel.js', import.meta.url), 'utf8');
+const readChangeHandler = field => panel.split(
+  'document.getElementById(`${stateKey}-' + field + "`).addEventListener('change', e => {",
+)[1].split('\n    });')[0];
 
-function fixture(saved) {
-  const pt = saved ? { sim240: structuredClone(saved) } : {};
+function fixture(saved, stateKey = rules.definition.stateKey) {
+  const pt = saved ? { [stateKey]: structuredClone(saved) } : {};
   let saves = 0;
-  const context = vm.createContext({ currentPlaythrough: () => pt, saveState() { saves++; }, t: k => k, escapeHtml: s => s, createRosterLoader: (_id,dataset,install)=>{install(roster.enemies.filter(row=>row.stats.dataset===dataset).map(row=>row.stats.entry));return ()=>Promise.resolve();} });
-  vm.runInContext(source + '\n_renderAll = () => {};', context);
-  const run = s => vm.runInContext(s, context);
-  return { d: run('_data()'), run, saves: () => saves };
+  const context = vm.createContext({
+    ...rules, stateKey,
+    SHADOW_RULES: structuredClone(roster.enemies.find(row => row.stats.dataset === 'SHADOW_RULES').stats.entry),
+    currentPlaythrough: () => pt, saveState() { saves++; },
+    t: key => key, escapeHtml: text => text, SVG_SKULL: '', SVG_TROPHY: '',
+    _renderAll() {}, _renderInputs() {}, showAlert() {},
+  });
+  const getContext = () => context;
+  Object.assign(context, createState(getContext), createCombat(getContext), createEffects(getContext));
+  const run = script => vm.runInContext(script, context);
+  return { d: context._data(), pt, run, saves: () => saves };
 }
+
+test('the two editions use independent combat state in the same playthrough context', () => {
+  const { d, pt } = fixture(undefined, 'sim4218');
+  pt.sim240 = { existingHistory: [1, 2, 3] };
+  d.player.stamina = 12;
+  assert.equal(pt.sim4218.player.stamina, 12);
+  assert.deepEqual(pt.sim240, { existingHistory: [1, 2, 3] });
+});
 
 test('new characters start without provisions and cannot eat an unowned meal', () => {
   const { d, run, saves } = fixture();
@@ -166,16 +187,16 @@ for(const legacy of [false,true]){
 
 test('all six skull faces retain their result and metadata controls the winning face',()=>{
   for(let face=1;face<=6;face++){
-    const {d,run}=combat();d.immuneToWounds=true;run('_roll1d6=()=>'+face+'; _rollForSkull()');
+    const {d,run}=combat();d.immuneToWounds=true;d.roundsThisBattle=1;run('_roll1d6=()=>'+face+'; _rollForSkull()');
     assert.equal(d.enemy.stamina,face===6?0:20);assert.equal(d.history.length,face===6?1:0);
   }
-  const {d,run}=combat();d.immuneToWounds=true;run('SHADOW_RULES.skullWinFace=2; _roll1d6=()=>2; _rollForSkull()');assert.equal(d.enemy.stamina,0);assert.equal(d.history.length,1);
+  const {d,run}=combat();d.immuneToWounds=true;d.roundsThisBattle=1;run('SHADOW_RULES.skullWinFace=2; _roll1d6=()=>2; _rollForSkull()');assert.equal(d.enemy.stamina,0);assert.equal(d.history.length,1);
 });
 
 for(const legacy of [false,true])for(const field of ['weapon','armour']){
   test(`pending Luck locks ${field} selection (${legacy?'legacy':'current'})`,()=>{
     const {d,run}=combat(legacy);d.player.armour='chainmail';d.player.armourHitsLeft=1;d.pendingLuckQueue=[{kind:'player-hit'}];
-    const handler=source.match(new RegExp("document\\.getElementById\\('sim240-"+field+"'\\)\\.addEventListener\\('change', e => \\{([\\s\\S]*?)\\n  \\}\\);"))[1];
+    const handler = readChangeHandler(field);
     run('_renderInputs=()=>{}');const saved=JSON.stringify(d);run('(function(e){'+handler+'})({target:{value:"'+(field==='weapon'?'sword':'plate')+'"}})');assert.equal(JSON.stringify(d),saved);
   });
 }
@@ -183,7 +204,80 @@ for(const legacy of [false,true])for(const field of ['weapon','armour']){
 for(const legacy of [false,true]){
   test(`pending Luck preserves Voivod damage-refund mode (${legacy?'legacy':'current'})`,()=>{
     const {d,run}=combat(legacy);d.voivodThrives=true;d.pendingLuckQueue=[{kind:'enemy-hit',damage:2,luckyDamage:1,unluckyDamage:3}];
-    const handler=source.match(/document\.getElementById\('sim240-voivod-thrives'\)\.addEventListener\('change', e => \{([\s\S]*?)\n  \}\);/)[1];
+    const handler = readChangeHandler('voivod-thrives');
     run('_renderInputs=()=>{}');const saved=JSON.stringify(d);run('(function(e){'+handler+'})({target:{checked:false}})');assert.equal(JSON.stringify(d),saved);
   });
 }
+
+test('the Behemoth offers one skull roll after each completed round', () => {
+  const { d, run } = combat();
+  d.immuneToWounds = true;
+  run('_roll1d6 = () => 6; _rollForSkull(); _useSpearAutoWin()');
+  assert.equal(d.enemy.stamina, 20);
+  d.roundsThisBattle = 1;
+  run('_roll1d6 = () => 1; _rollForSkull(); _roll1d6 = () => 6; _rollForSkull()');
+  assert.equal(d.enemy.stamina, 20);
+  d.roundsThisBattle = 2;
+  run('_rollForSkull()');
+  assert.equal(d.history[0].outcome, 'win');
+});
+
+test('the spear defends against Voivod and permits one life-force attempt per round', () => {
+  const { d, run } = combat();
+  d.voivodDefensive = true;
+  d.enemy.skill = 1;
+  Object.assign(d.player, { hasSpear: true, spearLifeForce: 2 });
+  run('_empowerSpear(); _useSpearAutoWin()');
+  assert.equal(d.enemy.stamina, 20);
+  assert.equal(d.player.spearLifeForce, 2);
+  run('_runRound(); _empowerSpear(); _empowerSpear()');
+  assert.equal(d.enemy.stamina, 20);
+  assert.equal(d.player.spearLifeForce, 1);
+  run('_runRound(); _empowerSpear()');
+  assert.equal(d.player.spearLifeForce, 0);
+  run('_runRound()');
+  assert.equal(d.enemy.stamina, 16);
+});
+
+test('sequential fights keep player progress and advance after each foe', () => {
+  const { d, run } = combat();
+  setupShadowEncounter(d, {
+    section: 205, sequential: true, slot: 1,
+    roster: [{ name: 'First', attack: 1, hp: 4 }, { name: 'Second', attack: 1, hp: 4 }],
+  });
+  run('_runRound()');
+  assert.match(d.enemy.name, /^Second/);
+  assert.equal(d.history.length, 0);
+  assert.equal(d.player.stamina, 20);
+  run('_runRound()');
+  assert.deepEqual(Array.from(d.history, item => item.outcome), ['win']);
+});
+
+test('simultaneous Haggworts take damage on every winning exchange and stop at two rounds', () => {
+  const { d, run } = combat();
+  setupShadowEncounter(d, {
+    section: 379, simultaneous: true, woundAll: true, roundLimit: 2, slot: 0,
+    roster: ['First', 'Second', 'Third'].map(name => ({ name, attack: 1, hp: 12 })),
+  });
+  run('_runRound(); _skipLuck()');
+  assert.equal(d.enemy.stamina, 8);
+  assert.deepEqual(d.sideEnemies.map(enemy => enemy.stamina), [8, 8]);
+  run('_runRound(); _skipLuck(); _runRound()');
+  assert.equal(d.roundsThisBattle, 2);
+  assert.equal(d.encounterFinished, true);
+  assert.equal(d.history.length, 0);
+});
+
+test('the Ring of Rabbam cancels the dagger without rolling or reducing armour', () => {
+  for (const hasRabbamRing of [false, true]) {
+    const { d, run } = combat();
+    setupShadowEncounter(d, {
+      section: 394, shadowWarrior: true, dagger: true, slot: 0,
+      roster: [{ name: 'Warrior', attack: 5, hp: 9 }],
+    });
+    Object.assign(d.player, { hasRabbamRing, armour: 'plate', armourHitsLeft: 5 });
+    run('_roll1d6 = () => 6; _runRound()');
+    assert.equal(d.player.stamina, hasRabbamRing ? 20 : 18);
+    assert.equal(d.player.armourHitsLeft, 5);
+  }
+});

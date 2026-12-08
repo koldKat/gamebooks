@@ -1,12 +1,14 @@
-// Book-specific spells, items and recovery; UI and persistence callbacks are injected.
+import { isSpectralFightActive } from './state.js';
+
+// Book-specific recovery; UI and persistence callbacks are injected.
 export function createEffects(getContext) {
 // BEGIN EXTRACTED RULES
 function _eatProvisions() {
   const { PROVISIONS_HEAL, _appendLog, _data, _notReady, _renderAll, saveState, showAlert, t } = getContext();
 
   const d = _data();
-  if (!d || _notReady(d)) return;
-  if (d.roundsThisBattle > 0 && d.player.stamina > 0 && d.enemy.stamina > 0) {
+  if (!d || _notReady(d) || d.player.stamina <= 0) return;
+  if (isSpectralFightActive(d)) {
     showAlert(t('battlesim241.alert.provisions_midfight'));
     return;
   }

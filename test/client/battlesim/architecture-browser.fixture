@@ -731,7 +731,8 @@ for(const id of BOOK_IDS){
     action('start').click();
     check(app.currentPlaythrough().sim731.fight.opponent.name === 'Пробен противник', 'Viking custom duel works without preset');
   }
-  if (AUDIT_LEGACY_ROSTERS && rosterSeeds[id]?.length && ([186,200,201,205].includes(id) || !rosterSeeds[id].some(row => row.stats?.roster))) {
+  if (AUDIT_LEGACY_ROSTERS && rosterSeeds[id]?.length && ([186,200,201,205].includes(id) ||
+      !rosterSeeds[id].some(row => row.stats?.roster || row.stats?.schemaVersion === 1 && row.stats?.dataset))) {
     const inputs = [...overlay.querySelectorAll('input[role="combobox"]')];
     check(inputs.length, 'legacy roster has editable autocomplete ' + id);
     for (const input of inputs) {
@@ -4973,13 +4974,17 @@ for(const id of BOOK_IDS){
       const fatal=JSON.parse(saved);fatal.pendingLuckQueue=[{kind:'enemy-hit',extension:true}];fatal.player.stamina=1;fatal.player.luck=1;app.currentPlaythrough().sim238=fatal;module.render();Math.random=()=>0.99;el('luck-yes').click();module.render();check(fatal.player.stamina===0&&fatal.history.length===1&&fatal.history[0].outcome==='loss'&&fatal.pendingLuckQueue.length===0&&el('round').disabled,'Black Vein fatal saved incoming Luck records one loss');
     }finally{Math.random=random;}
   }
-  if(id===239){
-    const el=key=>document.getElementById('sim239-'+key),game=app.currentPlaythrough().sim239;
+  if(id===239||id===4217){
+    const key=module.definition.stateKey,otherKey=id===239?'sim4217':'sim239';
+    const run=app.currentPlaythrough(),game=run[key],el=suffix=>document.getElementById(key+'-'+suffix);
+    const skill=id===239?'Skill':'Умение',stamina=id===239?'Stamina':'Издръжливост';
+    run[otherKey]={unchanged:true};
+    if(id===4217)check(overlay.querySelector('.inv-modal-title').textContent==='Боен симулатор','Lich Bulgarian title');
     for(const row of rosterSeeds[id]){
       const input=el('enemy-pick');input.value=row.name;input.dispatchEvent(new FocusEvent('focus'));input.dispatchEvent(new Event('input',{bubbles:true}));
       let option;
       for(let attempt=0;attempt<50;attempt++){
-        option=[...el('enemy-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.textContent.endsWith('Skill:'+row.attack+' Stamina:'+row.hp));
+        option=[...el('enemy-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.textContent.endsWith(skill+':'+row.attack+' '+stamina+':'+row.hp));
         if(option)break;await new Promise(resolve=>setTimeout(resolve,20));
       }
       check(option,'Lich installed opponent '+row.name);option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
@@ -4989,15 +4994,16 @@ for(const id of BOOK_IDS){
     const saved=JSON.stringify(game),random=Math.random;let calls=0;Math.random=()=>{calls++;return 0;};
     try{
       for(const legacy of [false,true]){
-        const active=JSON.parse(saved);if(legacy)delete active.correctedCombatRules;app.currentPlaythrough().sim239=active;const before=JSON.stringify(active);module.render();module.render();check(JSON.stringify(active)===before,'Lich saved target-specific Luck, custom wounds and legacy/current flags render unchanged '+legacy);el('luck-yes').click();check(active.enemy.stamina===6&&active.secondEnemy.stamina===(legacy?3:2)&&active.player.luck===6&&active.roundsThisBattle===5,'Lich saved outgoing Luck stays on second target and retains legacy1/current2 adjustment '+legacy);
+        const active=JSON.parse(saved);if(legacy)delete active.correctedCombatRules;run[key]=active;const before=JSON.stringify(active);module.render();module.render();check(JSON.stringify(active)===before,'Lich saved target-specific Luck, custom wounds and legacy/current flags render unchanged '+legacy);el('luck-yes').click();check(active.enemy.stamina===6&&active.secondEnemy.stamina===(legacy?3:2)&&active.player.luck===6&&active.roundsThisBattle===5,'Lich saved outgoing Luck stays on second target and retains legacy1/current2 adjustment '+legacy);
         el('second-target-second').checked=true;el('second-target-second').dispatchEvent(new Event('change',{bubbles:true}));calls=0;el('round').click();check(calls===6&&active.secondEnemy.stamina===0&&active.enemy.stamina===6&&active.history.length===0&&active.pendingLuckQueue.length===0,'Lich selected second enemy takes custom three damage without premature pair victory '+legacy);calls=0;el('round').click();check(calls===4&&active.enemy.stamina===3&&active.player.stamina===17&&active.pendingLuckQueue[0].on==='enemy','Lich dead second enemy drops out of rolls and survivor becomes ordinary fight '+legacy);el('luck-yes').click();el('round').click();module.render();module.render();check(active.enemy.stamina===0&&active.history.length===1&&active.player.luck===5&&active.player.yourDamage===3&&active.player.enemyDamage===5&&active.extension.kept&&active.player.extension.kept&&active.enemy.extension.kept&&active.secondEnemy.extension.kept&&el('round').disabled,'Lich both targets defeated records one win and preserves custom settings/extensions '+legacy);const won=JSON.stringify(active);el('round').dispatchEvent(new MouseEvent('click',{bubbles:true}));check(JSON.stringify(active)===won,'Lich completed pair blocks repeated rounds '+legacy);el('reset').click();check(active.enemy.stamina===20&&active.secondEnemy.stamina===10&&active.player.stamina===24&&active.history.length===1&&active.correctedCombatRules===(legacy?undefined:true)&&active.secondEnemy.target==='second','Lich reset restores both HP pools without upgrading saved rules or losing target/history '+legacy);
         active.enemy.skill=20;active.secondEnemy.skill=25;module.render();calls=0;el('round').click();check(calls===6&&active.player.stamina===(legacy?19:14)&&active.pendingLuckQueue.length===(legacy?1:2),'Lich legacy strongest-only versus current two separate five-point wounds '+legacy);el('luck-yes').click();if(!legacy)el('luck-no').click();check(active.player.stamina===(legacy?20:15)&&active.player.luck===4&&active.history.length===1,'Lich incoming lucky wound restores one without adding an outcome '+legacy);
-        const tie=JSON.parse(saved);if(legacy)delete tie.correctedCombatRules;tie.pendingLuckQueue=[];tie.player.attackModifier=0;tie.enemy.skill=tie.secondEnemy.skill=10;app.currentPlaythrough().sim239=tie;module.render();el('round').click();check(tie.enemy.stamina===(legacy?3:6)&&tie.secondEnemy.stamina===4&&tie.player.stamina===17&&tie.pendingLuckQueue.length===(legacy?1:0),'Lich highest ties preserve legacy player-hit versus current no-hit behavior '+legacy);
-        const mixed=JSON.parse(saved);if(legacy)delete mixed.correctedCombatRules;mixed.pendingLuckQueue=[];mixed.secondEnemy.skill=25;app.currentPlaythrough().sim239=mixed;module.render();el('round').click();check(mixed.enemy.stamina===(legacy?6:3)&&mixed.secondEnemy.stamina===4&&mixed.player.stamina===12&&mixed.pendingLuckQueue.length===(legacy?1:2),'Lich current player wounds chosen target while unchosen enemy wounds player, legacy highest-only rule preserved '+legacy);
+        const tie=JSON.parse(saved);if(legacy)delete tie.correctedCombatRules;tie.pendingLuckQueue=[];tie.player.attackModifier=0;tie.enemy.skill=tie.secondEnemy.skill=10;run[key]=tie;module.render();el('round').click();check(tie.enemy.stamina===(legacy?3:6)&&tie.secondEnemy.stamina===4&&tie.player.stamina===17&&tie.pendingLuckQueue.length===(legacy?1:0),'Lich highest ties preserve legacy player-hit versus current no-hit behavior '+legacy);
+        const mixed=JSON.parse(saved);if(legacy)delete mixed.correctedCombatRules;mixed.pendingLuckQueue=[];mixed.secondEnemy.skill=25;run[key]=mixed;module.render();el('round').click();check(mixed.enemy.stamina===(legacy?6:3)&&mixed.secondEnemy.stamina===4&&mixed.player.stamina===12&&mixed.pendingLuckQueue.length===(legacy?1:2),'Lich current player wounds chosen target while unchosen enemy wounds player, legacy highest-only rule preserved '+legacy);
         for(const paired of [false,true]){
-          const fatal=JSON.parse(saved);if(legacy)delete fatal.correctedCombatRules;fatal.secondEnemy.active=paired;fatal.player.stamina=1;fatal.player.luck=1;fatal.pendingLuckQueue=[{kind:'enemy-hit',extension:true}];app.currentPlaythrough().sim239=fatal;const old=JSON.stringify(fatal);module.render();module.render();check(JSON.stringify(fatal)===old,'Lich saved fatal incoming Luck renders byte-exact '+legacy+' '+paired);Math.random=()=>0.99;el('luck-yes').click();module.render();module.render();check(fatal.player.stamina===0&&fatal.history.length===1&&fatal.history[0].outcome==='loss'&&fatal.pendingLuckQueue.length===0&&fatal.roundsThisBattle===5&&fatal.correctedCombatRules===(legacy?undefined:true)&&el('round').disabled,'Lich fatal incoming Luck records exactly one defeat in single/paired legacy/current fights '+legacy+' '+paired);const lost=JSON.stringify(fatal);el('luck-yes').dispatchEvent(new MouseEvent('click',{bubbles:true}));el('round').dispatchEvent(new MouseEvent('click',{bubbles:true}));check(JSON.stringify(fatal)===lost,'Lich completed defeat cannot append another loss '+legacy+' '+paired);Math.random=()=>{calls++;return 0;};
+          const fatal=JSON.parse(saved);if(legacy)delete fatal.correctedCombatRules;fatal.secondEnemy.active=paired;fatal.player.stamina=1;fatal.player.luck=1;fatal.pendingLuckQueue=[{kind:'enemy-hit',extension:true}];run[key]=fatal;const old=JSON.stringify(fatal);module.render();module.render();check(JSON.stringify(fatal)===old,'Lich saved fatal incoming Luck renders byte-exact '+legacy+' '+paired);Math.random=()=>0.99;el('luck-yes').click();module.render();module.render();check(fatal.player.stamina===0&&fatal.history.length===1&&fatal.history[0].outcome==='loss'&&fatal.pendingLuckQueue.length===0&&fatal.roundsThisBattle===5&&fatal.correctedCombatRules===(legacy?undefined:true)&&el('round').disabled,'Lich fatal incoming Luck records exactly one defeat in single/paired legacy/current fights '+legacy+' '+paired);const lost=JSON.stringify(fatal);el('luck-yes').dispatchEvent(new MouseEvent('click',{bubbles:true}));el('round').dispatchEvent(new MouseEvent('click',{bubbles:true}));check(JSON.stringify(fatal)===lost,'Lich completed defeat cannot append another loss '+legacy+' '+paired);Math.random=()=>{calls++;return 0;};
         }
       }
+      check(JSON.stringify(run[otherKey])==='{"unchanged":true}','Lich editions preserve independent state ' + id);
     }finally{Math.random=random;}
   }
   if(id===240){
@@ -5005,7 +5011,7 @@ for(const id of BOOK_IDS){
     const {SHADOW_RULES}=await import('REPO/public/js/battlesim/books/240/definition.js');check(SHADOW_RULES.skullWinFace===6,'Shadow skull setting loaded from installed metadata');check(game.player.provisionsLeft===0,'Shadow new character has no invented provisions');
     for(const row of rosterSeeds[id]){
       const prior=[game.enemy.stamina,game.enemy.staminaMax],input=el('enemy-pick');input.value=row.name;input.dispatchEvent(new FocusEvent('focus'));input.dispatchEvent(new Event('input',{bubbles:true}));let option;
-      for(let attempt=0;attempt<50;attempt++){option=[...el('enemy-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.textContent.endsWith('Skill:'+(row.attack??'?')+' Stamina:'+(row.hp??'?')));if(option)break;await new Promise(resolve=>setTimeout(resolve,20));}
+      for(let attempt=0;attempt<50;attempt++){option=[...el('enemy-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name)&&item.textContent.endsWith('Skill: '+(row.attack??'?')+' · Stamina: '+(row.hp??'?')));if(option)break;await new Promise(resolve=>setTimeout(resolve,20));}
       check(option,'Shadow installed opponent '+row.name);option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));check(game.enemy.name===row.name&&game.enemy.skill===row.attack&&(row.hp==null?game.enemy.stamina===prior[0]&&game.enemy.staminaMax===prior[1]:game.enemy.stamina===row.hp&&game.enemy.staminaMax===row.hp),'Shadow original opponent columns and unknown health retained '+row.name);
     }
     Object.assign(game,{rolled:true,correctedCombatRules:true,pendingLuckQueue:[{kind:'enemy-hit',damage:1,luckyDamage:0,unluckyDamage:2,extension:true}],roundsThisBattle:5,groupFight:true,sideEnemies:[{name:'Strong side',skill:20,extension:{kept:true}},{name:'Weak side',skill:1,extension:{kept:true}}],disarmMode:false,immuneToWounds:true,voivodThrives:true,voivodDefensive:true,extension:{kept:true},history:[]});Object.assign(game.player,{skill:10,skillInitial:12,stamina:17,staminaInitial:24,luck:7,luckInitial:12,weapon:'axe',armour:'chainmail',armourHitsLeft:1,hasSpear:true,spearLifeForce:3,spearRolled:true,provisionsLeft:3,extension:{kept:true}});Object.assign(game.enemy,{name:'Saved foe',skill:20,stamina:21,staminaMax:20,extension:{kept:true}});
@@ -5017,11 +5023,82 @@ for(const id of BOOK_IDS){
       el('luck-yes').click();check(game.player.stamina===18&&game.enemy.stamina===20&&game.player.luck===6&&game.player.armourHitsLeft===1&&game.roundsThisBattle===5,'Shadow captured armoured Luck refunds exact damage and Voivod healing without another round');calls=0;el('round').click();check(calls===12&&game.player.stamina===15&&game.enemy.stamina===21&&game.player.armour==='none'&&game.player.armourHitsLeft===0&&game.pendingLuckQueue.length===1&&game.pendingLuckQueue[0].damage===1&&game.pendingLuckQueue[0].luckyDamage===0,'Shadow final chainmail primary hit retains its Luck snapshot after armour breaks and side hit deals ordinary two');el('luck-yes').click();check(game.player.stamina===16&&game.enemy.stamina===20&&game.player.luck===5&&game.player.armourHitsLeft===0,'Shadow final armoured Luck does not reuse consumed armour or over-refund Voivod');el('reset').click();check(game.player.stamina===24&&game.enemy.stamina===20&&game.roundsThisBattle===0&&game.player.armour==='none'&&game.player.armourHitsLeft===0&&game.player.spearLifeForce===3&&game.player.provisionsLeft===3&&game.sideEnemies[0].extension.kept&&game.extension.kept,'Shadow explicit reset preserves consumed armour, spear life force, supplies and group extensions');
       for(let count=2;count<8;count++)el('side-add').click();check(game.sideEnemies.length===8&&el('side-add').disabled,'Shadow group controls cap side opponents at eight');el('side-add').dispatchEvent(new MouseEvent('click',{bubbles:true}));check(game.sideEnemies.length===8,'Shadow dispatched add cannot exceed side cap');el('side-remove-0').click();check(game.sideEnemies.length===7&&game.sideEnemies[0].extension.kept,'Shadow rebuilt side controls remove one opponent without losing survivor fields');
       for(const legacy of [false,true])for(const action of ['skull-roll','spear-autowin','spear-empower']){
-        const active=JSON.parse(saved);if(legacy)delete active.correctedCombatRules;active.pendingLuckQueue=[];active.groupFight=false;app.currentPlaythrough().sim240=active;module.render();Math.random=()=>action==='skull-roll'?0.99:0;el(action).click();check(active.enemy.stamina===0&&active.history.length===1&&active.history[0].outcome==='win'&&active.player.spearLifeForce===(action==='spear-autowin'?2:3)&&active.player.armourHitsLeft===1&&active.player.provisionsLeft===3&&active.correctedCombatRules===(legacy?undefined:true),'Shadow special victory spends only intended resource and retains saved rules '+legacy+' '+action);const won=JSON.stringify(active);el(action).dispatchEvent(new MouseEvent('click',{bubbles:true}));check(JSON.stringify(active)===won,'Shadow completed special action cannot duplicate win '+legacy+' '+action);active.pendingLuckQueue=[{kind:'player-hit',extension:true},{kind:'enemy-hit',damage:1,luckyDamage:0,unluckyDamage:2,extension:true}];const old=JSON.stringify(active);module.render();module.render();check(JSON.stringify(active)===old,'Shadow obsolete completed-fight Luck renders byte-exact '+legacy+' '+action);el('luck-yes').click();check(active.enemy.stamina===0&&active.player.stamina===17&&active.player.luck===7&&active.pendingLuckQueue.length===0&&active.history.length===1,'Shadow explicitly resolving obsolete completed-fight Luck cannot resurrect target or duplicate outcome '+legacy+' '+action);
+        const active=JSON.parse(saved);if(legacy)delete active.correctedCombatRules;active.pendingLuckQueue=[];active.groupFight=false;if(action==='spear-autowin'){active.immuneToWounds=false;active.voivodDefensive=false;}app.currentPlaythrough().sim240=active;module.render();Math.random=()=>action==='skull-roll'?0.99:0;el(action).click();check(active.enemy.stamina===0&&active.history.length===1&&active.history[0].outcome==='win'&&active.player.spearLifeForce===(action==='spear-autowin'?2:3)&&active.player.armourHitsLeft===1&&active.player.provisionsLeft===3&&active.correctedCombatRules===(legacy?undefined:true),'Shadow special victory spends only intended resource and retains saved rules '+legacy+' '+action);const won=JSON.stringify(active);el(action).dispatchEvent(new MouseEvent('click',{bubbles:true}));check(JSON.stringify(active)===won,'Shadow completed special action cannot duplicate win '+legacy+' '+action);active.pendingLuckQueue=[{kind:'player-hit',extension:true},{kind:'enemy-hit',damage:1,luckyDamage:0,unluckyDamage:2,extension:true}];const old=JSON.stringify(active);module.render();module.render();check(JSON.stringify(active)===old,'Shadow obsolete completed-fight Luck renders byte-exact '+legacy+' '+action);el('luck-yes').click();check(active.enemy.stamina===0&&active.player.stamina===17&&active.player.luck===7&&active.pendingLuckQueue.length===0&&active.history.length===1,'Shadow explicitly resolving obsolete completed-fight Luck cannot resurrect target or duplicate outcome '+legacy+' '+action);
       }
       Math.random=()=>0;const skip=JSON.parse(saved);skip.pendingLuckQueue.push({kind:'player-hit',extension:true});app.currentPlaythrough().sim240=skip;module.render();el('luck-no').click();check(skip.pendingLuckQueue.length===1&&skip.pendingLuckQueue[0].extension,'Shadow skip retains remaining saved choice');const skipped=JSON.stringify(skip);app.currentPlaythrough().sim240=JSON.parse(skipped);module.render();check(JSON.stringify(app.currentPlaythrough().sim240)===skipped,'Shadow skipped queue survives serialized resume');el('luck-yes').click();check(app.currentPlaythrough().sim240.enemy.stamina===19,'Shadow remaining outgoing Luck resolves once after skip/resume');
       const dead=JSON.parse(saved);dead.player.stamina=0;dead.history=[{enemy:'Saved foe',outcome:'loss',ts:1}];app.currentPlaythrough().sim240=dead;module.render();el('luck-yes').click();check(dead.player.stamina===0&&dead.player.luck===7&&dead.pendingLuckQueue.length===0&&dead.history.length===1,'Shadow obsolete incoming Luck cannot revive defeated player');
     }finally{Math.random=random;}
+  }
+  if(id===4219){
+    const run=app.currentPlaythrough(), game=run.sim4219;
+    const el=key=>document.getElementById('sim4219-'+key);
+    check(module.definition.stateKey==='sim4219' && !run.sim241,'Spectral editions use separate state');
+    const rows=rosterSeeds[id].filter(row=>row.stats?.spectralEncounter?.slot===0);
+    check(rows.length===20,'Spectral 20 installed encounter presets');
+    const select=async row=>{
+      const input=el('enemy-pick');
+      input.focus();
+      input.value=row.name;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      let option;
+      for(let attempt=0;attempt<50;attempt++){
+        option=[...el('enemy-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name));
+        if(option)break;
+        await new Promise(resolve=>setTimeout(resolve,20));
+      }
+      check(option,'Spectral installed encounter '+row.name);
+      option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
+      check(game.encounter.section===row.stats.spectralEncounter.section &&
+        game.enemy.skill===row.attack && game.enemy.stamina===(row.hp??0),'Spectral exact encounter stats '+row.name);
+      input.blur();
+    };
+    for(const row of rows) await select(row);
+    await select(rows.find(row=>row.stats.spectralEncounter.section===343));
+    check(el('serpent-luck').textContent.includes('Късмета') && !el('serpent-luck').hidden,'Spectral Bulgarian fight options');
+    Object.assign(game.player,{skill:8,skillInitial:8,stamina:20,staminaInitial:20,luck:7,luckInitial:7});
+    game.rolled=true;
+    module.render();
+    const random=Math.random;
+    Math.random=()=>0;
+    try {
+      el('round').click();
+      check(game.roundsThisBattle===1 && game.enemy.stamina===9 && !game.pendingLuck &&
+        el('enemy-pick').disabled && el('player-skill').disabled,'Spectral acid round and combat lock');
+      el('serpent-luck').click();
+      check(game.result==='stopped' && el('round').disabled && game.player.luck===6 &&
+        game.history.length===0,'Spectral special Luck ends only the current encounter');
+      const saved=JSON.stringify(game);
+      module.render();
+      check(saved===JSON.stringify(game) && !run.sim241,'Spectral finished encounter redraw preserves saved state');
+    } finally { Math.random=random; }
+  }
+  if(id===4218){
+    const game=app.currentPlaythrough().sim4218;
+    const el=key=>document.getElementById('sim4218-'+key);
+    check(module.definition.stateKey==='sim4218' && !app.currentPlaythrough().sim240, 'Shadow editions use separate state');
+    check(overlay.querySelector('.inv-modal-title').textContent==='Боен симулатор','Shadow Bulgarian title');
+    const {SHADOW_RULES}=await import('REPO/public/js/battlesim/books/4218/definition.js');
+    check(SHADOW_RULES.skullWinFace===6,'Shadow Bulgarian roster loads skull settings');
+    for(const section of [20, 125, 152, 167, 283, 379, 394]){
+      const row=rosterSeeds[id].find(candidate=>candidate.stats?.shadowEncounter?.section===section);
+      const input=el('enemy-pick');input.value=row.name;
+      input.dispatchEvent(new FocusEvent('focus'));
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      let option;
+      for(let attempt=0;attempt<50&&!option;attempt++){
+        option=[...el('enemy-pick-dropdown').querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name));
+        if(!option) await new Promise(resolve=>setTimeout(resolve,20));
+      }
+      check(option?.textContent.includes('Издръжливост'), 'Shadow Bulgarian opponents and stats '+section);
+      option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
+      check(game.encounter.section===section&&game.enemy.stamina===(row.hp??1),'Shadow printed encounter '+section);
+      if(section===20) check(game.disarmMode&&game.sideEnemies.length===1,'Shadow both uninjured guards');
+      if(section===167) check(game.sideEnemies.length===3,'Shadow all four Kalundai attacks loaded');
+      if(section===283) check(game.sideEnemies.length===3&&!game.groupFight,'Shadow sequential cultists');
+      if(section===379) check(game.sideEnemies.length===5&&game.encounter.roundLimit===2,'Shadow six Haggworts for two rounds');
+      if(section===394) check(!el('rabbam-ring').closest('.inv-edit-row').hidden,'Shadow Ring of Rabbam control');
+    }
+    check(!app.currentPlaythrough().sim240,'Shadow Bulgarian actions never touch original state');
   }
   if(id===242||id===243||id===244||id===245||id===247||id===248||id===249||id===250||id===251||id===252){
     const el=key=>document.getElementById('sim'+id+'-'+key),game=app.currentPlaythrough()['sim'+id];
@@ -7837,6 +7914,78 @@ for(const id of BOOK_IDS){
       const saved=JSON.stringify(data());el('newCharacter').click();app.setCurrentBookId(9999);document.getElementById('confirm-ok').click();
       check(JSON.stringify(data())===saved,'Prospero stale reset ignored');app.setCurrentBookId(1295);button.click();
     }finally{Math.random=random;}
+  }
+  if(id===4220){
+    const run=app.currentPlaythrough();
+    const el=key=>document.getElementById('sim4220-'+key);
+    const data=()=>run.sim4220;
+    const {getRoster}=await import('REPO/public/js/battlesim/books/4220/definition.js');
+    const choose=section=>{
+      el('encounter').value=String(section);
+      el('encounter').dispatchEvent(new Event('change'));
+    };
+    const scores=()=>{
+      const current={skill:12,skillInitial:12,stamina:24,staminaInitial:24,luck:7,luckInitial:7,
+        gold:0,provisions:10,attackModifier:0,nextFightPenalty:0};
+      for(const [key,value] of Object.entries(current))el(key).value=value;
+      el('weapon').value='none';
+    };
+    check(getRoster().length===48,'Tower installed Bulgarian encounters');
+    check(!run.sim242&&data().character.provisions===10,'Tower edition separates combat state and starts with ten provisions');
+    check(el('start').textContent==='Започни боя','Tower loads Bulgarian labels');
+    choose(171);scores();
+    el('editor').querySelector('[data-stat="stamina"]').value='2';
+    const random=Math.random;
+    try {
+      const rolls=[.999,.999,0,0,0,0];
+      Math.random=()=>rolls.shift()??0;
+      el('start').click();el('round').click();el('acceptWound').click();
+      check(data().fight.enemies.map(enemy=>enemy.stamina).join(',')==='0,8,8,8','Tower Nightgaunts apply one wound and keep the reserve');
+      check(el('target').options.length===2&&el('encounter').disabled,'Tower replaces a fallen Nightgaunt and locks encounter setup');
+    } finally { Math.random=random; }
+    el('cancel').click();document.getElementById('confirm-ok').click();
+    const saved=JSON.stringify(data());
+    module.render();
+    check(JSON.stringify(data())===saved&&!run.sim242,'Tower redraw preserves edition-specific fight');
+  }
+  if(id===4221){
+    const run=app.currentPlaythrough();
+    const el=key=>document.getElementById('sim4221-'+key);
+    const data=()=>run.sim4221;
+    const {getRoster}=await import('REPO/public/js/battlesim/books/4221/definition.js');
+    const choose=section=>{
+      el('encounter').value=String(section);
+      el('encounter').dispatchEvent(new Event('change'));
+    };
+    const scores=(skill,stamina)=>{
+      for(const [key,value] of Object.entries({skill,skillInitial:20,stamina,staminaInitial:24,
+        luck:6,luckInitial:6,ferocity:7,gold:0,provisions:0,attackModifier:0,nextFightPenalty:0}))el(key).value=value;
+      el('weapon').value='woodenSword';
+    };
+    check(getRoster().length===27,'Crimson Tide has 27 selected encounters');
+    check(!run.sim243&&data().character.items.woodenSword&&data().character.provisions===0,'Crimson Tide uses separate state and printed starting items');
+    check(el('start').textContent==='Започни боя'&&el('ferocity').closest('label').textContent.includes('Ярост'),'Crimson Tide loads Bulgarian combat labels');
+    choose(180);scores(20,24);
+    const random=Math.random;
+    try {
+      Math.random=()=>0;
+      el('start').click();
+      check(data().character.stamina===23&&el('targetRow').hidden,'Crimson Tide applies entry wound and delays the second ruffian');
+      for(let round=1;round<=3;round++){
+        el('round').click();el('acceptWound').click();
+        check(data().fight.round===round&&data().fight.enemies[1].stamina===12,'Crimson Tide second ruffian stays unharmed in opening rounds');
+      }
+      check(!el('targetRow').hidden&&el('target').options.length===2,'Crimson Tide can select either ruffian for round four');
+      el('target').value='1';el('target').dispatchEvent(new Event('change'));
+      el('round').click();el('round').click();el('acceptWound').click();
+      check(data().fight.enemies.map(enemy=>enemy.stamina).join(',')==='6,10','Crimson Tide wounds only the chosen ruffian');
+      el('cancel').click();document.getElementById('confirm-ok').click();
+      choose(322);scores(0,3);
+      el('start').click();el('round').click();el('acceptWound').click();
+      check(data().fight.destination==='159'&&data().character.stamina===1&&data().history.length===0,'Crimson Tide applies the exact Stamina diversion without recording a victory');
+    } finally { Math.random=random; }
+    const before=JSON.stringify(data());module.render();
+    check(JSON.stringify(data())===before&&!run.sim243,'Crimson Tide redraw preserves separate saved combat');
   }
   if(id===266){
     const el=key=>document.getElementById('sim266-'+key);

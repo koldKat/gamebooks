@@ -43,6 +43,153 @@ test('a simultaneous defensive comparison can wound the player after the target 
   assert.equal(fight.enemies[1].stamina,4);
 });
 
+test('a late opponent waits until the printed round and can then become the primary target',()=>{
+  let fight=start({simultaneous:true,opponentEntryRounds:[1,4],enemies:[enemy(8),enemy(8)]});
+  for(let n=1;n<=3;n++){
+    assert.deepEqual(combat.activeFightOpponents(fight),[0]);
+    assert.throws(()=>combat.selectFightTarget(fight,1));
+    fight=wound(round(fight,[6,6,1,1]));
+    assert.equal(fight.round,n);
+    assert.equal(fight.enemies[1].stamina,8);
+  }
+  fight=combat.selectFightTarget(fight,1);
+  fight=round(fight,[6,6,1,1]);
+  assert.equal(fight.pending,null,'a defensive comparison cannot wound the first opponent');
+  fight=wound(round(fight,[1,1]));
+  assert.deepEqual(fight.enemies.map(value=>value.stamina),[2,6]);
+
+  fight=start({simultaneous:true,opponentEntryRounds:[1,4],enemies:[enemy(2),enemy(8)]});
+  fight=wound(round(fight,[6,6,1,1]));
+  fight=round(round(fight,[]),[]);
+  assert.equal(fight.status,'active');
+  assert.deepEqual(combat.activeFightOpponents(fight),[1]);
+  fight=wound(round(fight,[6,6,1,1]));
+  assert.equal(fight.round,4);
+});
+
+test('combat deadlines distinguish victory on the last round from an earlier win',()=>{
+  const encounter={enemies:[enemy(2)],win:250,roundDeadline:{round:2,destination:11,winOnFinalRound:true}};
+  const lateVictory=rules=>wound(round(round(start(rules),[3,3,3,3]),[1,1,6,6]));
+  let fight=lateVictory(encounter);
+  assert.equal(fight.status,'win');
+  assert.equal(fight.destination,250);
+  fight=lateVictory({...encounter,roundDeadline:{round:2,destination:206,winOnFinalRound:false}});
+  assert.equal(fight.status,'routed');
+  assert.equal(fight.destination,206);
+  fight=round(round(start(encounter),[3,3,3,3]),[3,3,3,3]);
+  assert.equal(fight.status,'routed');
+  assert.equal(fight.destination,11);
+});
+
+test('exact Stamina outcomes do not replace defeat or a different surviving value',()=>{
+  const rules={stopAtPlayerStamina:{value:1,destination:159,exact:true}};
+  let fight=wound(round(start(rules,{stamina:3}),[6,6,1,1]));
+  assert.equal(fight.status,'routed');
+  assert.equal(fight.destination,159);
+  fight=wound(round(start(rules,{stamina:2}),[6,6,1,1]));
+  assert.equal(fight.status,'loss');
+  assert.equal(fight.destination,null);
+});
+
+test('an injury can require a second Skill check and remove Ferocity on a tie',()=>{
+  const rules={incomingSkillCheck:{skillLoss:1,ferocityLoss:1}};
+  const hit=()=>round(start(rules,{ferocity:4}),[6,6,1,1]);
+  let fight=combat.resolveWound(hit(),false,()=>3);
+  assert.equal(fight.character.ferocity,4);
+  assert.equal(fight.character.skill,8);
+  fight=combat.resolveWound(hit(),false,()=>4);
+  assert.equal(fight.character.ferocity,3);
+  assert.equal(fight.character.skill,7);
+  assert.equal(fight.character.stamina,22);
+});
+
+test('an escape wound can use Luck before recording the escape route',()=>{
+  const rules={escape:{damage:2,destination:214,allowLuck:true}};
+  let fight=combat.escapeFight(start(rules,{stamina:2,ferocity:4}));
+  assert.equal(fight.status,'active');
+  assert.deepEqual(combat.pendingWoundValues(fight),{damage:2,lucky:1,unlucky:3});
+  fight=combat.resolveWound(fight,true,()=>1);
+  assert.equal(fight.status,'escaped');
+  assert.equal(fight.destination,214);
+  assert.equal(fight.character.stamina,1);
+  assert.equal(fight.character.luck,5);
+});
+
+test('alternate starting dice and a printed unarmed penalty apply only when configured',()=>{
+  const random=dice([5,4,5,4,3]);
+  const character=combat.newCharacter({startingBonuses:{skill:0,stamina:0},
+    rollStartingFerocity:true,startingWeapon:'wood',gold:0,provisions:0,noStartingPotion:true},random.roll);
+  random.done();
+  assert.deepEqual([character.skill,character.stamina,character.luck,character.ferocity],[5,9,10,8]);
+  assert.deepEqual(character.items,{wood:true});
+  const items=[{key:'wood',slot:'weapon'}];
+  assert.equal(combat.attackModifier(start({unarmedModifier:-4}),items),-4);
+  assert.equal(combat.attackModifier(start({unarmedModifier:-4},{items:character.items}),items),0);
+});
+
+test('highest-attack groups apply one wound and advance replacements after a defeat',()=>{
+  const enemies = [enemy(2), enemy(4), enemy(4), enemy(4)];
+  let fight=start({simultaneous:true, highestAttackOnly:true, activeOpponents:2, enemies});
+  fight=round(fight,[6,6,1,1,2,2]);
+  assert.equal(fight.pending.enemy,0);
+  fight=wound(fight);
+  assert.deepEqual(fight.enemies.map(e=>e.stamina),[0,4,4,4]);
+  assert.equal(fight.round,1);
+  assert.throws(()=>combat.selectFightTarget(fight,3));
+  fight=combat.selectFightTarget(fight,2);
+  fight=round(fight,[1,1,5,5,6,6]);
+  assert.equal(fight.pending.direction,'incoming');
+  assert.equal(fight.pending.enemy,2);
+  fight=wound(fight);
+  assert.equal(fight.character.stamina,22);
+  assert.equal(fight.round,2);
+  assert.equal(fight.pending,null);
+  fight=round(fight,[1,1,6,6,6,6]);
+  assert.equal(fight.pending,null);
+  assert.equal(fight.character.stamina,22);
+});
+
+test('printed round hazards apply even on ties and can stop combat before either attack',()=>{
+  const rules={roundHazard:{timing:'start',rollAtMost:3,damage:1}};
+  let fight=round(start(rules),[3,3,3,3,3]);
+  assert.equal(fight.pending,null);
+  assert.equal(fight.character.stamina,23);
+  assert.equal(fight.events[0].kind,'extraDamage');
+  fight=round(start(rules,{stamina:1}),[1]);
+  assert.equal(fight.status,'loss');
+  assert.equal(fight.events.some(e=>e.kind==='attack'),false);
+});
+
+test('wound dice support conditional weapon exemptions and attached Skill loss',()=>{
+  const variance={outgoing:{rollAtMost:3,damage:1,exceptWeapon:'mace'},incoming:{rollAtLeast:4,skillLoss:1}};
+  let fight=wound(round(start({woundVariance:variance}),[1,1,6,6,3]));
+  assert.equal(fight.enemies[0].stamina,11);
+  fight=wound(round(start({woundVariance:variance,weaponProfile:{key:'mace',woundDamage:2}}),[1,1,6,6]));
+  assert.equal(fight.enemies[0].stamina,10);
+  fight=wound(round(start({woundVariance:variance}),[6,6,1,1,4]));
+  assert.equal(fight.character.skill,7);
+  assert.equal(fight.character.stamina,22);
+});
+
+test('surrender and a scripted pause preserve combat scores without awarding a win',()=>{
+  let fight=wound(round(start({enemySurrendersAt:2,enemies:[enemy(4)]}),[1,1,6,6]));
+  assert.equal(fight.status,'routed');
+  assert.equal(fight.enemies[0].stamina,2);
+  fight=round(start({stopAfterRounds:1}),[1,1,1,1]);
+  assert.equal(fight.status,'routed');
+  assert.equal(fight.enemies[0].stamina,12);
+});
+
+test('rapid defeat requires consecutive wounds and a tie resets the streak',()=>{
+  let fight=wound(round(start({winsInARow:2}),[1,1,6,6]));
+  fight=round(fight,[3,3,3,3]);
+  fight=wound(round(fight,[1,1,6,6]));
+  assert.equal(fight.status,'active');
+  fight=wound(round(fight,[1,1,6,6]));
+  assert.equal(fight.status,'win');
+  assert.equal(fight.enemies[0].stamina,6);
+});
+
 test('forced first rounds need no dice and normal opposed combat resumes afterward',()=>{
   for(const direction of ['outgoing','incoming']) {
     const random=dice([]);let fight=combat.roundFight(start({firstRoundOutcome:direction}),[],random.roll);random.done();

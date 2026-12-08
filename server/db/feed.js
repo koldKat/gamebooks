@@ -988,7 +988,9 @@ function getFeedVersion() {
     'SELECT COUNT(*) AS n, COALESCE(MAX(created_at), 0) AS m FROM users'
   ).get();
   const an = db.prepare(
-    'SELECT COUNT(*) AS n, COALESCE(MAX(published_at), 0) AS m, COALESCE(SUM(updated_at), 0) AS u FROM announcements WHERE is_draft = 0'
+    `SELECT COUNT(*) AS n, COALESCE(MAX(published_at), 0) AS m,
+       COALESCE(SUM(updated_at), 0) AS u, COALESCE(SUM(edit_revision), 0) AS revisions
+     FROM announcements WHERE is_draft = 0`
   ).get();
   const ageRatings = db.prepare(
     'SELECT COUNT(*) AS n, COALESCE(SUM(book_id * age), 0) AS total FROM book_age_ratings'
@@ -1000,7 +1002,7 @@ function getFeedVersion() {
   return [
     jobs.n, jobs.m, xe.n, xe.m, us.n, us.m, us.p, sr.n, sr.s, sr.c,
     ub.n, ub.m, ub.r, ub.v, ub.scores, publicBooks.n, publicBooks.p,
-    us.r, us.v, us.scores, uu.n, uu.m, an.n, an.m, an.u, pin?.id ?? 0, ageRatings.n, ageRatings.total,
+    us.r, us.v, us.scores, uu.n, uu.m, an.n, an.m, an.u, an.revisions, pin?.id ?? 0, ageRatings.n, ageRatings.total,
     // Invalidate cached feeds when the public feed format or ordering changes.
     new Date().toISOString().slice(0, 10), _squireRevision, 'book-age-badges-9',
   ].join(':');
