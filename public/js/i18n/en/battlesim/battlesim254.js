@@ -1,5 +1,8 @@
 // English translations: simulator 254.
+import encounterLabels from './revenge-encounters.js';
+
 export default {
+    ...encounterLabels,
     'battlesim254.status.not_ready':  'Roll your starting Skill, Stamina and Luck to begin.',
     'battlesim254.status.fallen':     'You have fallen in battle.',
     'battlesim254.status.victory':    'Victory!',

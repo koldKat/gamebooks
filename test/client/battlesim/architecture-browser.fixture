@@ -10116,6 +10116,186 @@ for(const id of BOOK_IDS){
     check(!el('targetRow').hidden && el('target').options.length===2,'Night Dragon exposes both active skeletons');
     check(el('encounter').disabled && el('weapon').disabled,'Night Dragon locks combat setup during the fight');
   }
+  if(id===4227){
+    const run=app.currentPlaythrough();
+    const el=key=>document.getElementById('sim4227-'+key);
+    const {getRoster}=await import('REPO/public/js/battlesim/books/4227/definition.js');
+    const choose=key=>{
+      el('encounter').value=String(key);
+      el('encounter').dispatchEvent(new Event('change'));
+    };
+    check(getRoster().length===55&&!run.sim249,'Spellbreaker uses a separate Bulgarian encounter catalog');
+    check(el('faith').value==='1' && el('infection').value==='0','Spellbreaker starts with Faith 1 and no Infection');
+    check(el('start').textContent==='Започни боя','Spellbreaker uses Bulgarian controls');
+    el('weapon').value='deliverer';
+    el('weapon').dispatchEvent(new Event('change'));
+    for (const entry of getRoster()) {
+      choose(entry.presetId??entry.section);
+      el('applyEntry').checked=false;
+      el('start').click();
+      check(run.sim4227.fight.config.label===entry.label && run.sim4227.fight.enemies.length===entry.enemies.length,
+        'Spellbreaker opens preset '+entry.label);
+      if (run.sim4227.fight.status==='active') {
+        el('cancel').click();
+        document.getElementById('confirm-ok').click();
+      }
+    }
+    choose(350);
+    el('start').click();
+    check(el('target').options.length===4,'Spellbreaker exposes four independent attackers');
+    check(run.sim4227.fight.config.independentPlayerAttacks,'Spellbreaker uses separate rolls for each pairing');
+    check(el('sendCompanion').disabled && el('faith').disabled,'Spellbreaker locks setup during the fight');
+  }
+  if (id === 4228) {
+    const run = app.currentPlaythrough();
+    const el = key => document.getElementById('sim4228-' + key);
+    const { getRoster, getSettings } = await import('REPO/public/js/battlesim/books/4228/definition.js');
+    const roster = getRoster();
+    const profiles = getSettings().characterProfiles;
+    check(roster.length === 56 && profiles.length === 4 && !run.sim250, 'Zagor has its own full roster and hero profiles');
+    for (const profile of profiles) {
+      el('profile').value = profile.key;
+      el('profile').dispatchEvent(new Event('change'));
+      el('newCharacter').click();
+      document.getElementById('confirm-ok').click();
+      check(run.sim4228.character.profile === profile.key, 'Zagor rolls the selected hero ' + profile.key);
+    }
+    for (const entry of roster) {
+      el('encounter').value = String(entry.presetId ?? entry.section);
+      el('encounter').dispatchEvent(new Event('change'));
+      if (entry.requiredMagicWeapon) {
+        const weapon = getSettings().items.find(item => item.slot === 'weapon' && item.magical);
+        check(el('start').disabled && weapon, 'Zagor enforces the Battle Dragon’s magic weapon rule');
+        el('weapon').value = weapon.key;
+        el('weapon').dispatchEvent(new Event('change'));
+      }
+      if (entry.requiredItem) {
+        const item = getSettings().items.find(item => item.key === entry.requiredItem);
+        const field = el(item.slot === 'weapon' ? 'weapon' : 'item-' + item.key);
+        if (item.slot === 'weapon') field.value = item.key;
+        else field.checked = true;
+        field.dispatchEvent(new Event('change'));
+      }
+      el('applyEntry').checked = false;
+      el('start').click();
+      check(run.sim4228.fight.config.label === entry.label && run.sim4228.fight.enemies.length === entry.enemies.length,
+        'Zagor starts the selected encounter ' + entry.label);
+      if (run.sim4228.fight.status === 'active') {
+        el('cancel').click();
+        document.getElementById('confirm-ok').click();
+      }
+    }
+  }
+  if (id === 4229) {
+    const run = app.currentPlaythrough();
+    const el = key => document.getElementById('sim4229-' + key);
+    const { getRoster } = await import('REPO/public/js/battlesim/books/4229/definition.js');
+    const roster = getRoster();
+    const set = (key, value) => {
+      el(key).value = String(value);
+      el(key).dispatchEvent(new Event('change'));
+    };
+    check(roster.length === 68 && !run.sim251, 'Deathmoor has its own Bulgarian roster and run state');
+    check(el('gold').value === '20' && el('provisions').value === '10', 'Deathmoor uses printed starting supplies');
+    for (const entry of roster) {
+      set('encounter', entry.presetId ?? entry.section);
+      el('applyEntry').checked = false;
+      el('start').click();
+      check(run.sim4229.fight.config.label === entry.label && run.sim4229.fight.enemies.length === entry.enemies.length,
+        'Deathmoor opens encounter ' + entry.label);
+      el('cancel').click();
+      document.getElementById('confirm-ok').click();
+    }
+    set('encounter', 146);
+    el('start').click();
+    check(!el('reserveRow').hidden && el('reserve').options.length === 3 && el('target').options.length === 2,
+      'Deathmoor shows independent reserve and attack target controls');
+    set('reserve', 0);
+    check(el('target').options[0].value === '1' && el('target').options[1].value === '2', 'Deathmoor swaps the active opponent pair');
+    set('target', 2);
+    check(run.sim4229.fight.reserve === 0 && run.sim4229.fight.target === 2 && !run.sim251,
+      'Deathmoor saves the chosen pair only on the translated run');
+  }
+  if (id === 4230) {
+    const run = app.currentPlaythrough();
+    const field = key => document.getElementById('sim4230-' + key);
+    const { getRoster } = await import('REPO/public/js/battlesim/books/4230/definition.js');
+    const roster = getRoster();
+    check(roster.length === 75 && field('honour').value === '6', 'Knights of Doom localized presets and starting Honour');
+    const start = section => {
+      field('encounter').value = section;
+      field('encounter').dispatchEvent(new Event('change'));
+      field('applyEntry').checked = false;
+      field('start').click();
+      check(run.sim4230.fight?.config.section === section && run.sim4230.fight.status === 'active',
+        'Knights of Doom starts section ' + section);
+    };
+    const cancel = () => {
+      field('cancel').click();
+      document.getElementById('confirm-ok').click();
+    };
+    for (const entry of roster) {
+      start(entry.section);
+      if (entry.section !== '115') {
+        check(run.sim4230.fight.enemies.length === entry.enemies.length, 'printed group size ' + entry.section);
+      }
+      if (entry.section === '382') check(run.sim4230.fight.enemies[0].stamina === 16, 'printed Iron Golem Stamina');
+      if (entry.section === '331') {
+        check(run.sim4230.fight.enemies.length === 1 && run.sim4230.fight.config.attacksPerRound === 2,
+          'two heads with one shared Stamina value');
+      }
+      cancel();
+    }
+    field('item-holyStrike').checked = true;
+    start('270');
+    field('openingActions').querySelector('[data-opening-action="holyStrike"]').click();
+    check(run.sim4230.fight.enemies[0].stamina === 3 && run.sim4230.fight.enemies[0].skill === 8 &&
+      field('openingActions').hidden && !run.sim252, 'Holy Strike applies once and saves only the Bulgarian fight');
+  }
+  if ((id===254 || id===4232) && !PRESENTATION_ONLY) {
+    const run=app.currentPlaythrough();
+    const other=id===254?'sim4232':'sim254';
+    const field=key=>document.getElementById('sim'+id+'-'+key);
+    run[other]={history:[{outcome:'win',enemy:'Other edition'}]};
+    const saved=JSON.stringify(run[other]);
+    check(field('encounter').options.length===85,'Revenge of the Vampire loads 84 encounter presets and custom combat');
+    check(Number(field('faith').value)>=4&&Number(field('faith').value)<=9,'Faith is rolled in the printed range');
+    check(field('bloodPoints').value==='10'&&field('bloodPoints').min==='-10000','Blood starts at 10 and supports negative values');
+    check(field('start').textContent===(id===254?'Start fight':'Започни боя'),'Encounter controls match the book language');
+    field('encounter').value='278';
+    field('encounter').dispatchEvent(new Event('change'));
+    field('start').click();
+    const fight=run['sim'+id].fight;
+    check(fight.config.opponentWaveSize===2&&field('target').options.length===2,'The Doctor waits behind the two imps');
+    check(JSON.stringify(run[other])===saved,'Starting one edition preserves the other edition’s saved state');
+  }
+  if (id===4231 && !PRESENTATION_ONLY) {
+    const run=app.currentPlaythrough();
+    const field=key=>document.getElementById('sim4231-'+key);
+    run.sim253={history:[{outcome:'win',enemy:'English edition'}]};
+    const original=JSON.stringify(run.sim253);
+    const name='Демонът на пръстена (342)';
+    const picker=field('enemy-pick');
+    picker.value=name;
+    picker.dispatchEvent(new FocusEvent('focus'));
+    let option;
+    for(let i=0;i<30 && !option;i++) {
+      await new Promise(resolve=>setTimeout(resolve,10));
+      option=field('enemy-pick-dropdown').querySelector('[role="option"]');
+    }
+    check(requestedRosters.has(id) && option?.textContent.startsWith(name),'Bulgarian Magehunter loads its own roster');
+    option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
+    check(run.sim4231.enemy.skill===12 && run.sim4231.enemy.stamina===10,'printed Ring Demon stats in section 342');
+    field('roll').click();
+    const originalRandom=Math.random;
+    const rolls=[.99,.99,0,0];
+    try {
+      Math.random=()=>rolls.shift() ?? 0;
+      field('round').click();
+    } finally { Math.random=originalRandom; }
+    check(run.sim4231.enemy.stamina===8 && run.sim4231.roundsThisBattle===1,'localized fight uses Magehunter combat rules');
+    check(JSON.stringify(run.sim253)===original,'localized fight leaves any original-edition state untouched');
+  }
   const before=JSON.stringify(app.currentPlaythrough());module.render();
   await Promise.resolve();
   for(const wrapper of overlay.querySelectorAll('.bsim-number-control'))

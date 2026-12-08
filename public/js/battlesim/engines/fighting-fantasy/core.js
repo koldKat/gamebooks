@@ -19,6 +19,9 @@ export function validateCharacter(character, alive = false) {
   if (character.ferocity !== undefined) integer(character.ferocity);
   if (character.presence !== undefined) integer(character.presence, 0, 12);
   if (character.honour !== undefined) integer(character.honour, -10000);
+  if (character.faith !== undefined) integer(character.faith);
+  if (character.bloodPoints !== undefined) integer(character.bloodPoints, -10000);
+  if (character.infection !== undefined) integer(character.infection);
   if (character.bonusAttackRounds !== undefined) integer(character.bonusAttackRounds, 0, 4);
   if (character.swordFavors !== undefined) integer(character.swordFavors, 0, 3);
   integer(character.attackModifier, -1000, 1000);
@@ -32,24 +35,36 @@ export function validateCharacter(character, alive = false) {
 }
 export function newCharacter(defaults, roll) {
   const bonuses = defaults.startingBonuses ?? {};
+  const rollTotal = count => Array.from({length:integer(count, 1, 3)}, () => die(roll))
+    .reduce((sum, value) => sum + value, 0);
   const skill = defaults.fixedScores ? integer(defaults.fixedScores.skill, 1) : die(roll) + (bonuses.skill ?? 6);
-  const stamina = defaults.fixedScores ? integer(defaults.fixedScores.stamina, 1) : rollDice(roll) + (bonuses.stamina ?? 12);
+  const stamina = defaults.fixedScores ? integer(defaults.fixedScores.stamina, 1) : rollTotal(defaults.staminaDice ?? 2) + (bonuses.stamina ?? 12);
   const luck = defaults.fixedScores ? integer(defaults.fixedScores.luck, 1) : die(roll) + (bonuses.luck ?? 6);
   return {skill, skillInitial:skill, stamina, staminaInitial:stamina, luck, luckInitial:luck,
-    gold:defaults.rollGold ? rollDice(roll) + defaults.rollGold.bonus : defaults.gold,
+    gold:defaults.rollGold ? rollTotal(defaults.rollGold.dice ?? 2) + defaults.rollGold.bonus : defaults.gold,
     provisions:defaults.provisions, potion:'skill', potionUses:1,
     attackModifier:0, nextFightPenalty:0, items:copy(defaults.startingItems ?? {}), ...(defaults.extraStats ?? {}),
     ...(defaults.rollStartingFerocity ? {ferocity:die(roll) + Math.ceil(stamina / 2)} : {}),
     ...(defaults.rollStartingPresence ? {presence:4 + Math.ceil(die(roll) / 2)} : {}),
+    ...(defaults.startingFaithBonus !== undefined ? {faith:die(roll) + defaults.startingFaithBonus} : {}),
     ...(defaults.startingWeapon ? {items:{[defaults.startingWeapon]:true}} : {}),
+    ...(defaults.profile ? {profile:defaults.profile} : {}),
     ...(defaults.noStartingPotion ? {potionUses:0} : {})};
 }
 function requireFight(fight) {
   if (!fight || fight.rulesVersion !== 1 || fight.status !== 'active') throw new RangeError('No active fight');
   validateCharacter(fight.character, true);
 }
+function addInfection(fight, amount) {
+  fight.character.infection = (fight.character.infection ?? 0) + amount;
+  fight.events.push({kind:'infectionGain', n:amount});
+}
 function finish(fight, status, destination = null) {
   const {config, character} = fight;
+  if (fight.temporaryWoundSkillLoss) {
+    character.skill = Math.min(character.skillInitial, character.skill + fight.temporaryWoundSkillLoss);
+    delete fight.temporaryWoundSkillLoss;
+  }
   for (const [stat, original] of Object.entries(fight.temporaryStats ?? {})) {
     character[stat + 'Initial'] = original.initial;
     const remaining = stat === 'stamina' ? character.stamina : character[stat] - original.added;
@@ -60,8 +75,13 @@ function finish(fight, status, destination = null) {
     character.allyStamina -= damage;
     fight.events.push({kind:'damage', target:config.allySupport.name, damage});
   }
-  if (status === 'win' && config.winStaminaCost) {
-    const damage = Math.min(config.winStaminaCost, character.stamina);
+  const injury = config.winStaminaCostOnHit;
+  const injuryCost = fight.roundsLost && injury
+    ? character.items[injury.item] ? injury.withItem : injury.damage
+    : 0;
+  const winCost = (config.winStaminaCost ?? 0) + injuryCost;
+  if (status === 'win' && winCost) {
+    const damage = Math.min(winCost, character.stamina);
     character.stamina -= damage;
     fight.events.push({kind:'extraDamage', damage});
     if (!character.stamina) {
@@ -82,6 +102,19 @@ function finish(fight, status, destination = null) {
   if (status === 'win' && config.winLuckCost) {
     character.luck = Math.max(0, character.luck - config.winLuckCost);
   }
+  if (status === 'win' && config.winFaithCost) {
+    character.faith = Math.max(0, (character.faith ?? 0) - config.winFaithCost);
+    fight.events.push({kind:'faithLoss', n:config.winFaithCost});
+  }
+  if (status === 'win' && config.winFaithRecovery) {
+    character.faith = (character.faith ?? 0) + config.winFaithRecovery;
+    fight.events.push({kind:'faithRecovery', n:config.winFaithRecovery});
+  }
+  if (status === 'win' && config.winInfection) addInfection(fight, config.winInfection);
+  if (status === 'win' && character.items[config.winConsumesWeaponTrait]) {
+    character.items[config.winConsumesWeaponTrait] = false;
+    fight.events.push({kind:'weaponDisenchanted'});
+  }
   if (fight.round && ['win','loss','escaped','cancelled'].includes(status)) {
     for (const key of config.fightCoatings ?? []) character.items[key] = false;
   }
@@ -96,10 +129,15 @@ export function cancelFight(previous) {
   return fight;
 }
 function winningDestination(fight) {
+  const attrition = fight.config.winByStaminaFraction;
+  if (attrition && fight.character.stamina <= fight.startingStamina * attrition.fraction) return attrition.destination;
+  const late = fight.config.lateWin;
+  if (late && fight.round > late.afterRound) return late.destination;
   const hitRoute = fight.config.winByIncomingHits;
   if (hitRoute && fight.roundsLost >= hitRoute.minimum) return hitRoute.destination;
   const rule = fight.config.winByItem;
-  return rule && fight.character.items[rule.key] ? rule.destination : fight.config.win;
+  return rule && fight.character.items[rule.key] ? rule.destination
+    : fight.config.winByProfile?.[fight.character.profile] ?? fight.config.win;
 }
 function settle(fight) {
   if (fight.pending) return;
@@ -113,33 +151,47 @@ function settle(fight) {
     (fight.replacedOpponents ??= []).push(index);
   }
   const enemy = fight.enemies[fight.target];
+  if (rule.defeatsRequired && fight.enemies.filter(opponent => !opponent.stamina).length >= rule.defeatsRequired) {
+    finish(fight, 'win', winningDestination(fight)); return;
+  }
   if (rule.victoryTarget !== undefined && !fight.enemies[rule.victoryTarget].stamina) {
     finish(fight, 'win', winningDestination(fight)); return;
   }
-  if (rule.enemySurrendersAt && enemy?.stamina > 0 && enemy.stamina <= rule.enemySurrendersAt) {
-    finish(fight, 'routed'); return;
+  const surrendering = rule.surrenderOpponent === 'survivor' ? fight.enemies.find(opponent => opponent.stamina)
+    : rule.surrenderOpponent === undefined ? enemy : fight.enemies[rule.surrenderOpponent];
+  if (rule.enemySurrendersAt && surrendering?.stamina > 0 && surrendering.stamina <= rule.enemySurrendersAt &&
+      (rule.surrenderOpponent === undefined || fight.enemies.every(opponent => opponent === surrendering || !opponent.stamina))) {
+    finish(fight, 'routed', rule.enemySurrenderDestination); return;
   }
-  if (rule.winsInARow && fight.consecutiveWins >= rule.winsInARow) {
-    finish(fight, 'win', winningDestination(fight)); return;
+  if ((rule.winsInARow && fight.consecutiveWins >= rule.winsInARow) ||
+      (rule.totalRoundWins && fight.totalRoundWins >= rule.totalRoundWins)) {
+    finish(fight, rule.survivalOutcome ?? 'win', winningDestination(fight)); return;
+  }
+  const damageLimit = rule.incomingDamageLimit;
+  if (damageLimit && fight.incomingDamageTaken >= damageLimit.amount) {
+    finish(fight, 'routed', damageLimit.destination); return;
   }
   const staminaStop = rule.stopAtPlayerStamina;
   if (staminaStop && (staminaStop.exact ? fight.character.stamina === staminaStop.value : fight.character.stamina <= staminaStop.value)) {
     finish(fight, 'routed', staminaStop.destination); return;
   }
-  if (rule.stopAtEnemyStamina !== undefined && fight.enemies[fight.target]?.stamina <= rule.stopAtEnemyStamina) {
-    finish(fight, 'win', rule.win); return;
+  const thresholdEnemy = rule.thresholdOpponent === undefined ? fight.enemies[fight.target] : fight.enemies.at(rule.thresholdOpponent);
+  if (rule.stopAtEnemyStamina !== undefined && thresholdEnemy?.stamina <= rule.stopAtEnemyStamina &&
+      (rule.thresholdOpponent === undefined || fight.enemies.every(opponent => opponent === thresholdEnemy || !opponent.stamina))) {
+    finish(fight, 'win', thresholdEnemy.stamina === 0 && rule.defeatDestination !== undefined
+      ? rule.defeatDestination : winningDestination(fight)); return;
   }
   if (rule.consecutiveLoss && fight.consecutiveLost >= rule.consecutiveLoss.count) {
     finish(fight, 'routed', rule.consecutiveLoss.destination); return;
   }
   if (rule.surviveRounds && !fight.roundSequence?.length && fight.round >= rule.surviveRounds) {
-    finish(fight, 'win', rule.win); return;
+    finish(fight, rule.survivalOutcome ?? 'win', rule.win); return;
   }
   if (!fight.enemies[fight.target]?.stamina) fight.target = fight.enemies.findIndex(enemy => enemy.stamina > 0);
   const deadline = rule.roundDeadline;
   if (deadline && !fight.roundSequence?.length && fight.round >= deadline.round
       && (fight.target >= 0 || !deadline.winOnFinalRound)) {
-    finish(fight, 'routed', deadline.destination); return;
+    finish(fight, deadline.loss ? 'loss' : 'routed', deadline.destination); return;
   }
   if (fight.target < 0) {
     const destination = rule.cleanWin && !fight.roundsLost ? rule.cleanWin : winningDestination(fight);
@@ -152,6 +204,22 @@ export function startFight(character, entry, {applyEntry = true, opponents, item
   validateCharacter(character, true);
   if (typeof applyEntry !== 'boolean') throw new RangeError('Invalid entry setting');
   const config = copy(entry ?? {section:'0', label:'Custom fight', win:null});
+  if (config.armourItem === undefined && combatRules?.armourItem) config.armourItem = combatRules.armourItem;
+  if (config.joust) {
+    const mountedSkill = character.items[config.joust.ride];
+    const lanceSkill = character.items[config.joust.lance] && character.items[config.joust.lanceSkill];
+    config.attackModifier = (config.attackModifier ?? 0) - Number(!mountedSkill) - Number(!lanceSkill);
+  }
+  if (config.sequentialWithItem && character.items[config.sequentialWithItem]) config.simultaneous = false;
+  config.oddRoundGuardItem ??= combatRules?.oddRoundGuardItem;
+  if (config.skipEntryProfiles?.includes(character.profile)) applyEntry = false;
+  if (config.profileAttackModifiers?.[character.profile]) {
+    config.attackModifier = (config.attackModifier ?? 0) + config.profileAttackModifiers[character.profile];
+  }
+  if (config.profileEnemyModifiers?.[character.profile]) {
+    config.enemiesAttackModifier = (config.enemiesAttackModifier ?? 0) + config.profileEnemyModifiers[character.profile];
+  }
+  config.extraAttackBestOnly ??= combatRules?.extraAttackBestOnly;
   config.weaponGuard ??= combatRules?.weaponGuard;
   config.swordFavorDamage ??= combatRules?.swordFavorDamage;
   config.fightCoatings ??= combatRules?.fightCoatings;
@@ -186,22 +254,49 @@ export function startFight(character, entry, {applyEntry = true, opponents, item
     }
   }
   if (config.firstRoundWinItem && character.items[config.firstRoundWinItem]) config.firstRoundOutcome = 'outgoing';
-  const supplied = config.reflectCharacter
+  let supplied = config.reflectCharacter
     ? [{...entry.enemies[0], skill:character.skill, stamina:character.stamina}]
     : opponents ?? entry?.enemies;
+  if (config.opponentSkillOffsets) supplied = supplied.map((enemy, index) => {
+    const offset = config.opponentSkillOffsets[index];
+    return offset === undefined || offset === null ? enemy : {...enemy, skill:Math.max(0, character.skill + offset)};
+  });
   const enemies = validateOpponents(config.unwoundable ? supplied?.map(enemy => ({...enemy,stamina:1})) : supplied,
     [{key:'skill',max:10000},{key:'stamina',min:1,max:10000}]).map(enemy => ({...enemy, initialStamina:enemy.stamina}));
   if (entry && enemies.length !== entry.enemies.length) throw new RangeError('Invalid preset group size');
-  const fight = {rulesVersion:1, config, enemies:config.randomOpponentCount ? enemies.slice(0,die(roll)) : enemies,
+  const count = config.randomOpponentCount ? die(roll) + (config.randomOpponentCountBonus ?? 0) : enemies.length;
+  const fight = {rulesVersion:1, config, enemies:enemies.slice(0,count),
     character:copy(character), target:0, round:0,
     roundsLost:0, consecutiveLost:0, lastRoundWon:false, pending:null, events:[], status:'active', destination:null,
     nextFightPenalty:character.nextFightPenalty};
+  if (config.openingActions?.length) {
+    fight.openingActionsUsed = [];
+    fight.engagedOpponents = [];
+  }
   if (config.presenceStaminaDivisor) {
     const enemy = fight.enemies[0];
     enemy.stamina += Math.floor(integer(character.presence, 0, 12) / config.presenceStaminaDivisor);
     enemy.initialStamina = enemy.stamina;
   }
+  if (applyEntry && config.bloodStaminaDivisor) {
+    const enemy = fight.enemies[0];
+    enemy.stamina = Math.max(0, Math.min(10000, enemy.stamina -
+      Math.ceil(integer(character.bloodPoints, -10000) / config.bloodStaminaDivisor)));
+    enemy.initialStamina = Math.max(1, enemy.stamina);
+  }
+  if (applyEntry && config.entryWeaponFaith && config.entryWeaponFaith.weapon === config.weaponProfile?.key) {
+    const {minimum, higher, penalty, higherPenalty} = config.entryWeaponFaith;
+    const faith = integer(character.faith, 0), enemy = fight.enemies[0];
+    enemy.skill = Math.max(0, enemy.skill - (faith >= higher ? higherPenalty : faith >= minimum ? penalty : 0));
+  }
+  if (applyEntry && config.entryLuckItems?.length) {
+    const n = Math.min(config.entryLuckItems.filter(item => character.items[item]).length,
+      fight.character.luckInitial - fight.character.luck);
+    fight.character.luck += n;
+    if (n) fight.events.push({kind:'luckRecovery', n});
+  }
   if (config.bow) fight.bow = {shots:0, stringBroken:false};
+  if (config.roundAllyDrain) integer(fight.character.allyStamina);
   if (config.duel) {
     if (config.duel.startAtPrintedStamina) fight.character.allyStamina = config.duel.allyStamina;
     integer(fight.character.allyStamina, 1, config.duel.allyStamina);
@@ -213,6 +308,9 @@ export function startFight(character, entry, {applyEntry = true, opponents, item
   }
   fight.character.nextFightPenalty = 0;
   if (combatRules?.independentPlayerAttacks) config.independentPlayerAttacks = true;
+  if (!config.defenceOnlyRounds && !config.nonWoundingRounds && !config.unwoundable) {
+    config.companionAttack ??= combatRules?.companionAttack;
+  }
   if (character.items[combatRules?.alternateMultiStrikeItem]) config.strikeAllOpponents = true;
   if (entry && combatRules?.chainBypassItem) config.chainBypassItem = combatRules.chainBypassItem;
   if (character.items[combatRules?.enemySkillPenaltyItem]) {
@@ -240,8 +338,24 @@ export function startFight(character, entry, {applyEntry = true, opponents, item
     if (!fight.character.items[config.consumeItem]) throw new RangeError('Required potion is unavailable');
     fight.character.items[config.consumeItem] = false;
   }
+  const protection = config.incomingDamageWithoutItem;
+  if (protection?.consumeOnStart && fight.character.items[protection.key]) {
+    fight.character.items[protection.key] = false;
+    delete config.incomingDamageWithoutItem;
+  }
   if (config.removeOpponentsByDie) {
     const removed = Math.min(fight.enemies.length, die(roll));
+    fight.enemies = fight.enemies.slice(removed);
+    fight.events.push({kind:'removedOpponents', n:removed});
+    if (!fight.enemies.length) {
+      finish(fight, 'bypassed', config.win);
+      return fight;
+    }
+  }
+  if (applyEntry && config.openingOpponentRemoval) {
+    const {item, withItem, byDie, canRemoveAll} = config.openingOpponentRemoval;
+    const removed = Math.min(fight.enemies.length - (canRemoveAll ? 0 : 1),
+      (character.items[item] ? withItem : 0) + byDie[die(roll) - 1]);
     fight.enemies = fight.enemies.slice(removed);
     fight.events.push({kind:'removedOpponents', n:removed});
     if (!fight.enemies.length) {
@@ -253,7 +367,10 @@ export function startFight(character, entry, {applyEntry = true, opponents, item
     const previousSkill = fight.character.skill;
     const previousLuck = fight.character.luck;
     const dice = typeof config.entry.dice === 'boolean' ? Number(config.entry.dice) : integer(config.entry.dice ?? 0, 0, 2);
-    const damage = (config.entry.stamina ?? 0) + (dice === 2 ? rollDice(roll) : dice === 1 ? die(roll) : 0);
+    const rawDamage = dice === 2 ? rollDice(roll) : dice === 1 ? die(roll) : 0;
+    const grouped = config.entry.hitsPerDie;
+    const variableDamage = grouped ? Math.floor(rawDamage / grouped.divisor) * grouped.damage : rawDamage;
+    const damage = (config.entry.stamina ?? 0) + variableDamage;
     fight.character.stamina = Math.max(0, fight.character.stamina - damage);
     fight.character.luck = Math.max(0, Math.min(fight.character.luckInitial, previousLuck - (config.entry.luck ?? 0)));
     fight.character.skill = Math.max(0, Math.min(fight.character.skillInitial,
@@ -261,15 +378,32 @@ export function startFight(character, entry, {applyEntry = true, opponents, item
     fight.events.push({kind:'entry', damage, luck:previousLuck-fight.character.luck,skillChange:fight.character.skill-previousSkill});
     if (config.entry.poisonDamage) applyPoison(fight, config.entry.poisonDamage, config.entry.protectionItem);
   }
+  if (applyEntry && config.entryEnemyStaminaGain) {
+    const enemy = fight.enemies[fight.target];
+    const n = Math.min(integer(config.entryEnemyStaminaGain, 1), 10000 - enemy.stamina);
+    enemy.stamina += n;
+    enemy.initialStamina = enemy.stamina;
+    if (n) fight.events.push({kind:'enemyStaminaRecovered',target:enemy.displayName || enemy.name,n});
+  }
   if (applyEntry && config.entryCheck && fight.character.stamina) {
     const check = config.entryCheck;
     const passed = rollEncounterCheck(fight, check, roll);
     applyEncounterEffect(fight, fight.target, passed ? check.pass : check.fail);
+    if (passed && check.bypass) {
+      finish(fight, 'bypassed', config.win);
+      return fight;
+    }
     if (!passed) {
+      if (check.failStatus === 'loss') {
+        fight.character.stamina = 0;
+        finish(fight, 'loss', config.loss ?? null);
+        return fight;
+      }
       config.attackModifier = (config.attackModifier ?? 0) + (check.failAttackModifier ?? 0);
       config.firstRoundModifier = (config.firstRoundModifier ?? 0) + (check.failFirstRoundModifier ?? 0);
     }
   }
+  if (config.fightInfection && fight.character.stamina) addInfection(fight, config.fightInfection);
   if (config.temporaryStats && fight.character.stamina) {
     fight.temporaryStats = {};
     for (const stat of ['skill','stamina']) {
@@ -293,17 +427,42 @@ export function startFight(character, entry, {applyEntry = true, opponents, item
   if (config.singleStrike) {
     fight.pending = {direction:'outgoing', enemy:fight.target, damage:config.singleStrike.damage};
   }
+  if (config.winByStaminaFraction) fight.startingStamina = fight.character.stamina;
   settle(fight);
   if (fight.status === 'active' && config.freeOpeningAttackItem && fight.character.items[config.freeOpeningAttackItem]) {
     fight.pending = {...woundFor(fight, 'outgoing', fight.target, roll), freeOpeningAttack:true};
   }
   return fight;
 }
-export function activeFightOpponents(fight, round = fight.round + 1) {
+function eligibleFightOpponents(fight, round) {
   const alone = fight.config.advanceWhenAlone && fight.enemies.filter(opponent => opponent.stamina).length === 1;
+  const waveSize = fight.config.opponentWaveSize;
+  const firstAlive = waveSize ? fight.enemies.findIndex(opponent => opponent.stamina) : -1;
+  const waveEnd = firstAlive >= 0 ? (Math.floor(firstAlive / waveSize) + 1) * waveSize : Infinity;
   return fight.enemies.flatMap((enemy, index) =>
-    enemy.stamina && (alone || round >= (fight.config.opponentEntryRounds?.[index] ?? 1)) ? [index] : [])
+    enemy.stamina && index < waveEnd && (alone || round >= (fight.config.opponentEntryRounds?.[index] ?? 1)) ? [index] : []);
+}
+export function fightReserveChoices(fight, round = fight.round + 1) {
+  if (!fight.config.selectableReserve) return [];
+  const available = eligibleFightOpponents(fight, round);
+  return available.length > 2 ? available : [];
+}
+export function activeFightOpponents(fight, round = fight.round + 1) {
+  const reserves = fightReserveChoices(fight, round);
+  const reserve = reserves.includes(fight.reserve) ? fight.reserve : reserves.at(-1);
+  return eligibleFightOpponents(fight, round).filter(index => index !== reserve)
     .slice(0, fight.config.activeOpponents ?? fight.enemies.length);
+}
+export function selectFightReserve(previous, reserve) {
+  requireFight(previous);
+  if (previous.pending || previous.roundSequence?.length || !fightReserveChoices(previous).includes(reserve)) {
+    throw new RangeError('Cannot change opponents during this attack');
+  }
+  const fight = copy(previous);
+  fight.reserve = reserve;
+  if (fight.target === reserve) [fight.target] = activeFightOpponents(fight);
+  fight.events = [];
+  return fight;
 }
 export function selectFightTarget(previous, target) {
   requireFight(previous);
@@ -324,7 +483,10 @@ export function attackModifier(fight, items) {
   if (config.opposedTest?.diceOnly) return config.attackModifier ?? 0;
   modifier += fight.roundTacticModifier ?? 0;
   modifier += fight.enemyRollAttackModifier ?? 0;
-  if (fight.roundAttackPenalty?.round === round) modifier += fight.roundAttackPenalty.modifier;
+  const penalty = fight.roundAttackPenalty;
+  if (penalty && round >= penalty.round && round <= (penalty.throughRound ?? penalty.round)) {
+    modifier += penalty.modifier;
+  }
   if (round === 1) modifier += config.firstRoundModifier ?? 0;
   if (round <= (config.openingRounds ?? 0)) modifier += config.openingModifier ?? 0;
   if (config.lateAttackModifier && round >= config.lateAttackModifier.firstRound) modifier += config.lateAttackModifier.modifier;
@@ -357,8 +519,12 @@ export function attackModifier(fight, items) {
 function combatHazard(fight, timing, roll, spendLuck = false) {
   const hazard = fight.config.roundHazard;
   const afterHits = fight.config.afterEnemyHits;
-  let damage = 0;
-  if (hazard?.timing === timing && fight.round >= (hazard.firstRound ?? 1)) {
+  let damage = timing === 'start' && fight.round > fight.bleeding?.startedRound ? fight.bleeding.damage : 0;
+  if (hazard?.timing === timing && fight.round >= (hazard.firstRound ?? 1) &&
+      fight.round <= (hazard.lastRound ?? Infinity) &&
+      (hazard.whileOpponentAlive === undefined || fight.enemies[hazard.whileOpponentAlive]?.stamina > 0) &&
+      fight.round % (hazard.every ?? 1) === 0 &&
+      (!hazard.afterNonlethalWin || fight.lastRoundWon && fight.enemies.some(enemy => enemy.stamina))) {
     let result = hazard.rollAtLeast || hazard.rollAtMost ? die(roll) : 1;
     if (hazard.bonusItem && fight.character.items[hazard.bonusItem.key]) result += hazard.bonusItem.modifier;
     if (spendLuck && hazard.luckBonus && fight.character.luck) {
@@ -380,7 +546,24 @@ function finishRound(fight, roll) {
     return;
   }
   combatHazard(fight, 'end', roll);
+  const allyDrain = fight.config.roundAllyDrain;
+  if (allyDrain && fight.character.stamina) {
+    const damage = Math.min(fight.character.allyStamina, integer(allyDrain.damage, 1));
+    fight.character.allyStamina -= damage;
+    if (damage) fight.events.push({kind:'damage', target:allyDrain.name, damage});
+    if (!fight.character.allyStamina) {
+      finish(fight, 'routed', allyDrain.destination);
+      return;
+    }
+  }
+  const recovery = fight.config.enemyRoundRecovery;
   for (const enemy of fight.enemies) {
+    if (recovery && enemy.stamina && fight.character.stamina) {
+      const n = Math.min(integer(recovery, 1), 10000 - enemy.stamina);
+      enemy.stamina += n;
+      enemy.initialStamina = Math.max(enemy.initialStamina, enemy.stamina);
+      if (n) fight.events.push({kind:'enemyStaminaRecovered', target:enemy.displayName || enemy.name, n});
+    }
     if (enemy.poisoned && enemy.stamina && fight.poisonPerRound) {
       const damage = Math.min(enemy.stamina, fight.poisonPerRound);
       enemy.stamina -= damage;
@@ -406,6 +589,37 @@ function finishRound(fight, roll) {
   }
   if (fight.character.stamina && fight.config.roundLuckToWin) {
     if (rollCombatLuck(fight,roll)) {finish(fight,'win',fight.config.roundLuckToWin);return;}
+  }
+  const winCheck = fight.config.winCheck;
+  if (winCheck && fight.character.stamina && fight.enemies.every(enemy => !enemy.stamina)) {
+    const passed = rollEncounterCheck(fight, winCheck, roll);
+    applyEncounterEffect(fight, fight.target, passed ? winCheck.pass : winCheck.fail);
+    finish(fight, fight.character.stamina ? 'win' : 'loss',
+      fight.character.stamina ? passed ? winCheck.passed : winCheck.failed : fight.config.loss ?? null);
+    return;
+  }
+  const winPoison = fight.config.winPoison;
+  if (winPoison && fight.character.stamina && fight.ordinaryHit &&
+      fight.enemies.every(enemy => !enemy.stamina)) {
+    const total = rollDice(roll) + die(roll);
+    fight.events.push({kind:'encounterRoll', total});
+    if (total >= fight.character.stamina) applyPoison(fight, die(roll) + winPoison.damageBonus);
+  }
+  if (fight.bleedingDeadlineRound === fight.round &&
+      fight.enemies.some(enemy => enemy.stamina > (fight.config.stopAtEnemyStamina ?? 0))) {
+    fight.character.stamina = 0;
+  }
+  if (fight.alternateAttackDeadline === fight.round && fight.character.stamina &&
+      fight.enemies.some(enemy => enemy.stamina)) {
+    finish(fight, 'routed', fight.config.alternateAttack.onTimeout);
+    return;
+  }
+  const winRoll = fight.config.winRoll;
+  if (winRoll && fight.character.stamina && fight.enemies.every(enemy => !enemy.stamina)) {
+    const total = die(roll);
+    fight.events.push({kind:'encounterRoll', total});
+    finish(fight, 'win', total <= winRoll.rollAtMost ? winRoll.passed : winRoll.failed);
+    return;
   }
   const luckStop = fight.config.roundLimitLuck;
   if (fight.character.stamina && luckStop && fight.round >= luckStop.rounds) {
@@ -443,10 +657,14 @@ function rollCombatLuck(fight, roll, {modifier=0, spend=true} = {}) {
 
 function stopOnRoundStart(fight, roll) {
   const hazard = fight.config.openingRoundEffect;
-  if (hazard && fight.round <= (hazard.lastRound ?? Infinity)) {
+  const firstHazardRound = hazard?.firstRound ?? 1;
+  if (hazard && (!hazard.requiredItem || fight.character.items[hazard.requiredItem]) &&
+      fight.round >= firstHazardRound && fight.round <= (hazard.lastRound ?? Infinity) &&
+      (fight.round - firstHazardRound) % (hazard.interval ?? 1) === 0) {
     let effect = hazard.effect;
     if (!effect) {
-      const total = hazard.skill === undefined ? die(roll) : rollDice(roll);
+      const total = (hazard.skill === undefined ? die(roll) : rollDice(roll)) +
+        (hazard.profileModifiers?.[fight.character.profile] ?? 0);
       effect = hazard.rolls?.[total - 1] ?? (total <= hazard.skill ? hazard.pass : hazard.fail);
       fight.events.push({kind:'encounterRoll', total});
     }
@@ -471,8 +689,12 @@ function stopOnRoundStart(fight, roll) {
 function rollEncounterCheck(fight, check, roll) {
   const enemy = fight.enemies[fight.target];
   const score = check.stat === 'enemySkill' ? enemy.skill : fight.character[check.stat];
-  const total = (check.stat === 'honour' ? die(roll) + score : rollDice(roll)) + (check.modifier ?? 0);
-  const passed = check.stat === 'honour' ? total >= check.minimum : total <= score;
+  const rolled = check.stat === 'honour' ? die(roll) + score
+    : check.dice === 1 ? die(roll) : rollDice(roll) + (check.dice === 3 ? die(roll) : 0);
+  const total = rolled + (check.modifier ?? 0);
+  const passed = check.stat === 'honour' ? total >= check.minimum
+    : check.parity ? (total % 2 === 0) === (check.parity === 'even')
+    : check.atLeastStat ? total >= score : total <= score;
   if (check.stat === 'luck') fight.character.luck = Math.max(0, score - 1);
   fight.events.push({kind:'encounterCheck', stat:check.stat, total, passed,
     ...(check.stat === 'enemySkill' ? {enemy:enemy.displayName || enemy.name} : {})});
@@ -492,8 +714,8 @@ function applyEncounterEffect(fight, index, effect) {
   const enemy = fight.enemies[index], character = fight.character;
   const name = enemy.displayName || enemy.name;
   if (effect.enemySkill) {
-    enemy.skill += effect.enemySkill;
-    fight.events.push({kind:'enemySkillGain',target:name,n:enemy.skill});
+    enemy.skill = Math.max(0, enemy.skill + effect.enemySkill);
+    fight.events.push({kind:effect.enemySkill < 0 ? 'enemySkillChanged' : 'enemySkillGain',target:name,n:enemy.skill});
   }
   if (effect.enemyHeal) {
     const recovered = Math.min(effect.enemyHeal, enemy.initialStamina - enemy.stamina);
@@ -505,6 +727,11 @@ function applyEncounterEffect(fight, index, effect) {
     character.luck -= n;
     fight.events.push({kind:'luckLoss',n});
   }
+  if (effect.restoreLuck) {
+    const n = Math.min(effect.restoreLuck, character.luckInitial - character.luck);
+    character.luck += n;
+    if (n) fight.events.push({kind:'luckRecovery', n});
+  }
   if (effect.enemyDamage) {
     const damage = Math.min(enemy.stamina, effect.enemyDamage);
     enemy.stamina -= damage;
@@ -515,6 +742,7 @@ function applyEncounterEffect(fight, index, effect) {
     fight.events.push({kind:'extraDamage',damage:effect.damage});
   }
   if (effect.poison) applyPoison(fight, effect.poison.damage, effect.poison.protectionItem);
+  if (effect.infection) addInfection(fight, effect.infection);
 }
 
 function applyIncomingRoundEffect(fight, index, roll) {
@@ -522,8 +750,20 @@ function applyIncomingRoundEffect(fight, index, roll) {
   if (!table) return false;
   const total = die(roll), effect = table[total - 1];
   fight.events.push({kind:'encounterRoll', total});
-  if (effect?.wound !== undefined) fight.pending = {direction:'incoming', enemy:index, damage:effect.wound};
-  else {
+  if (effect?.wound !== undefined) fight.pending = {
+    direction:'incoming', enemy:index, damage:effect.wound, ...(effect.afterWound && {afterWound:effect.afterWound})
+  };
+  else if (effect?.disarmSkillLoss && fight.disarmedByOpponent) {
+    fight.pending = {direction:'incoming', enemy:index, damage:fight.config.incomingDamage ?? 2};
+  } else {
+    if (effect?.disarmSkillLoss) {
+      fight.disarmedByOpponent = true;
+      const n = Math.min(fight.character.skill, effect.disarmSkillLoss);
+      fight.character.skill -= n;
+      fight.temporaryWoundSkillLoss = (fight.temporaryWoundSkillLoss ?? 0) + n;
+      if (fight.config.weaponProfile) fight.config.weaponProfile = {key:'none',woundDamage:2};
+      if (n) fight.events.push({kind:'skillLoss', n});
+    }
     applyEncounterEffect(fight, index, effect);
     finishRound(fight, roll);
   }
@@ -557,9 +797,71 @@ function applyIncomingCheck(fight, roll) {
   return true;
 }
 
+function opponentHitState(fight, index) {
+  return ((fight.opponentHitStates ??= {})[index] ??= {total:0, streak:0});
+}
+
+function continueOpponentHold(fight, index, direction) {
+  if (!fight.config.hitResponses?.[index] || direction === 'incoming') return;
+  const state = opponentHitState(fight, index);
+  state.streak = 0;
+  if (direction === 'outgoing') delete state.holdDamage;
+  else if (state.holdDamage) applyEncounterEffect(fight, index, {damage:state.holdDamage});
+}
+
+function applyOpponentHitResponse(fight, index, roll) {
+  const rule = fight.config.hitResponses?.[index];
+  if (!rule || !fight.character.stamina) return;
+  const state = opponentHitState(fight, index);
+  state.total++;
+  state.streak++;
+  if (rule.skillLossAt === state.total) {
+    const n = Math.min(fight.character.skill, rule.skillLoss);
+    fight.character.skill -= n;
+    fight.events.push({kind:'skillLoss', n});
+  }
+  if (state.holdDamage) applyEncounterEffect(fight, index, {damage:state.holdDamage});
+  else if (rule.holdAfter === state.streak) {
+    state.holdDamage = die(roll);
+    applyEncounterEffect(fight, index, {damage:state.holdDamage});
+  }
+  if (state.extraNextHit) {
+    applyEncounterEffect(fight, index, {damage:rule.extraNextHit});
+    state.extraNextHit = false;
+    state.streak = 0;
+  } else if (rule.extraNextHit && rule.streak === state.streak) state.extraNextHit = true;
+  if (rule.freeHit && rule.streak === state.streak) {
+    fight.nextAutomaticRound = {round:fight.round + 1, damage:rule.freeHit};
+    state.streak = 0;
+  }
+  if (rule.rollAtLeast !== undefined && fight.character.stamina) {
+    const total = die(roll);
+    fight.events.push({kind:'encounterRoll', total});
+    if (total >= rule.rollAtLeast) {
+      if (rule.spellbound) fight.nextAutomaticRound = {round:fight.round + 1, damage:2, wound:true};
+      if (rule.destination) finish(fight, 'loss', rule.destination);
+    }
+  }
+}
+
+function encounterWoundDamage(fight, direction, damage, lucky) {
+  if (direction === 'outgoing' && lucky === true && fight.config.luckyOutgoingDamage !== undefined) {
+    return fight.config.luckyOutgoingDamage;
+  }
+  const wound = damageWithLuck(direction, damage, lucky);
+  const {armourItem, armourRequirement} = fight.config;
+  if (direction !== 'incoming' || !armourItem || !fight.character.items[armourItem] ||
+      armourRequirement && !fight.character.items[armourRequirement]) return wound;
+  return Math.max(0, wound - 1);
+}
+
 function woundFor(fight, direction, targetIndex, roll, enemyAttack) {
   const enemy = fight.enemies[targetIndex], profile = fight.config.weaponProfile;
   const guard = fight.config.weaponGuard;
+  if (direction === 'incoming' && fight.round % 2 === 1 && fight.character.items[fight.config.oddRoundGuardItem]) {
+    fight.events.push({kind:'guardedHit', enemy:enemy.displayName || enemy.name});
+    return {direction, enemy:targetIndex, damage:0, immune:true, guarded:true};
+  }
   if (direction === 'incoming' && guard && fight.character.items[guard.item] &&
       enemy.weaponAttack && !fight.guardedOpponents?.includes(targetIndex)) {
     (fight.guardedOpponents ??= []).push(targetIndex);
@@ -569,9 +871,14 @@ function woundFor(fight, direction, targetIndex, roll, enemyAttack) {
   let damage = direction === 'outgoing' ? fight.config.outgoingDamage ?? 2 : integer(fight.config.incomingDamage ?? 2, 1);
   if (direction === 'incoming') {
     damage = fight.config.opponentOpeningDamage?.[targetIndex]?.[fight.round - 1]
-      ?? fight.config.openingIncomingDamage?.[fight.round - 1] ?? damage;
+      ?? fight.config.openingIncomingDamage?.[fight.round - 1]
+      ?? fight.config.opponentIncomingDamage?.[targetIndex] ?? damage;
     const strongHit = fight.config.enemyAttackWound;
-    if (strongHit && enemyAttack >= strongHit.minimum) damage = strongHit.damage;
+    if (strongHit && (strongHit.exact === undefined ? enemyAttack >= strongHit.minimum : enemyAttack === strongHit.exact)) {
+      damage = strongHit.damage;
+    }
+    const unprotected = fight.config.incomingDamageWithoutItem;
+    if (unprotected && !fight.character.items[unprotected.key]) damage = unprotected.damage;
   }
   const charge = fight.config.incomingCharge;
   const charged = direction === 'incoming' && charge && !fight.incomingChargeSpent && fight.round <= charge.lastRound;
@@ -593,13 +900,41 @@ function woundFor(fight, direction, targetIndex, roll, enemyAttack) {
   if (direction === 'outgoing' && fight.config.outgoingDamageByWeapon) {
     damage = fight.config.outgoingDamageByWeapon[profile?.key ?? 'none'] ?? damage;
   }
+  if (direction === 'outgoing' && fight.config.outgoingDamageWithoutMagic !== undefined && !profile?.magical) {
+    damage = fight.config.outgoingDamageWithoutMagic;
+  }
+  if (direction === 'outgoing' && fight.config.outgoingDamageModifier) {
+    damage = Math.max(0, damage + fight.config.outgoingDamageModifier);
+  }
   const immune = direction === 'outgoing' && enemy.requiresMagic && !profile?.magical;
   const variance = fight.config.woundVariance?.[direction];
-  let skillLoss;
-  if (direction === 'incoming' && fight.config.incomingDamageByDie) damage = fight.config.incomingDamageByDie[die(roll)-1];
-  if (!immune && variance && (!variance.exceptWeapon || profile?.key !== variance.exceptWeapon)) {
+  let skillLoss, nextAttackPenalty, criticalWound, poisonDamage;
+  if (direction === 'incoming') {
+    skillLoss = fight.config.openingIncomingSkillLoss?.[fight.round - 1];
+    const fangPhase = fight.config.fangPhase;
+    if (fangPhase && enemy.stamina <= fangPhase.threshold) {
+      const face = die(roll);
+      if (face === 5) damage = fangPhase.damageOnFive;
+      if (face === 6 && fight.bleedingDeadlineRound === undefined) {
+        fight.bleedingDeadlineRound = fight.round + fangPhase.bleedingRounds;
+        fight.events.push({kind:'bleedingDeadline', rounds:fangPhase.bleedingRounds});
+      }
+    } else if (fight.config.incomingDamageByDie) {
+      const index = die(roll) - 1;
+      damage = fight.config.incomingDamageByDie[index];
+      skillLoss = fight.config.incomingSkillLossByDie?.[index] ?? skillLoss;
+      nextAttackPenalty = fight.config.incomingAttackPenaltyByDie?.[index];
+      criticalWound = index + 1 === fight.config.incomingShockRoll;
+      poisonDamage = fight.config.incomingPoisonByDie?.[index];
+    }
+  }
+  if (!immune && damage > 0 && variance && fight.round >= (variance.firstRound ?? 1) &&
+      (!variance.exceptWeapon || profile?.key !== variance.exceptWeapon) &&
+      !(variance.exceptMagicWeapon && profile?.magical) &&
+      !fight.character.items[variance.exceptItem]) {
     const result = die(roll);
-    if (result >= (variance.rollAtLeast ?? 1) && result <= (variance.rollAtMost ?? 6)) {
+    if ((!variance.rollOdd || result % 2) &&
+        result >= (variance.rollAtLeast ?? 1) && result <= (variance.rollAtMost ?? 6)) {
       damage = variance.damage ?? damage;
       skillLoss = variance.skillLoss;
     }
@@ -610,7 +945,10 @@ function woundFor(fight, direction, targetIndex, roll, enemyAttack) {
     }
   }
   if (direction === 'outgoing' && fight.brokenWeapon) damage = fight.config.weaponBreakOnLossMargin.damage;
-  return {direction, enemy:targetIndex, damage, immune, ...(skillLoss ? {skillLoss} : {}), ...(charged ? {charged:true} : {})};
+  return {direction, enemy:targetIndex, damage, immune:immune || damage === 0,
+    ...(skillLoss ? {skillLoss} : {}), ...(charged ? {charged:true} : {}),
+    ...(nextAttackPenalty ? {nextAttackPenalty} : {}), ...(criticalWound ? {criticalWound:true} : {}),
+    ...(poisonDamage ? {poisonDamage} : {})};
 }
 
 function dispelWeaponGuard(fight, attack) {
@@ -648,9 +986,11 @@ function extraAttack(fight, items, roll) {
   return {score:currentSkill(fight) + attackModifier(fight, items) + first + second, double:first === second};
 }
 
-function enemyAttackModifier(fight) {
+function enemyAttackModifier(fight, enemy) {
   const opening = fight.config.openingEnemyModifier;
-  return (fight.config.enemiesAttackModifier ?? 0) + (opening && fight.round <= opening.rounds ? opening.modifier : 0);
+  const phase = fight.config.fangPhase;
+  const fangModifier = phase && enemy.stamina <= phase.threshold ? phase.attackModifier : 0;
+  return (fight.config.enemiesAttackModifier ?? 0) + (opening && fight.round <= opening.rounds ? opening.modifier : 0) + fangModifier;
 }
 
 function attackMisses(fight, roll) {
@@ -670,11 +1010,22 @@ function useExtraAttackRound(fight) {
   return true;
 }
 
+function followEnemyDiceRoute(fight, opponent, dice) {
+  const rule = fight.config.enemyDiceRoute;
+  if (!rule || (rule.opponent !== undefined && rule.opponent !== opponent) || dice < rule.minimum) return false;
+  fight.events.push({kind:'encounterRoll', total:dice});
+  if (rule.loss) fight.character.stamina = 0;
+  finish(fight, rule.loss ? 'loss' : 'routed', rule.destination);
+  return true;
+}
+
 function highestAttackRound(fight, items, roll, spendHazardLuck) {
   fight.round++;
   combatHazard(fight, 'start', roll, spendHazardLuck);
   if (!fight.character.stamina) { settle(fight); return fight; }
   if (stopOnRoundStart(fight, roll)) return fight;
+  const opponents = activeFightOpponents(fight, fight.round);
+  if (!opponents.length) { finishRound(fight, roll); return fight; }
   fight.roundPrimaryTarget = fight.target;
   const first = die(roll), second = die(roll);
   fight.roundPlayerDouble = first === second;
@@ -683,12 +1034,18 @@ function highestAttackRound(fight, items, roll, spendHazardLuck) {
   const playerAttack = Math.max(firstAttack, bonusAttack?.score ?? -Infinity);
   if (bonusAttack && bonusAttack.score > firstAttack) fight.roundPlayerDouble = bonusAttack.double;
   let bestAttack = playerAttack, bestEnemyAttack = -Infinity, winningOpponent = null, tied = false;
-  const opponents = activeFightOpponents(fight, fight.round);
+  let woundingAttack = playerAttack, woundingOpponent = null;
   for (const index of opponents) {
-    const enemy = fight.enemies[index], enemyAttack = enemy.skill + rollDice(roll) + enemyAttackModifier(fight);
+    const enemy = fight.enemies[index], enemyDice = rollDice(roll);
+    if (followEnemyDiceRoute(fight, index, enemyDice)) return fight;
+    const enemyAttack = enemy.skill + enemyDice + enemyAttackModifier(fight, enemy);
     fight.events.push({kind:'attack', enemy:enemy.displayName || enemy.name, playerAttack:firstAttack, enemyAttack});
     dispelWeaponGuard(fight, enemyAttack);
     bestEnemyAttack = Math.max(bestEnemyAttack, enemyAttack);
+    if (enemyAttack > woundingAttack && fight.round > (fight.config.opponentNonWoundingRounds?.[index] ?? 0)) {
+      woundingAttack = enemyAttack;
+      woundingOpponent = index;
+    }
     if (enemyAttack > bestAttack) {
       bestAttack = enemyAttack;
       winningOpponent = index;
@@ -699,16 +1056,18 @@ function highestAttackRound(fight, items, roll, spendHazardLuck) {
     fight.events.push({kind:'secondAttack', playerAttack:bonusAttack.score,
       enemyAttack:bestEnemyAttack, enemy:fight.enemies[fight.target].displayName || fight.enemies[fight.target].name});
   }
-  const direction = tied ? null : winningOpponent === null ? 'outgoing' : 'incoming';
+  const tiedRound = tied && (winningOpponent === null || !fight.config.anyHigherEnemyWins);
+  const direction = tiedRound ? null : winningOpponent === null ? 'outgoing' : woundingOpponent === null ? null : 'incoming';
   fight.lastRoundWon = direction === 'outgoing';
   fight.consecutiveLost = direction === 'incoming' ? fight.consecutiveLost + 1 : 0;
   if (direction === 'incoming') fight.roundsLost++;
-  if (direction === 'incoming' && applyIncomingRoundEffect(fight, winningOpponent, roll)) return fight;
+  if (direction === 'incoming' && applyIncomingRoundEffect(fight, woundingOpponent, roll)) return fight;
   if (direction) {
-    if (direction === 'outgoing' && bonusAttack && Math.min(firstAttack, bonusAttack.score) > bestEnemyAttack) {
+    if (direction === 'outgoing' && bonusAttack && !fight.config.extraAttackBestOnly &&
+        Math.min(firstAttack, bonusAttack.score) > bestEnemyAttack) {
       fight.repeatPlayerWound = bonusAttack.score > firstAttack ? first === second : bonusAttack.double;
     }
-    fight.pending = woundFor(fight, direction, winningOpponent ?? fight.target, roll, bestEnemyAttack);
+    fight.pending = woundFor(fight, direction, woundingOpponent ?? fight.target, roll, direction === 'incoming' ? woundingAttack : bestEnemyAttack);
   }
   else finishRound(fight, roll);
   return fight;
@@ -792,7 +1151,11 @@ export function roundFight(previous, items, roll, {spendHazardLuck = false, alte
   if (!fight.roundSequence?.length) {
     fight.round++;
     fight.roundTacticModifier = alternateAttack ? fight.config.alternateAttack.modifier ?? 0 : 0;
-    if (alternateAttack) fight.alternateAttackUsed = true;
+    if (alternateAttack) {
+      fight.alternateAttackUsed = true;
+      const {attemptRounds} = fight.config.alternateAttack;
+      if (attemptRounds) fight.alternateAttackDeadline ??= fight.round + attemptRounds - 1;
+    }
     const freeWound = alternateAttack && fight.config.alternateAttack.freeDamage;
     if (freeWound) {
       fight.pending = {direction:'outgoing',enemy:fight.target,damage:freeWound};
@@ -814,13 +1177,17 @@ export function roundFight(previous, items, roll, {spendHazardLuck = false, alte
     if (!fight.character.stamina) { settle(fight); return fight; }
     if (fight.nextAutomaticRound?.round === fight.round) {
       useExtraAttackRound(fight);
-      const {damage} = fight.nextAutomaticRound;
+      const {damage, wound} = fight.nextAutomaticRound;
       delete fight.nextAutomaticRound;
-      fight.character.stamina = Math.max(0, fight.character.stamina - damage);
       fight.roundsLost++;
       fight.consecutiveLost++;
       fight.lastRoundWon = false;
-      fight.events.push({kind:'automaticRound', direction:'incoming'}, {kind:'extraDamage', damage});
+      fight.events.push({kind:'automaticRound', direction:'incoming'});
+      if (wound) {
+        fight.pending = {direction:'incoming', enemy:fight.target, damage, automatic:true};
+        return fight;
+      }
+      applyEncounterEffect(fight, fight.target, {damage});
       finishRound(fight, roll);
       return fight;
     }
@@ -828,6 +1195,9 @@ export function roundFight(previous, items, roll, {spendHazardLuck = false, alte
       finish(fight,'routed',fight.config.startLuckToContinue);return fight;
     }
     if (stopOnRoundStart(fight, roll)) return fight;
+    if (fight.config.roundSkillCheck) {
+      fight.failedRoundSkill = !rollEncounterCheck(fight, {stat:'skill'}, roll);
+    }
     if (fight.config.simultaneous) {
       fight.roundSequence = activeFightOpponents(fight, fight.round);
       if (!fight.roundSequence.length) { finishRound(fight, roll); return fight; }
@@ -836,20 +1206,24 @@ export function roundFight(previous, items, roll, {spendHazardLuck = false, alte
       fight.roundSequence = Array(integer(fight.config.attacksPerRound ?? 1, 1, 2)).fill(fight.target);
     }
     fight.roundPrimaryTarget = fight.target;
-    if (fight.config.simultaneous && !fight.config.independentPlayerAttacks) {
+    if (fight.config.sharedPlayerAttack || fight.config.simultaneous && !fight.config.independentPlayerAttacks) {
       const first = die(roll), second = die(roll);
       fight.roundPlayerDouble = first === second;
       fight.roundPlayerAttack = currentSkill(fight) + attackModifier(fight, items) + first + second;
     } else fight.roundPlayerAttack = null;
   }
   const targetIndex = fight.roundSequence.shift(), enemy = fight.enemies[targetIndex];
+  if (fight.engagedOpponents && !fight.engagedOpponents.includes(targetIndex)) {
+    fight.engagedOpponents.push(targetIndex);
+  }
   const enchantment = fight.config.weaponProfile?.chargedDamage;
   if (enchantment && !fight.usedEnchantment && fight.character.enchantmentFights > 0 && enemy[enchantment.targetFlag]) {
     fight.character.enchantmentFights--;
     fight.usedEnchantment = true;
   }
-  if (fight.round === 1 && fight.config.firstRoundOutcome) {
-    const direction = fight.config.firstRoundOutcome;
+  const automatic = fight.failedRoundSkill ? 'incoming' : fight.round === 1 && fight.config.firstRoundOutcome;
+  if (automatic) {
+    const direction = automatic;
     if (!['incoming','outgoing'].includes(direction)) throw new RangeError('Invalid opening round');
     fight.lastRoundWon = direction === 'outgoing';
     if (direction === 'incoming') { fight.roundsLost++; fight.consecutiveLost++; }
@@ -870,13 +1244,30 @@ export function roundFight(previous, items, roll, {spendHazardLuck = false, alte
     fight.events.push({kind:'weaponBreak'});
   }
   const opposed = fight.config.opposedTest;
-  const enemyAttack = (opposed?.diceOnly ? 0 : enemy.skill) + enemyDice + enemyAttackModifier(fight);
+  if (followEnemyDiceRoute(fight, targetIndex, firstEnemyDie + secondEnemyDie)) return fight;
+  const enemyAttack = (opposed?.diceOnly ? 0 : enemy.skill) + enemyDice + enemyAttackModifier(fight, enemy);
+  const bite = fight.config.enemyAttackEffect?.bleedOnExact;
+  if (bite && enemyAttack === bite.score) {
+    const fatal = fight.bleeding || fight.character.items[bite.marksItem];
+    fight.events.push({kind:'combatInterlude', destination:bite.destination});
+    if (fatal) {
+      fight.character.stamina = 0;
+      finish(fight, 'loss', bite.destination);
+    } else {
+      if (bite.marksItem) fight.character.items[bite.marksItem] = true;
+      fight.bleeding = {startedRound:fight.round, damage:bite.damage};
+      fight.lastRoundWon = false;
+      finishRound(fight, roll);
+    }
+    return fight;
+  }
   applyEnemyAttackEffects(fight, enemyAttack, firstEnemyDie + secondEnemyDie);
   if (!opposed) dispelWeaponGuard(fight, enemyAttack);
   let playerAttack = fight.roundPlayerAttack;
   if (playerAttack === null) {
     const first = die(roll), second = die(roll);
     fight.roundPlayerDouble = first === second;
+    if (fight.config.playerWinDiceTotal) fight.roundPlayerDiceTotal = first + second;
     playerAttack = (opposed?.diceOnly ? 0 : currentSkill(fight)) + attackModifier(fight, items) + first + second;
   }
   const firstPlayerAttack = playerAttack;
@@ -888,6 +1279,10 @@ export function roundFight(previous, items, roll, {spendHazardLuck = false, alte
   }
   fight.lastRoundWon = playerAttack > enemyAttack;
   const direction = playerAttack > enemyAttack ? 'outgoing' : playerAttack < enemyAttack ? 'incoming' : null;
+  if (fight.config.totalRoundWins) {
+    fight.consecutiveWins = direction === 'outgoing' ? (fight.consecutiveWins ?? 0) + 1 : 0;
+    if (direction === 'outgoing') fight.totalRoundWins = (fight.totalRoundWins ?? 0) + 1;
+  }
   fight.consecutiveLost = direction === 'incoming' ? fight.consecutiveLost + 1 : 0;
   if (direction === 'incoming') {
     fight.roundsLost++;
@@ -901,12 +1296,77 @@ export function roundFight(previous, items, roll, {spendHazardLuck = false, alte
     fight.events.push({kind:'secondAttack', playerAttack:second.score, enemyAttack,
       enemy:enemy.displayName || enemy.name});
   }
-  const lethalAttack = fight.config.enemyAttackEffect?.lethalOnExact;
-  if (lethalAttack !== undefined && enemyAttack === lethalAttack) {
+  const attackEffect = fight.config.enemyAttackEffect;
+  if (enemyAttack === attackEffect?.lethalOnExact &&
+      (!attackEffect.lethalOnlyOnHit || direction === 'incoming')) {
     fight.character.stamina = 0;
     finish(fight, 'loss', fight.config.loss ?? null);
     return fight;
   }
+  const knockout = fight.config.enemyAttackEffect?.routeOnExact;
+  if (knockout && enemyAttack === knockout.score) {
+    finish(fight, 'routed', knockout.destination);
+    return fight;
+  }
+  if (!fight.character.stamina) { settle(fight); return fight; }
+  const doubles = fight.config.playerDoubleRoute;
+  if (fight.config.playerDoubleAttackPenalty && fight.roundPlayerDouble && !fight.playerWeaponBroken) {
+    fight.playerWeaponBroken = true;
+    fight.config.attackModifier = (fight.config.attackModifier ?? 0) + fight.config.playerDoubleAttackPenalty;
+    fight.events.push({kind:'weaponBreak'});
+  }
+  const winningRoll = direction === 'outgoing' && fight.roundPlayerDiceTotal === fight.config.playerWinDiceTotal && fight.config.playerWinDiceTotal;
+  if (winningRoll || fight.config.playerDoubleWin && fight.roundPlayerDouble) {
+    enemy.stamina = 0;
+    finish(fight, 'win', winningDestination(fight));
+    return fight;
+  }
+  if (doubles && fight.round >= (doubles.firstRound ?? 1) && fight.roundPlayerDouble) {
+    finish(fight, 'routed', doubles.destination);
+    return fight;
+  }
+  const armourEater = fight.config.armourEater;
+  if (armourEater && !fight.armourEaterReleased && (direction || fight.armourEaterAttached)) {
+    const firstContact = !fight.armourEaterAttached;
+    if (direction === 'outgoing') {
+      fight.armourEaterReleased = true;
+      if (firstContact) {
+        enemy.stamina = 0;
+        finish(fight, 'win', winningDestination(fight));
+        return fight;
+      }
+    } else {
+      fight.armourEaterAttached = true;
+      const item = armourEater.find(key => fight.character.items[key]);
+      if (item) {
+        fight.character.items[item] = false;
+        fight.events.push({kind:'armourLost', item});
+      }
+      if (firstContact) {
+        finishRound(fight, roll);
+        return fight;
+      }
+    }
+  }
+  const joust = fight.config.joust;
+  let knockedDown = false;
+  if (joust && !fight.joustDecided && direction) {
+    if (direction === 'incoming') {
+      fight.joustLosses = (fight.joustLosses ?? 0) + 1;
+      if (fight.joustLosses === 2) {
+        fight.joustDecided = true;
+        fight.config.attackModifier -= 2;
+        knockedDown = true;
+      }
+    } else if (fight.character.items[joust.lance]) {
+      fight.joustWins = (fight.joustWins ?? 0) + 1;
+      if (fight.joustWins === 2) {
+        fight.joustDecided = true;
+        fight.config.attackModifier += 2;
+      }
+    }
+  }
+  continueOpponentHold(fight, targetIndex, direction);
   if (!fight.character.stamina) { settle(fight); return fight; }
   if (direction === 'incoming' && (fight.config.stopOnIncoming || fight.config.immediateLossOnIncoming)) {
     finish(fight, 'loss', fight.config.stopOnIncoming ?? null);
@@ -936,6 +1396,11 @@ export function roundFight(previous, items, roll, {spendHazardLuck = false, alte
     }
     return fight;
   }
+  if (direction === 'incoming' && fight.config.infectionInsteadOfDamage) {
+    addInfection(fight, fight.config.infectionInsteadOfDamage);
+    finishRound(fight, roll);
+    return fight;
+  }
   if (direction === 'incoming' && applyIncomingRoundEffect(fight, targetIndex, roll)) return fight;
   const weaponBreak = fight.config.weaponBreakOnLossMargin;
   if (weaponBreak && !fight.brokenWeapon && enemyAttack - playerAttack >= weaponBreak.margin) {
@@ -957,7 +1422,8 @@ export function roundFight(previous, items, roll, {spendHazardLuck = false, alte
     finishRound(fight, roll);
     return fight;
   }
-  if (fight.config.nonWoundingRounds || (fight.config.noCounterattack && direction === 'incoming')) {
+  if (fight.config.nonWoundingRounds || (direction === 'incoming' &&
+      (fight.config.noCounterattack || fight.round > (fight.config.noCounterattackAfter ?? Infinity)))) {
     if (fight.config.winsInARow) {
       fight.consecutiveWins = direction === 'outgoing' ? (fight.consecutiveWins ?? 0) + 1 : 0;
     }
@@ -980,20 +1446,26 @@ export function roundFight(previous, items, roll, {spendHazardLuck = false, alte
       return fight;
     }
   }
-  // In simultaneous combat, only the chosen target can be wounded. Other
-  // opponents still attack against the same player Attack Strength.
+  // In simultaneous combat, only the chosen target can be wounded unless
+  // the encounter permits a multi-strike.
   if (direction && !(direction === 'outgoing' && (!enemy.stamina || fight.config.unwoundable ||
+        fight.config.defenceOnlyRounds >= fight.round ||
+        fight.config.oneWoundingAttack && !fight.roundSequence.length ||
         fight.config.itemRequiredToWound && !fight.character.items[fight.config.itemRequiredToWound] ||
         fight.config.simultaneous && !fight.config.strikeAllOpponents && targetIndex !== fight.roundPrimaryTarget))) {
-    if (direction === 'outgoing' && second && Math.min(firstPlayerAttack, second.score) > enemyAttack) {
+    if (direction === 'outgoing' && second && !fight.config.extraAttackBestOnly &&
+        Math.min(firstPlayerAttack, second.score) > enemyAttack) {
       fight.repeatPlayerWound = second.score > firstPlayerAttack ? firstPlayerDouble : second.double;
     }
     fight.pending = woundFor(fight, direction, targetIndex, roll, enemyAttack);
+    if (knockedDown) fight.pending.damage = 4;
   }
   else if (fight.counterWound) {
     applyCounterWound(fight);
   } else {
-    if (fight.config.winsInARow) fight.consecutiveWins = 0;
+    if (fight.config.winsInARow && !fight.config.totalRoundWins) {
+      fight.consecutiveWins = fight.config.unwoundable && direction === 'outgoing' ? (fight.consecutiveWins ?? 0) + 1 : 0;
+    }
     finishRound(fight, roll);
   }
   return fight;
@@ -1028,13 +1500,59 @@ export function resolveWound(previous, useLuck = false, roll, {useSwordFavor = f
     fight.events.push({kind:'swordFavor', n:fight.character.swordFavors});
   }
   const damage = fight.pending.immune ? 0 : favorDamage ||
-    damageWithLuck(direction, fight.pending.damage ?? (direction === 'outgoing' ? fight.config.outgoingDamage ?? 2 : 2), lucky);
+    encounterWoundDamage(fight, direction, fight.pending.damage ?? (direction === 'outgoing' ? fight.config.outgoingDamage ?? 2 : 2), lucky);
   const target = direction === 'outgoing' ? fight.enemies[enemy] : fight.character;
   const previousStamina = target.stamina;
   target.stamina = Math.max(0, target.stamina - damage);
+  if (direction === 'outgoing' && !fight.pending.immune && fight.config.targetHitsToDefeat) {
+    target.hitsTaken = (target.hitsTaken ?? 0) + 1;
+    target.stamina = target.hitsTaken >= fight.config.targetHitsToDefeat ? 0 : Math.max(1, target.stamina);
+  }
+  if (direction === 'incoming' && !escaping && fight.config.incomingDamageLimit) {
+    fight.incomingDamageTaken = (fight.incomingDamageTaken ?? 0) + previousStamina - target.stamina;
+  }
   if (direction === 'incoming' && !escaping && !fight.pending.immune) {
+    const {incomingHonourCost, consecutiveIncomingDamage} = fight.config;
+    if (incomingHonourCost) {
+      const n = Math.min(fight.character.honour ?? 0, incomingHonourCost);
+      fight.character.honour = Math.max(0, (fight.character.honour ?? 0) - incomingHonourCost);
+      if (n > 0) fight.events.push({kind:'honourLoss', n});
+      if (!fight.character.honour) {
+        fight.pending = null;
+        finish(fight, 'loss', fight.config.loss ?? null);
+        return fight;
+      }
+    }
+    if (fight.character.stamina && consecutiveIncomingDamage && fight.consecutiveLost >= consecutiveIncomingDamage.count) {
+      fight.consecutiveLost = 0;
+      const rolled = die(roll);
+      fight.events.push({kind:'encounterRoll', total:rolled});
+      if (!consecutiveIncomingDamage.onlyOdd || rolled % 2) {
+        applyEncounterEffect(fight, enemy, {damage:consecutiveIncomingDamage.damage ?? rolled});
+      }
+    }
+    const affliction = fight.config.incomingAffliction;
+    if (affliction && fight.character.stamina) {
+      const rolled = die(roll);
+      fight.events.push({kind:'encounterRoll', total:rolled});
+      if (rolled === affliction.fatalOn) {
+        fight.character.stamina = 0;
+      } else {
+        const n = Math.min(fight.character.skill, affliction.skillLossByDie?.[rolled - 1] ?? 0);
+        fight.character.skill -= n;
+        if (n) fight.events.push({kind:'skillLoss', n});
+      }
+    }
+    const nextRound = fight.pending.afterWound?.nextRoundDamage;
+    if (nextRound && fight.character.stamina) {
+      fight.nextAutomaticRound = {round:fight.round + 1, damage:nextRound};
+    }
+    const poison = fight.config.opponentPoisonDamage?.[enemy]?.[fight.round - 1]
+      ?? fight.config.openingPoisonDamage?.[fight.round - 1]
+      ?? fight.config.poisonDamageByOpponent?.[enemy] ?? fight.pending.poisonDamage;
+    if (poison && damage > 0) applyPoison(fight, poison, fight.config.poisonProtectionItem);
     if (fight.pending.charged) fight.incomingChargeSpent = true;
-    else if (fight.config.winInjuryCheck?.requiresOrdinaryHit) fight.ordinaryHit = true;
+    else if (fight.config.winInjuryCheck?.requiresOrdinaryHit || fight.config.winPoison) fight.ordinaryHit = true;
     if (fight.config.markInjury && !fight.markedInjury) {
       fight.markedInjury = true;
       fight.events.push({kind:'markedInjury'});
@@ -1045,17 +1563,53 @@ export function resolveWound(previous, useLuck = false, roll, {useSwordFavor = f
     fight.character.stamina += recovered;
     if (recovered) fight.events.push({kind:'healed',n:recovered});
   }
-  if (fight.config.winsInARow) {
+  if (fight.config.winsInARow && !fight.config.totalRoundWins) {
     fight.consecutiveWins = direction === 'outgoing' && damage > 0 ? (fight.consecutiveWins ?? 0) + 1 : 0;
   }
   if (direction === 'outgoing' && damage > 0 && fight.poisonPerRound) target.poisoned = true;
   fight.events.push({kind:'damage', target:direction === 'outgoing' ? target.displayName || target.name : 'player', damage});
+  if (fight.pending.criticalWound && !escaping && target.stamina) {
+    const total = rollDice(roll);
+    fight.events.push({kind:'encounterRoll', total});
+    if (total > target.stamina) target.stamina = 0;
+  }
+  if (direction === 'incoming' && !escaping && target.stamina && !fight.pending.immune) {
+    const woundLimit = fight.config.incomingWoundLimit;
+    if (woundLimit && damage > 0 && !fight.character.items[woundLimit.unlessItem]) {
+      fight.incomingWounds = (fight.incomingWounds ?? 0) + 1;
+      if (woundLimit.marksItem) fight.character.items[woundLimit.marksItem] = true;
+      if (fight.incomingWounds >= woundLimit.count) {
+        fight.character.stamina = 0;
+        fight.pending = null;
+        finish(fight, 'loss', fight.config.loss ?? null);
+        return fight;
+      }
+    }
+    if (fight.config.incomingDieResults) {
+      const total = die(roll);
+      fight.events.push({kind:'encounterRoll', total});
+      const effect = fight.config.incomingDieResults[total];
+      if (effect?.damage) applyEncounterEffect(fight, enemy, effect);
+      if (effect?.destination && fight.character.stamina) {
+        fight.pending = null;
+        finish(fight, 'routed', effect.destination);
+        return fight;
+      }
+    }
+  }
   const poison = fight.config.incomingPoison;
   if (poison && direction === 'incoming' && !escaping && !fight.pending.immune
       && fight.round <= (poison.lastRound ?? Infinity) && (poison.opponent === undefined || poison.opponent === enemy)) {
     applyPoison(fight, poison.damage, poison.protectionItem);
   }
   if (direction === 'incoming' && !escaping && !fight.pending.immune && applyIncomingCheck(fight, roll)) return fight;
+  if (direction === 'incoming' && !escaping && !fight.pending.immune && !fight.pending.automatic) {
+    applyOpponentHitResponse(fight, enemy, roll);
+    if (fight.status !== 'active') { fight.pending = null; return fight; }
+  }
+  if (direction === 'outgoing' && fight.config.retaliationOnHit) {
+    applyEncounterEffect(fight, enemy, {damage:fight.config.retaliationOnHit});
+  }
   const phase = fight.config.enemyStaminaCounterattack;
   if (phase && direction === 'outgoing' && damage && !fight.staminaCounterattackUsed && target.stamina <= phase.threshold) {
     fight.staminaCounterattackUsed = true;
@@ -1084,6 +1638,14 @@ export function resolveWound(previous, useLuck = false, roll, {useSwordFavor = f
   if (direction === 'incoming' && !escaping && fight.round === delayedPenalty?.round) {
     fight.nextRoundPenalty = {round:fight.round + 1, modifier:delayedPenalty.modifier};
   }
+  const woundPenalty = fight.pending.nextAttackPenalty;
+  if (direction === 'incoming' && !escaping && !fight.pending.immune && woundPenalty) {
+    fight.nextRoundPenalty = {
+      round:fight.round + 1,
+      throughRound:fight.round + woundPenalty.rounds,
+      modifier:woundPenalty.modifier,
+    };
+  }
   const failSkillPenalty = fight.pending.failSkillPenalty;
   if (failSkillPenalty && target.stamina && !rollEncounterCheck(fight, {stat:'skill'}, roll)) {
     fight.nextRoundPenalty = {round:fight.round + 1, modifier:failSkillPenalty};
@@ -1107,6 +1669,9 @@ export function resolveWound(previous, useLuck = false, roll, {useSwordFavor = f
   if (direction === 'incoming' && (skillLoss || fight.config.incomingSkillLoss)) {
     const loss = Math.min(fight.character.skill, integer(skillLoss ?? fight.config.incomingSkillLoss, 1));
     fight.character.skill -= loss;
+    if (fight.config.temporaryWoundSkillLoss) {
+      fight.temporaryWoundSkillLoss = (fight.temporaryWoundSkillLoss ?? 0) + loss;
+    }
     fight.events.push({kind:'skillLoss', n:loss});
   }
   if (direction === 'incoming' && !escaping && fight.config.incomingSkillCheck
@@ -1124,6 +1689,13 @@ export function resolveWound(previous, useLuck = false, roll, {useSwordFavor = f
     fight.defeatRetaliationApplied = true;
     fight.character.stamina = Math.max(0, fight.character.stamina - fight.config.firstDefeatRetaliation);
     fight.events.push({kind:'extraDamage', damage:fight.config.firstDefeatRetaliation});
+  }
+  if (direction === 'outgoing' && previousStamina && !target.stamina &&
+      fight.config.firstDefeatLuckPenalty && !fight.defeatLuckChecked && fight.enemies.some(opponent => opponent.stamina)) {
+    fight.defeatLuckChecked = true;
+    if (!rollCombatLuck(fight, roll)) {
+      fight.config.attackModifier = (fight.config.attackModifier ?? 0) + fight.config.firstDefeatLuckPenalty;
+    }
   }
   fight.pending = null;
   if (direction === 'outgoing' && previousStamina && !target.stamina && fight.config.plagueAfterDefeat) {
@@ -1234,12 +1806,13 @@ export function pendingWoundValues(fight) {
   const direction = fight.pending.direction;
   if (fight.pending.immune) return {damage:0,lucky:0,unlucky:0};
   const damage = fight.pending.damage ?? (direction === 'outgoing' ? fight.config.outgoingDamage ?? 2 : 2);
-  return {damage, lucky:damageWithLuck(direction, damage, true), unlucky:damageWithLuck(direction, damage, false)};
+  return {damage, lucky:encounterWoundDamage(fight, direction, damage, true), unlucky:encounterWoundDamage(fight, direction, damage, false)};
 }
 export function canEscape(fight) {
   const rule = fight?.config.escape;
   return Boolean(fight?.status === 'active' && !fight.pending && rule && fight.round >= (rule.afterRounds ?? 0)
     && fight.target >= (rule.afterEnemies ?? 0) && fight.character.gold >= (rule.gold ?? 0)
+    && (!rule.beforeFirstRound || !fight.round) && !fight.failedEscapeCheck
     && (!rule.afterWinningRound || fight.lastRoundWon));
 }
 export function escapeFight(previous, roll) {
@@ -1247,6 +1820,12 @@ export function escapeFight(previous, roll) {
   if (!canEscape(previous)) throw new RangeError('Cannot escape');
   const fight = copy(previous); fight.events = [];
   const rule = fight.config.escape;
+  if (rule.luckCheck && !rollCombatLuck(fight, roll)) {
+    fight.failedEscapeCheck = true;
+    applyEncounterEffect(fight, fight.target, {damage:rule.luckCheck.failureDamage});
+    settle(fight);
+    return fight;
+  }
   let damage = rule.damage ?? 0;
   if (rule.randomHits) {
     const total = die(roll);
@@ -1265,9 +1844,13 @@ export function escapeFight(previous, roll) {
 }
 export function bypassFight(previous) {
   requireFight(previous);
-  if (previous.round || previous.pending || !previous.config.bypass ||
-      previous.config.bypass.requiredItem && !previous.character.items[previous.config.bypass.requiredItem]) throw new RangeError('Cannot bypass');
+  const rule = previous.config.bypass;
+  if (previous.round || previous.pending || !rule ||
+      rule.requiredItem && ![rule.requiredItem, rule.alternativeItem].some(item => item && previous.character.items[item])) {
+    throw new RangeError('Cannot bypass');
+  }
   const fight = copy(previous); fight.events = [];
+  if (fight.config.bypass.consumeItem) fight.character.items[fight.config.bypass.requiredItem] = false;
   fight.character.nextFightPenalty = fight.nextFightPenalty;
   finish(fight, 'bypassed', fight.config.bypass.destination);
   return fight;
@@ -1288,6 +1871,82 @@ export function canUseProjectile(fight, item) {
     && Number.isSafeInteger(item?.damage) && item.damage > 0 && fight.character.items[item.key]
     && (!item.usesStat || fight.character[item.usesStat])
     && (!item.sections || item.sections.includes(fight.config.section)));
+}
+
+export function availableOpeningActions(fight) {
+  if (fight?.status !== 'active' || fight.pending || fight.roundSequence?.length ||
+      !fight.enemies[fight.target]?.stamina || fight.engagedOpponents?.includes(fight.target) ||
+      (fight.round && !fight.config.openingActionsPerOpponent)) return [];
+  const scope = fight.config.openingActionsPerOpponent ? fight.target : 0;
+  const used = fight.openingActionsUsed?.[scope] ?? [];
+  if (used.length >= (fight.config.openingActionLimit ?? Infinity)) return [];
+  return (fight.config.openingActions ?? []).filter(action =>
+    (!action.item || fight.character.items[action.item]) &&
+    (!action.stock || fight.character[action.stock] > 0) &&
+    (action.repeatable || !used.includes(action.group ?? 'opening')));
+}
+
+export function useOpeningAction(previous, key, roll) {
+  const action = availableOpeningActions(previous).find(option => option.key === key);
+  if (!action) throw new RangeError('Opening action is unavailable');
+  const fight = copy(previous);
+  fight.events = [];
+  const scope = fight.config.openingActionsPerOpponent ? fight.target : 0;
+  (fight.openingActionsUsed[scope] ??= []).push(action.group ?? 'opening');
+  if (fight.config.openingActionLimit) {
+    fight.events.push({kind:'openingActionsRemaining',n:fight.config.openingActionLimit-fight.openingActionsUsed[scope].length});
+  }
+  if (action.stock) fight.character[action.stock]--;
+  if (action.consumeItem) fight.character.items[action.item] = false;
+  if (action.restoreLuck) {
+    const n = Math.min(action.restoreLuck, fight.character.luckInitial - fight.character.luck);
+    fight.character.luck += n;
+    if (n) fight.events.push({kind:'luckRecovery', n});
+  }
+  const target = fight.enemies[fight.target];
+  if (action.skillCheck || action.trainedItem) {
+    const total = rollDice(roll) + (action.trainedItem && !fight.character.items[action.trainedItem] ? 2 : 0);
+    const hit = total <= currentSkill(fight);
+    fight.events.push({kind:'projectileRoll', n:total, hit});
+    if (!hit) return fight;
+  }
+  if (!target.requiresMagic || action.magical) {
+    if (action.damageDice || action.damage || action.defeatTarget) {
+      const damage = action.defeatTarget ? target.stamina
+        : Math.min(target.stamina, action.damageDice ? die(roll) : action.damage);
+      target.stamina -= damage;
+      fight.events.push({kind:'damage', target:target.displayName || target.name, damage});
+    }
+    if (action.enemySkillLoss) {
+      target.skill = Math.max(0, target.skill - action.enemySkillLoss);
+      fight.events.push({kind:'enemySkillChanged',target:target.displayName || target.name,n:target.skill});
+    }
+  }
+  if (action.bypassOnDefeat && !fight.enemies.some(enemy => enemy.stamina)) {
+    finish(fight, 'bypassed', winningDestination(fight));
+    return fight;
+  }
+  settle(fight);
+  return fight;
+}
+
+export function canSendCombatCompanion(fight) {
+  const companion = fight?.config.companionAttack;
+  return Boolean(fight?.status === 'active' && fight.round > 0 && !fight.pending &&
+    !fight.roundSequence?.length && !fight.companionAttacked && companion &&
+    fight.character.items[companion.item] && fight.character.allyStamina && fight.enemies[fight.target]?.stamina);
+}
+
+export function sendCombatCompanion(previous, roll) {
+  if (!canSendCombatCompanion(previous)) throw new RangeError('Combat companion is unavailable');
+  const fight = copy(previous);
+  fight.events = [];
+  fight.companionAttacked = true;
+  const enemy = fight.enemies[fight.target];
+  const enemyAttack = enemy.skill + rollDice(roll);
+  allyAttack(fight, fight.config.companionAttack, enemy, enemyAttack, roll, true);
+  settle(fight);
+  return fight;
 }
 export function useProjectile(previous, item, roll) {
   requireFight(previous);
@@ -1311,7 +1970,10 @@ export function recover(previous, method, rules = {}) {
   const character = copy(previous);
   if (method === 'provision') {
     if (!character.provisions) throw new RangeError('No provisions');
-    character.provisions--; character.stamina = Math.min(character.staminaInitial, character.stamina + 4);
+    const alternate = rules.provisionModifier;
+    const amount = alternate && character.items[alternate.item] ? alternate.healing : 4;
+    character.provisions--;
+    character.stamina = Math.min(character.staminaInitial, character.stamina + amount);
   } else if (method === 'potion') {
     if (!character.potionUses) throw new RangeError('No potion');
     character.potionUses--;

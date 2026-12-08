@@ -1,15 +1,21 @@
-export function createFantasyState(definition, getContext) {
+export function createFantasyState(definition, getContext, normalizeSavedState) {
+  const projections = normalizeSavedState && new WeakMap();
+  function view(saved) {
+    if (!saved || !normalizeSavedState) return saved;
+    if (!projections.has(saved)) projections.set(saved, normalizeSavedState(saved));
+    return projections.get(saved);
+  }
   function current() {
     const context = getContext();
     return Number(context.getBookId()) === definition.id ? {context,run:context.getRun()} : null;
   }
   return {
-    read() { return current()?.run?.[definition.stateKey] ?? null; },
+    read() { return view(current()?.run?.[definition.stateKey]) ?? null; },
     change(update) {
       const state = current();
       if (!state?.run) return false;
       const {context,run} = state, before = run[definition.stateKey];
-      const next = structuredClone(before ?? {character:null,setup:{},fight:null,history:[],log:[]});
+      const next = structuredClone(view(before) ?? {character:null,setup:{},fight:null,history:[],log:[]});
       update(next);
       if (context.getRun() !== run || Number(context.getBookId()) !== definition.id || run[definition.stateKey] !== before) return false;
       if (next.fight) {
