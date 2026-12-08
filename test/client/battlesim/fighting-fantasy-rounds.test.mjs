@@ -17,6 +17,741 @@ function round(fight,values) {
 }
 const wound = fight => combat.resolveWound(fight);
 
+test('an exact enemy Attack Strength can end the fight before wounds', () => {
+  const encounter = {enemies:[{...enemy(10),skill:8}], enemyAttackEffect:{lethalOnExact:20}, loss:'162'};
+  const fight = round(start(encounter, {skill:12}), [6,6,6,6]);
+  assert.equal(fight.status, 'loss');
+  assert.equal(fight.destination, '162');
+  assert.equal(fight.pending, null);
+});
+
+test('a knockdown causes a fixed automatic hit on the following round', () => {
+  const encounter = {enemies:[{...enemy(9),skill:9}], enemyAttackEffect:{exact:21,nextRoundAutomaticDamage:2}};
+  let fight = wound(round(start(encounter),[6,6,5,5]));
+  fight = round(fight, []);
+  assert.equal(fight.character.stamina, 20);
+  assert.equal(fight.round, 2);
+  assert.equal(fight.pending, null);
+  assert.equal(round(fight, [1,1,1,1]).round, 3);
+});
+
+test('repeated rolls renew a following-round penalty without reprieving the current round', () => {
+  const encounter = {enemies:[{...enemy(14),skill:9}],enemyAttackEffect:{exact:21,nextRoundModifier:-2}};
+  let fight = start(encounter);
+  const playerAttack = next => next.events.find(event => event.kind === 'attack').playerAttack;
+  fight = round(fight,[6,6,5,5]);
+  assert.equal(playerAttack(fight),18);
+  fight = round(wound(fight),[6,6,5,5]);
+  assert.equal(playerAttack(fight),16);
+  fight = round(wound(fight),[3,3,5,5]);
+  assert.equal(playerAttack(fight),16);
+  fight = round(wound(fight),[1,1,5,5]);
+  assert.equal(playerAttack(fight),18);
+});
+
+test('a natural enemy dice trigger applies once for the fight, and a missile can hit on a tie', () => {
+  const weakened = {enemyAttackEffect:{diceMinimum:10,attackModifier:-1}};
+  let fight = round(start(weakened),[5,5,6,6]);
+  assert.equal(fight.events.find(event => event.kind === 'attack').playerAttack,19);
+  fight = round(wound(fight),[5,5,6,6]);
+  assert.equal(fight.events.find(event => event.kind === 'attack').playerAttack,19);
+  fight = round(start({enemyAttackEffect:{minimum:18,damage:1}}),[5,5,5,5]);
+  assert.equal(fight.character.stamina,23);
+  assert.equal(fight.pending,null);
+});
+
+test('opening spell wounds override only the specified rounds and can cause a delayed penalty', () => {
+  const encounter = {incomingDamage:1,openingIncomingDamage:[3,2],incomingRoundPenalty:{round:2,modifier:-2}};
+  let fight = start(encounter);
+  for (const [damage, attack] of [[3,10],[2,10],[1,8],[1,10]]) {
+    fight = round(fight,[6,6,1,1]);
+    assert.equal(fight.pending.damage,damage);
+    assert.equal(fight.events.find(event => event.kind === 'attack').playerAttack,attack);
+    fight = wound(fight);
+  }
+});
+
+test('destroying a secondary target removes its attack without injuring the body', () => {
+  const hydra = {enemies:[{...enemy(11),name:'Body'},{...enemy(6),name:'Head'}],
+    simultaneous:true,highestAttackOnly:true,victoryTarget:0,win:'365'};
+  let fight = combat.selectFightTarget(start(hydra),1);
+  for (let hit = 0; hit < 3; hit++) fight = wound(round(fight,[6,6,1,1,1,1]));
+  assert.deepEqual(fight.enemies.map(entry=>entry.stamina),[11,0]);
+  fight = round(fight,[6,6,1,1]);
+  assert.equal(fight.pending.enemy,0);
+  const bodyFirst = wound(round(start({...hydra,enemies:[enemy(2),enemy(6)]}),[6,6,1,1,1,1]));
+  assert.equal(bodyFirst.status,'win');
+  assert.equal(bodyFirst.destination,'365');
+  assert.equal(bodyFirst.enemies[1].stamina,6);
+});
+
+test('each fallen opponent can be replaced once without interrupting the other opponents', () => {
+  const encounter = {
+    enemies:[{...enemy(2),name:'First body'},{...enemy(2),name:'Second body'}],
+    simultaneous:true,highestAttackOnly:true,
+    opponentReplacements:[{...enemy(2),name:'First skull'},{...enemy(2),name:'Second skull'}],
+  };
+  let fight = combat.selectFightTarget(start(encounter), 1);
+  fight = wound(round(fight,[6,6,1,1,1,1]));
+  assert.deepEqual(fight.enemies.map(entry => entry.name), ['First body','Second skull']);
+  fight = wound(round(fight,[6,6,1,1,1,1]));
+  assert.deepEqual(combat.activeFightOpponents(fight), [0]);
+  fight = wound(round(fight,[6,6,1,1]));
+  assert.equal(fight.enemies[0].name, 'First skull');
+  assert.equal(fight.status, 'active');
+  assert.equal(wound(round(fight,[6,6,1,1])).status, 'win');
+});
+
+test('an opening wound override applies only to the opponent who lands the hit', () => {
+  const encounter = {enemies:[enemy(8),enemy(8)], simultaneous:true,highestAttackOnly:true,
+    opponentOpeningDamage:[null,[3,3]]};
+  let fight = start(encounter);
+  for (const [first, second, damage] of [[6,3,2],[3,6,3],[3,6,2]]) {
+    fight = round(fight,[1,1,first,first,second,second]);
+    assert.equal(fight.pending.damage, damage);
+    fight = wound(fight);
+  }
+});
+
+test('opening poison is separate from wound Luck and can be prevented by a salve', () => {
+  const encounter = {enemies:[enemy(8),enemy(8)], simultaneous:true,highestAttackOnly:true,
+    incomingPoison:{damage:3,lastRound:1,protectionItem:'salve'}};
+  const incoming = fight => round(fight,[1,1,6,6,3,3]);
+  const random = dice([1,1]);
+  let fight = combat.resolveWound(incoming(start(encounter)), true, random.roll);
+  random.done();
+  assert.equal(fight.character.stamina, 20);
+  assert.equal(fight.poisonDamage, 3);
+  assert.equal(wound(incoming(fight)).character.stamina, 18);
+  fight = wound(incoming(start(encounter, {items:{salve:true}})));
+  assert.equal(fight.character.stamina, 22);
+  assert.equal(fight.poisonDamage, undefined);
+});
+
+test('heat fatigue begins only on the configured round of simultaneous combat', () => {
+  let fight = start({enemies:[enemy(12),enemy(12)], simultaneous:true,highestAttackOnly:true,
+    lateAttackModifier:{firstRound:5,modifier:-1}});
+  for (const expected of [10,10,10,10,9]) {
+    fight = round(fight,[1,1,1,1,1,1]);
+    assert.equal(fight.events.find(event => event.kind === 'attack').playerAttack, expected);
+    if (fight.pending) fight = wound(fight);
+  }
+});
+
+test('a basilisk that fails its own Skill check is petrified before either side attacks', () => {
+  const encounter = {roundStartCheck:{stat:'enemySkill',failure:{status:'win',destination:'188'}}};
+  const ordinary = round(start(encounter),[4,4,1,1,6,6]);
+  assert.equal(ordinary.events[0].passed, true);
+  assert.equal(ordinary.pending.direction, 'outgoing');
+  const petrified = round(start(encounter),[4,5]);
+  assert.equal(petrified.status, 'win');
+  assert.equal(petrified.destination, '188');
+  assert.equal(petrified.events.some(event => event.kind === 'attack'), false);
+});
+
+test('an unsuccessful pre-round Luck test spends Luck and stops the fight', () => {
+  const encounter = {roundStartCheck:{stat:'luck',failure:{status:'loss'}}};
+  const fight = round(start(encounter),[4,3]);
+  assert.equal(fight.character.luck, 5);
+  assert.equal(fight.character.stamina, 0);
+  assert.equal(fight.status, 'loss');
+  assert.equal(fight.pending, null);
+});
+
+test('a spell on a lost round can heal or strengthen an enemy without offering a wound', () => {
+  const encounter = {enemies:[{...enemy(11),skill:10}],
+    incomingRoundEffects:[{enemySkill:1},{enemyHeal:2},{luckLoss:1},{damage:2},{damage:3},{damage:4}]};
+  let fight = wound(round(start(encounter),[1,1,6,6]));
+  assert.equal(fight.enemies[0].stamina,9);
+  for (const [result, skill, stamina, luck, playerStamina] of [
+    [1,11,9,6,24],[2,11,11,6,24],[3,11,11,5,24],[4,11,11,5,22],[5,11,11,5,19],[6,11,11,5,15],
+  ]) {
+    fight = round(fight,[6,6,1,1,result]);
+    assert.equal(fight.pending,null);
+    assert.equal(fight.enemies[0].skill,skill);
+    assert.equal(fight.enemies[0].stamina,stamina);
+    assert.equal(fight.character.luck,luck);
+    assert.equal(fight.character.stamina,playerStamina);
+  }
+});
+
+test('a pre-round hazard can hit either combatant and end the fight before attacks', () => {
+  const rolls = [{enemyDamage:3},null,null,null,{damage:3},{damage:3}];
+  const encounter = {enemies:[enemy(3)],openingRoundEffect:{rolls},win:'167'};
+  const enemyHit = round(start(encounter),[1]);
+  assert.equal(enemyHit.status,'win');
+  assert.equal(enemyHit.destination,'167');
+  assert.equal(enemyHit.character.stamina,24);
+  assert.equal(round(start(encounter),[5,1,1,1,1]).character.stamina,21);
+  assert.equal(round(start(encounter),[3,1,1,1,1]).character.stamina,24);
+});
+
+test('a spell with a fixed Skill score hits its caster’s minions on failure and stops after two rounds', () => {
+  const spell = {skill:11,lastRound:2,pass:{damage:4},fail:{enemyDamage:4}};
+  const encounter = {enemies:[enemy(10)],openingRoundEffect:spell};
+  let fight = round(start(encounter),[6,6,1,1,1,1]);
+  assert.equal(fight.enemies[0].stamina,6);
+  fight = round(fight,[5,6,1,1,1,1]);
+  assert.equal(fight.character.stamina,20);
+  fight = round(fight,[1,1,1,1]);
+  assert.equal(fight.events.some(event=>event.kind==='encounterRoll'),false);
+});
+
+test('a poison-only tail strike has no physical wound to adjust with Luck', () => {
+  const attack = [{wound:1},{wound:1},{wound:1},{wound:1},{poison:{damage:3}},{poison:{damage:3}}];
+  const encounter = {incomingRoundEffects:attack};
+  let fight = round(start(encounter),[6,6,1,1,5]);
+  assert.equal(fight.pending,null);
+  assert.equal(fight.character.stamina,21);
+  assert.equal(fight.poisonDamage,3);
+  fight = round(fight,[6,6,1,1,4]);
+  assert.equal(fight.pending.damage,1);
+});
+
+test('a strong hit by the Chieftain deals three damage only when he wins the round', () => {
+  const encounter = {enemies:[{...enemy(12),skill:11}], enemyAttackWound:{minimum:20,damage:3}};
+  assert.equal(round(start(encounter),[4,4,1,1]).pending.damage,2);
+  assert.equal(round(start(encounter),[4,5,1,1]).pending.damage,3);
+  assert.equal(round(start(encounter,{skill:12}),[4,5,6,6]).pending.direction,'outgoing');
+});
+
+test('the reflection takes the hero’s current stats regardless of editable preset values', () => {
+  const fight = start({reflectCharacter:true},{skill:9,stamina:13});
+  assert.equal(fight.enemies[0].skill,9);
+  assert.equal(fight.enemies[0].stamina,13);
+  assert.equal(fight.enemies[0].initialStamina,13);
+});
+
+test('opening Honour and Skill checks impose different combat penalties', () => {
+  const encounter = entryCheck => ({section:'1',label:'Encounter',enemies:[enemy(30)],entryCheck});
+  const honour = {stat:'honour',minimum:7,failAttackModifier:-2};
+  let fight = combat.startFight(hero({honour:2}),encounter(honour),{},dice([4]).roll);
+  assert.equal(fight.config.attackModifier,-2);
+  fight = combat.startFight(hero({honour:2}),encounter(honour),{},dice([5]).roll);
+  assert.equal(fight.config.attackModifier,undefined);
+  const skill = {stat:'skill',fail:{damage:3},failFirstRoundModifier:-2};
+  fight = combat.startFight(hero(),encounter(skill),{},dice([5,4]).roll);
+  assert.equal(fight.character.stamina,21);
+  fight = round(fight,[1,1,6,6]);
+  assert.equal(fight.events.find(event=>event.kind==='attack').playerAttack,18);
+  fight = round(wound(fight),[1,1,6,6]);
+  assert.equal(fight.events.find(event=>event.kind==='attack').playerAttack,20);
+});
+
+test('opening Luck checks spend one point and apply the printed damage on either result', () => {
+  const entry = {section:'1',label:'Encounter',enemies:[enemy(8)],
+    entryCheck:{stat:'luck',pass:{damage:1},fail:{damage:3}}};
+  for (const [values, expected] of [[[2,2],23],[[4,4],21]]) {
+    const fight = combat.startFight(hero(),entry,{},dice(values).roll);
+    assert.equal(fight.character.stamina,expected);
+    assert.equal(fight.character.luck,5);
+  }
+  const alreadyApplied = combat.startFight(hero(),entry,{applyEntry:false},dice([]).roll);
+  assert.equal(alreadyApplied.character.stamina,24);
+  assert.equal(alreadyApplied.character.luck,6);
+});
+
+test('a polearm hit still resolves after the player kills the skeleton in the same round', () => {
+  const encounter = {enemies:[{...enemy(2),skill:8}],forcedEnemyHit:{minimum:17,failSkillPenalty:-4}};
+  let fight = wound(round(start(encounter,{skill:12}),[4,5,6,6]));
+  assert.equal(fight.status,'active');
+  assert.equal(fight.enemies[0].stamina,0);
+  assert.equal(fight.pending.direction,'incoming');
+  fight = combat.resolveWound(fight,false,dice([6,6]).roll);
+  assert.equal(fight.status,'win');
+  assert.equal(fight.character.stamina,22);
+});
+
+test('a failed Skill check after a polearm hit penalizes only the following round', () => {
+  const encounter = {forcedEnemyHit:{minimum:17,failSkillPenalty:-4}};
+  let fight = round(start(encounter),[4,5,6,6]);
+  fight = combat.resolveWound(wound(fight),false,dice([5,4]).roll);
+  assert.equal(fight.nextRoundPenalty.modifier,-4);
+  fight = round(fight,[1,1,6,6]);
+  assert.equal(fight.events.find(event=>event.kind==='attack').playerAttack,16);
+  fight = round(wound(fight),[1,1,6,6]);
+  assert.equal(fight.events.find(event=>event.kind==='attack').playerAttack,20);
+});
+
+test('the Juggernaut deals six damage once on its exact high roll, including on a tie', () => {
+  const encounter = {enemies:[{...enemy(18),skill:11}],incomingDamage:3,forcedEnemyHit:{exact:23,damage:6}};
+  const tied = round(start(encounter,{skill:11}),[6,6,6,6]);
+  assert.equal(tied.pending.damage,6);
+  let fight = wound(tied);
+  assert.equal(fight.character.stamina,18);
+  fight = round(fight,[6,6,1,1]);
+  assert.equal(fight.pending.damage,6);
+  assert.equal(wound(fight).character.stamina,12);
+});
+
+test('a spent staff charge cannot fire again and only a claw hit enables the victory injury roll', () => {
+  const encounter = {enemies:[enemy(2)], incomingCharge:{damage:4,lastRound:4},
+    winInjuryCheck:{requiresOrdinaryHit:true,rollAtMost:4,skillLoss:1}};
+  let fight = wound(round(start(encounter),[6,6,1,1]));
+  assert.equal(fight.character.stamina,20);
+  assert.equal(wound(round(fight,[1,1,6,6])).character.skill,8);
+  fight = wound(round(fight,[6,6,1,1]));
+  assert.equal(fight.character.stamina,18);
+  fight = combat.resolveWound(round(fight,[1,1,6,6]),false,dice([4]).roll);
+  assert.equal(fight.character.skill,7);
+});
+
+test('escape can cost a die-based number of hits or all of the player’s gold', () => {
+  let fight = start({escape:{randomHits:{damage:2,divisor:2},destination:'75'}});
+  fight = combat.escapeFight(fight,dice([5]).roll);
+  assert.equal(fight.character.stamina,18);
+  assert.equal(fight.destination,'75');
+  fight = combat.escapeFight(start({escape:{forfeitGold:true}},{gold:13}),dice([]).roll);
+  assert.equal(fight.character.stamina,24);
+  assert.equal(fight.character.gold,0);
+  assert.equal(fight.status,'escaped');
+});
+
+test('a special attack can be chosen each round and routes on a winning roll', () => {
+  const encounter = {attackModifier:-1,alternateAttack:{modifier:-2,destination:'269'}};
+  const tactic = {alternateAttack:true};
+  let fight = combat.roundFight(start(encounter),[],dice([4,4,5,5]).roll,tactic);
+  assert.equal(fight.pending.direction,'incoming');
+  fight = wound(fight);
+  const ordinary = round(fight,[4,4,5,5]);
+  assert.equal(ordinary.pending.direction,'outgoing');
+  const disarmed = combat.roundFight(fight,[],dice([4,4,6,6]).roll,tactic);
+  assert.equal(disarmed.status,'routed');
+  assert.equal(disarmed.destination,'269');
+});
+
+test('breaking a weapon reduces subsequent outgoing wounds to one', () => {
+  const encounter = {weaponBreakOnLossMargin:{margin:3,damage:1}};
+  const intact = round(start(encounter),[1,1,6,6]);
+  assert.equal(intact.pending.damage,2);
+  let fight = round(wound(intact),[4,4,1,3]);
+  assert.equal(fight.brokenWeapon,true);
+  fight = round(wound(fight),[1,1,6,6]);
+  assert.equal(fight.pending.damage,1);
+});
+
+test('the Sphere’s free attack does not spend the sword’s automatic first round', () => {
+  const encounter = {enemies:[{...enemy(32),skill:17}],
+    firstRoundWinItem:'mistSword',freeOpeningAttackItem:'sphere',
+    enemyItemModifiers:[{key:'sphere',rounds:5,modifier:-1}],
+    outgoingMiss:{minimum:6,exceptItem:'sphere'}};
+  const fight = start(encounter,{items:{mistSword:true,sphere:true}});
+  assert.equal(fight.pending.freeOpeningAttack,true);
+  let next = wound(fight);
+  assert.equal(next.round,0);
+  assert.equal(next.enemies[0].stamina,30);
+  next = wound(round(next,[]));
+  assert.equal(next.round,1);
+  assert.equal(next.enemies[0].stamina,28);
+  for (const [roundNumber, expected] of [[2,18],[3,18],[4,18],[5,18],[6,19]]) {
+    next = round(next,[1,1,1,1]);
+    assert.equal(next.round,roundNumber);
+    assert.equal(next.events.find(event=>event.kind==='attack').enemyAttack,expected);
+    next = wound(next);
+  }
+  const missed = round(start(encounter,{items:{mistSword:true}}),[6]);
+  assert.equal(missed.pending,null);
+  assert.equal(missed.enemies[0].stamina,32);
+  assert.equal(missed.lastRoundWon,true);
+});
+
+test('a failed Skill check revives the second skeleton only once', () => {
+  const encounter = {enemies:[{...enemy(2),name:'First'},{...enemy(2),name:'Second'}],lastOpponentRevival:true,win:'332'};
+  let fight = wound(round(start(encounter),[1,1,6,6]));
+  fight = combat.resolveWound(round(fight,[1,1,6,6]),false,dice([5,4]).roll);
+  assert.equal(fight.status,'active');
+  assert.deepEqual(fight.enemies.map(enemy=>enemy.stamina),[0,2]);
+  fight = wound(round(fight,[1,1,6,6]));
+  assert.equal(fight.status,'win');
+  assert.equal(fight.destination,'332');
+});
+
+test('the first failed Skill check after a Stalker hit applies the printed penalties exactly once', () => {
+  const encounter = {incomingCheck:{stat:'skill',once:true,attackModifier:-2,nextFightPenalty:-1}};
+  let fight = combat.resolveWound(round(start(encounter),[6,6,1,1]),false,dice([4,4]).roll);
+  assert.equal(fight.config.attackModifier,undefined);
+  fight = combat.resolveWound(round(fight,[6,6,1,1]),false,dice([5,4]).roll);
+  assert.equal(fight.config.attackModifier,-2);
+  fight = wound(round(fight,[6,6,1,1]));
+  assert.equal(fight.config.attackModifier,-2);
+  assert.equal(fight.character.nextFightPenalty,-1);
+});
+
+test('the mirror demon drains Stamina before either resistance check and routes on failure', () => {
+  const encounter = {incomingCheck:{stat:'skill',enemySkillFirst:true,destination:'361'},
+    alternateAttack:{check:{stat:'skill',modifier:3,damage:2},destination:'174'}};
+  const hit = round(start(encounter),[6,6,1,1]);
+  let fight = combat.resolveWound(hit,false,dice([4,4,5,4]).roll);
+  assert.equal(fight.character.stamina,22);
+  assert.equal(fight.destination,'361');
+  fight = combat.roundFight(start(encounter),[],dice([2,3]).roll,{alternateAttack:true});
+  assert.equal(fight.character.stamina,22);
+  assert.equal(fight.destination,'174');
+  assert.equal(fight.status,'win');
+});
+
+test('longbow and crossbow can open against the acolyte with their printed Skill modifiers', () => {
+  const bow = {maxShots:1,itemKeys:['longbow','crossbow'],penaltyItem:'longbow',exemptItem:'crossbow',
+    penalty:1,noLuckRetry:true};
+  const encounter = {enemies:[enemy(9),enemy(9)],bow};
+  let fight = start(encounter,{arrows:1,items:{longbow:true}});
+  assert.equal(combat.canShootBow(fight),true);
+  fight = combat.shootBow(fight,dice([4,4]).roll);
+  assert.equal(fight.pending,null);
+  assert.equal(fight.enemies[0].stamina,9);
+  assert.equal(fight.character.arrows,0);
+  fight = combat.shootBow(start(encounter,{arrows:1,items:{longbow:true,crossbow:true}}),dice([4,4]).roll);
+  assert.equal(fight.enemies[0].stamina,7);
+  assert.equal(fight.enemies[1].stamina,9);
+});
+
+test('opening poison remains distinct from the opening wound, and the salve stops it', () => {
+  const encounter = {entry:{stamina:2,poisonDamage:2,protectionItem:'poisonSalve'}};
+  assert.equal(start(encounter).poisonDamage,2);
+  assert.equal(start(encounter).character.stamina,20);
+  const protectedFight = start(encounter,{items:{poisonSalve:true}});
+  assert.equal(protectedFight.poisonDamage,undefined);
+  assert.equal(protectedFight.character.stamina,22);
+});
+
+test('the reflection’s free blow can be used once in the encounter', () => {
+  const encounter = {alternateAttack:{freeDamage:2,once:true}};
+  const tactic = {alternateAttack:true};
+  let fight = combat.roundFight(start(encounter),[],dice([]).roll,tactic);
+  assert.equal(fight.pending.damage,2);
+  fight = wound(fight);
+  assert.equal(fight.enemies[0].stamina,10);
+  assert.equal(combat.canUseAlternateAttack(fight),false);
+  assert.throws(()=>combat.roundFight(fight,[],dice([]).roll,tactic), /unavailable/);
+});
+
+test('a remaining double-strike round compares both player rolls with the same enemy roll', () => {
+  let fight = start({}, {bonusAttackRounds:1});
+  fight = round(fight,[3,3,6,6,5,5]);
+  assert.equal(fight.character.bonusAttackRounds,0);
+  assert.equal(fight.events.find(event=>event.kind==='secondAttack').playerAttack,18);
+  fight = wound(fight);
+  assert.equal(fight.pending.direction,'outgoing');
+  fight = wound(fight);
+  assert.equal(fight.enemies[0].stamina,8);
+  assert.equal(fight.pending,null);
+  fight = round(fight,[6,6,1,1]);
+  assert.equal(fight.pending.direction,'incoming');
+});
+
+test('a weapon guard blocks the first weapon hit from each opponent until dispelled by an attack total', () => {
+  const encounter = {enemies:[{...enemy(12),weaponAttack:true},{...enemy(10),weaponAttack:true}],
+    simultaneous:true,highestAttackOnly:true,weaponGuard:{item:'stoneSkin',dispelAt:21}};
+  let fight = start(encounter,{items:{stoneSkin:true}});
+  fight = round(fight,[1,1,6,6,2,2]);
+  assert.equal(fight.pending.guarded,true);
+  assert.throws(()=>combat.resolveWound(fight,true),/already blocked/);
+  fight = wound(fight);
+  assert.equal(fight.character.stamina,24);
+  fight = wound(round(fight,[1,1,6,6,2,2]));
+  assert.equal(fight.character.stamina,22);
+  fight = wound(round(fight,[1,1,2,2,6,6]));
+  assert.equal(fight.character.stamina,22);
+  let dispelled = start({...encounter,enemies:[{...enemy(12),skill:9,weaponAttack:true}]},{items:{stoneSkin:true}});
+  dispelled = round(dispelled,[1,1,6,6]);
+  assert.equal(dispelled.character.items.stoneSkin,false);
+  assert.equal(dispelled.pending.guarded,undefined);
+  assert.equal(wound(dispelled).character.stamina,22);
+});
+
+test('a sword favor can replace a pending sword hit with six damage and spend one use', () => {
+  const encounter = {enemies:[enemy(10)],swordFavorDamage:6};
+  const sword = {key:'sword',slot:'weapon',woundDamage:2,sword:true};
+  const setup = combat.startFight(hero({items:{sword:true},swordFavors:1}),encounter,{items:[sword],combatRules:{}});
+  const pending = combat.roundFight(setup,[sword],dice([1,1,6,6]).roll);
+  assert.equal(combat.swordFavorDamage(pending),6);
+  assert.throws(()=>combat.resolveWound(pending,true,undefined,{useSwordFavor:true}),/unavailable/);
+  const hit = combat.resolveWound(pending,false,undefined,{useSwordFavor:true});
+  assert.equal(hit.enemies[0].stamina,4);
+  assert.equal(hit.character.swordFavors,0);
+  assert.equal(combat.swordFavorDamage(combat.roundFight(hit,[sword],dice([1,1,6,6]).roll)),0);
+});
+
+test('a double strike in a group only creates a second wound when both rolls beat every opponent', () => {
+  const encounter = {enemies:[enemy(9),enemy(10)], simultaneous:true,highestAttackOnly:true};
+  let fight = start(encounter,{bonusAttackRounds:2});
+  fight = wound(round(fight,[6,6,1,1,4,4,5,5]));
+  assert.equal(fight.pending,null);
+  fight = wound(round(fight,[6,6,5,5,1,1,2,2]));
+  assert.equal(fight.pending.direction,'outgoing');
+  fight = wound(fight);
+  assert.deepEqual(fight.enemies.map(entry=>entry.stamina),[3,10]);
+  assert.equal(fight.character.bonusAttackRounds,0);
+});
+
+test('delayed reinforcements can start early when left alone', () => {
+  const formation = {enemies:[enemy(2),enemy(8)], simultaneous:true,highestAttackOnly:true,
+    opponentEntryRounds:[1,5],advanceWhenAlone:true};
+  const fight = wound(round(start(formation),[6,6,1,1]));
+  assert.deepEqual(combat.activeFightOpponents(fight),[1]);
+  assert.equal(round(fight,[6,6,1,1]).pending.enemy,1);
+});
+
+test('Presence sizes a group and an incoming wound can exhaust Presence before Stamina', () => {
+  const group = start({presenceStaminaDivisor:2,enemies:[enemy(10)]},{presence:7});
+  assert.equal(group.enemies[0].stamina,13);
+  const spectre = start({incomingPresenceLoss:1},{presence:1});
+  const fight = wound(round(spectre,[6,6,1,1]));
+  assert.equal(fight.character.presence,0);
+  assert.equal(fight.character.stamina,22);
+  assert.equal(fight.status,'loss');
+});
+
+test('each breath check can spend Luck and the threshold counterattack happens once unless bypassed by a killing blow', () => {
+  const rule = {roundHazard:{timing:'start',rollAtMost:3,damage:2,bonusItem:{key:'ruby',modifier:1},luckBonus:2},
+    enemyStaminaCounterattack:{threshold:3},enemies:[enemy(5)]};
+  let fight = start(rule,{items:{ruby:true}});
+  const random = dice([1,1,1,6,6]);
+  fight = combat.roundFight(fight,[],random.roll,{spendHazardLuck:true});
+  random.done();
+  assert.equal(fight.character.luck,5);
+  assert.equal(fight.character.stamina,24);
+  fight = combat.resolveWound(fight,false,dice([4]).roll);
+  assert.equal(fight.character.stamina,20);
+  fight = wound(round(fight,[2,1,1,6,6]));
+  assert.equal(fight.character.stamina,18);
+  fight = wound(round(fight,[6,1,1,6,6]));
+  assert.equal(fight.status,'win');
+  assert.equal(fight.character.stamina,18);
+  const finish = combat.resolveWound(round(start({...rule,enemies:[enemy(4)]}),[6,1,1,6,6]),true,dice([1,1]).roll);
+  assert.equal(finish.status,'win');
+  assert.equal(finish.character.stamina,24);
+});
+
+test('a heart strike needs a winning round and then a five or six', () => {
+  const encounter = {enemies:[{...enemy(0),unavailableStats:['stamina']}],
+    unwoundable:true,decisiveRoll:{outgoingMinimum:5},win:88};
+  let fight = start(encounter);
+  fight = round(fight,[1,1,6,6,4]);
+  assert.equal(fight.status,'active');
+  assert.equal(fight.pending,null);
+  fight = wound(round(fight,[6,6,1,1]));
+  assert.equal(fight.character.stamina,22);
+  assert.equal(round(fight,[1,1,6,6,5]).destination,88);
+});
+
+test('the winner of a non-tied Doppelganger round rerolls for doubles without wounds', () => {
+  const encounter = {unwoundable:true,decisiveRoll:{doubles:true},win:316};
+  const fight = start(encounter);
+  assert.equal(round(fight,[3,3,3,3]).pending,null);
+  const miss = round(fight,[6,6,1,1,1,2]);
+  assert.equal(miss.status,'active');
+  assert.equal(miss.character.stamina,24);
+  assert.equal(round(miss,[6,6,1,1,4,4]).status,'loss');
+  assert.equal(round(miss,[1,1,6,6,2,2]).destination,316);
+});
+
+test('a forced new combat phase follows two losses even with a tie in between', () => {
+  let fight = start({roundLossLimit:{count:2,destination:117}});
+  fight = wound(round(fight,[6,6,1,1]));
+  fight = round(fight,[3,3,3,3]);
+  fight = round(fight,[6,6,1,1]);
+  assert.equal(fight.status,'routed');
+  assert.equal(fight.destination,117);
+  assert.equal(fight.character.stamina,22);
+  assert.equal(fight.pending,null);
+});
+
+test('the hunchback reduces Skill without wounding, and retreats after the first player win', () => {
+  let fight = start({skillInPlaceOfStamina:2,firstWinningRound:391});
+  fight = round(fight,[6,6,1,1]);
+  assert.equal(fight.character.skill,6);
+  assert.equal(fight.character.stamina,24);
+  fight = round(fight,[1,1,6,6]);
+  assert.equal(fight.status,'routed');
+  assert.equal(fight.destination,391);
+});
+
+test('one lost round against the plague bearer ends combat immediately', () => {
+  const fight = round(start({immediateLossOnIncoming:true}),[6,6,1,1]);
+  assert.equal(fight.status,'loss');
+  assert.equal(fight.pending,null);
+});
+
+test('a Gorgon bite is in addition to the wound assessed for a lost round', () => {
+  const fight = round(start({incomingExtraDamageDie:true,skillPenalty:2}),[3,3,3,3]);
+  assert.equal(fight.pending.damage,2);
+  const result = combat.resolveWound(fight,true,dice([1,1,5]).roll);
+  assert.equal(result.character.stamina,18);
+  assert.equal(result.character.luck,5);
+});
+
+test('a lantern removes the rolled number of sequential mummies and a six bypasses combat', () => {
+  const opponent = {enemies:Array.from({length:6},()=>enemy(12)),requiredItem:'lantern',
+    consumeItem:'lantern',removeOpponentsByDie:true,win:102};
+  assert.throws(()=>combat.startFight(hero(),opponent),/Required combat item/);
+  const prepared = hero({items:{lantern:true}});
+  const fight = combat.startFight(prepared,opponent,{},dice([2]).roll);
+  assert.equal(fight.enemies.length,4);
+  assert.equal(fight.character.items.lantern,false);
+  const bypass = combat.startFight(prepared,opponent,{applyEntry:false},dice([6]).roll);
+  assert.equal(bypass.status,'bypassed');
+  assert.equal(bypass.destination,102);
+});
+
+test('the optional dagger attack works only in the printed ally duel and consumes one dagger', () => {
+  const dagger = {key:'dagger',damage:2,sections:['131'],hitMinimum:4};
+  const prepared = hero({items:{dagger:true}});
+  const fight = combat.startFight(prepared,{section:'131',enemies:[enemy(6)],
+    duel:{name:'Eagle',allySkill:6,allyStamina:11,startAtPrintedStamina:true}});
+  assert.equal(fight.character.allyStamina,11);
+  assert.equal(combat.canUseProjectile(start({}, {items:{dagger:true}}),dagger),false);
+  assert.equal(combat.useProjectile(fight,dagger,dice([3]).roll).enemies[0].stamina,6);
+  const hit = combat.useProjectile(fight,dagger,dice([4]).roll);
+  assert.equal(hit.enemies[0].stamina,4);
+  assert.equal(combat.canUseProjectile(hit,dagger),false);
+});
+
+test('the vampire allows escape after a won round even when the ordinary sword cannot wound it', () => {
+  const rules = {itemRequiredToWound:'silverDagger',escape:{afterWinningRound:true,damage:0,destination:172}};
+  let fight = round(start(rules),[1,1,6,6]);
+  assert.equal(fight.pending,null);
+  assert.equal(fight.enemies[0].stamina,12);
+  assert.equal(combat.escapeFight(fight).destination,172);
+  fight = wound(round(start(rules,{items:{silverDagger:true}}),[1,1,6,6]));
+  assert.equal(fight.enemies[0].stamina,10);
+});
+
+test('a flying opponent keeps their printed Skill and allows up to three unwounding escape attempts', () => {
+  let fight = start({enemiesAttackModifier:-2, opposedTest:{success:255,failure:351,tieWins:true,attempts:3}});
+  for (let attempt=0; attempt<2; attempt++) {
+    fight = round(fight,[4,4,1,1]);
+    assert.equal(fight.status,'active');
+    assert.equal(fight.character.stamina,24);
+  }
+  fight = round(fight,[4,4,3,3]);
+  assert.equal(fight.enemies[0].skill,8);
+  assert.equal(fight.destination,255);
+});
+
+test('an ally duel leaves the player unharmed and carries damage into the second phase', () => {
+  let fight = start({duel:{name:'Istu',allySkill:12,allyStamina:15,continueAsPlayer:true},stopOnIncoming:6},
+    {allyStamina:2});
+  fight = round(fight,[1,1,6,6]);
+  assert.equal(fight.enemies[0].stamina,10);
+  fight = round(fight,[6,6,1,1]);
+  assert.equal(fight.allyDueling,false);
+  assert.equal(fight.character.allyStamina,0);
+  assert.equal(fight.enemies[0].stamina,10);
+  fight = round(fight,[6,6,1,1]);
+  assert.equal(fight.destination,6);
+  assert.equal(fight.character.stamina,24);
+});
+
+test('Istu loses three Stamina once for joining melee, even if the player cancels', () => {
+  let fight = combat.startFight(hero({allyStamina:15,items:{istu:true}}),{enemies:[enemy(8)]},
+    {combatRules:{allySupport:{name:'Istu',item:'istu',allySkill:12,staminaCost:3}}});
+  fight = round(fight,[1,1,1,1,1,1]);
+  assert.equal(fight.enemies[0].stamina,6);
+  assert.equal(fight.character.allyStamina,15);
+  fight = combat.cancelFight(fight);
+  assert.equal(fight.character.allyStamina,12);
+  assert.throws(()=>combat.cancelFight(fight),/No active fight/);
+});
+
+test('an enchanted sword uses one charge on qualified melee and no charges on other opponents', () => {
+  const sword = {key:'sword',slot:'weapon',woundDamage:2,chargedDamage:{targetFlag:'vulnerable',damage:3}};
+  const options = {items:[sword],combatRules:{}};
+  const character = hero({items:{sword:true},enchantmentFights:1});
+  let fight = combat.startFight(character,{enemies:[{...enemy(8),vulnerable:true}]},options);
+  fight = round(fight,[3,3,3,3]);
+  assert.equal(fight.character.enchantmentFights,0);
+  for (let life of [5,2]) {
+    fight = wound(round(fight,[1,1,6,6]));
+    assert.equal(fight.enemies[0].stamina,life);
+  }
+  fight = wound(round(combat.startFight(character,{enemies:[enemy(8)]},options),[1,1,6,6]));
+  assert.equal(fight.enemies[0].stamina,6);
+  assert.equal(fight.character.enchantmentFights,1);
+});
+
+test('a potion replaces one shot without using an arrow or triggering an arrow Luck check', () => {
+  const rules={bow:{maxShots:1,only:true,alternativeItem:'potion',onSkip:55,onExhausted:234}};
+  const changes={items:{bow:true,potion:true},arrows:6};
+  const initial=start(rules,changes);
+  assert.equal(round(initial,[]).destination,55);
+  const fight=combat.throwBowAlternative(initial,dice([4,4,5]).roll);
+  assert.equal(fight.enemies[0].stamina,7);
+  assert.equal(fight.character.arrows,6);
+  assert.equal(fight.character.items.potion,false);
+  assert.equal(fight.destination,234);
+  const miss=combat.throwBowAlternative(initial,dice([6,6]).roll);
+  assert.equal(miss.pending,null);
+  assert.equal(miss.destination,234);
+});
+
+test('opening arrows spend ammunition, allow a Luck retry on a miss, and stop at melee', () => {
+  let fight = start({bow:{maxShots:3}}, {items:{bow:true},arrows:6});
+  const hit = dice([4,4]);
+  fight = combat.shootBow(fight,hit.roll);
+  hit.done();
+  assert.equal(fight.enemies[0].stamina,10);
+  assert.equal(fight.character.arrows,5);
+
+  const miss = dice([6,6]);
+  fight = combat.shootBow(fight,miss.roll);
+  miss.done();
+  assert.equal(fight.pending.direction,'bowMiss');
+  assert.equal(combat.canShootBow(fight),false);
+  const lucky = dice([2,3]);
+  fight = combat.resolveWound(fight,true,lucky.roll);
+  lucky.done();
+  assert.equal(fight.enemies[0].stamina,8);
+  assert.equal(fight.character.arrows,4);
+  assert.equal(fight.character.luck,5);
+
+  fight = round(fight,[3,3,3,3]);
+  assert.equal(combat.canShootBow(fight),false);
+});
+
+test('unlucky bow retry breaks the string and sends a ranged-only encounter to its miss route', () => {
+  let fight = start({bow:{maxShots:2,only:true,onHit:297,onExhausted:207}}, {items:{bow:true},arrows:6});
+  const miss = dice([6,6]);
+  fight = combat.shootBow(fight,miss.roll);
+  miss.done();
+  const unlucky = dice([6,6]);
+  fight = combat.resolveWound(fight,true,unlucky.roll);
+  unlucky.done();
+  assert.equal(fight.status,'routed');
+  assert.equal(fight.destination,207);
+  assert.equal(fight.bow.stringBroken,true);
+  assert.equal(fight.enemies[0].stamina,12);
+  assert.equal(fight.character.arrows,5);
+  assert.equal(fight.character.luck,5);
+});
+
+test('non-wounding contests distinguish a tie, an enemy streak, and a player streak', () => {
+  const setup = {nonWoundingRounds:true,winsInARow:2,consecutiveLoss:{count:2,destination:83},win:134};
+  let fight = round(start(setup),[1,1,6,6]);
+  assert.equal(fight.enemies[0].stamina,12);
+  assert.equal(fight.pending,null);
+  fight = round(fight,[3,3,3,3]);
+  fight = round(fight,[6,6,1,1]);
+  assert.equal(fight.status,'active');
+  fight = round(fight,[6,6,1,1]);
+  assert.equal(fight.destination,83);
+  assert.equal(fight.character.stamina,24);
+  fight = round(round(start(setup),[1,1,6,6]),[1,1,6,6]);
+  assert.equal(fight.destination,134);
+  assert.equal(fight.enemies[0].stamina,12);
+});
+
+test('counted hits and a reflected-outcome attack leave ordinary wound counters unused', () => {
+  let fight = round(start({countIncomingHits:true}),[6,6,1,1]);
+  assert.equal(fight.pending,null);
+  assert.equal(fight.character.stamina,24);
+  assert.equal(fight.events.at(-1).kind,'countedHit');
+  fight = round(start({stopOnIncoming:6}),[6,6,1,1]);
+  assert.equal(fight.destination,6);
+  assert.equal(fight.status,'loss');
+  assert.equal(fight.pending,null);
+});
+
 test('two attacks remain in one round and stop when the opponent falls',()=>{
   let fight=start({attacksPerRound:2});
   fight=wound(round(fight,[1,1,6,6]));assert.equal(fight.round,1);assert.equal(fight.enemies[0].stamina,10);
@@ -225,4 +960,100 @@ test('a printed escape price is required and spent exactly once',()=>{
   const fight=combat.escapeFight(start(config,{gold:4}));
   assert.equal(fight.status,'escaped');assert.equal(fight.character.gold,1);assert.equal(fight.destination,'2');
   assert.throws(()=>combat.escapeFight(fight));
+});
+
+test('armoured opponents cannot be wounded and can be survived by time or Luck',()=>{
+  const entry={unwoundable:true,incomingDamage:3,enemies:[{...enemy(12),stamina:null}],win:43};
+  let fight=round(start({...entry,surviveRounds:2}),[1,1,6,6]);
+  assert.equal(fight.pending,null);
+  fight=wound(round(fight,[6,6,1,1]));
+  assert.equal(fight.character.stamina,21);
+  assert.equal(fight.destination,43);
+
+  fight=round(start({...entry,roundLuckToWin:43}),[1,1,6,6,6,6]);
+  assert.equal(fight.status,'active');
+  assert.equal(fight.character.luck,5);
+  fight=round(fight,[2,2,2,2,1,1]);
+  assert.equal(fight.status,'win');
+  assert.equal(fight.destination,43);
+});
+
+test('round-start Luck can break off a fight without spending luck',()=>{
+  const entry={startLuckToContinue:9,stopAtEnemyStamina:3,win:146,enemies:[enemy(5)]};
+  let fight=round(start(entry),[6,6]);
+  assert.equal(fight.destination,9);
+  assert.equal(fight.character.luck,6);
+  fight=wound(round(start(entry),[1,1,1,1,6,6]));
+  assert.equal(fight.destination,146);
+  assert.equal(fight.character.luck,6);
+});
+
+test('separate group attacks can be defended or counterattacked depending on training',()=>{
+  const entry={simultaneous:true,enemies:[enemy(4),enemy(4)]};
+  const combatRules={independentPlayerAttacks:true,alternateMultiStrikeItem:'training'};
+  for(const training of [false,true]){
+    let fight=combat.startFight(hero({items:{training}}),entry,{combatRules});
+    fight=wound(round(fight,[1,1,6,6]));
+    fight=round(fight,[1,1,6,6]);
+    if(training)fight=wound(fight);
+    else assert.equal(fight.pending,null);
+    assert.deepEqual(fight.enemies.map(enemy=>enemy.stamina),[2,training?2:4]);
+  }
+});
+
+test('entry rolls apply to the printed number of opponents and to terror survivors',()=>{
+  const enemies=Array.from({length:6},(_,n)=>({...enemy(8),name:String(n+1)}));
+  const random=dice([3]);
+  const group=combat.startFight(hero(),{enemies,randomOpponentCount:true},{},random.roll);
+  assert.deepEqual(group.enemies.map(enemy=>enemy.name),['1','2','3']);
+  random.done();
+  const entry={enemies:[enemy(8)],terrorEntry:true};
+  const shielded=combat.startFight(hero({companions:5}),entry,{},dice([2]).roll);
+  assert.equal(shielded.character.companions,2);
+  assert.equal(combat.attackModifier(shielded,[]),2);
+  const exposed=combat.startFight(hero({companions:1}),entry,{},dice([2]).roll);
+  assert.equal(exposed.character.stamina,18);
+  assert.equal(exposed.character.luck,4);
+  assert.equal(combat.attackModifier(exposed,[]),0);
+});
+
+test('encounter dice, a broken sword, skill growth and a curse follow their distinct rules',()=>{
+  let fight=round(start({extraEnemyDieUnless:'acrobatics'}),[1,2,6,3,3]);
+  assert.equal(fight.pending.direction,'incoming');
+  fight=round(start({extraEnemyDieUnless:'acrobatics'},{items:{acrobatics:true}}),[1,2,3,3]);
+  assert.equal(fight.pending.direction,'outgoing');
+
+  fight=round(start({weaponBreakOnEnemyDouble:'sword',enemySkillGainOnHit:1},{items:{sword:true}}),[4,4,1,1]);
+  assert.equal(fight.character.items.sword,false);
+  assert.equal(fight.character.skill,7);
+  assert.equal(fight.enemies[0].skill,9);
+
+  fight=round(start({woundLuckModifier:1,roundHazard:{timing:'start',damage:1}}),[1,1,6,6]);
+  assert.equal(fight.character.stamina,23);
+  fight=combat.resolveWound(fight,true,dice([3,3]).roll);
+  assert.equal(fight.enemies[0].stamina,11);
+});
+
+test('healing uses damage actually dealt and plague is checked after each defeated enemy',()=>{
+  let fight=wound(round(start({restoreDamageDealt:true,enemies:[enemy(1)]},{stamina:10}),[1,1,6,6]));
+  assert.equal(fight.character.stamina,11);
+  fight=round(start({plagueAfterDefeat:true,enemies:[enemy(1),enemy(1)]}),[1,1,6,6]);
+  fight=combat.resolveWound(fight,false,dice([6]).roll);
+  assert.equal(fight.status,'loss');
+  assert.equal(fight.character.stamina,0);
+  assert.equal(fight.enemies[1].stamina,1);
+});
+
+test('equipment can bypass an encounter or select its printed destination without spending unrelated items',()=>{
+  const entry={enemies:[enemy(1)],win:312,winByItem:{key:'stake',destination:352},bypass:{requiredItem:'hexalpha',destination:90}};
+  assert.throws(()=>combat.bypassFight(combat.startFight(hero(),entry)),/Cannot bypass/);
+  const withHexalpha=combat.startFight(hero({items:{hexalpha:true}}),entry);
+  assert.equal(combat.bypassFight(withHexalpha).destination,90);
+  assert.equal(combat.bypassFight(withHexalpha).character.items.hexalpha,true);
+  const initial=combat.startFight(hero({items:{stake:true,chain:true}}),entry,{combatRules:{chainBypassItem:'chain'}});
+  const bound=combat.bindFight(initial);
+  assert.equal(bound.destination,352);
+  assert.equal(bound.character.items.chain,false);
+  assert.equal(bound.character.items.stake,true);
+  assert.throws(()=>combat.bindFight(bound));
 });

@@ -44,14 +44,23 @@ export function renderEntry(e) {
           ? ` <a href="/anthology/${e.parentBookId}" class="feed-anthology-tag" data-anthology-id="${e.parentBookId}" data-anthology-name="${escapeHtml(e.parentBookName)}"${e.parentCoverUrl ? ` data-cover="${escapeHtml(e.parentCoverUrl)}"` : ''}>${escapeHtml(e.parentBookName)}</a>`
           : ` <span class="feed-anthology-tag">${escapeHtml(e.parentBookName)}</span>`)
       : '';
+  const contentTags = bookContentTags({
+    age: e.ageRating,
+    adapted: e.isAdaptation,
+    nsfw: e.isNsfw,
+    translated: e.isFanTranslation,
+    nsfwClass: 'feed-nsfw-tag',
+  });
+  let hasBookLabel = false;
   const bookBtn = (id, name) => {
+    hasBookLabel = true;
     const collectionTag = anthologyTag();
     const seriesTag = e.seriesName && e.seriesId
       ? (e.seriesIsPublic
           ? ` <a href="/series/${e.seriesId}" class="feed-series-tag" data-series-id="${e.seriesId}" data-series-name="${escapeHtml(e.seriesName)}">${escapeHtml(e.seriesName)}${e.seriesNumber ? ' #' + escapeHtml(e.seriesNumber) : ''}</a>`
           : ` <span class="feed-series-tag" style="cursor:default">${escapeHtml(e.seriesName)}${e.seriesNumber ? ' #' + escapeHtml(e.seriesNumber) : ''}</span>`)
       : '';
-    const tags = collectionTag + seriesTag;
+    const tags = contentTags + collectionTag + seriesTag;
     // Use the anthology title itself as the colored pill.
     const isAnthology = e.isContainer || e.type.endsWith('_anthology');
     const pillClass = isAnthology ? ' feed-anthology-pill' : '';
@@ -181,12 +190,6 @@ export function renderEntry(e) {
     html = `<fieldset class="feed-announcement"><legend class="feed-ann-title"><span class="feed-ann-heading"><span class="feed-ann-name">${escapeHtml(e.title)}${nsfwTag(e.isNsfw)}</span>${renderFeedTime(e.updatedAt || e.completedAt)}</span></legend><div class="feed-ann-body">${formatAnnBody(e.body, e.bookCovers)}</div></fieldset>`;
   }
   if (isParty && html && e.type !== 'party_formed') html += ` <span class="feed-party-badge">${t('feed.party_badge')}</span>`;
-  if (html && e.type !== 'announcement') html += bookContentTags({
-    age: e.ageRating,
-    adapted: e.isAdaptation,
-    nsfw: e.isNsfw,
-    translated: e.isFanTranslation,
-    nsfwClass: 'feed-nsfw-tag',
-  });
+  if (html && !hasBookLabel && e.type !== 'announcement') html += contentTags;
   return { html, isParty, extraClass };
 }

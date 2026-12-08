@@ -7987,6 +7987,144 @@ for(const id of BOOK_IDS){
     const before=JSON.stringify(data());module.render();
     check(JSON.stringify(data())===before&&!run.sim243,'Crimson Tide redraw preserves separate saved combat');
   }
+  if(id===4222){
+    const run=app.currentPlaythrough();
+    const el=key=>document.getElementById('sim4222-'+key);
+    const data=()=>run.sim4222;
+    const {getRoster}=await import('REPO/public/js/battlesim/books/4222/definition.js');
+    const choose=section=>{
+      el('encounter').value=String(section);
+      el('encounter').dispatchEvent(new Event('change'));
+    };
+    const scores=(skill,stamina)=>{
+      for(const [key,value] of Object.entries({skill,skillInitial:18,stamina,staminaInitial:24,
+        luck:6,luckInitial:6,companions:1,gold:14,provisions:5,attackModifier:0,nextFightPenalty:0}))el(key).value=value;
+    };
+    check(getRoster().length===40,'Moonrunner has 40 presets');
+    check(!run.sim244&&data().character.items.sword&&data().character.provisions===5,'Moonrunner loads its own character');
+    check(el('start').textContent==='Започни боя'&&el('companions').closest('label').textContent.includes('Спътници'),'Moonrunner loads Bulgarian labels');
+    const random=Math.random;
+    try {
+      Math.random=()=>0;
+      choose(91);scores(18,24);
+      const armourStamina=el('editor').querySelector('[data-stat="stamina"]');
+      check(armourStamina.disabled&&!armourStamina.value,'Moonrunner has no stamina input for the invulnerable Predator');
+      el('start').click();el('round').click();el('round').click();
+      check(data().fight.status==='win'&&Number(data().fight.destination)===43&&data().character.stamina===24,'Moonrunner lets the player survive two rounds without fake wounds');
+      choose(144);scores(18,24);
+      el('applyEntry').checked=true;
+      el('start').click();
+      check(data().character.companions===0&&data().character.stamina===21&&data().character.luck===5,'Moonrunner applies Shocker entry penalties');
+      el('cancel').click();document.getElementById('confirm-ok').click();
+      choose(69);
+      check(el('bypass').disabled,'Moonrunner requires the Hexalpha');
+      const ward=el('item-hexalpha');
+      ward.checked=true;ward.dispatchEvent(new Event('change'));el('bypass').click();
+      document.getElementById('confirm-ok').click();
+      check(data().fight.status==='bypassed'&&Number(data().fight.destination)===90,'Moonrunner recognizes the carried ward');
+    } finally { Math.random=random; }
+    const before=JSON.stringify(data());module.render();
+    check(JSON.stringify(data())===before&&!run.sim244,'Moonrunner redraw preserves separate saved combat');
+  }
+  if(id===4223){
+    const run=app.currentPlaythrough();
+    const el=key=>document.getElementById('sim4223-'+key);
+    const data=()=>run.sim4223;
+    const {getRoster}=await import('REPO/public/js/battlesim/books/4223/definition.js');
+    const choose=section=>{
+      el('encounter').value=String(section);
+      el('encounter').dispatchEvent(new Event('change'));
+    };
+    const cancel=()=>{
+      if(data().fight.status==='active'){
+        el('cancel').click();
+        document.getElementById('confirm-ok').click();
+      }
+    };
+    check(getRoster().length===47,'Sardath loads the verified presets');
+    check(!run.sim245&&data().character.arrows===6&&data().character.gold===15,'Sardath loads independent starting scores');
+    check(el('shootBow').textContent==='Стреляй с лък','Sardath loads Bulgarian controls');
+    const random=Math.random;
+    try {
+      for (const entry of getRoster()) {
+        choose(entry.section);
+        el('applyEntry').checked=false;
+        el('allyStamina').value=15;
+        el('weapon').value=entry.requiredItem??'sword';
+        el('start').click();
+        check(data().fight.config.section===entry.section&&data().fight.enemies.length===entry.enemies.length,'Sardath opens preset '+entry.section);
+        cancel();
+      }
+      choose(380);
+      el('start').click();
+      el('round').click();
+      check(data().fight.destination===55,'Sardath follows the hold-fire route');
+      choose(9);
+      el('item-mysteryPotion').checked=true;
+      el('start').click();
+      Math.random=()=>0;
+      el('throwBowAlternative').click();
+      check(data().fight.enemies[0].stamina===7&&data().character.arrows===6&&!data().character.items.mysteryPotion,'Sardath applies potion damage without using an arrow');
+      cancel();
+      choose(120);
+      el('allyStamina').value=2;
+      el('start').click();
+      const hp=data().character.stamina;
+      const sequence=[.99,.99,0,0];
+      Math.random=()=>sequence.shift()??0;
+      el('round').click();
+      check(!data().fight.allyDueling&&data().character.stamina===hp&&data().character.allyStamina===0,'Sardath carries the Mirror Demon fight from Istu to the player');
+      cancel();
+    } finally {Math.random=random;}
+    const before=JSON.stringify(data());
+    module.render();
+    check(JSON.stringify(data())===before&&!run.sim245,'Sardath redraw leaves English combat state alone');
+  }
+  if(id===4224){
+    const run=app.currentPlaythrough();
+    const el=key=>document.getElementById('sim4224-'+key);
+    const data=()=>run.sim4224;
+    const {getRoster}=await import('REPO/public/js/battlesim/books/4224/definition.js');
+    const choose=section=>{
+      el('encounter').value=String(section);
+      el('encounter').dispatchEvent(new Event('change'));
+    };
+    const cancel=()=>{
+      if(data().fight.status!=='active')return;
+      el('cancel').click();
+      document.getElementById('confirm-ok').click();
+    };
+    const random=Math.random;
+    try {
+      check(getRoster().length===39&&!run.sim246,'Firetop loads its own 39 combat presets');
+      check(el('start').textContent==='Започни боя','Firetop uses Bulgarian controls');
+      Math.random=()=>0;
+      for(const entry of getRoster()){
+        choose(entry.section);
+        if(entry.requiredItem)el('item-'+entry.requiredItem).checked=true;
+        el('applyEntry').checked=false;
+        el('start').click();
+        const expectedCount=entry.randomOpponentCount?1:entry.removeOpponentsByDie?5:entry.enemies.length;
+        check(data().fight.config.section===entry.section&&data().fight.enemies.length===expectedCount,'Firetop opens preset '+entry.section);
+        cancel();
+      }
+      choose(131);
+      el('item-steelDagger').checked=true;
+      el('start').click();
+      check(data().character.allyStamina===11&&!el('projectile').hidden,'Firetop sets the printed eagle stats and shows the dagger');
+      Math.random=()=>.99;
+      el('projectile').click();
+      check(data().fight.enemies[0].stamina===4&&el('projectile').disabled,'Firetop spends one dagger on a successful throw');
+      cancel();
+      choose(288);
+      el('item-lantern').checked=true;
+      el('start').click();
+      check(data().fight.status==='bypassed'&&data().fight.destination===102&&!data().character.items.lantern,'Firetop lantern clears all six mummies without counting a battle win');
+    } finally {Math.random=random;}
+    const before=JSON.stringify(data());
+    module.render();
+    check(JSON.stringify(data())===before&&!run.sim246,'Firetop redraw leaves English combat state alone');
+  }
   if(id===266){
     const el=key=>document.getElementById('sim266-'+key);
     const data=()=>app.currentPlaythrough().sim266;
@@ -9905,6 +10043,78 @@ for(const id of BOOK_IDS){
     field('accept').click();
     check(run[key].fight.rounds[0].allyUsed && run[key].fight.rounds[0].itemLost === 'first', 'city applies the ally and makes the printed item check');
     check(!run[id === 154 ? 'sim4188' : 'sim154'], 'city editions keep distinct saved fights');
+  }
+  if(id===4225){
+    const run=app.currentPlaythrough();
+    const el=key=>document.getElementById('sim4225-'+key);
+    const {getRoster}=await import('REPO/public/js/battlesim/books/4225/definition.js');
+    const choose=key=>{
+      el('encounter').value=String(key);
+      el('encounter').dispatchEvent(new Event('change'));
+    };
+    check(getRoster().length===64&&!run.sim247,'Island loads its own 64 combat presets');
+    check(el('start').textContent==='Започни боя','Island uses Bulgarian controls');
+    choose(257);
+    check(el('start').disabled&&!el('equipmentNote').hidden,'Island identifies missing required gear');
+    el('weapon').value='cutlass';
+    el('weapon').dispatchEvent(new Event('change'));
+    check(!el('start').disabled&&el('equipmentNote').hidden,'Island accepts the magical cutlass');
+    for (const entry of getRoster()) {
+      choose(entry.presetId??entry.section);
+      if(entry.requiredItem){
+        el('item-'+entry.requiredItem).checked=true;
+        el('item-'+entry.requiredItem).dispatchEvent(new Event('change'));
+      }
+      el('applyEntry').checked=false;
+      el('start').click();
+      check(run.sim4225.fight.config.label===entry.label && run.sim4225.fight.enemies.length===entry.enemies.length,
+        'Island opens preset '+entry.label);
+      if (run.sim4225.fight.status==='active') {
+        el('cancel').click();
+        document.getElementById('confirm-ok').click();
+      }
+    }
+    choose(201);
+    el('start').click();
+    check(!el('targetRow').hidden && el('target').options.length===2,'Island exposes both Hydra targets');
+    el('target').value='1';
+    el('target').dispatchEvent(new Event('change'));
+    check(run.sim4225.fight.target===1,'Island retains the selected Hydra head');
+    check(el('encounter').disabled && el('weapon').disabled,'Island locks combat setup during the fight');
+  }
+  if(id===4226){
+    const run=app.currentPlaythrough();
+    const el=key=>document.getElementById('sim4226-'+key);
+    const {getRoster}=await import('REPO/public/js/battlesim/books/4226/definition.js');
+    const choose=key=>{
+      el('encounter').value=String(key);
+      el('encounter').dispatchEvent(new Event('change'));
+    };
+    check(getRoster().length>=78&&!run.sim248,'Night Dragon loads the Bulgarian encounter catalog independently');
+    check(el('start').textContent==='Започни боя','Night Dragon uses Bulgarian controls');
+    el('weapon').value='mistSword';
+    el('weapon').dispatchEvent(new Event('change'));
+    for (const entry of getRoster()) {
+      choose(entry.presetId??entry.section);
+      el('applyEntry').checked=false;
+      el('start').click();
+      check(run.sim4226.fight.config.label===entry.label && run.sim4226.fight.enemies.length===entry.enemies.length,
+        'Night Dragon opens preset '+entry.label);
+      if (run.sim4226.fight.status==='active') {
+        el('cancel').click();
+        document.getElementById('confirm-ok').click();
+      }
+    }
+    choose(185);
+    el('start').click();
+    check(!el('alternateAttack').hidden && el('alternateAttack').textContent==='Удари ръката',
+      'Night Dragon exposes the optional claw strike');
+    el('cancel').click();
+    document.getElementById('confirm-ok').click();
+    choose(224);
+    el('start').click();
+    check(!el('targetRow').hidden && el('target').options.length===2,'Night Dragon exposes both active skeletons');
+    check(el('encounter').disabled && el('weapon').disabled,'Night Dragon locks combat setup during the fight');
   }
   const before=JSON.stringify(app.currentPlaythrough());module.render();
   await Promise.resolve();

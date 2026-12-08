@@ -12,10 +12,13 @@ export function createFantasyPanel({document,definition,state,getRoster,getSetti
   const ID = definition.stateKey, el = key => document.getElementById(ID+'-'+key);
   const tk = (key,params) => t(definition.i18nPrefix+'.'+key,params);
   const button = key => `<button type="button" class="bsim-action-btn" id="${ID}-${key}">${escape(tk(key))}</button>`;
-  const field = key => `<label class="inv-edit-row"><span>${escape(tk(key))}</span><input class="inv-edit-input" id="${ID}-${key}" type="number" min="${key==='attackModifier'||key==='nextFightPenalty'?-1000:key.endsWith('Initial')?1:0}" max="${getSettings().fieldMaximums?.[key]??(key==='potionUses'?1:key==='nextFightPenalty'?0:key==='attackModifier'?1000:10000)}" step="1" required></label>`;
+  const field = key => `<label class="inv-edit-row"><span>${escape(tk(key))}</span><input class="inv-edit-input" id="${ID}-${key}" type="number" min="${getSettings().fieldMinimums?.[key]??(key==='attackModifier'||key==='nextFightPenalty'?-1000:key.endsWith('Initial')?1:0)}" max="${getSettings().fieldMaximums?.[key]??(key==='potionUses'?1:key==='nextFightPenalty'?0:key==='attackModifier'?1000:10000)}" step="1" required></label>`;
   let editor, shownRun, editorRun, rendered;
-  const preset = () => getRoster().find(entry => entry.section === el('encounter').value);
+  const presetId = entry => entry.presetId ?? entry.section;
+  const preset = () => getRoster().find(entry => presetId(entry) === el('encounter').value);
   const items = () => getSettings().items;
+  const isStatUnavailable = (key,row) => key==='stamina' && row.unavailableStats?.includes('stamina');
+  const selectedItem = key => !key || Boolean(el('item-'+key)?.checked);
   function close(){el('overlay')?.classList.remove('active');rendered=null;}
   function change(update) {
     if (shownRun !== getRun() || Number(getBookId()) !== definition.id || !el('overlay')?.classList.contains('active')) {close();return;}
@@ -43,29 +46,77 @@ export function createFantasyPanel({document,definition,state,getRoster,getSetti
   function notes(){
     const entry=preset(),locked=active(state.read()?.fight);
     el('notes').textContent=(entry?.printedRules??[]).map(text=>text.replace(/<[^>]*>/g,'')).join(' ');
-    el('applyEntryRow').hidden=!entry?.entry&&!entry?.consumeItem;
+    el('applyEntryRow').hidden=Boolean(entry?.removeOpponentsByDie) ||
+      !entry?.entry&&!entry?.entryCheck&&!entry?.consumeItem&&!entry?.terrorEntry&&!entry?.openingSkillKill;
     el('applyEntry').disabled=locked;
+    if (getSettings().showRequiredGear) {
+      const weapon = items().find(item=>item.key===el('weapon').value);
+      const missing = !locked && Boolean(entry?.requiredItem &&
+        entry.requiredItem!==weapon?.key && !selectedItem(entry.requiredItem) ||
+        entry?.requiredMagicWeapon && !weapon?.magical);
+      el('start').disabled = missing || locked || !state.read()?.character?.stamina;
+      el('equipmentNote').hidden = !missing;
+    }
     el('bypass').hidden=!entry?.bypass;
     el('bypass').textContent=entry?.bypass?.label??tk('bypass');
-    el('bypass').disabled=locked||!state.read()?.character?.stamina;
+    el('bypass').disabled=locked||!state.read()?.character?.stamina||!selectedItem(entry?.bypass?.requiredItem);
+    const chain = getSettings().combatRules?.chainBypassItem;
+    if (chain) {
+      el('bindEnemy').hidden=!entry;
+      el('bindEnemy').disabled=locked||!entry||!state.read()?.character?.stamina||!selectedItem(chain);
+    }
   }
   function report(data,fight){
     data.fight=fight;
     for(const event of fight.events){
       const before=data.log.length;
       if(event.kind==='attack')data.log.push(tk('attack',event));
+      if(event.kind==='secondAttack')data.log.push(tk('secondAttack',event));
+      if(event.kind==='bowShot')data.log.push(tk(event.hit?'bowHit':'bowMiss',{n:event.total}));
+      if(event.kind==='bowStringBreak')data.log.push(tk('bowStringBreak'));
+      if(event.kind==='bowAlternative')data.log.push(tk(event.hit?'bowAlternativeHit':'bowAlternativeMiss',{n:event.total}));
+      if(event.kind==='openingSkill')data.log.push(tk(event.hit?'openingSkillHit':'openingSkillMiss',{n:event.total}));
+      if(event.kind==='removedOpponents')data.log.push(tk('removedOpponents',event));
+      if(event.kind==='decisiveRoll')data.log.push(tk(event.success?'decisiveRollHit':'decisiveRollMiss',
+        {dice:event.second===null?event.first:event.first+' + '+event.second}));
+      if(event.kind==='projectileRoll')data.log.push(tk(event.hit?'projectileRollHit':'projectileRollMiss',event));
+      if(event.kind==='allyAttack')data.log.push(tk('allyAttack',event));
+      if(event.kind==='luckRecovery')data.log.push(tk('luckRecovery',event));
+      if(event.kind==='countedHit')data.log.push(tk('countedHit',event));
       if(event.kind==='automaticRound')data.log.push(tk('automatic.'+event.direction));
       if(event.kind==='luck')data.log.push(tk('luckResult',{n:event.total,result:tk(event.lucky?'lucky':'unlucky')}));
       if(event.kind==='damage')data.log.push(tk('damage',{name:event.target==='player'?tk('you'):event.target,n:event.damage}));
       if(event.kind==='extraDamage')data.log.push(tk('extraDamage',{n:event.damage}));
+      if(event.kind==='poisonDamage')data.log.push(tk('poisonDamage',{n:event.damage}));
+      if(event.kind==='encounterRoll')data.log.push(tk('encounterRoll',{n:event.total}));
+      if(event.kind==='attackMiss')data.log.push(tk('attackMiss'));
+      if(event.kind==='markedInjury')data.log.push(tk('markedInjury'));
+      if(event.kind==='encounterCheck')data.log.push(tk('encounterCheck',{
+        name:event.enemy ?? tk('you'), stat:tk(event.stat==='enemySkill'?'skill':event.stat),
+        n:event.total, result:tk(event.passed?'checkPassed':'checkFailed'),
+      }));
       if(event.kind==='skillLoss')data.log.push(tk('skillLoss',{n:event.n}));
+      if(event.kind==='luckLoss')data.log.push(tk('luckLoss',{n:event.n}));
+      if(event.kind==='enemyStaminaRecovered')data.log.push(tk('enemyStaminaRecovered',event));
       if(event.kind==='ferocityLoss')data.log.push(tk('ferocityLoss',{n:event.n}));
+      if(event.kind==='presenceLoss')data.log.push(tk('presenceLoss',{n:event.n}));
+      if(event.kind==='presenceGain')data.log.push(tk('presenceGain',{n:event.n}));
+      if(event.kind==='guardedHit')data.log.push(tk('guardedHit',event));
+      if(event.kind==='guardDispelled')data.log.push(tk('guardDispelled'));
+      if(event.kind==='swordFavor')data.log.push(tk('swordFavorSpent',event));
+      if(event.kind==='terror')data.log.push(tk('terror',event));
+      if(event.kind==='healed')data.log.push(tk('drainHealing',event));
+      if(event.kind==='plague')data.log.push(tk(event.n===6?'plagueCaught':'plagueAvoided',event));
+      if(event.kind==='weaponBreak')data.log.push(tk('weaponBreak'));
+      if(event.kind==='enemySkillGain')data.log.push(tk('enemySkillGain',event));
       if(event.kind==='entry')data.log.push(tk('entryResult',{n:event.damage,luck:event.luck,skillChange:event.skillChange??0}));
       if(event.kind==='outcome')data.log.push(tk('status.'+event.status)+(event.destination?' '+tk('destination',{n:event.destination}):''));
       if(data.log.length>before){
         const tone=event.kind==='outcome'?(event.status==='win'?'success':event.status==='loss'?'danger':'accent')
           :event.kind==='damage'?(event.target==='player'?'danger':'success')
-          :event.kind==='skillLoss'||event.kind==='ferocityLoss'?'danger':event.kind==='luck'?(event.lucky?'success':'danger'):'accent';
+          :['skillLoss','ferocityLoss','presenceLoss','poisonDamage','luckLoss','enemyStaminaRecovered'].includes(event.kind)?'danger'
+          :event.kind==='encounterCheck'?(event.passed?'success':'danger')
+          :event.kind==='luck'?(event.lucky?'success':'danger'):'accent';
         data.logTones??=[];data.logTones.length=data.log.length;data.logTones[data.log.length-1]=tone;
       }
     }
@@ -87,15 +138,38 @@ export function createFantasyPanel({document,definition,state,getRoster,getSetti
     for(const key of ['saveCharacter','newCharacter'])el(key).disabled=locked;
     el('start').disabled=locked||!hero?.stamina;
     el('round').disabled=!locked||Boolean(fight?.pending);
+    if (getSettings().alternateAttack) {
+      el('alternateAttack').hidden = !locked || !fight.config.alternateAttack;
+      el('alternateAttack').textContent = fight?.config.alternateAttack?.label ?? '';
+      el('alternateAttack').disabled = !combat.canUseAlternateAttack(fight);
+    }
+    if (getSettings().roundLuck) {
+      el('roundLuck').hidden = !locked || !fight.config.roundHazard?.luckBonus;
+      el('roundLuck').disabled = !combat.canSpendRoundLuck(fight);
+    }
+    if(getSettings().bow) {
+      el('shootBow').disabled=!combat.canShootBow(fight);
+      el('shootBow').hidden=!(fight?.config.bow && !fight.round);
+      el('round').textContent=tk(fight?.config.bow?.only?'endBowStage':'round');
+    }
+    if(getSettings().bowAlternative) {
+      el('throwBowAlternative').hidden=!(locked && fight.config.bow?.alternativeItem && !fight.round);
+      el('throwBowAlternative').disabled=!combat.canThrowBowAlternative(fight);
+    }
     for(const key of ['acceptWound','useLuck'])el(key).disabled=!locked||!fight?.pending;
-    if(!hero?.luck)el('useLuck').disabled=true;
+    if(!hero?.luck || fight?.pending?.guarded)el('useLuck').disabled=true;
+    if (getSettings().combatRules?.swordFavorDamage) {
+      el('swordFavor').hidden = !combat.swordFavorDamage(fight);
+      el('swordFavor').disabled = el('swordFavor').hidden;
+    }
     el('escape').disabled=!combat.canEscape(fight);
     el('cancel').disabled=!locked;
     el('eat').disabled=locked||!hero?.stamina||!hero?.provisions;
     el('drink').disabled=locked||!hero?.stamina||!hero?.potionUses;
     el('testLuck').disabled=locked||!hero?.stamina;
     const projectile=items().find(item=>item.damage);
-    el('projectile').hidden=!projectile;el('projectile').disabled=!locked||Boolean(fight?.pending)||!hero?.items[projectile?.key]||Boolean(projectile?.usesStat&&!hero?.[projectile.usesStat]);
+    el('projectile').hidden=!projectile || Boolean(projectile.sections && !projectile.sections.includes(fight?.config.section));
+    el('projectile').disabled=!combat.canUseProjectile(fight,projectile);
     el('drink').hidden=Boolean(getSettings().hideStandardPotion);
     el('potionRow').hidden=Boolean(getSettings().hideStandardPotion);
     el('status').textContent=tk('status.'+(fight?.status??'ready'))+(fight?' · '+tk('roundNumber',{n:fight.round}):'');
@@ -103,9 +177,16 @@ export function createFantasyPanel({document,definition,state,getRoster,getSetti
     decorateOutcome(el('status'),fight?.status);
     el('pending').textContent=fight?.pending?tk('pending.'+fight.pending.direction,combat.pendingWoundValues(fight)):'';
     el('destination').textContent=fight?.destination?tk('destination',{n:fight.destination}):'';
-    el('opponents').innerHTML=(fight?.enemies??[]).map((enemy,index)=>'<div>'+escape((index===fight.target&&locked?'› ':'')+tk('enemyStamina',{name:enemy.displayName||enemy.name,n:enemy.stamina,max:enemy.initialStamina}))+'</div>').join('');
-    const targets = locked && fight.config.simultaneous ? combat.activeFightOpponents(fight) : [];
-    el('targetRow').hidden = !getSettings().targetSelection || targets.length < 2;
+    el('opponents').innerHTML=(fight?.enemies??[]).map((enemy,index)=>'<div>'+escape((index===fight.target&&locked?'› ':'')+tk('enemyStamina',{name:enemy.displayName||enemy.name,n:fight.config.unwoundable?'–':enemy.stamina,max:fight.config.unwoundable?'–':enemy.initialStamina}))+'</div>').join('');
+    if (fight?.config.duel || fight?.allyHelped) {
+      const ally = fight.config.duel ?? fight.config.allySupport;
+      const status = document.createElement('div');
+      status.textContent=tk('allyStatus',{name:ally.name,n:hero.allyStamina});
+      el('opponents').append(status);
+    }
+    const choosesOpeningOrder = fight?.config.orderSelectable && !fight.round && !fight.bow?.shots;
+    const targets = locked && (fight.config.simultaneous || choosesOpeningOrder) ? combat.activeFightOpponents(fight) : [];
+    el('targetRow').hidden = !getSettings().targetSelection || targets.length < 2 || fight?.config.strikeAllOpponents;
     if (!el('targetRow').hidden) {
       el('target').innerHTML = targets.map(index => {
         const enemy = fight.enemies[index];
@@ -134,16 +215,19 @@ export function createFantasyPanel({document,definition,state,getRoster,getSetti
     const overlay=document.createElement('div');overlay.id=ID+'-overlay';overlay.className='inv-overlay';
     overlay.innerHTML=`<div class="inv-modal bsim-modal bsim-compact-form" role="dialog" aria-modal="true" aria-labelledby="${ID}-heading"><div class="inv-modal-hdr"><span class="inv-modal-title" id="${ID}-heading">${escape(definition.title)}</span><button type="button" class="inv-close-btn" id="${ID}-close" aria-label="${escape(t('btn.close'))}">×</button></div><div class="bsim-body"><div class="bsim-col bsim-col-left">
       <details open><summary>${escape(tk('character'))}</summary>${fields.map(field).join('')}<label class="inv-edit-row" id="${ID}-potionRow"><span>${escape(tk('potion'))}</span><select class="inv-edit-input" id="${ID}-potion">${['skill','strength','fortune'].map(key=>`<option value="${key}">${escape(tk('potion.'+key))}</option>`).join('')}</select></label>
-      <label class="inv-edit-row"><span>${escape(tk('weapon'))}</span><select class="inv-edit-input" id="${ID}-weapon"><option value="none">${escape(tk('ordinarySword'))}</option>${items().filter(item=>item.slot==='weapon').map(item=>`<option value="${escape(item.key)}">${escape(item.label)}</option>`).join('')}</select></label>
+      <label class="inv-edit-row"${getSettings().hideWeaponPicker?' hidden':''}><span>${escape(tk('weapon'))}</span><select class="inv-edit-input" id="${ID}-weapon"><option value="none">${escape(tk('ordinarySword'))}</option>${items().filter(item=>item.slot==='weapon').map(item=>`<option value="${escape(item.key)}">${escape(item.label)}</option>`).join('')}</select></label>
       ${items().filter(item=>item.slot!=='weapon').map(item=>`<label class="bsim-checkbox"><input type="checkbox" id="${ID}-item-${escape(item.key)}">${escape(item.label)}</label>`).join('')}<p class="bsim-note">${escape(tk('itemNote'))}</p><div class="bsim-btn-row">${button('saveCharacter')}${button('newCharacter')}</div></details>
-      <label class="inv-edit-row"><span>${escape(tk('encounter'))}</span><select class="inv-edit-input" id="${ID}-encounter"><option value="custom">${escape(tk('custom'))}</option>${getRoster().map(entry=>`<option value="${entry.section}">${escape(entry.label)}</option>`).join('')}</select></label><div id="${ID}-editor"></div>
-      <details><summary>${escape(tk('sourceRules'))}</summary><p class="bsim-note" id="${ID}-notes"></p></details><label class="bsim-checkbox" id="${ID}-applyEntryRow"><input type="checkbox" id="${ID}-applyEntry">${escape(tk('applyEntry'))}</label><div class="bsim-btn-row">${button('start')}${button('bypass')}</div>
+      <label class="inv-edit-row"><span>${escape(tk('encounter'))}</span><select class="inv-edit-input" id="${ID}-encounter"><option value="custom">${escape(tk('custom'))}</option>${getRoster().map(entry=>`<option value="${escape(presetId(entry))}">${escape(entry.label)}</option>`).join('')}</select></label><div id="${ID}-editor"></div>
+      <details><summary>${escape(tk('sourceRules'))}</summary><p class="bsim-note" id="${ID}-notes"></p></details><label class="bsim-checkbox" id="${ID}-applyEntryRow"><input type="checkbox" id="${ID}-applyEntry">${escape(tk('applyEntry'))}</label><div class="bsim-btn-row">${button('start')}${button('bypass')}${getSettings().combatRules?.chainBypassItem?button('bindEnemy'):''}</div>
+      ${getSettings().showRequiredGear?`<p class="bsim-note" id="${ID}-equipmentNote" hidden>${escape(tk('missingGear'))}</p>`:''}
       <label class="inv-edit-row" id="${ID}-targetRow" hidden><span>${escape(tk('target'))}</span><select class="inv-edit-input" id="${ID}-target"></select></label>
-      <p class="bsim-note" id="${ID}-pending" role="status"></p><div class="bsim-btn-row">${button('round')}${button('acceptWound')}${button('useLuck')}</div><div class="bsim-btn-row">${button('escape')}${button('projectile')}${button('cancel')}</div>
+      <p class="bsim-note" id="${ID}-pending" role="status"></p><div class="bsim-btn-row">${getSettings().bow?button('shootBow'):''}${getSettings().bowAlternative?button('throwBowAlternative'):''}${button('round')}${getSettings().alternateAttack?button('alternateAttack'):''}${getSettings().roundLuck?button('roundLuck'):''}${button('acceptWound')}${button('useLuck')}${getSettings().combatRules?.swordFavorDamage?button('swordFavor'):''}</div><div class="bsim-btn-row">${button('escape')}${button('projectile')}${button('cancel')}</div>
       <div class="bsim-btn-row">${button('eat')}${button('drink')}${button('testLuck')}</div></div>
       <div class="bsim-col bsim-col-right"><p id="${ID}-status" role="status"></p><p id="${ID}-destination"></p><div id="${ID}-opponents"></div><h3 class="bsim-side-title">${escape(tk('log'))}</h3><div class="bsim-log" id="${ID}-log"></div><h3 class="bsim-side-title">${escape(tk('history'))}</h3><div class="bsim-history-list" id="${ID}-history"></div></div></div></div>`;
     document.body.append(overlay);
-    editor=createOpponentEditor({document,id:ID,t,fields:[{key:'skill',label:tk('skill'),max:10000},{key:'stamina',label:tk('stamina'),min:1,max:10000}],presets:getRoster().flatMap(entry=>entry.enemies)});
+    editor=createOpponentEditor({document,id:ID,t,language:definition.language,
+      fields:[{key:'skill',label:tk('skill'),max:10000},{key:'stamina',label:tk('stamina'),min:1,max:10000}],
+      presets:getRoster().flatMap(entry=>entry.enemies.filter(enemy=>!enemy.unavailableStats?.length)),isStatUnavailable});
     el('editor').append(editor.element);
     const trigger=document.createElement('button');trigger.id=ID+'-btn';trigger.style.display='none';trigger.textContent=t('battlesim.title');getButtonRow().append(trigger);trigger.addEventListener('click',open);
     el('close').addEventListener('click',close);overlay.addEventListener('click',event=>{if(event.target===overlay)close();});
@@ -158,12 +242,33 @@ export function createFantasyPanel({document,definition,state,getRoster,getSetti
     el('newCharacter').addEventListener('click',()=>confirm('resetConfirm',data=>{if(active(data.fight))return;data.character=combat.newCharacter(getSettings().defaults);data.fight=null;}));
     el('start').addEventListener('click',()=>change(data=>{if(active(data.fight))return;data.setup=setup();report(data,combat.startFight(readCharacter(),preset(),{applyEntry:el('applyEntry').checked,opponents:editor.read(),items:items(),combatRules:getSettings().combatRules}));}));
     el('bypass').addEventListener('click',()=>confirm('bypassConfirm',data=>{if(active(data.fight)||!preset()?.bypass)return;data.setup=setup();report(data,combat.bypassFight(combat.startFight(readCharacter(),preset(),{applyEntry:false,opponents:editor.read()})));}));
+    if (getSettings().combatRules?.chainBypassItem) {
+      el('bindEnemy').addEventListener('click',()=>confirm('bindConfirm',data=>{
+        if(active(data.fight)||!preset())return;
+        data.setup=setup();
+        report(data,combat.bindFight(combat.startFight(readCharacter(),preset(),{applyEntry:false,opponents:editor.read(),combatRules:getSettings().combatRules})));
+      }));
+    }
+    for (const item of items().filter(item=>item.slot!=='weapon')) el('item-'+item.key).addEventListener('change',notes);
+    if (getSettings().showRequiredGear) el('weapon').addEventListener('change',notes);
     el('round').addEventListener('click',()=>change(data=>report(data,combat.roundFight(data.fight,items()))));
+    if(getSettings().alternateAttack)el('alternateAttack').addEventListener('click',()=>change(data=>
+      report(data,combat.roundFight(data.fight,items(),undefined,{alternateAttack:true}))));
+    if (getSettings().roundLuck) {
+      el('roundLuck').addEventListener('click',()=>change(data=>report(data,
+        combat.roundFight(data.fight,items(),undefined,{spendHazardLuck:true}))));
+    }
+    if(getSettings().bow)el('shootBow').addEventListener('click',()=>change(data=>report(data,combat.shootBow(data.fight))));
+    if(getSettings().bowAlternative)el('throwBowAlternative').addEventListener('click',()=>change(data=>report(data,combat.throwBowAlternative(data.fight))));
     el('acceptWound').addEventListener('click',()=>change(data=>report(data,combat.resolveWound(data.fight))));
     el('useLuck').addEventListener('click',()=>change(data=>report(data,combat.resolveWound(data.fight,true))));
+    if (getSettings().combatRules?.swordFavorDamage) {
+      el('swordFavor').addEventListener('click',()=>change(data=>report(data,
+        combat.resolveWound(data.fight,false,undefined,{useSwordFavor:true}))));
+    }
     el('escape').addEventListener('click',()=>change(data=>report(data,combat.escapeFight(data.fight))));
     el('projectile').addEventListener('click',()=>change(data=>report(data,combat.useProjectile(data.fight,items().find(item=>item.damage)))));
-    el('cancel').addEventListener('click',()=>confirm('cancelConfirm',data=>{if(!active(data.fight))return;data.fight.status='cancelled';data.fight.events=[];}));
+    el('cancel').addEventListener('click',()=>confirm('cancelConfirm',data=>{if(active(data.fight))report(data,combat.cancelFight(data.fight));}));
     for(const [key,method] of [['eat','provision'],['drink','potion']])el(key).addEventListener('click',()=>change(data=>{if(active(data.fight))return;data.character=combat.recover(readCharacter(),method,getSettings().recoveryRules);data.fight=null;}));
     el('testLuck').addEventListener('click',()=>change(data=>{if(active(data.fight))return;const result=combat.testLuck(readCharacter());data.character=result.character;data.fight=null;data.log.push(tk('luckResult',{n:result.total,result:tk(result.lucky?'lucky':'unlucky')}));}));
     registerShortcut({button:trigger,overlay,open,close});

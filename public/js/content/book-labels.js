@@ -5,11 +5,11 @@ const ageBands = new Set([3, 7, 12, 16, 18]);
 
 function ageRatingTag(age) {
   if (!ageBands.has(age)) return '';
-  return ` <span class="book-age-tag" data-age="${age}" data-tooltip="${escapeHtml(t('books.age_guidance_tooltip', { age }))}">${age}+</span>`;
+  return ` <span class="book-age-tag" data-age="${age}" data-tooltip="${escapeHtml(t(`books.age_guidance.${age}`))}" data-tooltip-wrap="true">${age}+</span>`;
 }
 
 export function nsfwTag(flagged, className = 'pub-nsfw-tag') {
-  return flagged ? ` <span class="${className}" data-tooltip="${escapeHtml(t('feed.nsfw_tooltip'))}">${escapeHtml(t('feed.nsfw'))}</span>` : '';
+  return flagged ? ` <span class="${className}" data-tooltip="${escapeHtml(t('feed.nsfw_tooltip'))}" data-tooltip-wrap="true">${escapeHtml(t('feed.nsfw'))}</span>` : '';
 }
 
 function fanTranslationTag(flagged) {

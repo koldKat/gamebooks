@@ -21,11 +21,16 @@ test('anthology cover badges include contained media', async () => {
       is_nsfw: true, is_fan_translation: true, is_adaptation: true });
     assert.match(labels, /class="book-age-tag" data-age="18"[^>]*>18\+/);
     assert.match(labels, /class="book-ft-tag" data-tooltip="Fan translation">FT</);
-    assert.match(labels, /class="pub-nsfw-tag" data-tooltip="Not safe for work">NSFW</);
+    assert.match(labels, /class="pub-nsfw-tag" data-tooltip="Contains explicit sexual scenes\." data-tooltip-wrap="true">NSFW</);
     assert.match(labels, /class="book-adaptation-tag" data-tooltip="Adaptation of the original work">A</);
     const tagOrder = ['book-ft-tag', 'book-adaptation-tag', 'pub-nsfw-tag', 'book-age-tag'];
     assert.deepEqual(labels.match(/(?:book-age-tag|book-adaptation-tag|pub-nsfw-tag|book-ft-tag)/g), tagOrder);
     assert.doesNotMatch(_makeCoverThumbHTML({ id: 3, name: 'Unrated' }), /book-age-tag/);
+    for (const [age, description] of [[3, 'All-ages'], [7, 'Mild scares'], [12, 'Intense peril'], [16, 'Vivid bloody injuries'], [18, 'Explicit sexual scenes']]) {
+      const badge = _makeCoverThumbHTML({ id: 4, name: 'Rated', age_rating: age });
+      assert.ok(badge.includes(`data-age="${age}" data-tooltip="${description}`));
+      assert.match(badge, /data-tooltip-wrap="true"/);
+    }
     const translatedSeries = _makeCoverThumbHTML({ isSeries: true, entityId: 10, name: 'Translated series', is_fan_translation: true });
     assert.match(translatedSeries, /class="cover-content-tags"><span class="cover-series-badge">series<\/span>\s*<span class="book-ft-tag"[^>]*>FT<\/span><\/div>/);
     const mosaic = _makeCoverThumbHTML({ isSeries: true, entityId: 10, name: 'Series',

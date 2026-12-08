@@ -28,6 +28,7 @@ class Element {
   removeEventListener(type, fn) { this.listeners.set(type, (this.listeners.get(type) || []).filter(item => item !== fn)); }
   setAttribute(k, v) { this.attrs.set(k, v); }
   getAttribute(k) { return this.attrs.get(k); }
+  removeAttribute(k) { this.attrs.delete(k); }
   async emit(type, event = {}) { for (const fn of this.listeners.get(type) || []) await fn({ target: this, currentTarget: this, ...event }); }
 }
 const feed = new Element(), elements = new Map([['feed-content', feed]]), body = new Element();
@@ -184,7 +185,11 @@ if (!baseline) {
   const labeled = renderEntry({ ...base, type:'book_created', ageRating:18, isAdaptation:true,
     isNsfw:true, isFanTranslation:true }).html;
   assert.deepEqual(labeled.match(/book-age-tag|book-adaptation-tag|feed-nsfw-tag|book-ft-tag/g),
-    ['book-age-tag','book-adaptation-tag','feed-nsfw-tag','book-ft-tag']);
+    ['book-ft-tag','book-adaptation-tag','feed-nsfw-tag','book-age-tag']);
+  const firstLoss = renderEntry({ ...base, type:'first_loss', ageRating:18 }).html;
+  assert.match(firstLoss, /Book &lt;title&gt;<\/a> <span class="book-age-tag" data-age="18"[^>]*>18\+<\/span>/);
+  assert.ok(firstLoss.indexOf('book-age-tag') < firstLoss.indexOf('feed-series-tag'));
+  assert.ok(firstLoss.indexOf('book-age-tag') < firstLoss.indexOf('class="feed-run"'));
   const nsfwDay = modules.get(resolve(root,'feed/groups.js')).namespace.createDayRenderer();
   const mixedActions = Array.from({length:6},(_,i)=>({...base,type:'run_started',isNsfw:i===5}));
   assert.ok(!nsfwDay(mixedActions,'nsfw-actions').split('</button>')[0].includes('feed-nsfw-tag'),'mixed actions do not label the entire group NSFW');
