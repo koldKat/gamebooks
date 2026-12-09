@@ -6,6 +6,7 @@ import vm from 'node:vm';
 
 function fixture(id, saved) {
   const source = readFileSync(new URL(`../../../public/js/battlesim/battlesim${id}.js`, import.meta.url), 'utf8')
+    .replace(/^export const (?:definition = Object\.freeze\(\{ \.\.\.book,|\{ init, render, setVisible, loadData \} =)[^\n]+\n/gm, '')
     .replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
   const pt = saved ? { [`sim${id}`]: structuredClone(saved) } : {};
   const context = vm.createContext({ createRosterLoader: (bookId, dataset, install) => {
@@ -17,7 +18,7 @@ function fixture(id, saved) {
   return { run: s => vm.runInContext(s, context), d: vm.runInContext('_data()', context), source };
 }
 
-for (const [id, meals, legacy] of [[243, 2, 10], [254, 12, 0], [257, 10, 0], [258, 10, 0], [263, 10, 0], [267, 10, 0]]) {
+for (const [id, meals, legacy] of [[243, 2, 10], [254, 12, 0], [257, 10, 0], [258, 10, 0], [267, 10, 0]]) {
   test(`${id}: new supplies change without migrating saved characters or fights`, () => {
     const f = fixture(id);
     assert.equal(f.d.player.provisionsLeft, meals);

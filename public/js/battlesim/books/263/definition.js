@@ -6,7 +6,3 @@ export const definition = Object.freeze({
   "stateKey": "sim263",
   "i18nPrefix": "battlesim263"
 });
-
-export const MAX_PROVISIONS = 10;
-
-export const PROVISIONS_HEAL = 4;

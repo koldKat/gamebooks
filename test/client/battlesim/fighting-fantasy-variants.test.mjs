@@ -44,11 +44,190 @@ test('equipment can reduce an entry wound without changing regular combat damage
   }
 });
 
+test('one die determines a preset opponent’s starting Stamina and may raise its Skill', () => {
+  const encounter = entry({entryOpponentRoll: {staminaBonus: 5, skillOnSix: 1}});
+  for (const [roll, skill, stamina] of [[1, 6, 6], [6, 7, 11]]) {
+    const fight = combat.startFight(hero(), encounter, {}, dice([roll]));
+    assert.deepEqual(
+      [fight.enemies[0].skill, fight.enemies[0].stamina, fight.enemies[0].initialStamina],
+      [skill, stamina, stamina],
+    );
+    assert.deepEqual(fight.events, [{kind: 'encounterRoll', total: roll}]);
+  }
+  const retained = combat.startFight(hero(), encounter, {applyEntry: false}, dice([]));
+  assert.equal(retained.enemies[0].stamina, 10);
+  assert.equal(retained.enemies[0].skill, 6);
+});
+
+test('a failed entry check prevents wounds for two rounds, then expires', () => {
+  const encounter = entry({entryCheck: {stat: 'skill', failDefenceOnlyRounds: 2}});
+  let fight = combat.startFight(hero(), encounter, {}, dice([6, 6]));
+  for (let turn = 0; turn < 2; turn++) {
+    fight = combat.roundFight(fight, [], dice([1, 1, 6, 6]));
+    assert.equal(fight.pending, null);
+    assert.equal(fight.enemies[0].stamina, 10);
+  }
+  fight = combat.resolveWound(combat.roundFight(fight, [], dice([1, 1, 6, 6])));
+  assert.equal(fight.enemies[0].stamina, 8);
+});
+
+test('a webbed round skips the opposed roll and can trigger the next enemy attack effect', () => {
+  let fight = combat.startFight(hero(), entry({incomingRoundEffects: [
+    {damage: 2}, {damage: 2}, {damage: 2, nextRoundAttackModifier: -1}, {nextRoundUndefended: true},
+    {damage: 4}, {damageDie: true, enemyDamage: 2},
+  ]}));
+  fight = combat.roundFight(fight, [], dice([6, 6, 1, 1, 4]));
+  assert.equal(fight.character.stamina, 12);
+  fight = combat.roundFight(fight, [], dice([6, 3]));
+  assert.equal(fight.character.stamina, 9);
+  assert.equal(fight.enemies[0].stamina, 8);
+  assert.equal(fight.round, 2);
+  assert.equal(fight.events.some(event => event.kind === 'attack'), false);
+});
+
+test('the opening penalty expires after two wins even with a loss between them', () => {
+  let fight = combat.startFight(hero(), entry({attackModifierUntilWins: {wins: 2, modifier: -1}}));
+  fight = combat.resolveWound(combat.roundFight(fight, [], dice([1, 1, 6, 6])));
+  fight = combat.resolveWound(combat.roundFight(fight, [], dice([6, 6, 1, 1])));
+  assert.equal(combat.attackModifier(fight, []), -1);
+  fight = combat.resolveWound(combat.roundFight(fight, [], dice([1, 1, 6, 6])));
+  assert.equal(combat.attackModifier(fight, []), 0);
+});
+
+test('an entry table and a delayed ally use the same enemy and preserve the player’s wounds', () => {
+  let fight = combat.startFight(hero({items: {ally: true}}), entry({
+    entryEffectsByDie: [{enemySkill: -1, enemyDamage: 2}],
+    fixedAllyAttack: {firstRound: 3, item: 'ally', name: 'Ally', allySkill: 10},
+    consecutiveIncomingDamage: {count: 2, fixedDamage: 2},
+  }), {}, dice([1]));
+  assert.equal(fight.enemies[0].skill, 5);
+  assert.equal(fight.enemies[0].stamina, 8);
+  for (let turn = 0; turn < 2; turn++) {
+    fight = combat.resolveWound(combat.roundFight(fight, [], dice([6, 6, 1, 1])));
+    assert.equal(fight.enemies[0].stamina, 8);
+  }
+  assert.equal(fight.character.stamina, 6);
+  fight = combat.resolveWound(combat.roundFight(fight, [], dice([6, 6, 1, 1, 6, 6])));
+  assert.equal(fight.enemies[0].stamina, 6);
+  assert.equal(fight.character.stamina, 4);
+});
+
+test('a shared ally visits the second opponent or risks a wound against a single opponent', () => {
+  const support = {combatRules: {roundAlly: {name: 'Ally', item: 'ally', allySkill: 10}}};
+  const character = hero({items: {ally: true}, allyStamina: 2});
+  const pair = combat.startFight(character, entry({
+    enemies: [{name: 'First', skill: 8, stamina: 8}, {name: 'Second', skill: 9, stamina: 9}],
+  }), support);
+  assert.deepEqual(pair.enemies.map(enemy => enemy.name), ['First']);
+  assert.equal(pair.config.roundAlly, undefined);
+  assert.deepEqual(pair.events, [{kind: 'allyHandlesOpponent', ally: 'Ally', enemy: 'Second'}]);
+
+  let fight = combat.startFight(character, entry(), support);
+  fight = combat.roundFight(fight, [], dice([6, 6, 1, 1, 6, 6, 4]));
+  assert.equal(fight.enemies[0].stamina, 8);
+  assert.equal(fight.pending.allyWound, true);
+  assert.throws(() => combat.resolveWound(fight, true));
+  fight = combat.resolveWound(fight);
+  assert.equal(fight.character.allyStamina, 0);
+  assert.equal(fight.character.stamina, 12);
+  fight = combat.roundFight(fight, [], dice([6, 6, 1, 1]));
+  assert.equal(fight.pending.allyWound, undefined);
+  assert.equal(combat.resolveWound(fight).character.stamina, 10);
+});
+
+test('opening shots share the Skill limit and spend stock even on a miss', () => {
+  const support = {combatRules: {openingActionsBySkill: [
+    {key: 'regular', item: 'flintlock', stock: 'regularBullets', repeatable: true, skillCheck: true,
+      damage: 2, killOnDie: 6},
+    {key: 'silver', item: 'flintlock', stock: 'silverBullets', repeatable: true, skillCheck: true,
+      damage: 2, damageByTrait: {trait: 'wereCreature', damage: 3}, killOnDie: 6, magical: true},
+  ]}};
+  const character = hero({items: {flintlock: true}, regularBullets: 2, silverBullets: 2});
+  const encounter = entry({enemies: [{name: 'Werewolf', skill: 4, stamina: 9, wereCreature: true}]});
+  let fight = combat.startFight(character, encounter, support);
+  fight = combat.useOpeningAction(fight, 'regular', dice([6, 6]));
+  assert.equal(fight.enemies[0].stamina, 9);
+  assert.equal(fight.character.regularBullets, 1);
+  fight = combat.useOpeningAction(fight, 'silver', dice([1, 1, 5]));
+  assert.equal(fight.enemies[0].stamina, 6);
+  assert.equal(fight.character.silverBullets, 1);
+  assert.deepEqual(combat.availableOpeningActions(fight), []);
+
+  fight = combat.startFight(hero({...character, skill:4}), encounter, support);
+  fight = combat.useOpeningAction(fight, 'regular', dice([1, 1, 6]));
+  assert.equal(fight.status, 'win');
+  assert.equal(fight.character.regularBullets, 1);
+  assert.deepEqual(combat.availableOpeningActions(combat.startFight(hero({...character, skill:3}), encounter, support)), []);
+});
+
+test('the round limit can equal a fixed number minus Skill at the start of the fight', () => {
+  let fight = combat.startFight(hero({skill: 12}), entry({
+    roundDeadline: {subtractSkillFrom: 15, destination: '7', winOnFinalRound: true},
+  }));
+  for (let turn = 0; turn < 3; turn++) {
+    fight = combat.resolveWound(combat.roundFight(fight, [], dice([6, 6, 1, 1])));
+  }
+  assert.equal(fight.status, 'routed');
+  assert.equal(fight.destination, '7');
+  assert.equal(fight.round, 3);
+});
+
 test('a printed wound may lower enemy Skill as well as Stamina', () => {
   let fight = combat.startFight(hero(), entry({outgoingDamage: 4, outgoingEnemySkillLoss: 2}));
   fight = combat.resolveWound(combat.roundFight(fight, [], dice([1, 1, 6, 6])));
   assert.equal(fight.enemies[0].skill, 4);
   assert.equal(fight.enemies[0].stamina, 6);
+});
+
+test('only the specified weapon can shatter the enemy with a six after a successful hit', () => {
+  const mace = {key: 'mace', woundDamage: 2};
+  const sword = {key: 'sword', woundDamage: 2};
+  for (const [weapon, rolls, remaining] of [[mace, [6], 0], [mace, [5], 8], [sword, [], 8]]) {
+    let fight = combat.startFight(hero(), entry({
+      weaponOverride: weapon,
+      weaponHitEffect: {weapons: ['mace'], face: 6, defeatEnemy: true},
+    }), {combatRules: {}});
+    fight = combat.resolveWound(combat.roundFight(fight, [], dice([1, 1, 6, 6])), false, dice(rolls));
+    assert.equal(fight.enemies[0].stamina, remaining);
+  }
+});
+
+test('a knockdown only follows the first round with each opponent and Swiftness prevents it', () => {
+  const encounter = entry({
+    firstOpponentRoundPenalty: {modifier: -1, unlessItem: 'swiftness'},
+    enemies: [{name: 'First', skill: 6, stamina: 2}, {name: 'Second', skill: 6, stamina: 6}],
+  });
+  for (const swiftness of [false, true]) {
+    let fight = combat.startFight(hero({items: {swiftness}}), encounter);
+    fight = combat.resolveWound(combat.roundFight(fight, [], dice([6, 6, 1, 1])));
+    assert.equal(fight.nextRoundPenalty?.modifier, swiftness ? undefined : -1);
+    fight = combat.resolveWound(combat.roundFight(fight, [], dice([1, 1, 6, 6])));
+    assert.equal(fight.target, 1);
+    fight = combat.resolveWound(combat.roundFight(fight, [], dice([6, 6, 1, 1])));
+    assert.equal(fight.nextRoundPenalty?.modifier, swiftness ? undefined : -1);
+    fight = combat.resolveWound(combat.roundFight(fight, [], dice([6, 6, 1, 1])));
+    assert.equal(fight.nextRoundPenalty, undefined);
+  }
+});
+
+test('a living opponent can react to consecutive losses from the reserve', () => {
+  const encounter = entry({
+    enemies: [{name: 'First', skill: 6, stamina: 2}, {name: 'Fire-Eater', skill: 6, stamina: 2}],
+    consecutiveIncomingDamage: {count: 2, fixedDamage: 2, requiresOpponentAlive: 1},
+    orderSelectable: true,
+  });
+  let fight = combat.startFight(hero(), encounter);
+  for (let turn = 0; turn < 2; turn++) {
+    fight = combat.resolveWound(combat.roundFight(fight, [], dice([6, 6, 1, 1])));
+  }
+  assert.equal(fight.character.stamina, 6);
+  fight = combat.selectFightTarget(combat.startFight(hero(), encounter), 1);
+  fight = combat.resolveWound(combat.roundFight(fight, [], dice([1, 1, 6, 6])));
+  assert.equal(fight.enemies[1].stamina, 0);
+  for (let turn = 0; turn < 2; turn++) {
+    fight = combat.resolveWound(combat.roundFight(fight, [], dice([6, 6, 1, 1])));
+  }
+  assert.equal(fight.character.stamina, 8);
 });
 
 test('a wound limit with a destination routes a living player instead of killing them', () => {

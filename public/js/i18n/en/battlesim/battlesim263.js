@@ -1,5 +1,11 @@
 // English translations: simulator 263.
+import { fightingFantasyLabels } from './fighting-fantasy-shared.js';
+
 export default {
+    ...fightingFantasyLabels('battlesim263', {
+      itemNote: 'Enter your current scores, including any effects from items or previous sections.',
+      potionUses: 'Potion doses left',
+    }),
     'battlesim263.status.not_ready':  'Roll your starting Skill, Stamina and Luck to begin.',
     'battlesim263.status.fallen':     'You have fallen in battle.',
     'battlesim263.status.victory':    'Victory!',

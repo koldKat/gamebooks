@@ -4,9 +4,6 @@ export const definition = Object.freeze({
   "title": "Night of the Necromancer",
   "family": "fighting-fantasy",
   "stateKey": "sim260",
-  "i18nPrefix": "battlesim260"
+  "i18nPrefix": "battlesim260",
+  "language": "en"
 });
-
-export const MAX_PROVISIONS = 5;
-
-export const PROVISIONS_HEAL = 4;

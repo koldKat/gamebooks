@@ -1,5 +1,8 @@
+import { fightingFantasyLabels } from './fighting-fantasy-shared.js';
+
 // English translations: simulator 259.
 export default {
+  ...fightingFantasyLabels('battlesim259', {allyStamina:'Brokk’s Stamina'}),
     'battlesim259.status.not_ready':  'Roll your starting Skill, Stamina and Luck to begin.',
     'battlesim259.status.fallen':     'You have fallen in battle.',
     'battlesim259.status.victory':    'Victory!',

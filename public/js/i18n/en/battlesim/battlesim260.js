@@ -1,5 +1,18 @@
 // English translations: simulator 260.
+import { fightingFantasyLabels } from './fighting-fantasy-shared.js';
+
 export default {
+    ...fightingFantasyLabels('battlesim260', {
+        profile: 'Combat form',
+        reserveSkill: 'Recorded spirit Skill',
+        reserveSkillInitial: 'Initial spirit Skill',
+        reserveStamina: 'Recorded spirit Stamina',
+        reserveStaminaInitial: 'Initial spirit Stamina',
+        alarmCodewords: 'Codewords from section 317',
+        itemNote: 'Enter your current stats and choose your form and weapon. If you have a borrowed body, enter your recorded spirit stats too.',
+        applyEntry: 'Apply the opening changes if you haven’t recorded them yet',
+        missingGear: 'Choose a magical or holy weapon for this encounter.',
+    }),
     'battlesim260.status.not_ready':  'Roll your starting Skill, Stamina and Luck to begin.',
     'battlesim260.status.fallen':     'You have fallen in battle.',
     'battlesim260.status.victory':    'Victory!',

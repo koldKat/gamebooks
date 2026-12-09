@@ -18,7 +18,9 @@ export function readFileSync(file, options) {
   const filename=file instanceof URL?fileURLToPath(file):String(file);
   const bytes=read(file,options);
   if(!/[/\\]battlesim\d+\.js$/.test(filename))return bytes;
-  const entry=String(bytes),match=entry.match(/export \* from '\.\/books\/(\d+)\/panel\.js'/);
+  const entry=String(bytes),match=entry.match(
+    /^(?:export (?:\*|\{[^\n]*\})|import \* as legacy) from '\.\/books\/(\d+)\/panel\.js'/m
+  );
   if(!match)return bytes;
   const directory=path.join(path.dirname(filename),'books',match[1]);
   let panel=read(path.join(directory,'panel.js'),'utf8');

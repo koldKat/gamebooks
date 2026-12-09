@@ -1,3 +1,5 @@
+import {characterAfterFight} from './core.js';
+
 export function createFantasyState(definition, getContext, normalizeSavedState) {
   const projections = normalizeSavedState && new WeakMap();
   function view(saved) {
@@ -19,7 +21,7 @@ export function createFantasyState(definition, getContext, normalizeSavedState) 
       update(next);
       if (context.getRun() !== run || Number(context.getBookId()) !== definition.id || run[definition.stateKey] !== before) return false;
       if (next.fight) {
-        next.character = structuredClone(next.fight.character);
+        next.character = characterAfterFight(next.fight);
         if (!next.fight.recorded && ['win','loss'].includes(next.fight.status)) {
           next.fight.recorded = true;
           next.history.push({enemy:next.fight.config.label,outcome:next.fight.status,

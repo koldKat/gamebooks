@@ -1,5 +1,15 @@
-// English translations: simulator 258.
+import { fightingFantasyLabels } from './fighting-fantasy-shared.js';
+
 export default {
+    ...fightingFantasyLabels('battlesim258', {
+      missingGear: 'Choose a weapon that can wound this opponent.',
+      applyEntry: 'Apply the opening roll or effects',
+      allyStamina: 'Van Richten’s Stamina',
+      regularBullets: 'Regular bullets',
+      silverBullets: 'Silver bullets',
+      allyAttack: '{ally} rolls {playerAttack} against {enemy}’s {enemyAttack}.',
+      reserve: 'Opponent waiting this round',
+    }),
     'battlesim258.status.not_ready':  'Roll your starting Skill, Stamina and Luck to begin.',
     'battlesim258.status.fallen':     'You have fallen in battle.',
     'battlesim258.status.victory':    'Victory!',
