@@ -47,6 +47,18 @@ const results=[];
 const missingTranslations=new Set();
 for(const id of BOOK_IDS){
   app.setCurrentBookId(id);app.state.playthroughs=[{startedAt:1,path:[1]}];app.state.activePtIndex=0;
+  const bloodbonesLegacy = id===256 && rosterSeeds[id].some(row=>row.stats?.dataset==='BLOODBONES') && !PRESENTATION_ONLY
+    ? {player:{skill:8,skillInitial:8,stamina:18,staminaInitial:20,luck:7,luckInitial:7,provisionsLeft:2},
+      enemy:{name:'Jaguar',skill:8,stamina:5,staminaMax:7},rolled:true,roundsThisBattle:1,
+      pendingLuck:'player-hit',history:[{enemy:'Prior fight',outcome:'win',ts:42}],log:[]}
+    : null;
+  if (bloodbonesLegacy) app.currentPlaythrough().sim256=structuredClone(bloodbonesLegacy);
+  const eyeLegacy = id===257 && rosterSeeds[id].some(row=>row.stats?.dataset==='EYE_OF_THE_DRAGON') && !PRESENTATION_ONLY
+    ? {player:{skill:8,skillInitial:8,stamina:18,staminaInitial:20,luck:7,luckInitial:7,provisionsLeft:2},
+      enemy:{name:'Ogre',skill:8,stamina:8,staminaMax:10},rolled:true,roundsThisBattle:1,
+      pendingLuck:'player-hit',history:[{enemy:'Prior fight',outcome:'win',ts:42}],log:[]}
+    : null;
+  if (eyeLegacy) app.currentPlaythrough().sim257=structuredClone(eyeLegacy);
   if('MODE'==='mobile')await mobile.openSimForBook(id);
   else await desktop.showBattleSimForBook(id);
   const module=await import('REPO/public/js/battlesim/battlesim'+id+'.js');
@@ -10268,6 +10280,116 @@ for(const id of BOOK_IDS){
     const fight=run['sim'+id].fight;
     check(fight.config.opponentWaveSize===2&&field('target').options.length===2,'The Doctor waits behind the two imps');
     check(JSON.stringify(run[other])===saved,'Starting one edition preserves the other edition’s saved state');
+  }
+  if ((id===255 || id===4233) && rosterSeeds[id].some(row=>row.stats?.dataset==='CATALOG') && !PRESENTATION_ONLY) {
+    const run=app.currentPlaythrough();
+    const key='sim'+id, other=id===255?'sim4233':'sim255';
+    const field=name=>document.getElementById(key+'-'+name);
+    run[other]={history:[{outcome:'win',enemy:'Other edition',ts:42}]};
+    const beforeOther=JSON.stringify(run[other]);
+    check(requestedRosters.has(id),'Mummy requests only its edition roster');
+    check(field('start').textContent===(id===255?'Start fight':'Започни боя'),'Mummy button uses edition language');
+    check(field('poison').closest('label').textContent.includes(id===255?'Poison':'Отрова'),'Mummy Poison control localized');
+    field('newCharacter').click();
+    check(run[key].character.poison===0,'Poison starts at zero');
+    field('encounter').value='242';
+    field('encounter').dispatchEvent(new Event('change'));
+    field('start').click();
+    let fight=run[key].fight;
+    check(fight.enemies.length===1&&fight.enemies[0].skill===10&&fight.enemies[0].stamina===10,'The two claws share one enemy pool');
+    const beforeStamina=fight.character.stamina,random=Math.random;
+    try {
+      Math.random=()=>.999;
+      field('round').click();
+    } finally { Math.random=random; }
+    fight=run[key].fight;
+    check(fight.character.stamina===beforeStamina-3&&fight.character.poison===4&&fight.status==='active',
+      'The exact 22 sting applies both effects and the fight continues');
+    check(JSON.stringify(run[other])===beforeOther,'Playing one Mummy edition preserves the other edition’s state');
+  }
+  if ((id===256 || id===4234) && rosterSeeds[id].some(row=>row.stats?.dataset==='BLOODBONES') && !PRESENTATION_ONLY) {
+    const run=app.currentPlaythrough();
+    const key='sim'+id, other=id===256?'sim4234':'sim256';
+    const field=name=>document.getElementById(key+'-'+name);
+    const choose=name=>{
+      field('encounter').value=String(name);
+      field('encounter').dispatchEvent(new Event('change'));
+    };
+    const cancel=()=>{
+      field('cancel').click();
+      document.getElementById('confirm-ok').click();
+    };
+    run[other]={history:[{outcome:'win',enemy:'Other edition',ts:42}]};
+    const beforeOther=JSON.stringify(run[other]);
+    check(requestedRosters.has(id),'Bloodbones loads its own roster');
+    check(field('encounter').options.length===71,'Bloodbones exposes 70 encounter presets');
+    check(field('start').textContent===(id===256?'Start fight':'Започни боя'),'Bloodbones controls use the book language');
+    check(field('antidoteDoses').max==='3'&&field('antidoteDoses').value==='0','Antidote starts at zero and is capped at three doses');
+    if(bloodbonesLegacy) {
+      check(JSON.stringify(run[key])===JSON.stringify(bloodbonesLegacy),'Opening Bloodbones preserves the legacy save as stored');
+      field('acceptWound').click();
+      check(run[key].fight.enemies[0].stamina===5&&run[key].history[0].enemy==='Prior fight',
+        'The legacy wound is applied once and prior battle history is preserved');
+      cancel();
+    }
+    choose(10);
+    field('start').click();
+    check(run[key].fight.enemies.length===4 && field('target').options.length===2,'Four pirates attack in two pairs');
+    field('target').value='1';
+    field('target').dispatchEvent(new Event('change'));
+    check(run[key].fight.target===1,'Player can select a target in the active pirate pair');
+    cancel();
+    field('antidoteDoses').value='2';
+    choose(203);
+    field('start').click();
+    const random=Math.random;
+    try {
+      const rolls=[.999,.999,0,0];
+      Math.random=()=>rolls.shift() ?? 0;
+      field('round').click();
+    } finally { Math.random=random; }
+    check(run[key].fight.pending?.damage===4&&!field('useAntidote').hidden,'Snakes offer an antidote for a pending wound');
+    field('useAntidote').click();
+    check(run[key].fight.pending?.damage===2&&run[key].fight.character.antidoteDoses===1&&field('useAntidote').hidden,
+      'A dose halves the wound once and leaves the wound available for Luck');
+    field('acceptWound').click();
+    check(JSON.stringify(run[other])===beforeOther,'Bloodbones keeps the other edition’s fight state');
+  }
+  if ((id===4235 || eyeLegacy) && !PRESENTATION_ONLY) {
+    const run=app.currentPlaythrough();
+    const key='sim'+id, other=id===257?'sim4235':'sim257';
+    const field=name=>document.getElementById(key+'-'+name);
+    run[other]={history:[{outcome:'win',enemy:'Other edition'}]};
+    const original=JSON.stringify(run[other]);
+    check(requestedRosters.has(id)&&field('encounter').options.length===40,'Eye of the Dragon loads all 39 presets');
+    check(field('start').textContent===(id===257?'Start fight':'Започни боя'),'Eye of the Dragon uses the book language');
+    const cancel=()=>{
+      field('cancel').click();
+      document.getElementById('confirm-ok').click();
+    };
+    if (eyeLegacy) {
+      check(JSON.stringify(run[key])===JSON.stringify(eyeLegacy),'Opening the English simulator preserves its stored legacy state');
+      field('acceptWound').click();
+      check(run[key].fight.enemies[0].stamina===8&&run[key].history[0].enemy==='Prior fight',
+        'Applying the pending English wound once preserves earlier battle history');
+      cancel();
+    }
+    const choose=value=>{
+      field('encounter').value=String(value);
+      field('encounter').dispatchEvent(new Event('change'));
+    };
+    choose(231);
+    field('item-helmet').checked=true;
+    const stamina=run[key].character.stamina;
+    field('start').click();
+    check(run[key].fight.enemies.map(enemy=>enemy.skill+'/'+enemy.stamina).join(',')==='4/3,5/2,3/4',
+      'Three Niblicks enter in printed order with independent stats');
+    check(run[key].fight.character.stamina===stamina-1,'A helmet reduces the opening entry wound');
+    cancel();
+    choose(27);
+    field('start').click();
+    check(run[key].fight.config.unwoundable,'Ghost opens with its printed combat rule');
+    check(JSON.stringify(run[other])===original,'Combat actions leave the other edition state untouched');
   }
   if (id===4231 && !PRESENTATION_ONLY) {
     const run=app.currentPlaythrough();

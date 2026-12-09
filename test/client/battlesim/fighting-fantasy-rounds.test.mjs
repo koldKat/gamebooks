@@ -17,6 +17,208 @@ function round(fight,values) {
 }
 const wound = fight => combat.resolveWound(fight);
 
+test('a Skill-based deadline distinguishes a strict limit from victory on the final round', () => {
+  const setup = {enemies:[enemy(4)], attackModifier:-1, win:379};
+  const winOnFinalRound = {bySkill:true, winOnFinalRound:true, destination:190};
+  let fight = start({...setup, roundDeadline:winOnFinalRound}, {skill:2});
+  fight = wound(round(fight, [1,1,6,6]));
+  fight = wound(round(fight, [1,1,6,6]));
+  assert.equal(fight.status, 'win');
+
+  fight = start({...setup, roundDeadline:{...winOnFinalRound, roundOffset:-1, loss:true}}, {skill:2});
+  fight = wound(round(fight, [1,1,6,6]));
+  assert.equal(fight.status, 'loss');
+});
+
+test('reserve bats drain stamina once each while the hero fights the chosen bat', () => {
+  let fight = start({enemies:[enemy(2),enemy(2),enemy(2)], bystanderDrain:1});
+  for (const remaining of [22,21,21]) {
+    fight = wound(round(fight, [1,1,6,6]));
+    assert.equal(fight.character.stamina, remaining);
+  }
+  assert.equal(fight.status, 'win');
+});
+
+test('Ramatu uses the effect for the actual round, including round one and the repeatable dagger', () => {
+  let fight = start({incomingEffectsByRound:[{damageDie:true},
+    {skillLoss:1,luckLoss:1,damage:3},{damage:4},{damage:2,attackModifier:-1}]});
+  fight = round(fight, [6,6,1,1,4]);
+  assert.equal(fight.character.stamina, 20);
+  fight = round(fight, [6,6,1,1]);
+  assert.equal(fight.character.stamina, 17);
+  assert.equal(fight.character.skill, 7);
+  assert.equal(fight.character.skillInitial, 12);
+  assert.equal(fight.character.luck, 5);
+  fight = round(fight, [6,6,1,1]);
+  assert.equal(fight.character.stamina, 13);
+  fight = round(fight, [6,6,1,1]);
+  assert.equal(fight.character.stamina, 11);
+  assert.equal(fight.config.attackModifier, -1);
+});
+
+test('cold builds over pairs of rounds and the bat increases its second consecutive wound', () => {
+  let fight = start({attackModifier:-1, recurringAttackModifier:{every:2,modifier:-1},
+    incomingDamageOnStreak:{count:2,damage:3}});
+  const attacks = [];
+  for (let i=0; i<3; i++) {
+    fight = round(fight, [6,6,1,1]);
+    attacks.push(fight.events.find(event=>event.kind==='attack').playerAttack);
+    assert.equal(fight.pending.damage, i===1 ? 3 : 2);
+    fight = wound(fight);
+  }
+  assert.deepEqual(attacks, [9,9,8]);
+});
+
+test('opening damage and Skill loss use the same natural six', () => {
+  for (const face of [5,6]) {
+    const random = dice([face]);
+    const fight = combat.startFight(hero(), {section:'339', label:'Cook', enemies:[enemy(10)],
+      entry:{dice:1,stamina:1,skillLossOnSix:1}}, {}, random.roll);
+    random.done();
+    assert.equal(fight.character.stamina, 23 - face);
+    assert.equal(fight.character.skill, face === 6 ? 7 : 8);
+  }
+});
+
+test('an even-face hazard and damage on rolling doubles use separate dice', () => {
+  const encounter = {roundHazard:{timing:'end',evenOnly:true,damage:1}};
+  let fight = round(start(encounter), [3,3,3,3,3]);
+  fight = round(fight, [3,3,3,3,4]);
+  assert.equal(fight.character.stamina, 23);
+  fight = round(start({playerDoubleRoute:{destination:300,damageDie:true}}), [5,5,4,4,3]);
+  assert.equal(fight.character.stamina, 21);
+  assert.equal(fight.status, 'routed');
+  assert.equal(fight.destination, 300);
+});
+
+test('a watched duel shows the winning monster without counting it as a hero victory or defeat', () => {
+  const encounter = {enemies:[{name:'Lizard',skill:7,stamina:2}],
+    duel:{name:'Ape',allySkill:8,allyStamina:2,startAtPrintedStamina:true,observerDestination:205}};
+  for (const [rolls, winner] of [[[1,1,6,6],'Ape'],[[6,6,1,1],'Lizard']]) {
+    const fight = round(start(encounter), rolls);
+    assert.equal(fight.status, 'routed');
+    assert.equal(fight.destination, 205);
+    assert.equal(fight.character.stamina, 24);
+    assert.equal(fight.enemies[0].stamina ? 'Lizard' : 'Ape', winner);
+  }
+});
+
+test('a special wound can be avoided with Luck and tracks only damage actually taken', () => {
+  const encounter = {incomingRoundEffects:[...Array(5).fill({wound:2}),
+    {rolledWound:true, avoidWithLuck:true, trackWound:true}]};
+  let fight = round(start(encounter), [6,6,1,1,6,5]);
+  fight = combat.resolveWound(fight,true,dice([1,1]).roll);
+  assert.equal(fight.trackedWoundDamage, 0);
+  assert.equal(fight.character.stamina, 24);
+  fight = round(fight, [6,6,1,1,2]);
+  fight = wound(fight);
+  assert.equal(fight.trackedWoundDamage, 0);
+  fight = round(fight, [6,6,1,1,6,4]);
+  fight = combat.resolveWound(fight,true,dice([6,6]).roll);
+  assert.equal(fight.trackedWoundDamage, 4);
+  assert.equal(fight.character.stamina, 18);
+});
+
+test('a sting interlude replaces the ordinary wound and preserves the current fight', () => {
+  const encounter = {incomingRoundEffects:[...Array(5).fill({wound:2}),{interlude:380,damage:6}]};
+  const fight = round(start(encounter), [6,6,1,1,6]);
+  assert.equal(fight.pending, null);
+  assert.equal(fight.status, 'active');
+  assert.equal(fight.character.stamina, 18);
+  assert.ok(fight.events.some(event=>event.kind==='combatInterlude'&&event.destination===380));
+});
+
+test('the octopus hold starts on its second hit and tightens until the hero wins a round', () => {
+  let fight = start({hitResponses:[{holdAfter:2,holdInitialDamage:1,holdDamageStep:1,holdInterlude:46}]});
+  fight = wound(round(fight, [6,6,1,1]));
+  assert.equal(fight.character.stamina, 22);
+  fight = wound(round(fight, [6,6,1,1]));
+  assert.equal(fight.character.stamina, 19);
+  assert.ok(fight.events.some(event=>event.kind==='combatInterlude'&&event.destination===46));
+  fight = round(fight, [3,3,3,3]);
+  assert.equal(fight.character.stamina, 17);
+  fight = wound(round(fight, [6,6,1,1]));
+  assert.equal(fight.character.stamina, 12);
+  fight = wound(round(fight, [1,1,6,6]));
+  assert.equal(fight.character.stamina, 12);
+  assert.equal(fight.opponentHitStates[0].holdDamage, undefined);
+});
+
+test('antidote is optional for each snake wound and spends exactly one dose before Luck', () => {
+  const encounter = {incomingDamage:4, antidoteWoundDamage:2};
+  let fight = round(start(encounter, {antidoteDoses:3}), [6,6,1,1]);
+  fight = wound(fight);
+  assert.equal(fight.character.stamina, 20);
+  assert.equal(fight.character.antidoteDoses, 3);
+  fight = round(fight, [6,6,1,1]);
+  assert.equal(combat.canUseAntidote(fight), true);
+  fight = combat.useAntidote(fight);
+  assert.equal(combat.canUseAntidote(fight), false);
+  assert.throws(()=>combat.useAntidote(fight), /No wound can be treated/);
+  fight = combat.resolveWound(fight,true,dice([1,1]).roll);
+  assert.equal(fight.character.stamina, 19);
+  assert.equal(fight.character.antidoteDoses, 2);
+});
+
+test('the first winning round on the deck lets the hero stand up without wounding', () => {
+  const encounter = {firstRoundWinDefends:true, winsInARow:2, survivalOutcome:'routed', win:271};
+  let fight = round(start(encounter), [1,1,6,6]);
+  assert.equal(fight.pending, null);
+  assert.equal(fight.enemies[0].stamina, 12);
+  assert.equal(fight.consecutiveWins, 1);
+  fight = wound(round(fight, [1,1,6,6]));
+  assert.equal(fight.status, 'routed');
+  assert.equal(fight.destination, 271);
+  fight = wound(round(start(encounter), [6,6,1,1]));
+  assert.equal(fight.character.stamina, 22);
+  fight = round(fight, [1,1,6,6]);
+  assert.equal(fight.pending.direction, 'outgoing');
+});
+
+test('the third zombie shoots on alternate rounds and enters melee only after the pair', () => {
+  const encounter = {simultaneous:true, opponentWaveSize:2, independentPlayerAttacks:true,
+    enemies:[enemy(4),enemy(2),enemy(4)], reserveAttack:{index:2,every:2,damage:2}};
+  let fight = wound(round(start(encounter), [1,1,4,4]));
+  fight = round(fight, [3,3,3,3]);
+  assert.equal(fight.character.stamina, 24);
+  fight = wound(round(fight, [1,1,4,4]));
+  fight = round(fight, [3,3,3,3,6,6]);
+  assert.equal(fight.character.stamina, 22);
+  fight = wound(round(fight, [1,1,6,6]));
+  assert.deepEqual(combat.activeFightOpponents(fight), [2]);
+  fight = wound(round(fight, [1,1,6,6]));
+  assert.equal(fight.character.stamina, 22);
+  assert.equal(fight.enemies[2].stamina, 2);
+});
+
+test('only the designated member of a group triggers the special sting', () => {
+  const encounter = {simultaneous:true, independentPlayerAttacks:true, enemies:[enemy(8),enemy(8)],
+    opponentIncomingRoundEffects:[[...Array(5).fill({wound:2}),{interlude:112,damage:6}]]};
+  let fight = round(start(encounter), [6,6,1,1,6]);
+  assert.equal(fight.character.stamina, 18);
+  assert.equal(fight.pending, null);
+  fight = round(fight, [6,6,1,1]);
+  assert.equal(fight.pending.damage, 2);
+  fight = wound(fight);
+  assert.equal(fight.character.stamina, 16);
+});
+
+test('the chameleon interlude requires both the selected threshold and an enemy win', () => {
+  const encounter = {enemies:[{...enemy(9),skill:9}], enemyAttackEffect:{
+    winningInterlude:{minimum:21,destination:133,damage:4,skillLoss:1},
+  }};
+  let fight = round(start(encounter), [6,5,1,1]);
+  assert.equal(fight.pending.damage, 2);
+  fight = round(start(encounter), [6,6,1,1]);
+  assert.equal(fight.pending, null);
+  assert.equal(fight.character.stamina, 20);
+  assert.equal(fight.character.skill, 7);
+  assert.ok(fight.events.some(event=>event.kind==='combatInterlude'&&event.destination===133));
+  fight = round(start(encounter, {skill:12}), [6,6,6,6]);
+  assert.equal(fight.pending.direction, 'outgoing');
+  assert.equal(fight.character.stamina, 24);
+});
+
 test('the Doctor waits until both simultaneously active Imps are defeated', () => {
   let fight = start({simultaneous:true, highestAttackOnly:true, anyHigherEnemyWins:true,
     opponentWaveSize:2, enemies:[enemy(2), enemy(2), enemy(2)]});

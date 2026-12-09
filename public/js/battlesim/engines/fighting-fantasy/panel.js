@@ -56,7 +56,8 @@ export function createFantasyPanel({document,definition,state,getRoster,getSetti
     el('applyEntryRow').hidden=Boolean(entry?.removeOpponentsByDie) ||
       !entry?.entry&&!entry?.entryEnemyStaminaGain&&!entry?.entryCheck&&!entry?.consumeItem&&
       !entry?.terrorEntry&&!entry?.openingSkillKill&&!entry?.openingOpponentRemoval&&
-      !entry?.bloodStaminaDivisor&&!entry?.entryWeaponFaith&&!entry?.entryLuckItems;
+      !entry?.bloodStaminaDivisor&&!entry?.entryWeaponFaith&&!entry?.entryLuckItems&&!entry?.randomCountOptional&&
+      entry?.countCombat?.startingDieBonus === undefined;
     el('applyEntry').disabled=locked;
     if (getSettings().showRequiredGear) {
       const weapon = items().find(item=>item.key===el('weapon').value);
@@ -83,6 +84,7 @@ export function createFantasyPanel({document,definition,state,getRoster,getSetti
       const before=data.log.length;
       if(event.kind==='attack')data.log.push(tk('attack',event));
       if(event.kind==='secondAttack')data.log.push(tk('secondAttack',event));
+      if(event.kind==='enemySecondAttack')data.log.push(tk('enemySecondAttack',event));
       if(event.kind==='bowShot')data.log.push(tk(event.hit?'bowHit':'bowMiss',{n:event.total}));
       if(event.kind==='bowStringBreak')data.log.push(tk('bowStringBreak'));
       if(event.kind==='bowAlternative')data.log.push(tk(event.hit?'bowAlternativeHit':'bowAlternativeMiss',{n:event.total}));
@@ -99,7 +101,9 @@ export function createFantasyPanel({document,definition,state,getRoster,getSetti
       if(event.kind==='luck')data.log.push(tk('luckResult',{n:event.total,result:tk(event.lucky?'lucky':'unlucky')}));
       if(event.kind==='damage')data.log.push(tk('damage',{name:event.target==='player'?tk('you'):event.target,n:event.damage}));
       if(event.kind==='extraDamage')data.log.push(tk('extraDamage',{n:event.damage}));
+      if(event.kind==='antidoteUsed')data.log.push(tk('antidoteUsed',{n:event.remaining}));
       if(event.kind==='combatInterlude')data.log.push(tk('combatInterlude',{n:event.destination}));
+      if(event.kind==='brokeFree')data.log.push(tk('brokeFree'));
       if(event.kind==='bleedingDeadline')data.log.push(tk('bleedingDeadline',{n:event.rounds}));
       if(event.kind==='infectionGain')data.log.push(tk('infectionGain',event));
       if(event.kind==='faithLoss')data.log.push(tk('faithLoss',event));
@@ -108,6 +112,7 @@ export function createFantasyPanel({document,definition,state,getRoster,getSetti
       if(event.kind==='enemySkillChanged')data.log.push(tk('enemySkillChanged',event));
       if(event.kind==='armourLost')data.log.push(tk('armourLost', {name:items().find(item=>item.key===event.item)?.label}));
       if(event.kind==='poisonDamage')data.log.push(tk('poisonDamage',{n:event.damage}));
+      if(event.kind==='poisonPoints')data.log.push(tk('poisonPoints',event));
       if(event.kind==='encounterRoll')data.log.push(tk('encounterRoll',{n:event.total}));
       if(event.kind==='attackMiss')data.log.push(tk('attackMiss'));
       if(event.kind==='markedInjury')data.log.push(tk('markedInjury'));
@@ -135,7 +140,7 @@ export function createFantasyPanel({document,definition,state,getRoster,getSetti
       if(data.log.length>before){
         const tone=event.kind==='outcome'?(event.status==='win'?'success':event.status==='loss'?'danger':'accent')
           :event.kind==='damage'?(event.target==='player'?'danger':'success')
-          :['skillLoss','ferocityLoss','presenceLoss','poisonDamage','luckLoss','enemyStaminaRecovered','infectionGain','faithLoss','honourLoss','weaponDisenchanted'].includes(event.kind)?'danger'
+          :['skillLoss','ferocityLoss','presenceLoss','poisonDamage','poisonPoints','luckLoss','enemyStaminaRecovered','infectionGain','faithLoss','honourLoss','weaponDisenchanted'].includes(event.kind)?'danger'
           :event.kind==='encounterCheck'?(event.passed?'success':'danger')
           :event.kind==='luck'?(event.lucky?'success':'danger'):'accent';
         data.logTones??=[];data.logTones.length=data.log.length;data.logTones[data.log.length-1]=tone;
@@ -159,7 +164,7 @@ export function createFantasyPanel({document,definition,state,getRoster,getSetti
     for(const item of items().filter(item=>item.slot!=='weapon')){el('item-'+item.key).checked=Boolean(hero?.items[item.key]);el('item-'+item.key).disabled=locked;}
     el('weapon').value=items().find(item=>item.slot==='weapon'&&hero?.items[item.key])?.key??'none';el('weapon').disabled=locked;
     el('potion').value=hero?.potion??'skill';el('potion').disabled=locked;
-    editor.fixCount(Boolean(preset()));editor.lock(locked);el('encounter').disabled=locked;
+    editor.fixCount(Boolean(preset() && !preset().adjustableOpponentCount));editor.lock(locked);el('encounter').disabled=locked;
     for(const key of ['saveCharacter','newCharacter'])el(key).disabled=locked;
     el('start').disabled=locked||!hero?.stamina;
     el('round').disabled=!locked||Boolean(fight?.pending);
@@ -193,6 +198,10 @@ export function createFantasyPanel({document,definition,state,getRoster,getSetti
     }
     for(const key of ['acceptWound','useLuck'])el(key).disabled=!locked||!fight?.pending;
     if(!hero?.luck || fight?.pending?.guarded)el('useLuck').disabled=true;
+    if (getSettings().antidote) {
+      el('useAntidote').hidden = !combat.canUseAntidote(fight);
+      el('useAntidote').disabled = el('useAntidote').hidden;
+    }
     if (getSettings().combatRules?.swordFavorDamage) {
       el('swordFavor').hidden = !combat.swordFavorDamage(fight);
       el('swordFavor').disabled = el('swordFavor').hidden;
@@ -212,11 +221,16 @@ export function createFantasyPanel({document,definition,state,getRoster,getSetti
     decorateOutcome(el('status'),fight?.status);
     el('pending').textContent=fight?.pending?tk('pending.'+fight.pending.direction,combat.pendingWoundValues(fight)):'';
     el('destination').textContent=fight?.destination?tk('destination',{n:fight.destination}):'';
-    el('opponents').innerHTML=(fight?.enemies??[]).map((enemy,index)=>'<div>'+escape((index===fight.target&&locked?'› ':'')+tk('enemyStamina',{name:enemy.displayName||enemy.name,n:fight.config.unwoundable?'–':enemy.stamina,max:fight.config.unwoundable?'–':enemy.initialStamina}))+'</div>').join('');
+    el('opponents').innerHTML=(fight?.enemies??[]).map((enemy,index)=>'<div>'+escape((index===fight.target&&locked?'› ':'')+tk(fight.config.countCombat?'enemyCount':'enemyStamina',{name:enemy.displayName||enemy.name,n:fight.config.unwoundable?'–':enemy.stamina,max:fight.config.unwoundable?'–':enemy.initialStamina}))+'</div>').join('');
     if (fight?.config.duel || fight?.config.roundAllyDrain || fight?.allyHelped) {
       const ally = fight.config.duel ?? fight.config.roundAllyDrain ?? fight.config.allySupport;
       const status = document.createElement('div');
       status.textContent=tk('allyStatus',{name:ally.name,n:hero.allyStamina});
+      el('opponents').append(status);
+    }
+    if (fight?.config.trackedWoundDamageLabel) {
+      const status = document.createElement('div');
+      status.textContent = `${fight.config.trackedWoundDamageLabel} · ${fight.trackedWoundDamage ?? 0}`;
       el('opponents').append(status);
     }
     const choosesOpeningOrder = fight?.config.orderSelectable && !fight.round && !fight.bow?.shots;
@@ -269,7 +283,7 @@ export function createFantasyPanel({document,definition,state,getRoster,getSetti
       ${getSettings().showRequiredGear?`<p class="bsim-note" id="${ID}-equipmentNote" hidden>${escape(tk('missingGear'))}</p>`:''}
       <label class="inv-edit-row" id="${ID}-targetRow" hidden><span>${escape(tk('target'))}</span><select class="inv-edit-input" id="${ID}-target"></select></label>
       ${getSettings().selectableReserve ? `<label class="inv-edit-row" id="${ID}-reserveRow" hidden><span>${escape(tk('reserve'))}</span><select class="inv-edit-input" id="${ID}-reserve"></select></label>` : ''}
-      <p class="bsim-note" id="${ID}-pending" role="status"></p>${getSettings().openingActions?`<div class="bsim-btn-row" id="${ID}-openingActions" hidden></div>`:''}<div class="bsim-btn-row">${getSettings().bow?button('shootBow'):''}${getSettings().bowAlternative?button('throwBowAlternative'):''}${button('round')}${getSettings().alternateAttack?button('alternateAttack'):''}${getSettings().roundLuck?button('roundLuck'):''}${button('acceptWound')}${button('useLuck')}${getSettings().combatRules?.swordFavorDamage?button('swordFavor'):''}</div><div class="bsim-btn-row">${getSettings().combatRules?.companionAttack?button('sendCompanion'):''}${button('escape')}${button('projectile')}${button('cancel')}</div>
+      <p class="bsim-note" id="${ID}-pending" role="status"></p>${getSettings().openingActions?`<div class="bsim-btn-row" id="${ID}-openingActions" hidden></div>`:''}<div class="bsim-btn-row">${getSettings().bow?button('shootBow'):''}${getSettings().bowAlternative?button('throwBowAlternative'):''}${button('round')}${getSettings().alternateAttack?button('alternateAttack'):''}${getSettings().roundLuck?button('roundLuck'):''}${button('acceptWound')}${button('useLuck')}${getSettings().antidote?button('useAntidote'):''}${getSettings().combatRules?.swordFavorDamage?button('swordFavor'):''}</div><div class="bsim-btn-row">${getSettings().combatRules?.companionAttack?button('sendCompanion'):''}${button('escape')}${button('projectile')}${button('cancel')}</div>
       <div class="bsim-btn-row">${button('eat')}${button('drink')}${button('testLuck')}</div></div>
       <div class="bsim-col bsim-col-right"><p id="${ID}-status" role="status"></p><p id="${ID}-destination"></p><div id="${ID}-opponents"></div><h3 class="bsim-side-title">${escape(tk('log'))}</h3><div class="bsim-log" id="${ID}-log"></div><h3 class="bsim-side-title">${escape(tk('history'))}</h3><div class="bsim-history-list" id="${ID}-history"></div></div></div></div>`;
     if (profiles()?.length) {
@@ -297,7 +311,7 @@ export function createFantasyPanel({document,definition,state,getRoster,getSetti
     const trigger=document.createElement('button');trigger.id=ID+'-btn';trigger.style.display='none';trigger.textContent=t('battlesim.title');getButtonRow().append(trigger);trigger.addEventListener('click',open);
     el('close').addEventListener('click',close);overlay.addEventListener('click',event=>{if(event.target===overlay)close();});
     overlay.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();close();}});
-    el('encounter').addEventListener('change',()=>{if(active(state.read()?.fight))return;editor.set(preset()?.enemies??[{}]);editor.fixCount(Boolean(preset()));notes();saveSetup();});
+    el('encounter').addEventListener('change',()=>{if(active(state.read()?.fight))return;editor.set(preset()?.enemies??[{}]);editor.fixCount(Boolean(preset() && !preset().adjustableOpponentCount));notes();saveSetup();});
     for(const event of ['input','change'])editor.element.addEventListener(event,saveSetup);
     el('applyEntry').addEventListener('change',saveSetup);
     el('target').addEventListener('change',()=>change(data=>{
@@ -346,6 +360,9 @@ export function createFantasyPanel({document,definition,state,getRoster,getSetti
     if(getSettings().bowAlternative)el('throwBowAlternative').addEventListener('click',()=>change(data=>report(data,combat.throwBowAlternative(data.fight))));
     el('acceptWound').addEventListener('click',()=>change(data=>report(data,combat.resolveWound(data.fight))));
     el('useLuck').addEventListener('click',()=>change(data=>report(data,combat.resolveWound(data.fight,true))));
+    if (getSettings().antidote) {
+      el('useAntidote').addEventListener('click',()=>change(data=>report(data,combat.useAntidote(data.fight))));
+    }
     if (getSettings().combatRules?.swordFavorDamage) {
       el('swordFavor').addEventListener('click',()=>change(data=>report(data,
         combat.resolveWound(data.fight,false,undefined,{useSwordFavor:true}))));

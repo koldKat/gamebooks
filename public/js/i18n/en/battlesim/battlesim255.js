@@ -1,5 +1,15 @@
 // English translations: simulator 255.
+import { fightingFantasyLabels } from './fighting-fantasy-shared.js';
+
 export default {
+    ...fightingFantasyLabels('battlesim255encounters', {
+      poison: 'Poison',
+      poisonPoints: 'You gain {n} Poison. Total: {total}.',
+      combatInterlude: 'The scorpion stings as described in section {n}. The fight continues.',
+      brokeFree: 'You break free and can wound the cultist on the next round.',
+      itemNote: 'Enter your current combat stats. If you have hardened your skin, include the two-point Skill reduction before selecting it.',
+      applyEntry: 'Apply the opening effects or roll the group size',
+    }),
     'battlesim255.status.not_ready':  'Roll your starting Skill, Stamina and Luck to begin.',
     'battlesim255.status.fallen':     'You have fallen in battle.',
     'battlesim255.status.victory':    'Victory!',

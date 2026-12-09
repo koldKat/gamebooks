@@ -23,7 +23,11 @@ export async function loadRosterDataset(bookId, dataset, fetcher, legacyDecoder)
   // Compatibility for a running server that still returns the original enemy
   // fields. The caller supplies identity mapping, never fallback combat stats.
   const legacy = legacyDecoder ? rows.map(legacyDecoder).filter(Boolean) : [];
-  if (!legacy.length) throw new Error('The book roster has not been installed');
+  if (!legacy.length) {
+    const error = new Error('The book roster has not been installed');
+    error.code = 'ROSTER_NOT_INSTALLED';
+    throw error;
+  }
   return legacy;
 }
 

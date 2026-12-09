@@ -61,6 +61,9 @@ BULGARIAN_BOOKS.add(4229);
 BULGARIAN_BOOKS.add(4230);
 BULGARIAN_BOOKS.add(4231);
 BULGARIAN_BOOKS.add(4232);
+BULGARIAN_BOOKS.add(4233);
+BULGARIAN_BOOKS.add(4234);
+BULGARIAN_BOOKS.add(4235);
 
 export function loadBattleSimTranslations(bookId) {
   const id = Number(bookId);

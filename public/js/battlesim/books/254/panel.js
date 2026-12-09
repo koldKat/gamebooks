@@ -1,4 +1,6 @@
-import { MAX_PROVISIONS, PROVISIONS_HEAL } from './definition.js';
+import { definition as book, MAX_PROVISIONS, PROVISIONS_HEAL } from './definition.js';
+import { createRevengePanel } from './shared-panel.js';
+import { normalizeSavedState } from './state.js';
 import { createState } from './state.js';
 import { createCombat } from './combat.js';
 import { createEffects } from './effects.js';
@@ -396,4 +398,5 @@ function _numField(label, id) {
     </div>`;
 }
 
-export { initSim254 as init, renderSim254 as render, setSim254Visible as setVisible };
+export const definition = Object.freeze({ ...book, i18nPrefix:'battlesim254encounters' });
+export const { init, render, setVisible, loadData } = createRevengePanel(definition, normalizeSavedState);

@@ -1,5 +1,9 @@
-// English translations: simulator 257.
+import { fightingFantasyLabels } from './fighting-fantasy-shared.js';
+
 export default {
+    ...fightingFantasyLabels('battlesim257', {
+      missingGear: 'Select the weapon required for this encounter.',
+    }),
     'battlesim257.status.not_ready':  'Roll your starting Skill, Stamina and Luck to begin.',
     'battlesim257.status.fallen':     'You have fallen in battle.',
     'battlesim257.status.victory':    'Victory!',

@@ -51,6 +51,8 @@ const labels = {
   roundNumber: 'Рунд {n}',
   destination: 'Премини на {n}.',
   enemyStamina: '{name}: {n}/{max} Издръжливост',
+  enemyCount: '{name}: остават {n}/{max}',
+  enemySecondAttack: '{enemy} напада отново: {enemyAttack} срещу твоите {playerAttack}.',
   'pending.outgoing': 'Твой удар. Нанасяш {damage} щети. При проверка на късмета щетите са {lucky} при успех или {unlucky} при неуспех.',
   'pending.incoming': 'Противникът те рани за {damage}. При проверка на късмета губиш {lucky} при успех или {unlucky} при неуспех.',
   'automatic.outgoing': 'Печелиш първия рунд.',

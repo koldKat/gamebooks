@@ -1,5 +1,14 @@
-// English translations: simulator 256.
+import { fightingFantasyLabels } from './fighting-fantasy-shared.js';
+
 export default {
+    ...fightingFantasyLabels('battlesim256encounters', {
+      antidoteDoses: 'Antidote doses',
+      useAntidote: 'Use antidote',
+      antidoteUsed: 'You take one dose of antidote. Doses left: {n}.',
+      combatInterlude: 'Apply the combat rule from section {n}. The fight continues.',
+      brokeFree: 'You get to your feet. You can attack next round.',
+      itemNote: 'Enter your current combat stats and gear. For a fight in progress, enter the opponent’s remaining Stamina.',
+    }),
     'battlesim256.status.not_ready':  'Roll your starting Skill, Stamina and Luck to begin.',
     'battlesim256.status.fallen':     'You have fallen in battle.',
     'battlesim256.status.victory':    'Victory!',
