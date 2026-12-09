@@ -4,7 +4,7 @@
 [data-open-collectibles][hidden] {
   display: none !important;
 }
-@keyframes collectibles-pulse {
+@keyframes notif-pulse {
   0%,
   100% {
     box-shadow: 0 0 0 0 rgba(74, 222, 128, 0);
@@ -14,7 +14,7 @@
   }
 }
 [data-open-collectibles].collectibles-btn--new {
-  animation: collectibles-pulse 4s ease-in-out infinite;
+  animation: notif-pulse 4s ease-in-out infinite;
 }
 #collectibles-btn.collectibles-btn--new,
 .m-topbar [data-open-collectibles].collectibles-btn--new,

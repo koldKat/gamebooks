@@ -1386,15 +1386,6 @@ body.feed-collapsed #feed-panel {
   -webkit-mask-position: center;
 }
 
-@keyframes notif-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0);
-  }
-  50% {
-    box-shadow: 0 0 0 5px rgba(74, 222, 128, 0.3);
-  }
-}
 #notif-btn.notif-btn--active {
   border-color: #16a34a;
   color: #4ade80;

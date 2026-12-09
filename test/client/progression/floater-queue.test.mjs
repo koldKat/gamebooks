@@ -88,6 +88,19 @@ test('personal and admin currency and level rewards use the shared queue', () =>
   }
 });
 
+test('a companion diamond claim waits for the current personal reward in either layout', () => {
+  for (const mobile of [false, true]) {
+    const f = fixture(mobile);
+    f.enqueue('personal', 'xp', 'XP');
+    f.enqueue('personal', 'rubies', 'companion diamond');
+    const lane = f.visible()[0].parent;
+    assert.equal(f.visible()[0].innerHTML, 'XP');
+    f.expire();
+    assert.equal(f.visible()[0].parent, lane);
+    assert.equal(f.visible()[0].innerHTML, 'companion diamond');
+  }
+});
+
 test('camera motion defers chip construction for both reward sources', () => {
   const f = fixture(); f.cameraBusy();
   f.enqueue('personal', 'xp', 'own'); f.enqueue('admin', 'xp', 'other');

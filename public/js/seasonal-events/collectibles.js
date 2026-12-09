@@ -4,9 +4,11 @@ import {apiFetch,getToken} from '../core/state.js';
 import {cursorDesigns} from './cursor-designs.js';
 import {createDesignPreviews} from './cursor-previews.js';
 import {seasonalEvents} from './calendar.js';
-import {updateRubiesDisplay} from '../progression/rubies.js';
+import { RUBY_SVG, updateRubiesDisplay } from '../progression/rubies.js';
+import { enqueueRewardFloater } from '../progression/floater-queue.js';
 import {dismissTooltip,initTooltip} from '../ui-helpers/tooltip.js';
 import '../ui-helpers/dialog-escape.js';
+import '../ui-helpers/header-pulses.js';
 import { updateCompanionShopButton } from '../progression/companion-shop.js';
 import { COIN_SVG, refreshCoinsDisplay, updateCoinsDisplay } from '../progression/shop.js';
 import { playerXpAnimationDuration } from '../progression/xp-animation.js';
@@ -165,11 +167,32 @@ export async function openCollectibles(){
   dialog.querySelector('#collectibles-title').textContent=t('companions.title');
   dialog.querySelector('[data-dialog-close]').addEventListener('click',closeCollectibles);
   dialog.addEventListener('cancel',unloadItems);
-  dialog.addEventListener('close',()=>{if(!dialog.open){unloadItems();displayedNew.clear();updatePulse();}});
+  dialog.addEventListener('close',()=>{
+   if(dialog.open)return;
+   const rewardLayer=document.getElementById('reward-float-layer');
+   if(rewardLayer?.hasAttribute('popover')){
+    rewardLayer.hidePopover();
+    rewardLayer.removeAttribute('popover');
+   }else if(rewardLayer?.parentElement===dialog){
+    document.body.append(rewardLayer);
+   }
+   unloadItems();displayedNew.clear();updatePulse();
+  });
   dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeCollectibles();}});
   document.body.append(dialog);
  }
- if(!dialog.open){dialog.showModal();dialogReads=new AbortController();}
+ if(!dialog.open){
+  dialog.showModal();
+  // Lift the shared lane over the backdrop while keeping its viewport anchor.
+  const rewardLayer=document.getElementById('reward-float-layer');
+  if(rewardLayer?.showPopover){
+   rewardLayer.setAttribute('popover','manual');
+   rewardLayer.showPopover();
+  }else if(rewardLayer){
+   dialog.append(rewardLayer);
+  }
+  dialogReads=new AbortController();
+ }
  for(const id of fresh)displayedNew.add(id);
  fresh.clear();saveFresh();
  return loadCollection(token);
@@ -433,11 +456,17 @@ async function claim(id,token){
  try{
   const response=await apiFetch(`/api/collectibles/${id}/claim`,{method:'POST'});
   if(response.ok&&token===getToken()){
-   await response.json();
+   const data=await response.json();
    if(token!==getToken())return;
-   const profile=await apiFetch('/api/profile');
-   if(profile.ok){const data=await profile.json();if(token===getToken())updateRubiesDisplay(data.rubiesBalance,data);}
-   changed();
+   if(data.awarded){
+    enqueueRewardFloater('personal','rubies',`${RUBY_SVG}<span>+1</span>`);
+    const profile=await apiFetch('/api/profile');
+    if(profile.ok){
+     const snapshot=await profile.json();
+     if(token===getToken())updateRubiesDisplay(snapshot.rubiesBalance,snapshot);
+    }
+   }
+   if(token===getToken())changed();
   }
  }catch{}finally{claiming.delete(token+id);}
 }

@@ -41,8 +41,8 @@ if(!indexHtml.includes(gift+'\n              <button id="display-settings-btn"')
 const header=indexHtml.slice(indexHtml.indexOf('<div id="app-banner">'),indexHtml.indexOf('<div id="books-tip-bar">'));
 const trackerPanels=[...indexHtml.matchAll(/<template data-tracker-panel="(?!lucky-coin)[^"]+"[\s\S]*?<\/template>/g)].map(match=>match[0]).join('');
 const trackerSetting=indexHtml.match(/<div class="tracker-setting-row">[\s\S]*?<\/div>/)[0];
-const html=`<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/css/layouts/landing.css"><link rel="stylesheet" href="/css/base/reduce-motion.css"><link rel="stylesheet" href="/css/layouts/responsive.css"><link rel="stylesheet" href="/css/seasonal/events.css"><link rel="stylesheet" href="/css/components/collectibles.css"><link rel="stylesheet" href="/css/components/tooltip.css"><style>body{background:#141d29;color:#ccc;font:14px sans-serif;margin:18px}#landing-wrapper{position:static;display:block}#rubies-display{position:fixed;right:18px;bottom:18px}</style>
-<div id="landing-wrapper">${header}</div><button id="rubies-display"></button><section hidden>${trackerPanels}</section>${trackerSetting}
+const html=`<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/css/layouts/landing.css"><link rel="stylesheet" href="/css/base/reduce-motion.css"><link rel="stylesheet" href="/css/layouts/responsive.css"><link rel="stylesheet" href="/css/seasonal/events.css"><link rel="stylesheet" href="/css/components/collectibles.css"><link rel="stylesheet" href="/css/components/reward-float.css"><link rel="stylesheet" href="/css/components/tooltip.css"><style>body{background:#141d29;color:#ccc;font:14px sans-serif;margin:18px}#landing-wrapper{position:static;display:block}#rubies-display{position:fixed;right:18px;bottom:18px}</style>
+<div id="landing-wrapper">${header}</div><button id="rubies-display"></button><section hidden>${trackerPanels}</section>${trackerSetting}<div id="reward-float-layer" aria-hidden="true"></div>
 <script>addEventListener('error',e=>document.body.dataset.failure=e.error?.stack||e.message);addEventListener('unhandledrejection',e=>document.body.dataset.failure=e.reason?.stack||String(e.reason));</script>
 <script type="module">
 const check=(v,s)=>{if(!v)throw Error(s);},delay=ms=>new Promise(r=>setTimeout(r,ms));
@@ -55,6 +55,7 @@ window.clearTimeout=id=>{scheduledTimers.delete(id);nativeClear(id);};
 const NativeObserver=window.IntersectionObserver;
 window.IntersectionObserver=class extends NativeObserver{constructor(...args){super(...args);activePreviewObservers++;}disconnect(){super.disconnect();activePreviewObservers--;}};
 const {openCollectibles}=await import('/js/seasonal-events/collectibles.js');
+const {clearRewardFloaters}=await import('/js/progression/floater-queue.js');
 const {cursorDesigns}=await import('/js/seasonal-events/cursor-designs.js');
 const {createRotatingCursor}=await import('/js/seasonal-events/rotating-cursor.js');
 const {recordSeenCompanion}=await import('/js/seasonal-events/collectibles.js');
@@ -73,8 +74,18 @@ const updateOffer=(cost,balance)=>updateShopSnapshot({
 const pulses=()=>companionButton.classList.contains('collectibles-btn--new');
 updateOffer(10,9);
 check(!pulses(),'an unaffordable upgrade stays quiet');
+const bell=document.getElementById('notif-btn');
+const pulseOf=button=>button.getAnimations().find(animation=>animation.animationName==='notif-pulse');
+bell.style.removeProperty('display');
+bell.classList.add('notif-btn--active');
+await until(()=>pulseOf(bell)?.startTime===0);
+await delay(180);
 updateCoinsDisplay(10);
 check(pulses()&&getComputedStyle(companionButton).animationDuration==='4s','an affordable upgrade uses the shared pulse');
+await until(()=>pulseOf(companionButton)?.startTime===0);
+check(pulseOf(companionButton).currentTime===pulseOf(bell).currentTime,'a later companion pulse stays in phase with the bell');
+bell.classList.remove('notif-btn--active');
+bell.style.display='none';
 applyTrackerDisplayPreference('1');
 check(!pulses(),'simplified tracker hides the upgrade indicator');
 applyTrackerDisplayPreference('0');
@@ -248,8 +259,20 @@ check(digUpgrade.disabled,'digging upgrades stop at the companion Job Level');
 await until(()=>document.querySelectorAll('.season-cursor-preview > *').length===2);
 document.querySelector('.collectible-item').click();document.querySelector('.collectible-item').click();
 await until(()=>document.getElementById('rubies-display').textContent.trim()==='1');
-await delay(200);check(!document.querySelector('dialog .reward-float--rubies'),'diamonds remain silent');
-document.querySelector('.collectible-item').click();await delay(60);check(!document.querySelector('dialog .reward-float--rubies'),'cooldown click stays silent');
+const rewardLane=document.getElementById('reward-float-layer');
+const claimFloater=rewardLane.querySelector('.reward-float--rubies');
+check(claimFloater?.textContent==='+1'&&claimFloater.querySelector('.diamond-icon'),'the confirmed claim queues a diamond in the shared reward lane');
+check(rewardLane.parentElement===document.body&&rewardLane.matches(':popover-open'),
+ 'the shared lane stays in the page layout and rises above the modal backdrop');
+const laneInDialog=rewardLane.getBoundingClientRect();
+document.querySelector('[data-dialog-close]').click();
+await until(()=>!rewardLane.hasAttribute('popover'));
+const laneOutsideDialog=rewardLane.getBoundingClientRect();
+check(laneInDialog.left===laneOutsideDialog.left&&laneInDialog.bottom===laneOutsideDialog.bottom,
+ 'the shared reward lane retains its viewport position with the dialog open');
+await openCollectibles();
+clearRewardFloaters('personal');
+document.querySelector('.collectible-item').click();await delay(60);check(!rewardLane.querySelector('.reward-float--rubies'),'cooldown click stays silent');
 const balance=await fetch('/api/profile',{headers:{Authorization:'Bearer one'}}).then(r=>r.json());check(balance.rubiesBalance===1,'single blue diamond for repeated interaction');
 await fetch('/advance/2027',{method:'POST'});
 await recordSeenCompanion('pumpkin','halloween:2027-10-31');
@@ -308,6 +331,7 @@ const columns=getComputedStyle(document.querySelector('.season-cursor-gallery'))
 check(columns===1,'one companion per row');
 check(document.querySelector('dialog').getBoundingClientRect().right<=innerWidth,'dialog fits viewport');
 document.querySelector('.collectible-card:nth-child(3) .collectible-item').click();await until(async()=> (await fetch('/api/profile',{headers:{Authorization:'Bearer one'}}).then(r=>r.json())).rubiesBalance>=2);
+clearRewardFloaters('personal');
 const runningXp=document.querySelector('.collectible-xp-fill').animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],10000);
 document.querySelector('[data-dialog-close]').click();check(!document.querySelector('.collectible-item,.season-cursor-preview > *')&&activePreviewObservers===0&&scheduledTimers.size===0,'close immediately unloads every item, timer and observer ('+scheduledTimers.size+' timers, '+activePreviewObservers+' observers)');
 check(runningXp.playState==='idle','close cancels XP animations before removing their elements');

@@ -9,6 +9,16 @@
   contain: layout style;
 }
 
+#reward-float-layer[popover] {
+  top: auto;
+  right: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+
 .reward-float,
 .app-reward-float {
   gap: 0.34rem;

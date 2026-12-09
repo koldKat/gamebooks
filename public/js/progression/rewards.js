@@ -313,6 +313,7 @@ export function _processRewardSnapshot(data, opts = {}) {
     ? Math.max(0, rubiesBought - _lastRubiesBought) : 0;
   if (Number.isSafeInteger(rubiesBought)) _lastRubiesBought = rubiesBought;
   const collectibleRubies = Number(data.rubiesCollectibleEarned) || 0;
+  // The confirmed companion claim already queued a floatie in the shared lane.
   const silentRubies = _lastCollectibleRubies === null ? 0 : Math.max(0,collectibleRubies-_lastCollectibleRubies);
   _lastCollectibleRubies = collectibleRubies;
   const rubyDelta = rewardFloaterTypeEnabled('personal', 'rubies')
