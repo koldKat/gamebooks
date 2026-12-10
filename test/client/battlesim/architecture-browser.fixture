@@ -9463,23 +9463,25 @@ for(const id of BOOK_IDS){
     choose(27);setup(20,6);el('curingReady').checked=true;el('curingReady').dispatchEvent(new Event('change'));el('start').click();check(!el('heal').disabled,'Masters combat healing ready');el('heal').click();check(run.sim332.endurance===26&&el('heal').disabled&&!run.sim332.nextCuringReady,'Masters healing consumes readiness once');
     const saved=JSON.stringify(run.sim332);module.render();check(JSON.stringify(run.sim332)===saved,'Masters render preserves fight');el('cancel').click();app.setCurrentBookId(1);document.getElementById('confirm-ok').click();check(JSON.stringify(run.sim332)===saved,'Masters stale confirmation preserves another book');app.setCurrentBookId(id);button.click();
   }
-  if(id===331){
-    const el=key=>document.getElementById('sim331-'+key),run=app.currentPlaythrough();
+  if(id===331||id===4248){
+    const stateKey=module.definition.stateKey,otherKey=id===331?'sim4248':'sim331';
+    const el=key=>document.getElementById(stateKey+'-'+key),run=app.currentPlaythrough();
     const {ALL_PANEL_OVERLAY_IDS}=await import('REPO/public/js/core/util.js');
-    check(requestedRosters.has(331)&&ALL_PANEL_OVERLAY_IDS.includes(overlay.id),'Prisoners catalog and mutual exclusion registered');
+    check(requestedRosters.has(id)&&ALL_PANEL_OVERLAY_IDS.includes(overlay.id),'Prisoners catalog and mutual exclusion registered');
+    if(id===4248)check(overlay.textContent.includes('Пленниците на времето')&&el('encounter').textContent.includes('Глутница агта'),'Prisoners uses Bulgarian interface and catalog');
     check(el('extraDisciplines').max==='7'&&el('scion')&&el('curingMentora')&&!el('bowModifier'),'Prisoners printed numeric and discipline controls');
     const setup=(skill=20)=>{el('skill').value=skill;el('endurance').value=100;el('maximum').value=100;el('modifier').value=0;el('potions').value=0;el('priorRounds').value=0;el('extraDisciplines').value=0;};
     const choose=section=>{el('encounter').value='section:'+section+':slot:0';el('encounter').dispatchEvent(new Event('change'));};
     setup(21);el('extraDisciplines').value=5;el('extraDisciplines').dispatchEvent(new Event('change'));check(el('skill').value==='21','Prisoners numeric control preserves unfinished setup');
     for(const input of el('editor').querySelectorAll('[data-stat]'))input.value=({skill:1,stamina:10})[input.dataset.stat];
-    el('start').click();check(run.sim331.combatEffects.section===0&&el('extraDisciplines').disabled,'Prisoners custom fight and setup lock');
-    Math.random=()=>.9;el('round').click();check(run.sim331.history.length===1,'Prisoners custom victory');
-    choose(22);setup(100);el('start').click();el('round').click();check(run.sim331.combatEffects.route===123&&run.sim331.history.length===2,'Prisoners automatic kill has its own continuation');
-    choose(22);setup(29);el('start').click();run.sim331.enemy.endurance=21;Math.random=()=>.1;el('round').click();check(run.sim331.combatEffects.route===306&&run.sim331.history.length===2,'Prisoners nonfatal threshold has no killing reward');
+    el('start').click();check(!run[otherKey]&&run[stateKey].combatEffects.section===0&&el('extraDisciplines').disabled,'Prisoners custom fight, separate edition state and setup lock');
+    Math.random=()=>.9;el('round').click();check(run[stateKey].history.length===1,'Prisoners custom victory');
+    choose(22);setup(100);el('start').click();el('round').click();check(run[stateKey].combatEffects.route===123&&run[stateKey].history.length===2,'Prisoners automatic kill has its own continuation');
+    choose(22);setup(29);el('start').click();run[stateKey].enemy.endurance=21;Math.random=()=>.1;el('round').click();check(run[stateKey].combatEffects.route===306&&run[stateKey].history.length===2,'Prisoners nonfatal threshold has no killing reward');
     choose(270);setup();el('modifier').value=99;el('extraDisciplines').value=5;el('psychicRing').checked=true;el('psychicRing').dispatchEvent(new Event('change'));el('start').click();
-    check(run.sim331.ratio===3&&run.sim331.combatEffects.extraDisciplines===5,'Prisoners mind combat captures numeric disciplines and ignores weapon modifier');
-    const saved=JSON.stringify(run.sim331);module.render();check(JSON.stringify(run.sim331)===saved,'Prisoners render preserves fight');
-    el('cancel').click();app.setCurrentBookId(1);document.getElementById('confirm-ok').click();check(JSON.stringify(run.sim331)===saved,'Prisoners stale confirmation preserves another book');app.setCurrentBookId(id);button.click();
+    check(run[stateKey].ratio===3&&run[stateKey].combatEffects.extraDisciplines===5,'Prisoners mind combat captures numeric disciplines and ignores weapon modifier');
+    const saved=JSON.stringify(run[stateKey]);module.render();check(JSON.stringify(run[stateKey])===saved,'Prisoners render preserves fight');
+    el('cancel').click();app.setCurrentBookId(1);document.getElementById('confirm-ok').click();check(JSON.stringify(run[stateKey])===saved,'Prisoners stale confirmation preserves another book');app.setCurrentBookId(id);button.click();
   }
   if(id===330){
     const el=key=>document.getElementById('sim330-'+key),run=app.currentPlaythrough();
