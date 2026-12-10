@@ -2,16 +2,17 @@
 export function createState(getContext) {
 // BEGIN EXTRACTED RULES
 function _data() {
-  const { currentPlaythrough } = getContext();
+  const { currentPlaythrough, stateKey } = getContext();
 
   const pt = currentPlaythrough();
   if (!pt) return null;
-  if (!pt.sim276) {
-    pt.sim276 = {
+  if (!pt[stateKey]) {
+    pt[stateKey] = {
       combatSkill: 0, combatSkillInitial: 0,
       endurance: 0, enduranceInitial: 0,
       attackModifier: 0,
-      hasHealingPotion: true, healingPotionUsed: false,
+      mediKitUnits: 0,
+      weaponBonus: 2,
       rolled: false,
       ratio: 0,
       enemy: { name: '', skill: 0, endurance: 0, enduranceMax: 0 },
@@ -20,14 +21,14 @@ function _data() {
       history: [],
     };
   }
-  const d = pt.sim276;
+  const d = pt[stateKey];
   if (d.combatSkill === undefined) d.combatSkill = 0;
   if (d.combatSkillInitial === undefined) d.combatSkillInitial = 0;
   if (d.endurance === undefined) d.endurance = 0;
   if (d.enduranceInitial === undefined) d.enduranceInitial = 0;
   if (d.attackModifier === undefined) d.attackModifier = 0;
-  if (d.hasHealingPotion === undefined) d.hasHealingPotion = true;
-  if (d.healingPotionUsed === undefined) d.healingPotionUsed = false;
+  if (d.mediKitUnits === undefined) d.mediKitUnits = d.hasHealingPotion !== false && !d.healingPotionUsed && d.rolled ? 1 : 0;
+  if (d.weaponBonus === undefined) d.weaponBonus = 0;
   if (d.rolled === undefined) d.rolled = false;
   if (d.ratio === undefined) d.ratio = 0;
   if (!d.enemy) d.enemy = { name: '', skill: 0, endurance: 0, enduranceMax: 0 };

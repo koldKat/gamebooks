@@ -59,6 +59,14 @@ for(const id of BOOK_IDS){
       pendingLuck:'player-hit',history:[{enemy:'Prior fight',outcome:'win',ts:42}],log:[]}
     : null;
   if (eyeLegacy) app.currentPlaythrough().sim257=structuredClone(eyeLegacy);
+  if ([278, 279].includes(id) && !PRESENTATION_ONLY) {
+    app.currentPlaythrough()['sim' + id] = {
+      combatSkill: 16, combatSkillInitial: 16, endurance: 20, enduranceInitial: 24,
+      attackModifier: 2, hasHealingPotion: true, healingPotionUsed: true,
+      rolled: true, ratio: 0, enemy: { name: '', skill: 0, endurance: 0, enduranceMax: 0 },
+      roundsThisBattle: 0, log: ['Earlier round'], history: [{ enemy: 'Earlier fight', outcome: 'win', ts: 42 }],
+    };
+  }
   if('MODE'==='mobile')await mobile.openSimForBook(id);
   else await desktop.showBattleSimForBook(id);
   const module=await import('REPO/public/js/battlesim/battlesim'+id+'.js');
@@ -742,6 +750,59 @@ for(const id of BOOK_IDS){
     overlay.querySelector('input[role="combobox"]').value = 'Пробен противник'; opponent('strength').value = 10; opponent('energy').value = 5;
     action('start').click();
     check(app.currentPlaythrough().sim731.fight.opponent.name === 'Пробен противник', 'Viking custom duel works without preset');
+  }
+  if ([276,3932].includes(id) && rosterSeeds[id].some(row=>row.stats?.nextEnemy) && !PRESENTATION_ONLY) {
+    const field = key => overlay.querySelector('#sim'+id+'-'+key);
+    const run = app.currentPlaythrough();
+    const name = field('enemy-pick');
+    const pair = rosterSeeds[id].find(row=>row.stats?.nextEnemy);
+    check(requestedRosters.has(276) && requestedRosters.has(id), 'Freeway Warrior loads shared table and book roster');
+    check(overlay.querySelector('.inv-modal-title').textContent.includes(id===3932?'Ядрен холокост':'Highway Holocaust'), 'Freeway Warrior loads each edition’s language');
+    name.dispatchEvent(new FocusEvent('focus'));
+    await Promise.resolve();
+    const option = [...overlay.querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(pair.name));
+    check(option, 'printed two-opponent encounter is selectable');
+    option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));
+    const random = Math.random;
+    try {
+      Math.random = () => 0;
+      field('roll').click();
+      const state = run['sim'+id];
+      check(state.combatSkillInitial===10 && state.enduranceInitial===20 && state.mediKitUnits===12, 'zero counts as ten only for medical units');
+      field('cs').value='35';
+      field('cs').dispatchEvent(new Event('change'));
+      field('round').click();
+      check(state.enemy.name===pair.stats.nextEnemy.name && field('cs').disabled && !state.history.length, 'second opponent starts automatically with setup locked');
+      field('round').click();
+      check(state.history.length===1 && state.history[0].outcome==='win' && state.roundsThisBattle===2, 'two opponents count as one completed encounter');
+      check(run.path.length===1 && !run[id===276?'sim3932':'sim276'], 'fight leaves story path and the other edition untouched');
+    } finally { Math.random = random; }
+  }
+  if ([278, 279].includes(id) && !PRESENTATION_ONLY) {
+    const field = key => overlay.querySelector('#sim' + id + '-' + key);
+    const run = app.currentPlaythrough();
+    const combat = run['sim' + id];
+    check(requestedRosters.has(276) && requestedRosters.has(id), 'Freeway Warrior loads the printed chart and its own roster');
+    check(combat.endurance === 20 && combat.weaponBonus === 0 && combat.mediKitUnits === 0 &&
+      combat.log[0] === 'Earlier round' && combat.history[0].enemy === 'Earlier fight', 'Freeway Warrior preserves legacy stats and history');
+    check(field('evade').hidden, 'Evasion is hidden without a permitting encounter');
+    const preset = rosterSeeds[id].find(row => row.stats?.rules?.canEvade);
+    check(preset?.stats.section === (id === 278 ? 302 : 120), 'Evasion is present for the printed encounter');
+    if (id === 279) {
+      const missingPreset = rosterSeeds[id].find(row => row.stats?.section === 162);
+      check(missingPreset?.hp === 24 && missingPreset.stats.rules.unarmedRounds === 1,
+        'Section 162 uses the terriers’ shared Endurance and unarmed opening round');
+    }
+    field('enemy-pick').dispatchEvent(new FocusEvent('focus'));
+    await Promise.resolve();
+    const option = [...overlay.querySelectorAll('[role="option"]')].find(item => item.textContent.startsWith(preset.name));
+    check(option, 'The encounter can be selected in the themed control');
+    option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    check(!field('evade').hidden && !field('evade').disabled, 'The encounter offers evasion');
+    field('evade').click();
+    check(combat.encounterResolved && combat.endurance === 20 && combat.enemy.endurance === preset.hp &&
+      combat.history.length === 1 && run.path.length === 1 && !run.sim276 && !run.sim3932,
+    'Evasion leaves story progress, earlier results and other editions intact');
   }
   if (AUDIT_LEGACY_ROSTERS && rosterSeeds[id]?.length && ([186,200,201,205].includes(id) ||
       !rosterSeeds[id].some(row => row.stats?.roster || row.stats?.schemaVersion === 1 && row.stats?.dataset))) {

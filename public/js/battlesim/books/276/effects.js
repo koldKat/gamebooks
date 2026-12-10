@@ -1,22 +1,25 @@
 // Book-specific spells, items and recovery; UI and persistence callbacks are injected.
 export function createEffects(getContext) {
 // BEGIN EXTRACTED RULES
-function _usePotion() {
-  const { HEALING_POTION_HEAL, _appendLog, _data, _renderAll, saveState, showAlert, t } = getContext();
+function _useMediKit() {
+  const { MEDI_KIT_HEAL, _appendLog, _data, _renderAll, saveState, t } = getContext();
 
   const d = _data();
-  if (!d || !d.rolled || !d.hasHealingPotion || d.healingPotionUsed) return;
-  if (d.roundsThisBattle > 0 && d.endurance > 0 && d.enemy.endurance > 0) {
-    showAlert(t('battlesim276.alert.potion_midfight'));
-    return;
-  }
-  d.healingPotionUsed = true;
+  if (!canUseMediKit(d)) return;
+  d.mediKitUnits--;
   const before = d.endurance;
-  d.endurance = Math.min(d.enduranceInitial, d.endurance + HEALING_POTION_HEAL);
-  _appendLog(d, t('battlesim276.log.potion', { before, endurance: d.endurance, enduranceMax: d.enduranceInitial }));
+  d.endurance = Math.min(d.enduranceInitial, d.endurance + MEDI_KIT_HEAL);
+  _appendLog(d, t('battlesim276.log.medikit', {
+    before, endurance: d.endurance, enduranceMax: d.enduranceInitial, remaining: d.mediKitUnits,
+  }));
   saveState();
   _renderAll();
 }
 // END EXTRACTED RULES
-  return { _usePotion };
+  return { _useMediKit };
+}
+
+export function canUseMediKit(data) {
+  return Boolean(data?.rolled && data.mediKitUnits > 0 && data.endurance > 0
+    && data.endurance < data.enduranceInitial);
 }
