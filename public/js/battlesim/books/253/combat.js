@@ -9,7 +9,8 @@ function _roll1d6() {
 
 function _enemyName(d) {
   const { msg } = getContext();
- return d.enemy.name.trim() || t('battlesim.default_enemy'); }
+  return d.enemy.name?.trim() || msg('log.default_enemy');
+}
 
 function _enemyNameSafe(d) {
   const { _enemyName, escapeHtml } = getContext();

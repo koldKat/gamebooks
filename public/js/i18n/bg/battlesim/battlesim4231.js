@@ -1,8 +1,9 @@
 export default {
-  'battlesim4231.status.not_ready': 'Хвърли заровете за начално Умение, Издръжливост и Късмет.',
+  'battlesim4231.status.not_ready': 'Хвърли заровете за началните показатели или ги въведи ръчно.',
   'battlesim4231.status.fallen': 'Загина в бой.',
   'battlesim4231.status.victory': 'Победа!',
   'battlesim4231.log.round': 'Рунд {round}. Ти: {playerAS}. {enemy}: {enemyAS}.',
+  'battlesim4231.log.default_enemy': 'неназован противник',
   'battlesim4231.log.both_avoided': 'И двамата отбягвате удара.',
   'battlesim4231.log.you_wound': 'Нанасяш {n} точки щета на {enemy}. Издръжливост: {stamina}/{staminaMax}.',
   'battlesim4231.log.enemy_wounds': '{enemy} ти нанася {n} точки щета. Твоята Издръжливост: {stamina}/{staminaMax}.',

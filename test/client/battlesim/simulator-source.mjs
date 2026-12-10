@@ -28,6 +28,10 @@ export function readFileSync(file, options) {
   panel=panel.replace(/^import \{ [^\n]+ \} from '\.\/(?:definition|state|combat|effects)\.js';\n/gm,'')
     .replace(/\/\/ BEGIN SIMULATOR WIRING[\s\S]*?\/\/ END SIMULATOR WIRING\n/,'')
     .replace(/\nexport \{ [^\n]+ as init, [^\n]+ as render, [^\n]+ as setVisible \};\n$/,'');
+  if (match[1] === '267') {
+    panel = "const stateKey = 'sim267';\nconst readRules = () => ({ENCOUNTER_RULES});\n" +
+      panel.slice(panel.indexOf('  const SVG_SKULL'), panel.indexOf('  return { init: initSim267'));
+  }
   const definition=read(path.join(directory,'definition.js'),'utf8');
   const constants=definition.slice(definition.indexOf('\n});')+5).replace(/^export /gm,'');
   const functions=modules.map(name=>read(path.join(directory,name+'.js'),'utf8')

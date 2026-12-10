@@ -1,29 +1,6 @@
-import {currentBookId, currentPlaythrough, saveState, apiFetch} from '../../run-context.js';
-import {getPlayBtnRow} from '../../../play/charsheet.js';
-import {showAlert, showConfirm} from '../../../ui-helpers/confirm.js';
-import {registerPanelShortcut, shortcutLabel, ALL_PANEL_OVERLAY_IDS} from '../../../core/util.js';
-import {t} from '../../../i18n.js';
-import {definition, getRoster, getSettings, loadRoster} from './definition.js';
-import {createFantasyState} from '../../engines/fighting-fantasy/state.js';
-import {createFantasyPanel} from '../../engines/fighting-fantasy/panel.js';
+import { definition, getRoster, getSettings, loadRoster } from './definition.js';
+import { createFantasyApp } from '../../engines/fighting-fantasy/app.js';
 
-const state = createFantasyState(definition, () => ({
-  getRun: currentPlaythrough, getBookId: () => currentBookId, saveState,
-}));
-const panel = createFantasyPanel({
-  document, definition, state, getRoster, getSettings, t,
-  getRun: currentPlaythrough, getBookId: () => currentBookId,
-  getButtonRow: getPlayBtnRow, showAlert, showConfirm,
-  registerShortcut({button, overlay, open, close}) {
-    button.innerHTML = shortcutLabel(t('battlesim.title'));
-    registerPanelShortcut('KeyS', {
-      getButton: () => button, getOverlay: () => overlay,
-      otherOverlayIds: ALL_PANEL_OVERLAY_IDS.filter(id => id !== overlay.id), open, close,
-    });
-  },
-});
-export const loadData = () => loadRoster(apiFetch);
-export function initSim266() { panel.init(); }
-export function renderSim266() { panel.render(); }
-export function setSim266Visible(value) { panel.setVisible(value); }
-export {initSim266 as init, renderSim266 as render, setSim266Visible as setVisible};
+export const { init, render, setVisible, loadData } =
+  createFantasyApp({ definition, getRoster, getSettings, loadRoster });
+export { init as initSim266, render as renderSim266, setVisible as setSim266Visible };

@@ -348,6 +348,7 @@ export function createFreewayWarriorPanel(definition) {
       delete d.enemy.rules;
       delete d.enemy.nextEnemy;
       delete d.startingEnemy;
+      d.roundsThisBattle = 0;
       d.encounterResolved = false;
       d.ratio = _effectiveSkill(d) - d.enemy.skill;
       saveState();

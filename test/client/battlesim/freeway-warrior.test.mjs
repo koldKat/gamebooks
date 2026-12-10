@@ -139,6 +139,54 @@ test('Skunk can be evaded only before fighting the first round', () => {
   assert.equal(data.roundsThisBattle, 1);
 });
 
+test('California Countdown coyote allows evasion and weapons starting in round three', () => {
+  const data = {
+    rolled: true, combatSkill: 16, attackModifier: 0, weaponBonus: 2,
+    endurance: 25, enduranceInitial: 25, roundsThisBattle: 0,
+    enemy: { name: 'Coyote', skill: 14, endurance: 19, enduranceMax: 19,
+      rules: { canEvade: true, earliestEvasionRound: 2, unarmedRounds: 2 } },
+  };
+  const { combat, outcomes } = fixture(data);
+  combat._evade();
+  assert.equal(data.roundsThisBattle, 0);
+  assert.equal(combat._effectiveSkill(data), 16);
+  combat._runRound();
+  assert.equal(combat.canEvade(data), false);
+  combat._runRound();
+  assert.equal(combat.canEvade(data), true);
+  assert.equal(combat._effectiveSkill(data), 18);
+  combat._evade();
+  assert.equal(data.encounterResolved, true);
+  assert.equal(data.enemy.endurance, 17);
+  assert.equal(data.endurance, 10);
+  assert.deepEqual(outcomes, []);
+});
+
+test('Deacon Blue ends at four unresolved rounds and can still be defeated in round four', () => {
+  const encounter = endurance => ({
+    rolled: true, combatSkill: 16, attackModifier: 0, weaponBonus: 2,
+    endurance: 29, enduranceInitial: 29, roundsThisBattle: 0,
+    enemy: { name: 'Deacon Blue', skill: 16, endurance, enduranceMax: endurance,
+      rules: { roundLimit: 4 } },
+  });
+  const unresolved = encounter(23);
+  const interrupted = fixture(unresolved);
+  const defeated = encounter(4);
+  const completed = fixture(defeated);
+  for (let round = 0; round < 5; round++) {
+    interrupted.combat._runRound();
+    completed.combat._runRound();
+  }
+  assert.equal(unresolved.roundsThisBattle, 4);
+  assert.equal(unresolved.encounterResolved, true);
+  assert.equal(unresolved.enemy.endurance, 19);
+  assert.deepEqual(interrupted.outcomes, []);
+  assert.ok(interrupted.logs.includes('battlesim276.log.round_limit'));
+  assert.equal(defeated.roundsThisBattle, 4);
+  assert.deepEqual(completed.outcomes, ['win']);
+  assert.ok(!completed.logs.includes('battlesim276.log.round_limit'));
+});
+
 test('encounters without printed evasion keep fighting normally', () => {
   const data = {
     rolled: true, combatSkill: 15, attackModifier: 0, weaponBonus: 0, endurance: 20,

@@ -32,7 +32,8 @@ function _data() {
 }
 
 function _notReady(d) {
- return !d.rolled; }
+  return !d.rolled && (d.player.skillInitial <= 0 || d.player.staminaInitial <= 0);
+}
 
 function _appendLog(d, line) {
 

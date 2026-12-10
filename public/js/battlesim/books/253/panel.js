@@ -40,7 +40,7 @@ export function createMagehunterPanel({ id, stateKey, i18nPrefix }) {
     else if (d.player.stamina <= 0)                   el.innerHTML = `${SVG_SKULL} ${msg('status.fallen')}`;
     else if (hasEnemy && d.enemy.stamina <= 0)         el.innerHTML = `${SVG_TROPHY} ${msg('status.victory')}`;
     else                                               el.innerHTML = '';
-    const over = notReady || d.player.stamina <= 0 || (hasEnemy && d.enemy.stamina <= 0);
+    const over = notReady || d.player.stamina <= 0 || d.enemy.stamina <= 0;
     document.getElementById(idFor('round')).disabled = over || !!d.pendingLuck;
     document.getElementById(idFor('luck-yes')).disabled = notReady || !d.pendingLuck || d.player.luck <= 0;
     document.getElementById(idFor('luck-no')).disabled  = notReady || !d.pendingLuck;

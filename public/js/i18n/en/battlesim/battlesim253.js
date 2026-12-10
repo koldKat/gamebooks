@@ -1,9 +1,10 @@
 // English translations: simulator 253.
 export default {
-    'battlesim253.status.not_ready':  'Roll your starting Skill, Stamina and Luck to begin.',
+    'battlesim253.status.not_ready':  'Roll or enter your starting stats to begin.',
     'battlesim253.status.fallen':     'You have fallen in battle.',
     'battlesim253.status.victory':    'Victory!',
     'battlesim253.log.round':         'Round {round}: you {playerAS} vs {enemy} {enemyAS}.',
+    'battlesim253.log.default_enemy': 'the enemy',
     'battlesim253.log.both_avoided':  'Both blows are avoided.',
     'battlesim253.log.you_wound':     'You wound {enemy} for {n}. Stamina: {stamina}/{staminaMax}.',
     'battlesim253.log.enemy_wounds':  '{enemy} wounds you for {n}. Stamina: {stamina}/{staminaMax}.',

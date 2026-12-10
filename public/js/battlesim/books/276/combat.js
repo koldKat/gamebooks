@@ -48,7 +48,8 @@ function canResolve(d) {
 
 function canEvade(d) {
   if (!canResolve(d) || d.enemy.rules?.canEvade !== true) return false;
-  return d.roundsThisBattle < (d.enemy.rules.latestEvasionRound ?? Infinity);
+  const { earliestEvasionRound = 0, latestEvasionRound = Infinity } = d.enemy.rules;
+  return d.roundsThisBattle >= earliestEvasionRound && d.roundsThisBattle < latestEvasionRound;
 }
 
 function finishEvasion(d) {
@@ -110,7 +111,14 @@ function resolveRound(d, evading) {
       playerLoss: playerLoss === 'K' ? t('battlesim276.log.k_word') : playerLoss,
       endurance: d.endurance, enduranceMax: d.enduranceInitial,
     }));
-    if (!evading) _checkBattleEnd(d);
+    if (!evading) {
+      if (d.endurance > 0 && d.enemy.endurance > 0 && d.roundsThisBattle === rules.roundLimit) {
+        d.encounterResolved = true;
+        _appendLog(d, t('battlesim276.log.round_limit', { round: rules.roundLimit }));
+      } else {
+        _checkBattleEnd(d);
+      }
+    }
   }
   d.ratio = _effectiveSkill(d) - d.enemy.skill;
   if (evading) {
