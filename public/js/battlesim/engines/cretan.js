@@ -5,6 +5,7 @@ import { showAlert } from '../../ui-helpers/confirm.js';
 import { getPlayBtnRow } from '../../play/charsheet.js';
 import { escapeHtml, registerPanelShortcut, shortcutLabel, ALL_PANEL_OVERLAY_IDS } from '../../core/util.js';
 import { t } from '../../i18n.js';
+import { PANKRATION_AREAS, resolvePankrationStrike } from './cretan-pankration.js';
 
 const SVG_SKULL  = `<svg class="sim-icon sim-icon-dead"  viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a8 8 0 0 0-8 8c0 2.8 1.4 5.3 3.6 6.8V20a1 1 0 0 0 1 1h6.8a1 1 0 0 0 1-1v-2.2C18.6 16.3 20 13.8 20 11a8 8 0 0 0-8-8zm-2.5 13v-1.5a.5.5 0 0 0-.5-.5H8l-.5-1 1-1-1-1 1-1H9a2.5 2.5 0 0 1 5 0h.5l1 1-1 1 1 1-.5 1h-1a.5.5 0 0 0-.5.5V16h-4z"/></svg>`;
 const SVG_TROPHY = `<svg class="sim-icon sim-icon-win"   viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v7a6 6 0 0 1-12 0V2zm-2 1H2v4a4 4 0 0 0 4 4v-1a3 3 0 0 1-3-3V3zm16 0h2v4a4 4 0 0 1-4 4v-1a3 3 0 0 0 3-3V3zm-7 13v2H9v2h6v-2h-2v-2a6 6 0 0 0 5-5.92V2H6v8.08A6 6 0 0 0 13 16z"/></svg>`;
@@ -37,6 +38,14 @@ export function strikeIsSingle(strikerStage, otherStage) {
   return true;                                       // only this striker Serious -> one die
 }
 
+export function resolveCartRoll(crew, total) {
+  const target = crew === 'hero' ? 'enemy' : 'hero';
+  if (total === 2) return `${crew}Falls`;
+  if (total === 9 || total === 10) return `${target}Falls`;
+  if (total === 11 || total === 12) return `${target}KnockedOut`;
+  return null;
+}
+
 export function stageName(stage) {
   if (stage >= DEAD)      return t('battlesim.cretan.stage_dead');
   if (stage === SERIOUS)  return t('battlesim.cretan.stage_serious');
@@ -47,12 +56,14 @@ export function stageName(stage) {
 // Factory: build a complete per-book simulator object. idPrefix/stateKey/prefix
 // and the Honour default are the only things that differ between books.
 export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaultHonour,
-  requiresDivineNameRules = [], printedEncounters = false }) {
+  requiresDivineNameRules = [], printedEncounters = false, supportsPankration = false,
+  supportsWoundBlessing = true, supportsWoundCarry = supportsPankration || [401, 402].includes(bookId),
+  supportsCombatRescue = supportsPankration, supportsVariableGroups = false, supportsHealingFlower = false,
+  initialNaturalMight = 4, initialNaturalProtection = 10 }) {
   const ID = idPrefix;                 // e.g. 'sim400'
   const K  = i18nPrefix;               // e.g. 'battlesim400'
   const tk = (suffix, params) => t(`${K}.${suffix}`, params);
   const printedFamily = printedEncounters || [400, 401, 402].includes(bookId);
-  const supportsWoundCarry = [401, 402].includes(bookId);
   const woundName = stage => printedEncounters
     ? tk(['wound.healthy', 'wound.wounded', 'wound.serious', 'wound.dead'][Math.min(stage, DEAD)])
     : stageName(stage);
@@ -63,8 +74,8 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
     if (!pt[stateKey]) {
       pt[stateKey] = {
         player: {
-          naturalMight: 4, weaponMight: 1,
-          naturalProtection: 10, armourProtection: 0,
+          naturalMight: initialNaturalMight, weaponMight: 1,
+          naturalProtection: initialNaturalProtection, armourProtection: 0,
           divineWeapon: false,
           honour: defaultHonour, honourInitial: defaultHonour,
           honourToMight: 0, honourToProtection: 0, honourReward: 0,
@@ -79,9 +90,9 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
     }
     const d = pt[stateKey];
     const p = d.player, e = d.enemy;
-    if (p.naturalMight === undefined) p.naturalMight = 4;
+    if (p.naturalMight === undefined) p.naturalMight = initialNaturalMight;
     if (p.weaponMight === undefined) p.weaponMight = 1;
-    if (p.naturalProtection === undefined) p.naturalProtection = 10;
+    if (p.naturalProtection === undefined) p.naturalProtection = initialNaturalProtection;
     if (p.armourProtection === undefined) p.armourProtection = 0;
     if (p.divineWeapon === undefined) p.divineWeapon = false;
     if (p.honour === undefined) p.honour = defaultHonour;
@@ -100,7 +111,10 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
     return d;
   }
 
-  function _enemyName(d) { return d.enemy.name.trim() || tk('ui.enemy'); }
+  function _enemyName(d) {
+    const enemy = d.enemy;
+    return enemy.encounter?.opponents?.[enemy.opponentIndex]?.name || enemy.name.trim() || tk('ui.enemy');
+  }
   function _enemyNameSafe(d) { return escapeHtml(_enemyName(d)); }
 
   function _appendLog(d, line, tone) {
@@ -112,11 +126,15 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
     const rules = d.enemy.encounter;
     return d.player.naturalMight + (rules?.weaponMight ?? d.player.weaponMight) + (rules?.heroMightDelta ?? 0);
   }
-  function _playerProt(d)  { return d.player.naturalProtection + d.player.armourProtection; }
+  function _playerProt(d) {
+    const rules = d.enemy.encounter;
+    return d.player.naturalProtection + (rules?.armourProtection ?? d.player.armourProtection)
+      + (rules?.weaponProtection ?? 0);
+  }
   function _enemyMight(d) {
     const e = d.enemy;
     const rules = e.encounter;
-    return e.might + Math.max(0, e.companions)
+    return e.might + (rules?.noGroupBonus ? 0 : Math.max(0, e.companions))
       - (rules?.crowdHits ? e.hits : 0) - (rules?.decay ?? 0) * d.roundsThisBattle;
   }
   function _enemyProtection(d) {
@@ -132,7 +150,7 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
 
   function _recordOutcome(d, outcome) {
     d.history.push({
-      enemy: _enemyName(d), outcome,
+      enemy: d.enemy.encounter?.opponents ? d.enemy.name : _enemyName(d), outcome,
       playerStage: d.player.stage, ts: Date.now(),
     });
   }
@@ -205,11 +223,46 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
     if (section) _appendLog(d, tk('log.episode', { n: section }));
   }
 
+  function _pankrationStrike(area) {
+    const d = _data();
+    const rules = d?.enemy.encounter?.boxing;
+    if (!rules || !d.enemy.boxing || _over(d)) return;
+    const heroAttacking = d.enemy.boxing.heroAttacking;
+    const roll = _die();
+    const strike = resolvePankrationStrike(d.enemy.boxing, rules, area, roll);
+    if (!strike) return;
+
+    d.enemy.boxing = strike.fight;
+    d.roundsThisBattle++;
+    const parameters = {
+      attack: tk(`boxing.area.${strike.attack}`),
+      block: tk(`boxing.area.${strike.block}`),
+      damage: strike.damage,
+      roll,
+    };
+    const result = strike.blocked ? 'block' : 'hit';
+    const side = heroAttacking ? 'hero' : 'enemy';
+    _appendLog(d, tk(`boxing.log.${side}_${result}`, parameters),
+      strike.blocked ? undefined : heroAttacking ? 'success' : 'danger');
+
+    if (strike.outcome === 'win') {
+      const ending = strike.fight.enemyEndurance === 0 ? 'knockout' : 'death';
+      _appendLog(d, `${SVG_TROPHY} ${tk(`boxing.log.${ending}`)}`, 'success');
+      _recordOutcome(d, 'win');
+    } else if (strike.outcome === 'loss') {
+      _finishLoss(d);
+    }
+    if (strike.outcome) _setEncounterResult(d, strike.outcome, strike.section);
+    saveState();
+    _renderAll();
+  }
+
   function _printedFoeThrust(d) {
     const e = d.enemy, rules = e.encounter;
     const boost = _spendForStrike(d, 'honourToProtection', 'log.spent_prot');
+    const healthyReinforcements = e.companions > 0 && rules.enemyStart !== SERIOUS;
     const single = rules.enemyDice === 1 ||
-      (e.stage === SERIOUS && (d.player.stage !== SERIOUS || e.companions > 0));
+      (e.stage === SERIOUS && (d.player.stage !== SERIOUS || healthyReinforcements));
     const foe = resolveStrike(_enemyMight(d), _playerProt(d) + boost, { single });
     _logStrike(d, foe, false);
     if (!foe.hit) return;
@@ -218,8 +271,22 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
       _appendLog(d, tk('log.absorbed_wound'));
       return;
     }
+    if (d.player.stage === SERIOUS && d.player.flowerHits > 0) {
+      d.player.flowerHits--;
+      _appendLog(d, tk('log.flower_wound', { remaining: d.player.flowerHits }), 'danger');
+      return;
+    }
     d.player.stage++;
+    if (rules.enduranceDamage) {
+      d.player.endurance = Math.max(0, d.player.endurance - rules.enduranceDamage);
+      _appendLog(d, tk('log.endurance_damage', { damage: rules.enduranceDamage, endurance: d.player.endurance }), 'danger');
+      if (d.player.endurance === 0) d.player.stage = DEAD;
+    }
     _appendLog(d, tk('log.you_wounded', { state: woundName(d.player.stage) }));
+    if (d.player.stage === SERIOUS && rules.heroSeriousSection && !e.heroSeriousShown) {
+      e.heroSeriousShown = true;
+      _appendLog(d, tk('log.episode', { n: rules.heroSeriousSection }));
+    }
     if (d.player.stage >= DEAD) {
       _finishLoss(d);
       _setEncounterResult(d, 'loss', rules.death);
@@ -244,13 +311,48 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
     }
   }
 
+  function _canResumeAfterRescue(d) {
+    const result = d.encounterResult;
+    const episode = d.enemy.encounter?.resumeAfterRescue;
+    return Boolean(episode && result?.outcome === 'loss' && !d.rescueUsed && result.section === episode);
+  }
+
+  function _resumeAfterRescue() {
+    const d = _data();
+    if (!d || !_canResumeAfterRescue(d)) return;
+    d.rescueUsed = true;
+    d.player.stage = HEALTHY;
+    const rules = d.enemy.encounter;
+    if (rules.rescueHonour !== undefined) d.player.honour = rules.rescueHonour;
+    d.enemy.freeHeroStrikes += rules.rescueFreeStrikes ?? 0;
+    delete d.encounterResult;
+    _appendLog(d, tk('log.rescue_resume'));
+    saveState();
+    _renderAll();
+  }
+
   function _runPrintedRound(d) {
     const e = d.enemy, rules = e.encounter;
     if (!_beginPrintedRound(d)) return;
-    if (rules.enemyFirst) _printedFoeThrust(d);
+    if (rules.cart) {
+      _runCartRound(d, rules.cart);
+      return;
+    }
+    if (d.roundsThisBattle === 1 && d.flowerAtStart) {
+      _appendLog(d, tk('log.flower_first_strike'));
+      _printedFoeThrust(d);
+      _checkPrintedRoundLimit(d);
+      return;
+    }
+    const freeStrike = e.freeHeroStrikes > 0;
+    if (freeStrike) e.freeHeroStrikes--;
+    const enemyFirst = rules.enemyFirst && !freeStrike;
+    if (enemyFirst) _printedFoeThrust(d);
     if (_over(d)) return;
     const boost = _spendForStrike(d, 'honourToMight', 'log.spent_might');
-    const single = d.player.stage === SERIOUS && (e.stage !== SERIOUS || e.companions > 0);
+    const healthyReinforcements = e.companions > 0 && rules.enemyStart !== SERIOUS;
+    const single = rules.heroDice === 1 ||
+      (d.player.stage === SERIOUS && (e.stage !== SERIOUS || healthyReinforcements));
     const hero = resolveStrike(_playerMight(d) + boost, _enemyProtection(d), {
       single, canHit: !e.needsDivine || d.player.divineWeapon,
     });
@@ -264,24 +366,49 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
         defeated = e.hits >= rules.crowdHits;
       } else {
         e.stage++;
+        if (e.stage === SERIOUS && rules.enemySeriousSection && !e.enemySeriousShown) {
+          e.enemySeriousShown = true;
+          _appendLog(d, tk('log.episode', { n: rules.enemySeriousSection }));
+          if (rules.reverseSeriousHit) e.stage = WOUNDED;
+        }
         _appendLog(d, tk('log.foe_wounded', { enemy: _enemyNameSafe(d), state: woundName(e.stage) }));
         if (e.stage >= (rules.enemyLimit ?? DEAD)) {
-          if (rules.group && e.companions > 0) {
+          if ((rules.group || rules.groupRange || rules.opponents) && e.companions > 0) {
             e.companions--;
-            e.stage = HEALTHY;
+            e.stage = rules.enemyStart ?? HEALTHY;
+            if (rules.opponents) _loadPrintedOpponent(e, e.opponentIndex + 1);
             _appendLog(d, tk('log.next_foe', { count: e.companions + 1 }));
           } else defeated = true;
         }
       }
       if (defeated) {
         const destination = d.player.stage > HEALTHY && rules.winWhenWounded ? rules.winWhenWounded : rules.win;
-        _finishWin(d);
-        _setEncounterResult(d, 'win', destination);
+        if (!rules.intermediate) _finishWin(d);
+        _setEncounterResult(d, rules.intermediate ? 'ended' : 'win', destination);
         return;
       }
     }
-    if (!rules.enemyFirst) _printedFoeThrust(d);
+    if (!enemyFirst && !freeStrike) {
+      const strikes = rules.enemyStrikes ?? 1;
+      for (let strike = 0; strike < strikes && !_over(d); strike++) _printedFoeThrust(d);
+    }
     _checkPrintedRoundLimit(d);
+  }
+
+  function _runCartRound(d, rules) {
+    for (const role of ['hero', 'enemy']) {
+      const dice = [_die(), _die()];
+      const outcome = resolveCartRoll(role, dice[0] + dice[1]);
+      const who = role === 'hero' ? tk('ui.you') : _enemyNameSafe(d);
+      _appendLog(d, tk('cart.roll', { who, dice: dice.join('+') }));
+      if (!outcome) continue;
+      const fought = outcome.startsWith('enemy') ? 'win' : 'loss';
+      _appendLog(d, tk(`cart.${outcome}`), fought === 'win' ? 'success' : 'danger');
+      _recordOutcome(d, fought);
+      _setEncounterResult(d, fought, rules[outcome]);
+      return;
+    }
+    if (d.roundsThisBattle >= rules.roundLimit) _setEncounterResult(d, 'ended', rules.draw);
   }
 
   function _retreat() {
@@ -290,6 +417,21 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
     if (!rules?.retreat || _over(d) || d.retreatTried || d.player.stage >= SERIOUS) return;
     d.retreatTried = true;
     d.player.honour = Math.max(0, d.player.honour - 1);
+    if (rules.retreatNoExit) {
+      if (rules.retreatWound) {
+        d.player.stage++;
+        _appendLog(d, tk('log.you_wounded', { state: woundName(d.player.stage) }), 'danger');
+        _setEncounterResult(d, 'ended', rules.retreat);
+        saveState();
+        _renderAll();
+        return;
+      }
+      _appendLog(d, tk('log.episode', { n: rules.retreat }));
+      _appendLog(d, tk('log.retreat_no_exit'));
+      saveState();
+      _renderAll();
+      return;
+    }
     const roll = _die();
     const success = roll <= (rules.retreatMax ?? 4);
     _appendLog(d, tk(success ? 'log.retreat_ok' : 'log.retreat_failed', { roll }));
@@ -305,9 +447,16 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
   function _surrender() {
     const d = _data();
     const rules = d?.enemy.encounter;
-    if (!rules?.surrender || _over(d) || d.player.stage !== SERIOUS) return;
+    if (!rules?.surrender || _over(d) || d.surrenderTried || d.player.stage !== SERIOUS) return;
     _appendLog(d, tk('log.surrender'));
-    _setEncounterResult(d, 'ended', rules.surrender);
+    if (rules.surrenderRefused && !rules.surrenderContinuation) {
+      d.surrenderTried = true;
+      _appendLog(d, tk('log.episode', { n: rules.surrender }));
+      _appendLog(d, tk('log.surrender_refused'));
+    } else {
+      if (rules.surrenderContinuation) _appendLog(d, tk('log.surrender_refused'));
+      _setEncounterResult(d, 'ended', rules.surrender);
+    }
     saveState();
     _renderAll();
   }
@@ -333,7 +482,8 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
     const printedRules = printedFamily && d.printedCombatRules === 1;
     const carryWounds = printedRules && ((supportsWoundCarry && d.carryWounds === true)
       || d.enemy.encounter?.continues === true);
-    if (reward && (!printedRules || d.player.honour > 0)) {
+    if (d.enemy.encounter?.restoreHonourOnWin) d.player.honour = d.player.honourInitial;
+    else if (reward && (!printedRules || d.player.honour > 0)) {
       d.player.honour += reward;
       _appendLog(d, tk('log.honour_reward', { n: reward, honour: d.player.honour }));
     }
@@ -358,22 +508,51 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
     d.player.honourToMight = 0;
     d.player.honourToProtection = 0;
     if (d.enemy.encounter) d.player.absorbWound = d.absorbWoundAtStart === true;
+    if (supportsHealingFlower) d.player.flowerHits = d.flowerAtStart ? 2 : 0;
     _resetOpponent(d);
     d.roundsThisBattle = 0;
     if (d.log.length) _appendLog(d, tk('log.reset_sep'));
-    _appendLog(d, tk('log.reset'));
+    _appendLog(d, tk(d.enemy.boxing ? 'boxing.log.reset' : 'log.reset'));
     saveState();
     _renderAll();
   }
 
   function _resetOpponent(d) {
     const e = d.enemy, rules = e.encounter;
-    e.stage = rules?.enemyStart ?? HEALTHY;
+    e.stage = e.stageAtStart ?? rules?.enemyStart ?? HEALTHY;
+    if (rules?.boxing) {
+      d.heroEnduranceAtStart ??= 30;
+      e.boxing = {
+        heroEndurance: d.heroEnduranceAtStart,
+        enemyEndurance: rules.boxing.enemyEndurance,
+        heroAttacking: true,
+      };
+    } else {
+      delete e.boxing;
+    }
     if (!rules) return;
     delete d.encounterResult;
+    if (rules.enduranceDamage) {
+      d.heroEnduranceAtStart ??= 30;
+      d.player.endurance = d.heroEnduranceAtStart;
+    }
     d.retreatTried = false;
+    delete d.rescueUsed;
+    d.surrenderTried = false;
     e.hits = 0;
-    e.companions = rules.group ? rules.group - 1 : (rules.mightFromCompanions ?? 0);
+    e.freeHeroStrikes = rules.freeHeroStrikes ?? 0;
+    e.heroSeriousShown = false;
+    e.enemySeriousShown = false;
+    e.companions = rules.groupRange ? e.startingGroup - 1 : rules.opponents ? rules.opponents.length - 1 :
+      rules.group ? (e.companionsAtStart ?? rules.group - 1) : (rules.mightFromCompanions ?? 0);
+    if (rules.opponents) _loadPrintedOpponent(e, 0);
+  }
+
+  function _loadPrintedOpponent(enemy, index) {
+    const member = enemy.encounter.opponents[index];
+    enemy.opponentIndex = index;
+    enemy.might = member.might;
+    enemy.protection = member.protection;
   }
 
   // ── Render ───────────────────────────────────────────────────────────────
@@ -386,9 +565,11 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
     if (!d || !el) return;
     const rules = d.enemy.encounter;
     const result = d.encounterResult;
-    if (result?.outcome === 'win') el.innerHTML = `${SVG_TROPHY} ${tk('status.episode', { n: result.section })}`;
+    if (result?.outcome === 'win') el.innerHTML = `${SVG_TROPHY} ${tk(result.section ? 'status.episode' : 'status.victory', { n: result.section })}`;
     else if (result?.outcome === 'loss') el.innerHTML = `${SVG_SKULL} ${tk(result.section ? 'status.episode' : 'status.defeat', { n: result.section })}`;
     else if (result) el.textContent = tk('status.episode', { n: result.section });
+    else if (rules?.cart) el.textContent = tk('cart.ready');
+    else if (d.enemy.boxing) el.textContent = tk(d.enemy.boxing.heroAttacking ? 'boxing.attack' : 'boxing.defend');
     else if (d.enemy.pankration)   el.innerHTML = tk('status.pankration');
     else if (!d.enemy.hasStats)    el.innerHTML = tk('status.pick');
     else if (d.player.stage >= DEAD) el.innerHTML = `${SVG_SKULL} ${tk('status.defeat')}`;
@@ -397,7 +578,12 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
       you: woundName(d.player.stage), enemy: _enemyNameSafe(d), estate: woundName(d.enemy.stage),
     });
     const strikeBtn = document.getElementById(`${ID}-strike`);
-    if (strikeBtn) strikeBtn.disabled = !_ready(d) || _over(d);
+    if (strikeBtn) {
+      strikeBtn.hidden = Boolean(d.enemy.boxing);
+      strikeBtn.disabled = !_ready(d) || _over(d);
+    }
+    const resume = document.getElementById(`${ID}-rescue-resume`);
+    if (resume) resume.hidden = !_canResumeAfterRescue(d);
     const retreat = document.getElementById(`${ID}-retreat`);
     const surrender = document.getElementById(`${ID}-surrender`);
     if (retreat) {
@@ -406,8 +592,40 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
     }
     if (surrender) {
       surrender.hidden = !rules?.surrender;
-      surrender.disabled = _over(d) || d.player.stage !== SERIOUS;
+      surrender.disabled = _over(d) || d.surrenderTried || d.player.stage !== SERIOUS;
     }
+  }
+
+  function _renderPankration(d) {
+    if (!supportsPankration) return;
+    const fight = d.enemy.boxing;
+    const usesEndurance = Boolean(d.enemy.encounter?.enduranceDamage);
+    document.getElementById(`${ID}-boxing-controls`).hidden = !fight;
+    document.getElementById(`${ID}-ordinary-hero`).hidden = Boolean(fight);
+    document.getElementById(`${ID}-ordinary-opponent`).hidden = Boolean(fight);
+    document.getElementById(`${ID}-endurance-row`).hidden = !usesEndurance;
+    const pick = document.getElementById(`${ID}-enemy-pick`);
+    pick.disabled = Boolean(fight && d.roundsThisBattle && !_over(d));
+    if (usesEndurance) _renderEndurance(`${ID}-endurance`, d.player.endurance, d);
+    if (!fight) return;
+
+    _renderEndurance(`${ID}-boxing-endurance`, fight.heroEndurance, d);
+    document.getElementById(`${ID}-boxing-opponent`).textContent =
+      tk('boxing.endurance_summary', { endurance: fight.enemyEndurance });
+    for (const area of PANKRATION_AREAS) {
+      const button = document.getElementById(`${ID}-boxing-${area}`);
+      button.disabled = _over(d) || fight.heroEndurance <= 0;
+      button.setAttribute('aria-label', tk(fight.heroAttacking ? 'boxing.target' : 'boxing.block',
+        { area: tk(`boxing.area.${area}`) }));
+    }
+  }
+
+  function _renderEndurance(id, value, d) {
+    const input = document.getElementById(id);
+    const locked = Boolean(d.roundsThisBattle || _over(d));
+    input.value = value;
+    input.disabled = locked;
+    for (const step of document.querySelectorAll(`[data-id="${id}"]`)) step.disabled = locked;
   }
 
   function _renderInputs() {
@@ -417,7 +635,7 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
     _setVal(`${ID}-p-might`, p.naturalMight);
     _setVal(`${ID}-p-weapon`, e.encounter?.weaponMight ?? p.weaponMight);
     _setVal(`${ID}-p-prot`, p.naturalProtection);
-    _setVal(`${ID}-p-armour`, p.armourProtection);
+    _setVal(`${ID}-p-armour`, e.encounter?.armourProtection ?? p.armourProtection);
     _setVal(`${ID}-p-honour`, p.honour);
     _setVal(`${ID}-p-h2m`, p.honourToMight);
     _setVal(`${ID}-p-h2p`, p.honourToProtection);
@@ -456,13 +674,30 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
         blessing.checked = Boolean(p.absorbWound);
         blessing.disabled = !e.encounter || d.roundsThisBattle > 0 || _over(d);
       }
+      const flower = document.getElementById(`${ID}-healing-flower`);
+      if (flower) {
+        flower.checked = Boolean(d.flowerAtStart);
+        flower.disabled = !e.encounter || Boolean(e.encounter.cart) || d.roundsThisBattle > 0 || _over(d);
+      }
       const locks = {
         'e-might': Boolean(e.encounter),
         'e-prot': Boolean(e.encounter),
         'e-companions': Boolean(e.encounter),
         'e-divine': Boolean(e.encounter),
         'p-weapon': e.encounter?.weaponMight !== undefined,
+        'p-armour': e.encounter?.armourProtection !== undefined,
       };
+      const group = document.getElementById(`${ID}-e-group`);
+      if (group) {
+        const range = e.encounter?.groupRange;
+        group.closest('.inv-edit-row').hidden = !range;
+        group.disabled = !range || Boolean(d.roundsThisBattle || _over(d));
+        if (range) {
+          [group.min, group.max] = range;
+          group.value = e.startingGroup;
+        }
+        for (const control of document.querySelectorAll(`[data-id="${group.id}"]`)) control.disabled = group.disabled;
+      }
       for (const [field, disabled] of Object.entries(locks)) {
         const id = `${ID}-${field}`;
         const input = document.getElementById(id);
@@ -477,7 +712,15 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
         rules?.divineEquipmentBonus && tk('ui.divine_bonus')].filter(Boolean).join(' ');
       notes.hidden = !notes.textContent;
     }
+    const specialRound = Boolean(e.encounter?.cart);
+    const ordinaryHero = document.getElementById(`${ID}-ordinary-hero`);
+    const ordinaryOpponent = document.getElementById(`${ID}-ordinary-opponent`);
+    if (!supportsPankration) {
+      if (ordinaryHero) ordinaryHero.hidden = specialRound;
+      if (ordinaryOpponent) ordinaryOpponent.hidden = specialRound;
+    }
 
+    _renderPankration(d);
     _renderStatus();
   }
 
@@ -539,11 +782,18 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
     try {
       const res = await apiFetch(`/api/books/${currentBookId}/enemies`);
       _enemyList = res.ok ? await res.json() : [];
+      if (printedEncounters) _enemyList = _enemyList.filter(enemy => !enemy.stats?.supersededPreset);
     } catch (_) { _enemyList = []; }
     return _enemyList;
   }
 
   function _applyEnemy(d, enemy) {
+    const combat = enemy.stats?.combat;
+    const followsPreviousFight = d.encounterResult?.outcome === 'ended' &&
+      d.encounterResult.section === enemy.stats?.section;
+    const preserveOpponent = followsPreviousFight && combat?.preserveOpponentWounds;
+    d.enemy.stageAtStart = preserveOpponent ? d.enemy.stage : undefined;
+    d.enemy.companionsAtStart = preserveOpponent ? d.enemy.companions : undefined;
     const carryPreviousWounds = (supportsWoundCarry && d.printedCombatRules === 1 && d.carryWounds === true)
       || (printedEncounters && (
         (d.encounterResult?.outcome !== 'loss' && d.encounterResult?.section
@@ -553,27 +803,33 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
     if (supportsWoundCarry) d.carryWounds = d.nextCarryWounds === true;
     const attack = enemy.attack, defense = enemy.defense;
     d.enemy.name = enemy.name;
-    d.enemy.pankration = /pankration/i.test(enemy.name) || attack == null || defense == null;
+    d.enemy.pankration = Boolean(enemy.stats?.combat?.boxing) ||
+      /pankration/i.test(enemy.name) || attack == null || defense == null;
     if (d.enemy.pankration) {
       d.enemy.hasStats = false;
       d.enemy.might = 0;
       d.enemy.protection = 0;
     } else {
       d.enemy.might = (attack || 0) + (enemy.pb || 0);  // pb = foe's weapon Might bonus
-      d.enemy.protection = defense || 0;
+      d.enemy.protection = (defense || 0) + (enemy.stats?.combat?.enemyArmourProtection ?? 0);
       d.enemy.hasStats = true;
     }
     d.enemy.needsDivine = requiresDivineNameRules.some(rule => rule.test(enemy.name));
     if (!carryPreviousWounds) d.player.stage = HEALTHY;
     if (printedEncounters) {
-      if (enemy.stats?.combat) {
-        d.enemy.encounter = enemy.stats.combat;
-        d.heroStageAtStart = d.player.stage;
+      if (combat) {
+        d.enemy.encounter = combat;
+        d.enemy.startingGroup = d.enemy.encounter.groupRange?.[0];
+        d.player.stage = d.heroStageAtStart = d.enemy.encounter.heroStart ?? d.player.stage;
         d.absorbWoundAtStart = false;
         d.player.absorbWound = false;
       } else {
         delete d.enemy.encounter;
         delete d.encounterResult;
+      }
+      if (supportsHealingFlower) {
+        d.flowerAtStart = false;
+        d.player.flowerHits = 0;
       }
       d.player.honourInitial = d.player.honour;
     }
@@ -601,8 +857,9 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
       if (!matches.length) { closeDropdown(); return; }
       dropdown.innerHTML = matches.map((e, i) => {
         const might = e.attack == null ? '?' : (e.attack + (e.pb || 0));
-        const prot = e.defense == null ? '?' : e.defense;
-        return `<li role="option" id="${ID}-enemy-pick-opt-${i}" data-idx="${i}">${escapeHtml(e.name)}<span class="ac-sub">M:${might} P:${prot}</span></li>`;
+        const prot = e.defense == null ? '?' : e.defense + (e.stats?.combat?.enemyArmourProtection ?? 0);
+        const stats = e.stats?.combat?.cart ? '' : `<span class="ac-sub">M:${might} P:${prot}</span>`;
+        return `<li role="option" id="${ID}-enemy-pick-opt-${i}" data-idx="${i}">${escapeHtml(e.name)}${stats}</li>`;
       }).join('');
       activeIdx = -1;
       dropdown.classList.add('open');
@@ -675,7 +932,7 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
         </div>
         <div class="bsim-body">
           <div class="bsim-col bsim-col-left">
-            <div class="bsim-side">
+            <div class="bsim-side" id="${ID}-ordinary-hero">
               <div class="bsim-side-title">${tk('ui.you')}</div>
               ${_numField(tk('ui.natural_might'), `${ID}-p-might`)}
               ${_numField(tk('ui.weapon_might'), `${ID}-p-weapon`)}
@@ -691,12 +948,16 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
                     ${[HEALTHY, WOUNDED, SERIOUS].map(stage => `<option value="${stage}">${woundName(stage)}</option>`).join('')}
                   </select>
                 </div>
-                ${_checkField(tk('ui.asclepius'), `${ID}-asclepius`)}` : ''}
+                ${supportsWoundBlessing ? _checkField(tk('ui.asclepius'), `${ID}-asclepius`) : ''}` : ''}
+              ${supportsHealingFlower ? _checkField(tk('ui.healing_flower'), `${ID}-healing-flower`) : ''}
               ${_numField(tk('ui.honour'), `${ID}-p-honour`)}
               ${_numField(tk('ui.honour_to_might'), `${ID}-p-h2m`)}
               ${_numField(tk('ui.honour_to_prot'), `${ID}-p-h2p`)}
               ${_numField(tk('ui.honour_reward'), `${ID}-p-reward`)}
-              ${[401, 402].includes(bookId) ? _checkField(tk('ui.carry_wounds'), `${ID}-carry-wounds`) : ''}
+              ${supportsPankration ? `<div id="${ID}-endurance-row" hidden>
+                ${_numField(tk('boxing.endurance'), `${ID}-endurance`)}
+              </div>` : ''}
+              ${supportsWoundCarry ? _checkField(tk('ui.carry_wounds'), `${ID}-carry-wounds`) : ''}
             </div>
             <div class="bsim-side">
               <div class="bsim-side-title">${tk('ui.enemy')}</div>
@@ -707,18 +968,31 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
                   <ul id="${ID}-enemy-pick-dropdown" class="autocomplete-dropdown" role="listbox"></ul>
                 </div>
               </div>
+              <div id="${ID}-ordinary-opponent">
               ${_numField(tk('ui.might'), `${ID}-e-might`)}
               ${_numField(tk('ui.protection'), `${ID}-e-prot`)}
               ${_numField(tk('ui.companions'), `${ID}-e-companions`)}
               ${_checkField(tk('ui.needs_divine'), `${ID}-e-divine`)}
-              ${printedEncounters ? `<p id="${ID}-encounter-notes" class="bsim-ae-display" hidden></p>` : ''}
+              ${supportsVariableGroups ? _numField(tk('ui.group_count'), `${ID}-e-group`) : ''}
               <div class="bsim-ae-display" id="${ID}-e-might-total"></div>
               <div class="inv-edit-row"><span class="inv-edit-label bsim-stat-label">${tk('ui.wound')}</span><span id="${ID}-e-state" class="bsim-ae-display"></span></div>
+              </div>
+              ${printedEncounters ? `<p id="${ID}-encounter-notes" class="bsim-ae-display" hidden></p>` : ''}
             </div>
+            ${supportsPankration ? `
+              <div class="bsim-side" id="${ID}-boxing-controls" hidden>
+                <div class="bsim-side-title">${tk('boxing.title')}</div>
+                ${_numField(tk('boxing.endurance'), `${ID}-boxing-endurance`)}
+                <div id="${ID}-boxing-opponent" class="bsim-ae-display"></div>
+                <div class="inv-modal-ftr">
+                  ${PANKRATION_AREAS.map(area => `<button id="${ID}-boxing-${area}" class="inv-add-btn">${tk(`boxing.area.${area}`)}</button>`).join('')}
+                </div>
+              </div>` : ''}
             <div id="${ID}-status" class="bsim-status"></div>
             <div class="inv-modal-ftr">
               <button id="${ID}-strike" class="inv-add-btn bsim-action-primary">${tk('btn.strike')}</button>
               ${printedEncounters ? `
+                ${supportsCombatRescue ? `<button id="${ID}-rescue-resume" class="inv-add-btn" hidden>${tk('btn.rescue_resume')}</button>` : ''}
                 <button id="${ID}-retreat" class="inv-add-btn" hidden>${tk('btn.retreat')}</button>
                 <button id="${ID}-surrender" class="inv-add-btn" hidden>${tk('btn.surrender')}</button>` : ''}
               <button id="${ID}-reset" class="inv-add-btn">${tk('btn.reset')}</button>
@@ -758,6 +1032,12 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
     });
 
     document.getElementById(`${ID}-strike`).addEventListener('click', _runRound);
+    if (supportsPankration) {
+      for (const area of PANKRATION_AREAS) {
+        document.getElementById(`${ID}-boxing-${area}`).addEventListener('click', () => _pankrationStrike(area));
+      }
+    }
+    document.getElementById(`${ID}-rescue-resume`)?.addEventListener('click', _resumeAfterRescue);
     document.getElementById(`${ID}-retreat`)?.addEventListener('click', _retreat);
     document.getElementById(`${ID}-surrender`)?.addEventListener('click', _surrender);
     document.getElementById(`${ID}-p-start-stage`)?.addEventListener('change', event => {
@@ -772,6 +1052,13 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
       const d = _data();
       if (!d?.enemy.encounter || d.roundsThisBattle || _over(d)) return;
       d.player.absorbWound = d.absorbWoundAtStart = event.target.checked;
+      saveState();
+    });
+    document.getElementById(`${ID}-healing-flower`)?.addEventListener('change', event => {
+      const d = _data();
+      if (!d?.enemy.encounter || d.enemy.encounter.cart || d.roundsThisBattle || _over(d)) return;
+      d.flowerAtStart = event.target.checked;
+      d.player.flowerHits = d.flowerAtStart ? 2 : 0;
       saveState();
     });
     document.getElementById(`${ID}-reset`).addEventListener('click', _resetBattle);
@@ -802,6 +1089,9 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
       [`${ID}-e-might`]:      ['enemy', 'might'],
       [`${ID}-e-prot`]:       ['enemy', 'protection'],
       [`${ID}-e-companions`]: ['enemy', 'companions'],
+      [`${ID}-e-group`]:      ['enemy', 'startingGroup'],
+      [`${ID}-boxing-endurance`]: ['enemy', 'heroEndurance'],
+      [`${ID}-endurance`]: ['player', 'endurance'],
     };
     function _applyField(id, val) {
       const d = _data();
@@ -810,6 +1100,26 @@ export function createCretanSim({ bookId, idPrefix, stateKey, i18nPrefix, defaul
       if (!map) return;
       if (document.getElementById(id)?.disabled) return;
       val = Math.max(0, val);
+      if (id === `${ID}-boxing-endurance`) {
+        if (!d.enemy.boxing || d.roundsThisBattle) return;
+        d.enemy.boxing.heroEndurance = d.heroEnduranceAtStart = val;
+        saveState();
+        _renderInputs();
+        return;
+      }
+      if (id === `${ID}-endurance`) {
+        if (!d.enemy.encounter?.enduranceDamage || d.roundsThisBattle) return;
+        d.heroEnduranceAtStart = val;
+      }
+      if (id === `${ID}-e-group`) {
+        const range = d.enemy.encounter?.groupRange;
+        if (!range || d.roundsThisBattle || _over(d)) return;
+        d.enemy.startingGroup = Math.max(range[0], Math.min(range[1], val));
+        _resetOpponent(d);
+        saveState();
+        _renderInputs();
+        return;
+      }
       if (map[0] === 'enemy' && (id === `${ID}-e-might` || id === `${ID}-e-prot`)) d.enemy.hasStats = true;
       d[map[0]][map[1]] = val;
       saveState();

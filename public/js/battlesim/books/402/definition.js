@@ -6,7 +6,16 @@ export const definition = Object.freeze({
   "title": "Return of the Wanderer",
   "family": "cretan",
   "stateKey": "sim402",
-  "i18nPrefix": "battlesim402"
+  "i18nPrefix": "battlesim402",
+  defaultHonour: 7,
+  initialNaturalMight: 5,
+  initialNaturalProtection: 11,
+  printedEncounters: true,
+  supportsWoundBlessing: false,
+  supportsWoundCarry: true,
+  supportsCombatRescue: true,
+  supportsVariableGroups: true,
+  supportsHealingFlower: true,
 });
 
 export let DIVINE_WEAPON_NAME_RULES = [];

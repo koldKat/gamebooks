@@ -5,15 +5,16 @@ import { readFileSync } from './simulator-source.mjs';
 import vm from 'node:vm';
 
 function fixture(bookId = 400, saved, nameRules, { printedEncounters = false, dice = [] } = {}) {
-  const requiresDivineNameRules = nameRules || readRosterDocument(bookId).enemies.map(row =>
-    new RegExp(row.stats.entry.namePattern, row.stats.entry.flags));
+  const requiresDivineNameRules = nameRules || readRosterDocument(bookId).enemies
+    .filter(row => row.stats?.dataset === 'DIVINE_WEAPON_NAME_RULES')
+    .map(row => new RegExp(row.stats.entry.namePattern, row.stats.entry.flags));
   const key = `sim${bookId}`;
   const pt = saved ? { [key]: structuredClone(saved) } : {};
   const source = readFileSync(new URL('../../../public/js/battlesim/engines/cretan.js', import.meta.url), 'utf8')
     .replace(/^import .*;\n/gm, '').replace(/^export /gm, '')
     .replace('return { init, render, setVisible };', `_renderAll = () => {}; return { data: _data,
       win: _finishWin, reset: _resetBattle, select: _applyEnemy, round: _runRound, retreat: _retreat,
-      surrender: _surrender, might: _enemyMight, protection: _enemyProtection };`);
+      surrender: _surrender, resume: _resumeAfterRescue, might: _enemyMight, protection: _enemyProtection };`);
   const MathWithDice = Object.create(Math);
   MathWithDice.random = () => {
     const roll = dice.shift();
@@ -55,6 +56,78 @@ test('printed groups reduce the Might bonus and the next foe starts uninjured', 
   assert.equal(sim.might(data), 6);
   assert.equal(data.encounterResult, undefined);
   assert.equal(data.history.length, 1);
+});
+
+test('Minos Endurance damage applies only when hit and is restored by reset', () => {
+  const { sim, data } = encounter({ enduranceDamage: 4, roundLimit: 5, roundOutcome: 167 },
+    [1, 1, 6, 6, 1, 1, 1, 1]);
+  sim.round();
+  assert.equal(data.player.endurance, 26);
+  sim.round();
+  assert.equal(data.player.endurance, 26);
+  sim.reset();
+  assert.equal(data.player.endurance, 30);
+});
+
+test('a confirmed rescue heals Altheus while preserving the current opponent and its wounds', () => {
+  const { sim, data } = encounter({ death: 104, resumeAfterRescue: 104, enemyLimit: 3 },
+    [6, 6, 6, 6], { attack: 10, defense: 5 });
+  data.player.stage = 2;
+  data.enemy.stage = 1;
+  sim.round();
+  assert.equal(data.encounterResult.section, 104);
+  assert.equal(data.enemy.stage, 2);
+  sim.resume();
+  assert.equal(data.encounterResult, undefined);
+  assert.equal(data.player.stage, 0);
+  assert.equal(data.enemy.stage, 2);
+  assert.equal(data.history.length, 1);
+});
+
+test('printed groups may rotate between different opponents and restore the first on reset', () => {
+  const { sim, data } = encounter({
+    opponents: [
+      { name: 'Guard', might: 5, protection: 10 },
+      { name: 'Captain', might: 7, protection: 12 },
+    ],
+    enemyLimit: 2,
+    win: 243,
+  }, [6, 6, 1, 1, 6, 6, 1, 1]);
+  assert.equal(sim.might(data), 6);
+  sim.round();
+  sim.round();
+  assert.equal(sim.might(data), 7);
+  assert.equal(sim.protection(data), 12);
+  assert.equal(data.enemy.stage, 0);
+  sim.reset();
+  assert.equal(sim.might(data), 6);
+  assert.equal(sim.protection(data), 10);
+});
+
+test('the first serious wound may be undone once without losing the two earlier round outcomes', () => {
+  const { sim, data } = encounter({
+    enemySeriousSection: 380,
+    reverseSeriousHit: true,
+    win: 442,
+  }, [6, 6, 1, 1, 6, 6, 1, 1, 6, 6, 1, 1, 6, 6]);
+  sim.round();
+  sim.round();
+  assert.equal(data.enemy.stage, 1);
+  assert.equal(data.encounterResult, undefined);
+  sim.round();
+  assert.equal(data.enemy.stage, 2);
+  sim.round();
+  assert.equal(data.encounterResult.section, 442);
+  assert.equal(data.history.length, 1);
+});
+
+test('free opening strikes do not concede a counterattack or replace subsequent rounds', () => {
+  const { sim, data } = encounter({ freeHeroStrikes: 2 }, [1, 1, 1, 1, 1, 1, 6, 6]);
+  sim.round();
+  sim.round();
+  assert.equal(data.player.stage, 0);
+  sim.round();
+  assert.equal(data.player.stage, 1);
 });
 
 test('the mob makes one counterattack and loses one Might per casualty', () => {

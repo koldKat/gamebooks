@@ -3569,7 +3569,97 @@ for(const id of BOOK_IDS){
       el('round').click();check(state().endurance===95&&state().enemy.endurance===997&&!state().combatEffects,'Lone Wolf old fight stays unmodified '+id);
     }finally{Math.random=originalRandom;}
   }
-  if([400,401,402].includes(id)){
+  if([401,4272].includes(id)&&rosterSeeds[id]?.some(row=>row.stats?.combat?.boxing)){
+    const el=key=>document.getElementById('sim'+id+'-'+key);
+    const state=()=>app.currentPlaythrough()['sim'+id];
+    check(!el('asclepius')&&el('carry-wounds'),'Minos layout uses the printed wound options');
+    const select=async row=>{
+      const input=el('enemy-pick');input.value=row.name;
+      input.dispatchEvent(new FocusEvent('focus'));
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      let option;
+      for(let attempt=0;attempt<50&&!option;attempt++){
+        option=[...overlay.querySelectorAll('[role="option"]')].find(item=>item.firstChild?.textContent===row.name);
+        if(!option)await new Promise(resolve=>setTimeout(resolve,20));
+      }
+      check(option,'Minos installed opponent '+id+' '+row.name);
+      option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
+      check(state().enemy.name===row.name&&!state().enemy.needsDivine,'Minos opponent selection '+row.name);
+      check(JSON.stringify(state().enemy.encounter)===JSON.stringify(row.stats.combat),'Minos uses installed combat rules');
+    };
+    const presets=rosterSeeds[id].filter(row=>!row.stats?.supersededPreset);
+    for(const row of presets)await select(row);
+    await select(presets.find(row=>row.stats.section===355));
+    check(requestedRosters.has(id)&&!el('boxing-controls').hidden&&el('strike').hidden,'Minos activates the pankration controls');
+    check(state().enemy.boxing.enemyEndurance===50&&state().enemy.boxing.heroEndurance===30,'Minos initial Endurance');
+    const originalRandom=Math.random;
+    try{
+      Math.random=()=>0;
+      el('boxing-head').click();
+      check(state().enemy.boxing.enemyEndurance===47&&state().enemy.boxing.heroAttacking,'Minos strike lands and keeps initiative');
+      el('boxing-body').click();
+      check(!state().enemy.boxing.heroAttacking&&state().enemy.boxing.enemyEndurance===47,'Minos block passes initiative');
+      const saved=JSON.stringify(state());
+      app.currentPlaythrough()['sim'+id]=JSON.parse(saved);
+      module.render();
+      check(JSON.stringify(state())===saved,'Minos reload preserves a live bout');
+      el('boxing-head').click();
+      check(state().enemy.boxing.heroAttacking&&state().enemy.boxing.heroEndurance===30,'Minos can block the opponent and take over');
+      state().enemy.boxing.enemyEndurance=3;
+      el('boxing-head').click();
+      check(state().encounterResult.section===97&&state().history.at(-1)?.outcome==='win','Minos knockout goes to 97');
+      el('reset').click();
+      check(state().enemy.boxing.enemyEndurance===50&&state().encounterResult===undefined,'Minos reset restores the bout');
+    }finally{Math.random=originalRandom;}
+  }
+  if([402,4273].includes(id)&&rosterSeeds[id]?.some(row=>row.stats?.combat?.cart)){
+    const el=key=>document.getElementById('sim'+id+'-'+key);
+    const state=()=>app.currentPlaythrough()['sim'+id];
+    const presets=rosterSeeds[id].filter(row=>!row.stats?.supersededPreset);
+    const select=async row=>{
+      const input=el('enemy-pick');
+      input.value=row.name;
+      input.dispatchEvent(new FocusEvent('focus'));
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      let option;
+      for(let attempt=0;attempt<50&&!option;attempt++){
+        option=[...overlay.querySelectorAll('[role="option"]')].find(item=>item.firstChild?.textContent===row.name);
+        if(!option)await new Promise(resolve=>setTimeout(resolve,20));
+      }
+      check(option,'Wanderer encounter '+row.name);
+      option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
+      check(JSON.stringify(state().enemy.encounter)===JSON.stringify(row.stats.combat),'Wanderer uses the selected edition roster');
+    };
+    for(const row of presets)await select(row);
+    check(requestedRosters.has(id),'Wanderer requests its edition roster');
+    await select(presets.find(row=>row.stats.section===515));
+    const group=el('e-group');
+    overlay.querySelector('[data-id="'+group.id+'"][data-delta="1"]').click();
+    check(group.value==='2'&&state().enemy.companions===1,'Wanderer group stepper sets two opponents');
+    group.value='20';
+    group.dispatchEvent(new Event('input',{bubbles:true}));
+    check(group.value==='3'&&state().enemy.companions===2,'Wanderer group input respects the printed limit');
+    await select(presets.find(row=>row.stats.section===531));
+    el('healing-flower').checked=true;
+    el('healing-flower').dispatchEvent(new Event('change',{bubbles:true}));
+    const originalRandom=Math.random;
+    try {
+      Math.random=()=>0;
+      el('strike').click();
+      check(state().log.some(line=>line.includes(id===4273?'първия си удар':'first strike')),
+        'Wanderer printed flower forfeits the opening attack');
+      const saved=JSON.stringify(state());
+      app.currentPlaythrough()['sim'+id]=JSON.parse(saved);
+      module.render();
+      check(JSON.stringify(state())===saved,'Wanderer rerender preserves current fight');
+      await select(presets.find(row=>row.stats.section===454));
+      check(el('ordinary-hero').hidden&&el('ordinary-opponent').hidden&&
+        getComputedStyle(el('encounter-notes')).display!=='none','Wanderer cart keeps its rules and hides ordinary stats');
+      Math.random=()=>0.99;
+      el('strike').click();
+      check(state().encounterResult.section===199,'Wanderer cart knockout uses the printed destination');
+    } finally { Math.random=originalRandom; }
+  } else if([400,402].includes(id)){
     const el=key=>document.getElementById('sim'+id+'-'+key),state=()=>app.currentPlaythrough()['sim'+id];
     const {DIVINE_WEAPON_NAME_RULES}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
     check(DIVINE_WEAPON_NAME_RULES.length===1&&requestedRosters.has(id),'Cretan installed name rule '+id);

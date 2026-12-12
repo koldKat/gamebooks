@@ -1,14 +1,11 @@
-import { DIVINE_WEAPON_NAME_RULES } from './definition.js';
+import { definition } from './definition.js';
 // Book 401 At the Court of King Minos (Cretan Chronicles); Honour carries over.
 import { createCretanSim } from "../.././engines/cretan.js";
 
 const _sim = createCretanSim({
-  bookId: 401,
-  idPrefix: 'sim401',
-  stateKey: 'sim401',
-  i18nPrefix: 'battlesim401',
-  defaultHonour: 7,
-  requiresDivineNameRules: DIVINE_WEAPON_NAME_RULES,
+  ...definition,
+  bookId: definition.id,
+  idPrefix: definition.stateKey,
 });
 
 export const initSim401      = _sim.init;

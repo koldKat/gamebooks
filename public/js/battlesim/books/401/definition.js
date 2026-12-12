@@ -6,7 +6,11 @@ export const definition = Object.freeze({
   "title": "At the Court of King Minos",
   "family": "cretan",
   "stateKey": "sim401",
-  "i18nPrefix": "battlesim401"
+  "i18nPrefix": "battlesim401",
+  defaultHonour: 7,
+  printedEncounters: true,
+  supportsPankration: true,
+  supportsWoundBlessing: false
 });
 
 export let DIVINE_WEAPON_NAME_RULES = [];

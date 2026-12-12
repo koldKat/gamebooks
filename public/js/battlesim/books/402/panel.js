@@ -1,13 +1,10 @@
-import { DIVINE_WEAPON_NAME_RULES } from './definition.js';
-// Book 402 Return of the Wanderer (Cretan Chronicles); Honour carries over.
-import { createCretanSim } from "../.././engines/cretan.js";
+import { definition, DIVINE_WEAPON_NAME_RULES } from './definition.js';
+import { createCretanSim } from '../../engines/cretan.js';
 
 const _sim = createCretanSim({
-  bookId: 402,
-  idPrefix: 'sim402',
-  stateKey: 'sim402',
-  i18nPrefix: 'battlesim402',
-  defaultHonour: 7,
+  ...definition,
+  bookId: definition.id,
+  idPrefix: definition.stateKey,
   requiresDivineNameRules: DIVINE_WEAPON_NAME_RULES,
 });
 
