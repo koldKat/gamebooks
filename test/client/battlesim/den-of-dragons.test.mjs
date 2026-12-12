@@ -117,7 +117,7 @@ test('the per-book locale registers correctly with the actual translation runtim
     const runtime = await import('../../../public/js/i18n/runtime.js');
     assert.ok(Object.entries(locale).every(([key, value]) => key.startsWith('battlesim527.') && typeof value === 'string'));
     runtime.registerTranslations(locale);
-    assert.equal(runtime.t('battlesim527.title'), 'Battle Simulator — The Den of Dragons');
+    assert.equal(runtime.t('battlesim527.title'), 'Battle Simulator - The Den of Dragons');
     assert.equal(runtime.t('battlesim527.encounter_label', {enemy:'White Rabbit',section:6}), 'White Rabbit (§6)');
     for (const entry of [...DEN_ENCOUNTERS, ...DEN_DREAM_FIGHTS]) {
       const key = 'battlesim527.enemy_names.' + entry.section;
@@ -141,8 +141,9 @@ test('the simulator is registered in desktop/mobile loaders and mutually exclusi
 });
 test('actual state XP processing awards new simulator outcomes without render or replay awards', () => {
   const source = readFileSync(new URL('../../../server/db/xp.js', import.meta.url), 'utf8');
-  const keys = runInNewContext(source.match(/const SIM_HISTORY_KEYS = (\[[^;]+\])/)[1]);
-  assert.ok(keys.includes('sim527'));
+  const keys = runInNewContext(source.slice(source.indexOf('const SIM_HISTORY_KEYS ='),
+    source.indexOf('const RETIRED_SIM_HISTORY_KEYS =')) + '\nSIM_HISTORY_KEYS');
+  for (const key of ['sim527', 'sim4276']) assert.ok(keys.includes(key));
   const awards = [], refs = new Set();
   const context = {
     db: {prepare: sql => ({get: () => sql.includes('FROM books') ? {} : {n:100}})},
@@ -152,15 +153,20 @@ test('actual state XP processing awards new simulator outcomes without render or
     },
     awardCoins() {}, getXpAmount: () => 50, isCleanRun: () => false,
     _discoveredSet: () => new Set(), _visitedSet: () => new Set(), _mappedSet: () => new Set(),
+    uncountedReadingSections: () => new Set(),
+    isImpersonatingContext: () => false,
     _checkGroupWonAll() {}, SIM_HISTORY_KEYS: keys, _xpRefSeq: 0,
   };
   runInNewContext(source.slice(source.indexOf('function processStateXp('), source.indexOf('function migrateXpForUser(')), context);
-  const state = history => ({playthroughs:[{startedAt:1,path:[],sim527:{history}}]});
   const history = [{outcome:'win',ts:100},{outcome:'loss',ts:101},{outcome:'escaped',ts:102}];
-  context.processStateXp(1, 527, state([]), state(history), 0);
-  context.processStateXp(1, 527, state(history), state(history), 0);
+  for (const bookId of [527, 4276]) {
+    const state = history => ({playthroughs:[{startedAt:1,path:[],['sim' + bookId]:{history}}]});
+    context.processStateXp(1, bookId, state([]), state(history), 0);
+    context.processStateXp(1, bookId, state(history), state(history), 0);
+  }
   assert.deepEqual(awards.filter(row => row.event.startsWith('battlesim_')),
-    [{event:'battlesim_win',ref:'sim527:100'},{event:'battlesim_loss',ref:'sim527:101'}]);
+    [{event:'battlesim_win',ref:'sim527:100'},{event:'battlesim_loss',ref:'sim527:101'},
+      {event:'battlesim_win',ref:'sim4276:100'},{event:'battlesim_loss',ref:'sim4276:101'}]);
 });
 test('Rabbit injury also penalises player initiative and combat spell rolls', () => {
   const f = createDenFight(6, player(), {}, sequence([2,2,3,3]));

@@ -2,10 +2,10 @@
 export function createCombat(getContext) {
 // BEGIN EXTRACTED RULES
 function label(id) {
-  const { tk, data, t } = getContext();
-  if (String(id) === '0' || String(id).startsWith('custom:')) return data()?.fight?.spec.name ?? t('battlesim.editor.custom');
+  const { tk, data, t, combatOnly, language, getEncounter } = getContext();
+  if (String(id) === '0' || String(id).startsWith('custom:')) return data()?.fight?.spec.name ?? t('battlesim.editor.' + (language === 'bg' ? 'bg.' : '') + 'custom');
 
-  const enemy = tk(`enemy_names.${id}`);
+  const enemy = combatOnly ? getEncounter(id)?.name ?? tk('pick') : tk(`enemy_names.${id}`);
   return String(id).startsWith('dream') ? tk('dream_label', { enemy, number: String(id).slice(5) })
     : tk('encounter_label', { enemy, section: id });
 }

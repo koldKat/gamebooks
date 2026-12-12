@@ -27,8 +27,8 @@ test('the simulator is registered in desktop/mobile loaders and mutually exclusi
 });
 test('actual state XP processing awards new simulator outcomes without render or replay awards', () => {
   const source = readFileSync(new URL('../../../server/db/xp.js', import.meta.url), 'utf8');
-  const keys = runInNewContext(source.match(/const SIM_HISTORY_KEYS = (\[[^;]+\])/)[1]);
-  assert.ok(keys.includes('sim528'));
+  const keys = runInNewContext(source.slice(source.indexOf('const SIM_HISTORY_KEYS ='), source.indexOf('const RETIRED_SIM_HISTORY_KEYS =')) + '\nSIM_HISTORY_KEYS');
+  for (const key of ['sim528', 'sim4278']) assert.ok(keys.includes(key));
   const awards = [], refs = new Set();
   const context = {
     db: {prepare: sql => ({get: () => sql.includes('FROM books') ? {} : {n:100}})},
@@ -38,6 +38,8 @@ test('actual state XP processing awards new simulator outcomes without render or
     },
     awardCoins() {}, getXpAmount: () => 50, isCleanRun: () => false,
     _discoveredSet: () => new Set(), _visitedSet: () => new Set(), _mappedSet: () => new Set(),
+    uncountedReadingSections: () => new Set(),
+    isImpersonatingContext: () => false,
     _checkGroupWonAll() {}, SIM_HISTORY_KEYS: keys, _xpRefSeq: 0,
   };
   runInNewContext(source.slice(source.indexOf('function processStateXp('), source.indexOf('function migrateXpForUser(')), context);

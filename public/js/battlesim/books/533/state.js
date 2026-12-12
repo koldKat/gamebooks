@@ -2,12 +2,13 @@
 export function createState(getContext) {
 // BEGIN EXTRACTED RULES
 function data() {
-  const { ID, currentBookId, currentPlaythrough, p, rules } = getContext();
+  const { definition, ID, currentBookId, currentPlaythrough, p, rules } = getContext();
 
-  if (Number(currentBookId) !== 533) return null;
+  if (Number(currentBookId) !== definition.id) return null;
   const run = currentPlaythrough();
   if (!run) return null;
   const d = run[ID] ||= { player:rules.createLegionCharacter(),fight:null,history:[],log:[] };
+  if (definition.combatOnly) return d;
   const path = run.path ?? [];
   const sections = d.observedPathLength === undefined ? path.slice(-1)
     : path.slice(Math.min(d.observedPathLength,path.length));

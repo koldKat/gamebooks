@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bindReadingMapEntry, readingChoices } from '../../../public/js/reading/map-entry.js';
+import { bindReadingMapEntry, bindReadingReferenceLookup, readingChoices } from '../../../public/js/reading/map-entry.js';
 
 function fixture() {
   const input = { value: '12', max: '150', disabled: false, addEventListener() {}, setCustomValidity() {}, removeAttribute() {} };
@@ -17,6 +17,66 @@ function fixture() {
     submit() { let prevented = false; handlers.forEach(fn => fn({ preventDefault() { prevented = true; } })); assert.ok(prevented); },
   };
 }
+
+test('printed reference lookup reveals one result and only offers exits from the current episode', () => {
+  const visits = [], inputEvents = {}, formEvents = {};
+  const input = {
+    value: '', max: '224',
+    addEventListener(name, fn) { inputEvents[name] = fn; },
+    setAttribute(name, value) { this[name] = value; },
+    removeAttribute(name) { delete this[name]; },
+  };
+  const output = {
+    result: undefined,
+    replaceChildren(result) { this.result = result; },
+    querySelectorAll() { return this.result?.buttons ?? []; },
+  };
+  const match = target => ({ content: { cloneNode: () => ({ buttons: target ? [{
+    dataset: { readingHintTarget: String(target) },
+    addEventListener(name, fn) { this[name] = fn; },
+  }] : [] }) } });
+  const references = {
+    'input[name="episode"]': input, output,
+    'template[data-reading-reference-missing]': match(),
+    'template[data-reading-reference-invalid]': match(),
+    'template[data-reading-reference-episode="54"]': match(59),
+    'template[data-reading-reference-episode="84"]': match(96),
+  };
+  const form = {
+    querySelector: selector => references[selector],
+    addEventListener(name, fn) { formEvents[name] = fn; },
+  };
+  let active = true;
+  bindReadingReferenceLookup({ querySelectorAll: () => [form] }, {
+    currentSection: 84, canNavigate: () => active, onNavigate: dest => visits.push(dest),
+  });
+  const submit = () => formEvents.submit({ preventDefault() {} });
+  assert.equal(input.value, '84');
+  assert.equal(output.result, undefined);
+  submit();
+  const exit = output.result.buttons[0];
+  assert.equal(exit.disabled, false);
+  assert.deepEqual(visits, []);
+  exit.click();
+  active = false;
+  exit.click();
+  assert.deepEqual(visits, [96]);
+
+  active = true;
+  input.value = '54';
+  inputEvents.input();
+  assert.equal(output.result, undefined);
+  submit();
+  assert.equal(output.result.buttons[0].disabled, true);
+  input.value = '1';
+  submit();
+  assert.deepEqual(output.result.buttons, []);
+  inputEvents.input();
+  input.value = '225';
+  submit();
+  assert.equal(input['aria-invalid'], 'true');
+  assert.deepEqual(output.result.buttons, []);
+});
 
 test('mixed interior and exterior map labels navigate only to printed markers', () => {
   const f = fixture(), visits = [];

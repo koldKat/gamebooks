@@ -793,6 +793,17 @@ table.reading-number-grid {
   color: #f87171;
   font: inherit;
 }
+.reading-map-entry output {
+  flex-basis: 100%;
+}
+.reading-map-entry output:empty {
+  position: absolute;
+}
+.reading-map-entry output .reading-hint-number {
+  display: inline-block;
+  margin: 0 0 0 0.3rem;
+}
+
 .reading-map-entry :disabled {
   opacity: 0.4;
   cursor: default;

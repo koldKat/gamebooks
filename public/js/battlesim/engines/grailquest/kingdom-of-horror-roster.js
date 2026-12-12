@@ -5,16 +5,29 @@ export let KINGDOM_DREAMS = Object.freeze([]);
 export let KINGDOM_SUPPORT = Object.freeze({});
 export const KINGDOM_RULES = {};
 export const KINGDOM_FRED = {};
-export const loadRoster = createRosterLoader(530, 'CATALOG', rows => {
-  const freeze = spec => Object.freeze({...spec, enemies: Object.freeze(spec.enemies.map(Object.freeze))});
-  const catalogs = ['KINGDOM_ENCOUNTERS', 'KINGDOM_DREAMS']
-    .map(name => rows.filter(row => row.catalog === name).map(row => freeze(row.spec)));
-  const support = rows.find(row => row.support)?.support;
-  if (catalogs.some(rows => !rows.length) || !support?.gnurlbash || !support.fred || !support.rules) throw new Error('Incomplete encounter catalogs');
-  KINGDOM_ENCOUNTERS = Object.freeze(catalogs[0]);
-  KINGDOM_DREAMS = Object.freeze(catalogs[1]);
+
+export function createKingdomRoster(bookId, onLoaded = () => {}) {
+  const catalog = { encounters: [], dreams: [], support: {} };
+  const loadRoster = createRosterLoader(bookId, 'CATALOG', rows => {
+    const freeze = spec => Object.freeze({...spec, enemies: Object.freeze(spec.enemies.map(Object.freeze))});
+    const groups = ['KINGDOM_ENCOUNTERS', 'KINGDOM_DREAMS']
+      .map(name => rows.filter(row => row.catalog === name).map(row => freeze(row.spec)));
+    const support = rows.find(row => row.support)?.support;
+    if (groups.some(group => !group.length) || !support?.gnurlbash || !support.fred || !support.rules) {
+      throw new Error('Incomplete encounter catalogs');
+    }
+    [catalog.encounters, catalog.dreams] = groups.map(Object.freeze);
+    catalog.support = Object.freeze(support);
+    Object.assign(KINGDOM_RULES, support.rules);
+    onLoaded(catalog);
+  });
+  return { catalog, loadRoster };
+}
+
+export const { loadRoster } = createKingdomRoster(530, ({ encounters, dreams, support }) => {
+  KINGDOM_ENCOUNTERS = encounters;
+  KINGDOM_DREAMS = dreams;
   const { rules, fred, ...profiles } = support;
-  Object.assign(KINGDOM_RULES, rules);
   Object.assign(KINGDOM_FRED, fred);
   KINGDOM_SUPPORT = Object.freeze(profiles);
 });

@@ -4,16 +4,30 @@ export let LEGION_ENCOUNTERS = Object.freeze([]);
 export let LEGION_DREAMS = Object.freeze([]);
 export let LEGION_COMPANIONS = Object.freeze({});
 export const LEGION_RULES = {};
-export const loadRoster = createRosterLoader(533, 'CATALOG', rows => {
-  const freeze = spec => Object.freeze({...spec, enemies: Object.freeze(spec.enemies.map(Object.freeze))});
-  const catalogs = ['LEGION_ENCOUNTERS', 'LEGION_DREAMS']
-    .map(name => rows.filter(row => row.catalog === name).map(row => freeze(row.spec)));
-  const support = rows.find(row => row.support)?.support;
-  if (catalogs.some(rows => !rows.length) || !support?.companions || !support.rules) throw new Error('Incomplete encounter catalogs');
-  Object.assign(LEGION_RULES, support.rules);
-  LEGION_ENCOUNTERS = Object.freeze(catalogs[0]);
-  LEGION_DREAMS = Object.freeze(catalogs[1]);
-  LEGION_COMPANIONS = Object.freeze(Object.fromEntries(Object.entries(support.companions).map(([key, value]) => [key, Object.freeze(value)])));
+export function createLegionRoster(bookId, onLoad) {
+  const catalog = { encounters: [], dreams: [], companions: {}, rules: {} };
+  const loadRoster = createRosterLoader(bookId, 'CATALOG', rows => {
+    const freeze = spec => Object.freeze({ ...spec, enemies: Object.freeze(spec.enemies.map(Object.freeze)) });
+    const groups = ['LEGION_ENCOUNTERS', 'LEGION_DREAMS']
+      .map(name => rows.filter(row => row.catalog === name).map(row => freeze(row.spec)));
+    const support = rows.find(row => row.support)?.support;
+    if (groups.some(group => !group.length) || !support?.companions || !support.rules) {
+      throw new Error('Incomplete encounter catalogs');
+    }
+    [catalog.encounters, catalog.dreams] = groups.map(Object.freeze);
+    catalog.companions = Object.freeze(Object.fromEntries(Object.entries(support.companions)
+      .map(([key, value]) => [key, Object.freeze(value)])));
+    catalog.rules = Object.freeze(support.rules);
+    onLoad?.(catalog);
+  });
+  return { catalog, loadRoster };
+}
+
+export const { catalog: legionCatalog, loadRoster } = createLegionRoster(533, catalog => {
+  LEGION_ENCOUNTERS = catalog.encounters;
+  LEGION_DREAMS = catalog.dreams;
+  LEGION_COMPANIONS = catalog.companions;
+  Object.assign(LEGION_RULES, catalog.rules);
 });
 
 export const LEGION_EQUIPMENT = Object.freeze([

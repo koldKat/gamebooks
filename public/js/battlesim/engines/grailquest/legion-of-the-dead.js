@@ -1,5 +1,5 @@
 import { customGrailEncounter } from './opponents.js';
-import { LEGION_ENCOUNTERS, LEGION_DREAMS, LEGION_COMPANIONS, LEGION_EQUIPMENT, LEGION_RULES } from './legion-of-the-dead-roster.js';
+import { legionCatalog, LEGION_COMPANIONS, LEGION_EQUIPMENT, LEGION_RULES } from './legion-of-the-dead-roster.js';
 export { LEGION_RULES, LEGION_COMPANIONS } from './legion-of-the-dead-roster.js';
 
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -241,7 +241,7 @@ export function legionCast(character, spell, random = Math.random, fight = null,
       }
       case 'pip': character.poisonImmune = true; break;
       case 'pals':
-        if (fight?.spec.section === LEGION_RULES.palsSection) fight.status = 'bypassed';
+        if (fight && fight.spec.section === (fight.palsSection ?? LEGION_RULES.palsSection)) fight.status = 'bypassed';
         else result.manual = true;
         break;
       case 'pil':
@@ -323,14 +323,14 @@ function settle(fight) {
     if (fight.player.life <= 0) fight.status = 'loss';
   } else if (fight.spec.contest === 'half') {
     if (fight.player.life <= fight.playerStop) fight.status = 'loss';
-  } else if (fight.player.life <= 5) fight.status = 'loss';
+  } else if (fight.player.life <= (fight.options.combatOnly ? 0 : 5)) fight.status = 'loss';
   if (fight.status === 'fighting' && !legionTargets(fight).length) fight.status = 'win';
   if (fight.status === 'fighting') return;
   for (const [key, ally] of Object.entries(fight.allies)) fight.player.companions[key] = clone(ally);
   if (fight.spec.contest === 'pseudo') fight.player.life = fight.realLife;
   if (fight.spec.contest === 'wrestle' && fight.player.life <= 0) fight.player.life = 1;
   if (fight.status === 'win' && !fight.rewarded) {
-    if (!fight.spec.dream) {
+    if (!fight.spec.dream && !fight.options.combatOnly) {
       fight.player.experience++;
       if (fight.player.experience % 20 === 0) {
         fight.player.permanent++; fight.player.maxLife++; fight.player.life++;
@@ -342,17 +342,20 @@ function settle(fight) {
   }
 }
 
-export function startLegionFight(character, id, options = {}, random = Math.random) {
-  const original = [...LEGION_ENCOUNTERS, ...LEGION_DREAMS].find(row => row.id === id) ?? customGrailEncounter(id, options.opponents);
+export function startLegionFight(character, id, options = {}, random = Math.random, catalog = legionCatalog) {
+  const original = [...catalog.encounters, ...catalog.dreams].find(row => row.id === id) ?? customGrailEncounter(id, options.opponents);
   if (!original) throw new RangeError('Unknown encounter');
-  if (!alive(character) || character.life <= 5 || !Number.isFinite(character.maxLife)) throw new RangeError('No conscious character');
+  if (!alive(character) || (!options.combatOnly && character.life <= 5) || !Number.isFinite(character.maxLife)) {
+    throw new RangeError('No conscious character');
+  }
+  const rules = catalog === legionCatalog ? LEGION_RULES : catalog.rules;
   const spec = clone(original), player = clone(character);
   let count = spec.custom ? spec.enemies.length : spec.count ?? 1;
   if (typeof count === 'string') {
-    const ranges = LEGION_RULES.countRanges;
+    const ranges = rules.countRanges;
     const kind = count;
-    count = options.enemyCount ?? (kind === 'shapes' ? Math.ceil((dice(random)-LEGION_RULES.shapesOffset)/LEGION_RULES.shapesDivisor)
-      : kind === 'vampires' ? Math.ceil(die(random)/LEGION_RULES.vampiresDivisor) : kind === 'oneDie' ? die(random) : dice(random));
+    count = options.enemyCount ?? (kind === 'shapes' ? Math.ceil((dice(random)-rules.shapesOffset)/rules.shapesDivisor)
+      : kind === 'vampires' ? Math.ceil(die(random)/rules.vampiresDivisor) : kind === 'oneDie' ? die(random) : dice(random));
     if (!integer(count, ranges[kind][0]) || count > ranges[kind][1]) throw new RangeError('Invalid enemy count');
   }
   const foes = Array.from({ length: count }, (_, index) => {
@@ -375,22 +378,26 @@ export function startLegionFight(character, id, options = {}, random = Math.rand
     monkey: false, panic: 0, pill: 0, pow: false, repeater: false, bat: false,
     damageBonus: 0, armourBonus: 0, germPlayer: false, germEnemy: false,
     allies: {}, enemyTargets: {}, germTarget: options.germTargetIndex ?? 0, actions: [], logs: [] };
+  if (options.combatOnly) {
+    fight.consecutiveDrainAmount = rules.consecutiveDrainAmount;
+    fight.palsSection = rules.palsSection;
+  }
   if (spec.jadeGarlic && player.jadeGarlic) { fight.status = 'bypassed'; return fight; }
   if (player.flattenedFights > 0) player.flattenedFights--;
   if (player.creeperFights > 0) player.creeperFights--;
   player.drunkNext = false;
   if (options.useMonkey && player.monkey) {
-    fight.monkeyRoll = dice(random); fight.monkey = fight.monkeyRoll >= LEGION_RULES.monkeyMinRoll;
+    fight.monkeyRoll = dice(random); fight.monkey = fight.monkeyRoll >= rules.monkeyMinRoll;
     if (fight.monkey) fight.first = 'enemy';
   }
   if (options.useGerm && player.germ) {
     fight.germRoll = dice(random);
-    fight.germPlayer = fight.germRoll === LEGION_RULES.germPlayerRoll; fight.germEnemy = fight.germRoll > LEGION_RULES.germEnemyAbove;
+    fight.germPlayer = fight.germRoll === rules.germPlayerRoll; fight.germEnemy = fight.germRoll > rules.germEnemyAbove;
   }
   for (const [key, ally] of Object.entries(player.companions)) {
     if (ally.life <= 5 || spec.contest || spec.dream) continue;
     if (key === 'skeleton' && !options.useSkeleton) continue;
-    if (key === 'orangutiger' && dice(random) < LEGION_RULES.orangutigerMinRoll) continue;
+    if (key === 'orangutiger' && dice(random) < rules.orangutigerMinRoll) continue;
     if (key === 'dragon') {
       if (ally.remainingFights <= 0) continue;
       ally.remainingFights--;
@@ -474,7 +481,9 @@ function enemyStrike(fight, index, random, surprise = false) {
   }
   if (!(surprise && foe.excludeSurprise)) {
     foe.consecutive[targetKey] = strike.hit ? (foe.consecutive[targetKey] ?? 0) + 1 : 0;
-    if (foe.consecutiveDrain && foe.consecutive[targetKey] >= foe.consecutiveDrain) target.drain = LEGION_RULES.consecutiveDrainAmount;
+    if (foe.consecutiveDrain && foe.consecutive[targetKey] >= foe.consecutiveDrain) {
+      target.drain = fight.consecutiveDrainAmount ?? LEGION_RULES.consecutiveDrainAmount;
+    }
     if (foe.consecutiveFatal && foe.consecutive[targetKey] >= foe.consecutiveFatal) target.life = 0;
   }
   return { kind: 'enemy', index, target: targetKey, roll, ...strike, fatal: !!fatal, missed };

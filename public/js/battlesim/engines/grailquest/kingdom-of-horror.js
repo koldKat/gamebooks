@@ -100,8 +100,8 @@ export function rerollKingdomInitiative(fight, random = Math.random) {
   return { player, enemy, first: fight.first };
 }
 
-export function startKingdomFight(character, encounterId, options = {}, random = Math.random) {
-  const spec = [...KINGDOM_ENCOUNTERS, ...KINGDOM_DREAMS].find(row => row.id === encounterId) ?? customGrailEncounter(encounterId, options.opponents);
+export function startKingdomFight(character, encounterId, options = {}, random = Math.random, encounters = [...KINGDOM_ENCOUNTERS, ...KINGDOM_DREAMS]) {
+  const spec = encounters.find(row => String(row.id) === String(encounterId)) ?? customGrailEncounter(encounterId, options.opponents);
   if (!spec) throw new RangeError('Unknown encounter');
   if (!integer(character.life, 6) || !integer(character.maxLife, 6)) {
     throw new RangeError('A conscious character is required');
@@ -498,11 +498,11 @@ export function kingdomLeaveFight(f, mode, random = Math.random) {
   return result;
 }
 
-export function kingdomCallGnurlbash(f, index = f.target) {
+export function kingdomCallGnurlbash(f, index = f.target, profile = KINGDOM_SUPPORT.gnurlbash) {
   if (f.status !== 'fighting' || f.spec.dream || !f.player.gnurlbash || f.ally
     || !kingdomTargets(f).some(row => row.index === index)) return false;
   f.player.gnurlbash = false;
-  f.ally = { ...clone(KINGDOM_SUPPORT.gnurlbash), target: index };
+  f.ally = { ...clone(profile), target: index };
   return true;
 }
 

@@ -6,7 +6,7 @@ function label(id) {
   if (String(id) === '0' || String(id).startsWith('custom:')) return data()?.fight?.spec.name ?? t('battlesim.editor.custom');
 
   const spec = [...LEGION_ENCOUNTERS,...LEGION_DREAMS].find(row => row.id === id);
-  const enemy = tk('enemy_names.'+id);
+  const enemy = spec?.name ?? tk('enemy_names.'+id);
   return id === 'dream7' ? tk('dream_label',{enemy,number:7})
     : tk('encounter_label',{enemy,section:spec?.section ?? id});
 }
@@ -22,17 +22,23 @@ function record(d) {
 }
 
 function report(d, result, key) {
-  const { action, tk } = getContext();
+  const { definition, tk } = getContext();
 
   if (!result) return;
   const rows = result.events ?? [result];
   for (const event of rows) {
-    d.log.push(tk('result',{action:tk(result.events ? event.kind : key ?? event.kind ?? event.spell ?? 'action'),
+    const text = tk('result',{action:tk(result.events ? event.kind : key ?? event.kind ?? event.spell ?? 'action'),
       roll:event.roll ?? '-',damage:event.damage ?? event.loss ?? 0,
       outcome:event.fatal || event.dead ? tk('fatal') : event.manual ? tk('manual_result')
-        : typeof event.success === 'boolean' ? tk(event.success ? 'success':'failed') : ''}));
+        : typeof event.success === 'boolean' ? tk(event.success ? 'success':'failed') : ''});
+    const tone = event.fatal || event.dead || event.kind === 'enemy' && event.damage > 0 ? 'danger'
+      : event.damage > 0 || event.success ? 'success' : 'accent';
+    d.log.push(definition.combatOnly ? { text, tone } : text);
   }
-  if (result.healing !== undefined) d.log.push(tk('healing_result',{amount:result.healing}));
+  if (result.healing !== undefined) {
+    const text = tk('healing_result',{amount:result.healing});
+    d.log.push(definition.combatOnly ? { text, tone: 'success' } : text);
+  }
 }
 
 function action(apply) {
@@ -56,9 +62,11 @@ function confirm(message, apply) {
 }
 
 function start(d,id,options={}) {
-  const { customSetup, p, record, rules } = getContext();
+  const { catalog, customSetup, definition, p, record, rules } = getContext();
 
-  const next = rules.startLegionFight(p(d),id,customSetup?.settings(d,options,id)??options);
+  const fightOptions = customSetup?.settings(d, options, id) ?? options;
+  if (definition.combatOnly) fightOptions.combatOnly = true;
+  const next = rules.startLegionFight(p(d), id, fightOptions, Math.random, catalog);
   record(d); d.fight = next; d.pendingDream = null;
 }
 

@@ -1,0 +1,110 @@
+localStorage.setItem('gamebook_lang', 'LANGUAGE');
+const app = await import('REPO/public/js/core/state.js');
+const desktop = await import('REPO/public/js/battlesim/loader.js');
+const mobile = await import('REPO/public/mobile/js/battlesim-dispatch.js');
+const [bookId] = BOOK_IDS;
+const seeds = ROSTER_SEEDS;
+const check = (condition, label) => { if (!condition) throw Error(label); };
+window.fetch = async url => new Response(JSON.stringify(seeds[String(url).match(/\/api\/books\/(\d+)\/enemies$/)?.[1]] ?? {}));
+console.warn = (_, error) => { if (error instanceof Error) throw error; };
+
+const stateKey = 'sim' + bookId;
+const english = bookId === 526;
+const run = { startedAt:1, path:[1], inventory:[] };
+if (!english) run.sim526 = {oldFight:true};
+app.setCurrentBookId(bookId);
+app.state.playthroughs = [run];
+app.state.activePtIndex = 0;
+if ('MODE' === 'mobile') await mobile.openSimForBook(bookId);
+else await desktop.showBattleSimForBook(bookId);
+const source = await import(`REPO/public/js/battlesim/books/${bookId}/definition.js`);
+const module = await import(`REPO/public/js/battlesim/battlesim${bookId}.js`);
+const trigger = document.getElementById(stateKey + '-btn');
+if ('MODE' !== 'mobile') trigger.click();
+const overlay = document.getElementById(stateKey + (english ? '-source-overlay' : '-overlay'));
+const field = key => overlay.querySelector('[data-field="' + key + '"]');
+const button = key => overlay.querySelector('[data-action="' + key + '"]');
+const data = () => run[stateKey];
+const choose = (key, value) => {
+  field(key).value = value;
+  field(key).dispatchEvent(new Event('change', { bubbles:true }));
+  check(field(key).value === value, key + ' ' + value);
+};
+const cancel = () => {
+  check(!button('cancel').disabled, 'cancel available for active ' + data().fight?.spec.section);
+  button('cancel').click();
+  const confirmation = document.getElementById('confirm-ok');
+  check(confirmation, 'confirm active ' + data().fight?.spec.section + ' with rules version ' + data().rulesVersion);
+  confirmation.click();
+};
+const player = () => {
+  for (const [key, value] of Object.entries({ life:96, maxLife:96, hit:4, bonus:5, armour:2, boltsRight:5, fireballs:2 })) {
+    field(key).value = value;
+  }
+};
+check(overlay.classList.contains('active'), 'normal launcher');
+check(overlay.textContent.includes(english ? 'The Castle of Darkness' : 'Замъкът на мрака'), 'strings match source edition');
+check(source.ENCOUNTERS.length === 24 && field('encounter').options.length === 25, 'complete roster');
+for (const spec of source.ENCOUNTERS) {
+  choose('encounter', spec.section);
+  player();
+  button('start').click();
+  check(data().fight.spec.section === spec.section, 'correct encounter');
+  check(data().fight.foes.length === spec.enemies.length, 'printed group size');
+  check(data().fight.foes.every((foe,i) => foe.life === spec.enemies[i].life && foe.hit === spec.enemies[i].hit), 'printed stats');
+  check(field('life').disabled && field('encounter').disabled, 'setup locked');
+  const saved = JSON.stringify(data());
+  module.render();
+  check(saved === JSON.stringify(data()), 'render preserves saved state');
+  cancel();
+}
+
+choose('encounter','44');
+player();
+button('start').click();
+const originalRandom = Math.random;
+Math.random = () => .999;
+button('round').click();
+Math.random = originalRandom;
+check(data().fight.foes.filter(foe => foe.defeated).length === 2, 'two different zombie targets');
+check(data().fight.events.filter(event => event.kind === 'enemy').length === 4, 'four remaining zombies retaliate');
+cancel();
+
+choose('encounter','86');
+choose('situation','from-118');
+player();
+button('start').click();
+check(data().fight.first === 'player' && data().fight.spec.openingEach, 'quiet door ambush');
+cancel();
+
+choose('encounter','0');
+overlay.querySelector('.bsim-opponent-row [role="combobox"]').value = 'Custom foe';
+overlay.querySelector('.bsim-opponent-row [data-stat="life"]').value = 18;
+player();
+button('start').click();
+check(data().fight.foes[0].name === 'Custom foe', 'custom battle without preset');
+cancel();
+if (!english) check(JSON.stringify(run.sim526) === '{"oldFight":true}', 'unrelated saved fight untouched');
+check(!overlay.textContent.includes('battlesim' + bookId + '.'), 'all visible strings localized');
+check(overlay.querySelector('.bsim-col-right .bsim-report'), 'right column preserves the report');
+const modal = overlay.querySelector('.inv-modal');
+check(modal.scrollWidth <= modal.clientWidth + 2, 'no horizontal overflow');
+app.state.playthroughs = [];
+app.state.activePtIndex = null;
+module.render();
+check(button('start').disabled && field('encounter').disabled, 'read-only simulator without a run');
+if (english) {
+  const legacy = { life:36, lifeInitial:40, hitReq:4, damageBonus:5, armour:2, rolled:true,
+    enemy:{name:'Legacy guard', hitReq:7, damageBonus:2, armour:0, life:13, lifeMax:18},
+    roundsThisBattle:2, log:[], history:[] };
+  app.state.playthroughs = [{ startedAt:2, path:[1], sim526:legacy }];
+  app.state.activePtIndex = 0;
+  const saved = JSON.stringify(legacy);
+  trigger.click();
+  check(document.getElementById('sim526-overlay').classList.contains('active'), 'legacy fight still opens');
+  check(JSON.stringify(legacy) === saved, 'legacy fields retained');
+}
+document.body.dataset.test = JSON.stringify({
+  bookId, mode:'MODE', language:'LANGUAGE', width:innerWidth, encounters:24, opponents:33,
+  allSourceStats:true, zombieGroup:true, arrivalVariants:true, customCombat:true, readOnly:true, productionWrites:0,
+});

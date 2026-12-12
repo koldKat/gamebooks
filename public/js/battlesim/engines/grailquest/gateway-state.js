@@ -2,9 +2,9 @@
 export function createState(getContext) {
 // BEGIN EXTRACTED RULES
 function data() {
-  const { ID, character, currentBookId, currentPlaythrough, rules } = getContext();
+  const { ID, character, currentBookId, currentPlaythrough, definition, rules } = getContext();
 
-  if (Number(currentBookId) !== 528) return null;
+  if (Number(currentBookId) !== definition.id) return null;
   const run = currentPlaythrough();
   if (!run) return null;
   const d = run[ID] ||= { player: rules.createGatewayCharacter(), fight: null, history: [], log: [] };

@@ -14,26 +14,35 @@ test('Legion of the Dead is registered once in both lazy loaders and exclusive o
     const table=read(path).match(/SUPPORTED_BATTLE_SIM_BOOKS = new Set\(\[([\s\S]*?)\]\)/)[1];
     assert.equal([...table.matchAll(/\d+/g)].filter(match=>Number(match[0])===533).length,1);
   }
-  const overlays=runInNewContext(read('public/js/core/util.js').match(/ALL_PANEL_OVERLAY_IDS = (\[[^;]+\])/)[1]);
-  assert.equal(overlays.filter(id=>id==='sim533-overlay').length,1);
+  const util=read('public/js/core/util.js');
+  for (const id of [533, 4283]) {
+    assert.equal([...util.matchAll(new RegExp(`'sim${id}-overlay'`,'g'))].length,1);
+  }
 });
 test('Actual backend XP handler awards completed wins and losses once, not avoidance',()=>{
   const source=read('server/db/xp.js');
-  const keys=runInNewContext(source.match(/const SIM_HISTORY_KEYS = (\[[^;]+\])/)[1]);
+  const keyDefinitions=source.slice(source.indexOf('const SIM_HISTORY_KEYS ='),source.indexOf('function processStateXp('));
+  const keys=runInNewContext(keyDefinitions+'\nSIM_HISTORY_KEYS;', { require: () => ({}) });
   assert.equal(keys.filter(key=>key==='sim533').length,1);
+  assert.equal(keys.filter(key=>key==='sim4283').length,1);
   const awards=[],refs=new Set();
   const context={db:{prepare:sql=>({get:()=>sql.includes('FROM books')?{}:{n:100}})},
     awardXp(_user,event,ref){if(refs.has(event+':'+ref))return false;refs.add(event+':'+ref);awards.push({event,ref});return true;},
     awardCoins(){},getXpAmount:()=>50,isCleanRun:()=>false,
     _discoveredSet:()=>new Set(),_visitedSet:()=>new Set(),_mappedSet:()=>new Set(),
+    uncountedReadingSections:()=>new Set(),isImpersonatingContext:()=>false,
     _checkGroupWonAll(){},SIM_HISTORY_KEYS:keys,_xpRefSeq:0};
   runInNewContext(source.slice(source.indexOf('function processStateXp('),source.indexOf('function migrateXpForUser(')),context);
   const state=history=>({playthroughs:[{startedAt:1,path:[],sim533:{history}}]});
   const history=[{outcome:'win',ts:100},{outcome:'loss',ts:101},{outcome:'avoided',ts:102}];
   context.processStateXp(1,533,state([]),state(history),0);
   context.processStateXp(1,533,state(history),state(history),0);
+  const localized=history=>({playthroughs:[{startedAt:1,path:[],sim4283:{history}}]});
+  context.processStateXp(1,4283,localized([]),localized(history),0);
+  context.processStateXp(1,4283,localized(history),localized(history),0);
   assert.deepEqual(awards.filter(row=>row.event.startsWith('battlesim_')),
-    [{event:'battlesim_win',ref:'sim533:100'},{event:'battlesim_loss',ref:'sim533:101'}]);
+    [{event:'battlesim_win',ref:'sim533:100'},{event:'battlesim_loss',ref:'sim533:101'},
+      {event:'battlesim_win',ref:'sim4283:100'},{event:'battlesim_loss',ref:'sim4283:101'}]);
 });
 test('Own lazy translations cover encounters, equipment, literal UI strings and engine events',()=>{
   assert.ok(Object.entries(translations).every(([key,value])=>key.startsWith('battlesim533.')&&typeof value==='string'));

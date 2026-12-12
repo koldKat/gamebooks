@@ -210,8 +210,9 @@ export function rerollRealmInitiative(fight, random = Math.random) {
   return { player, enemy, first: fight.first };
 }
 
-export function startRealmFight(character, encounterId, options = {}, random = Math.random) {
-  const original = [...REALM_ENCOUNTERS, ...REALM_DREAMS].find(row => row.id === encounterId) ?? customGrailEncounter(encounterId, options.opponents);
+export function startRealmFight(character, encounterId, options = {}, random = Math.random, preset) {
+  const original = preset ?? [...REALM_ENCOUNTERS, ...REALM_DREAMS].find(row => row.id === encounterId)
+    ?? customGrailEncounter(encounterId, options.opponents);
   if (!original) throw new RangeError('Unknown encounter');
   if (!(Number.isFinite(character.life) && character.life > 5 && Number.isFinite(character.maxLife)
     && character.maxLife > 5)) throw new RangeError('A conscious character is required');
@@ -401,12 +402,12 @@ export function realmUseCompanion(fight, source, index = 0) {
   return true;
 }
 
-export function realmCallDragon(fight, random = Math.random) {
+export function realmCallDragon(fight, random = Math.random, dragonPreset) {
   if(fight.status!=='fighting' || fight.spec.dream || !fight.player.dragonStone || fight.ally
     || fight.options.oneUseStone && fight.player.dragonCalls>=realmDragonCallLimit(true))return null;
   const reaction=realmDragonReaction(fight.player,random);
   if(!reaction)return null;
-  const dragon=clone(REALM_ENCOUNTERS.find(spec=>spec.id===REALM_RULES.dragon.encounterId).enemies[0]);
+  const dragon = clone(dragonPreset ?? REALM_ENCOUNTERS.find(spec => spec.id === REALM_RULES.dragon.encounterId).enemies[0]);
   dragon.maxLife=dragon.life;
   if(reaction.friendly)fight.ally={...dragon,source:'dragon'};
   else fight.foes.push({...dragon,summoned:true,bypassed:false});

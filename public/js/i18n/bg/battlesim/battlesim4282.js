@@ -1,0 +1,51 @@
+import { TOMB_EQUIPMENT } from '../../../battlesim/engines/grailquest/tomb-of-nightmares-roster.js';
+
+const labels = {
+  title: 'Боен симулатор - Гробницата на кошмарите', character: 'Пип',
+  life: 'Живот', maxLife: 'Начален живот', hit: 'Уцелва при', bonus: 'Бонус към щетите', armour: 'Броня',
+  permanent: 'Постоянен живот', experience: 'Опит в книгата', gold: 'Жълтици в книгата',
+  potions: 'Дози отвара', salves: 'Дози мехлем', bolts: 'Огнени стрели', fireballs: 'Огнени кълба',
+  fruit: 'Плодове от сънищата', nauseaFights: 'Оставащи битки с гадене', pearlUses: 'Оставащи ползвания на перлата',
+  supplies: 'Запаси и предмети', equipment: 'Снаряжение', settings: 'Настройки за битката',
+  poisonImmune: 'Устойчивост на отрова', fireballImmune: 'Устойчивост на огнено кълбо', gills: 'Хриле',
+  goldenGarlic: 'Златна скилидка чесън', deathOde: 'Смъртната ода е прочетена', mould: 'Лечебна плесен',
+  crystalDagger: 'Кристална кама', vampireRing: 'Вампирски пръстен', blackRod: 'Черен жезъл',
+  hologram: 'Холограма за следващия бой', silverSword: 'Сребърен меч', poison: 'Отрова', none: 'Няма',
+  rot: 'Стремително гниене', crab: 'Отрова от рак', needle: 'Отрова от игла', combat: 'Отрова от гущеролюд',
+  invalid: 'Провери стойностите и наличните запаси.', encounter: 'Схватка',
+  encounter_label: '{enemy} (епизод {section})', dream_label: '{enemy} (сън {number})',
+  start: 'Подготви битката', replace_fight: 'Да замениш ли незавършената битка? Раните и останалите запаси се запазват.',
+  killEnemies: 'Бой до смърт', useCompanion: 'Златният вампир участва',
+  fireAdds: 'Огънят на дракона нанася и обичайните +3 щети',
+  enemyCount: 'Брой противници (празно за зар)', target: 'Противник', target_label: '{enemy}: {life} живот',
+  defender: 'Противникът атакува', player: 'Пип', ally: 'Златният вампир', companion_life: 'Живот на Златния вампир',
+  recruit: 'Привлечи Златния вампир', roll: 'Изиграй рунд', initiative: 'Хвърли за първи удар', friendly: 'Дружелюбна реакция',
+  ring: 'Използвай вампирския пръстен', rod: 'Използвай черния жезъл', weapon: 'Оръжие', ej: 'ЕМ',
+  silver: 'Сребърен меч', crystal: 'Кристална кама', unarmed: 'Невъоръжен', spell: 'Заклинание', cast: 'Изречи заклинание',
+  panic: 'P.A.N.I.C. - броня', pow: 'P.O.W. - следващ удар', pill: 'P.I.L.L. - смях', pad: 'P.A.D. - стреличка',
+  pip: 'P.I.P. - защита от отрова', repeater: 'Pi R² - бързо повторение',
+  invisibility: 'Невидимост', firefinger: 'Огнен пръст', fireball: 'Огнено кълбо',
+  pops: 'P.O.P.S. - сила на ЕМ', indoors: 'На закрито', shaftException: 'Изключение при шахтата',
+  markedSection: 'Епизодът позволява невидимост',
+  use_bolt: 'Пусни огнена стрела', use_fireball: 'Хвърли огнено кълбо', grott_controls: 'Магията на Грот',
+  grott_note: 'Избери заклинанието на Грот. В книгата няма зададен ред за тях.',
+  grott_cast: 'Грот изрича заклинание', grott_bolt: 'Грот пуска огнена стрела', grott_fireball: 'Грот хвърля огнено кълбо',
+  grott_spell: 'Заклинание на Грот', grott_target: 'Цел на заклинанието', event_initiative: 'Първи удар',
+  heal_potion: 'Изпий отвара', heal_antidote: 'Три дози противоотрова', heal_salve: 'Нанеси мехлем',
+  heal_pearl: 'Използвай перлата', heal_fruit: 'Изяж плод', healing_result: '{item}: възстановен живот {amount}.',
+  history: 'История на битките', pick: 'Избери схватка или въведи противник.', fighting: 'В битка',
+  win: 'Победа', loss: 'Загуба', bypassed: 'Избегната битка', round: 'Рунд {round}', tie: 'Равенство. Хвърли отново.',
+  event_player: 'Пип атакува', event_enemy: 'Противникът атакува', event_ally: 'Златният вампир атакува',
+  event_ongoing: 'Отрова или изтощаване', event_ring: 'Вампирски пръстен', event_rod: 'Черен жезъл',
+  event_friendly: 'Дружелюбна реакция', event_grottSpell: 'Заклинание на Грот', event_grottStock: 'Магически запаси на Грот',
+  result: '{action} · зарове {roll} · щети {damage}. {outcome}', success: 'Успех', failed: 'Неуспех',
+  fatal: 'Смъртоносно', skipped: 'Пропуснат ход',
+  note: 'Въведи текущите си стойности и само предметите, които си намерил. Мехлемът връща 5 точки живот извън битка.',
+  manual: 'За проучването, загадките и останалите заклинания следвай указанията в книгата.',
+};
+
+const equipment = ['Брадва', 'Нож', 'Одеяло', 'Фенер', 'Превръзки', 'Въже', 'Съдове за готвене',
+  'Чували', 'Масло', 'Трион', 'Шипове', 'Палатка', 'Резервни дрехи', 'Огниво', 'Ботуши', 'Мях за вода', 'Храна'];
+for (const [index, id] of TOMB_EQUIPMENT.entries()) labels['gear.' + id] = equipment[index];
+
+export default Object.fromEntries(Object.entries(labels).map(([key, value]) => ['battlesim4282.' + key, value]));

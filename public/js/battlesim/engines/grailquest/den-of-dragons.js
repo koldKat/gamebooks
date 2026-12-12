@@ -6,8 +6,8 @@ const dice = random => die(random) + die(random);
 const copy = value => JSON.parse(JSON.stringify(value));
 const integer = (value, minimum = 0) => Number.isSafeInteger(value) && value >= minimum;
 
-export function denInvisibilityAllowed(spec) {
-  return DEN_RULES.invisibilitySections.includes(spec?.section);
+export function denInvisibilityAllowed(spec, rules = DEN_RULES) {
+  return rules.invisibilitySections.includes(spec?.section);
 }
 
 // Old fights keep their captured wounds, counters and events. Read missing
@@ -64,7 +64,8 @@ function settle(fight) {
 }
 
 export function createDenFight(section, player, options = {}, random = Math.random) {
-  const spec = [...DEN_ENCOUNTERS, ...DEN_DREAM_FIGHTS].find(spec => String(spec.section) === String(section))
+  const encounters = options.encounters ?? [...DEN_ENCOUNTERS, ...DEN_DREAM_FIGHTS];
+  const spec = encounters.find(spec => String(spec.section) === String(section))
     ?? customGrailEncounter(section, options.opponents);
   if (!spec) throw new RangeError('Unknown encounter');
   if (!integer(player.life, 1) || !integer(player.maxLife, player.life) || !integer(player.hit, 2) || player.hit > 12 || !integer(player.bonus) || !integer(player.armour)) throw new RangeError('Invalid character');
@@ -75,6 +76,7 @@ export function createDenFight(section, player, options = {}, random = Math.rand
     events: [], poisonPending: false, arrows: spec.arrows ?? 0, openingTargets: 1,
     foes: (spec.custom ? spec.enemies : Array.from({length: spec.count}, () => ({name: spec.name, life: spec.life})))
       .map((enemy, index) => ({...copy(enemy), maxLife: enemy.life, consecutiveHits: 0, successfulHits: 0, attacks: 0, skip: 0, index})) };
+  if (options.bookRules) fight.bookRules = copy(options.bookRules);
   if (spec.magicChallenge && ['pad', 'pow'].every(spell => (p.spellUses[spell] ?? 0) >= 3)) p.life = 0;
   if (spec.entryDamage) { p.life = Math.max(0, p.life - spec.entryDamage); fight.playerLoss += spec.entryDamage; }
   if (spec.dreamInitiative) fight.first = dice(random) <= 6 ? 'enemy' : 'player';
@@ -191,7 +193,7 @@ export function resolveDenPoison(fight, random = Math.random) {
   const roll = dice(random);
   fight.poisonPending = false;
   fight.foes[0].consecutiveHits = 0;
-  const rules = DEN_RULES.poisonResults;
+  const rules = (fight.bookRules ?? DEN_RULES).poisonResults;
   if (roll <= rules.fatalMax) fight.player.life = 0;
   else if (roll <= rules.protectedMax) fight.player.poisonProtected = true;
   else if (roll === rules.enemyDiesAt) fight.foes[0].life = 0;
@@ -210,7 +212,7 @@ export function castDenSpell(fight, spell, target = 0, random = Math.random) {
   const p = fight.player;
   const limit = spell === 'invisibility' ? 1 : 3;
   if ((p.spellUses[spell] ?? 0) >= limit || p.spellCharged[spell]) return null;
-  if (spell === 'invisibility' && !denInvisibilityAllowed(fight.spec)) return null;
+  if (spell === 'invisibility' && !denInvisibilityAllowed(fight.spec, fight.bookRules)) return null;
   if (['pad', 'pill'].includes(spell) && !active(fight).some(entry => entry.index === target)) return null;
   const cost = spell === 'invisibility' ? 15 : 3;
   p.spellUses[spell] = (p.spellUses[spell] ?? 0) + 1;

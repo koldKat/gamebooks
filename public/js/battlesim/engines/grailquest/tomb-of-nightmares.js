@@ -2,16 +2,16 @@ import { customGrailEncounter } from './opponents.js';
 import { TOMB_EQUIPMENT, TOMB_SECRET_DOORS, TOMB_ENCOUNTERS, TOMB_DREAMS, TOMB_COMPANION, TOMB_RULES } from './tomb-of-nightmares-roster.js';
 export { TOMB_RULES, TOMB_COMPANION } from './tomb-of-nightmares-roster.js';
 
-export function tombEncounterId(value) {
-  return [...TOMB_ENCOUNTERS, ...TOMB_DREAMS].find(spec => String(spec.id) === String(value))?.id ?? Number(value);
+export function tombEncounterId(value, encounters = [...TOMB_ENCOUNTERS, ...TOMB_DREAMS]) {
+  return encounters.find(spec => String(spec.id) === String(value))?.id ?? Number(value);
 }
 
-export function tombDisplaySection(id) {
-  return [...TOMB_ENCOUNTERS, ...TOMB_DREAMS].find(spec => spec.id === id)?.section ?? id;
+export function tombDisplaySection(id, encounters = [...TOMB_ENCOUNTERS, ...TOMB_DREAMS]) {
+  return encounters.find(spec => spec.id === id)?.section ?? id;
 }
 
-export function tombManualPoisonAmount(kind) {
-  return kind === 'needle' ? TOMB_RULES.manualPoison.needle : TOMB_RULES.manualPoison.default;
+export function tombManualPoisonAmount(kind, config = TOMB_RULES) {
+  return kind === 'needle' ? config.manualPoison.needle : config.manualPoison.default;
 }
 
 const die = random => 1 + Math.floor(random() * 6);
@@ -278,8 +278,8 @@ export function tombInitiative(fight, random = Math.random) {
   return { player, enemy, first: fight.first };
 }
 
-export function startTombFight(character, encounterId, options = {}, random = Math.random) {
-  const original = [...TOMB_ENCOUNTERS, ...TOMB_DREAMS].find(row => row.id === encounterId) ?? customGrailEncounter(encounterId, options.opponents);
+export function startTombFight(character, encounterId, options = {}, random = Math.random, encounters = [...TOMB_ENCOUNTERS, ...TOMB_DREAMS]) {
+  const original = encounters.find(row => row.id === encounterId) ?? customGrailEncounter(encounterId, options.opponents);
   if (!original) throw new RangeError('Unknown encounter');
   if (!alive(character) || character.life <= 5 || !Number.isFinite(character.maxLife)) {
     throw new RangeError('No conscious character');
@@ -525,13 +525,13 @@ export function tombUseRing(fight) {
   return true;
 }
 
-export function tombUseRod(fight, target = 0, random = Math.random) {
+export function tombUseRod(fight, target = 0, random = Math.random, config = TOMB_RULES) {
   if (fight.status !== 'fighting' || !fight.player.blackRod || fight.round >= 3
     || fight.rodRound === fight.round
     || !tombTargets(fight).some(row => row.index === target)) return null;
   const roll = dice(random);
   fight.rodRound = fight.round;
-  const success = roll >= 9 && TOMB_RULES.rodHumanoidIds.includes(fight.spec.id);
+  const success = roll >= 9 && config.rodHumanoidIds.includes(fight.spec.id);
   if (success) fight.foes[target].life = 0;
   const result = { kind: 'rod', target, roll, success };
   fight.actions.push(result);
@@ -539,9 +539,9 @@ export function tombUseRod(fight, target = 0, random = Math.random) {
   return result;
 }
 
-export function tombRecruitVampire(character) {
+export function tombRecruitVampire(character, companion = TOMB_COMPANION) {
   if (!alive(character) || !character.goldenGarlic) return false;
-  character.companion = clone(TOMB_COMPANION);
+  character.companion = clone(companion);
   return true;
 }
 

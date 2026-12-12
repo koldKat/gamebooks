@@ -23,8 +23,45 @@ export function bindReadingHintEntry(container, { canNavigate, onNavigate }) {
   }
 }
 
+// Looking up a printed reference leaves the run alone until a player takes an exit.
+export function bindReadingReferenceLookup(container, { currentSection, canNavigate, onNavigate }) {
+  for (const form of container.querySelectorAll('form[data-reading-reference-lookup]')) {
+    const input = form.querySelector('input[name="episode"]');
+    const output = form.querySelector('output');
+    const missing = form.querySelector('template[data-reading-reference-missing]');
+    const invalid = form.querySelector('template[data-reading-reference-invalid]');
+    if (!input || !output || !missing?.content || !invalid?.content) continue;
+
+    const max = Number(input.max);
+    if (!Number.isSafeInteger(max) || max < 1) continue;
+    const current = Number(currentSection);
+    form.noValidate = true;
+    if (Number.isSafeInteger(current) && current >= 1 && current <= max) input.value = String(current);
+    input.addEventListener('input', () => {
+      input.removeAttribute('aria-invalid');
+      output.replaceChildren();
+    });
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const raw = input.value.trim();
+      const episode = Number(raw);
+      if (!/^[1-9]\d{0,5}$/.test(raw) || episode > max) {
+        input.setAttribute('aria-invalid', 'true');
+        output.replaceChildren(invalid.content.cloneNode(true));
+        return;
+      }
+
+      input.removeAttribute('aria-invalid');
+      const match = form.querySelector(`template[data-reading-reference-episode="${episode}"]`) ?? missing;
+      output.replaceChildren(match.content.cloneNode(true));
+      bindReadingHintEntry(output, { canNavigate: () => episode === current && canNavigate(), onNavigate });
+    });
+  }
+}
+
 // Map edges are recorded only after the player chooses a printed marker.
-export function bindReadingMapEntry(container, { canNavigate, onNavigate }) {
+export function bindReadingMapEntry(container, { currentSection, canNavigate, onNavigate }) {
+  bindReadingReferenceLookup(container, { currentSection, canNavigate, onNavigate });
   for (const form of container.querySelectorAll(MAP_FORM)) {
     const input = form.querySelector('input[name="marker"]');
     const button = form.querySelector('button[type="submit"]');

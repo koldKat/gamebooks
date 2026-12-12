@@ -83,6 +83,7 @@ ALL_PANEL_OVERLAY_IDS.push('sim154-overlay', 'sim4188-overlay', 'sim4189-overlay
 ALL_PANEL_OVERLAY_IDS.push('sim4233-overlay');
 ALL_PANEL_OVERLAY_IDS.push('sim4235-overlay');
 ALL_PANEL_OVERLAY_IDS.push('sim4248-overlay');
+ALL_PANEL_OVERLAY_IDS.push('sim526-source-overlay', 'sim4276-overlay', 'sim4277-overlay', 'sim4278-overlay', 'sim4279-overlay', 'sim4280-overlay', 'sim4281-overlay', 'sim4282-overlay', 'sim4283-overlay');
 
 export function registerPanelShortcut(keyCode, { getButton, getOverlay, otherOverlayIds, open, close, extraGuard, capture = false }) {
   document.addEventListener('keydown', e => {

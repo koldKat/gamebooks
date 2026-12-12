@@ -1,6 +1,7 @@
-import { DEFAULT_HIT_REQ, UNCONSCIOUS_AT } from './definition.js';
+import { DEFAULT_HIT_REQ, ENCOUNTERS, loadRoster, sourceDefinition, UNCONSCIOUS_AT } from './definition.js';
 import { createState } from './state.js';
 import { createCombat } from './combat.js';
+import { connectCastlePanel } from '../../engines/grailquest/castle-app-panel.js';
 
 // BEGIN SIMULATOR WIRING
 const simulatorContext = () => ({ ALL_PANEL_OVERLAY_IDS, DEFAULT_HIT_REQ, SVG_SKULL, SVG_TROPHY, UNCONSCIOUS_AT, _appendLog, _checkBattleEnd, _data, _enemyList, _enemyName, _enemyNameSafe, _loadEnemyList, _numField, _recordOutcome, _renderAll, _renderHistory, _renderInputs, _renderLog, _resetBattle, _resolveAttack, _roll2d6, _runRound, _setVal, _setupAutocomplete, _statusOf, apiFetch, closeSim526, currentBookId, currentPlaythrough, escapeHtml, getPlayBtnRow, initSim526, openSim526, registerPanelShortcut, renderSim526, saveState, setSim526Visible, shortcutLabel, showAlert, t });
@@ -17,6 +18,13 @@ import { getPlayBtnRow } from "../../../play/charsheet.js";
 import { escapeHtml, registerPanelShortcut, shortcutLabel, ALL_PANEL_OVERLAY_IDS } from "../../../core/util.js";
 import { t } from "../../../i18n.js";
 
+const sourcePanel = connectCastlePanel(sourceDefinition, () => ENCOUNTERS, loadRoster);
+export const loadData = sourcePanel.loadData;
+const usesLegacyRules = () => {
+  const saved = currentPlaythrough()?.sim526;
+  return Boolean(saved && saved.rulesVersion !== 1);
+};
+
 const SVG_SKULL  = `<svg class="sim-icon sim-icon-dead"  viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a8 8 0 0 0-8 8c0 2.8 1.4 5.3 3.6 6.8V20a1 1 0 0 0 1 1h6.8a1 1 0 0 0 1-1v-2.2C18.6 16.3 20 13.8 20 11a8 8 0 0 0-8-8zm-2.5 13v-1.5a.5.5 0 0 0-.5-.5H8l-.5-1 1-1-1-1 1-1H9a2.5 2.5 0 0 1 5 0h.5l1 1-1 1 1 1-.5 1h-1a.5.5 0 0 0-.5.5V16h-4z"/></svg>`;
 const SVG_TROPHY = `<svg class="sim-icon sim-icon-win"   viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v7a6 6 0 0 1-12 0V2zm-2 1H2v4a4 4 0 0 0 4 4v-1a3 3 0 0 1-3-3V3zm16 0h2v4a4 4 0 0 1-4 4v-1a3 3 0 0 0 3-3V3zm-7 13v2H9v2h6v-2h-2v-2a6 6 0 0 0 5-5.92V2H6v8.08A6 6 0 0 0 13 16z"/></svg>`;
 
@@ -30,7 +38,7 @@ async function _loadEnemyList() {
   if (_enemyList) return _enemyList;
   try {
     const res = await apiFetch(`/api/books/${currentBookId}/enemies`);
-    _enemyList = res.ok ? await res.json() : [];
+    _enemyList = res.ok ? (await res.json()).filter(row => row.stats?.dataset !== 'CASTLE_COMBAT') : [];
   } catch (_) {
     _enemyList = [];
   }
@@ -170,6 +178,12 @@ function _renderAll() {
 }
 
 export function renderSim526() {
+  if (!usesLegacyRules()) {
+    closeSim526();
+    sourcePanel.render();
+    return;
+  }
+  sourcePanel.close();
   const overlay = document.getElementById('sim526-overlay');
   if (!overlay || !overlay.classList.contains('active')) return;
   if (!_data()) { closeSim526(); return; }
@@ -177,6 +191,12 @@ export function renderSim526() {
 }
 
 function openSim526() {
+  if (!usesLegacyRules()) {
+    closeSim526();
+    sourcePanel.open();
+    return;
+  }
+  sourcePanel.close();
   if (!_data()) {
     showAlert(t('battlesim.no_active_playthrough'));
     return;
@@ -192,12 +212,13 @@ function closeSim526() {
 export function setSim526Visible(visible) {
   const btn = document.getElementById('sim526-btn');
   if (btn) btn.style.display = visible ? '' : 'none';
-  if (!visible) closeSim526();
+  if (!visible) { closeSim526(); sourcePanel.close(); }
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 
 export function initSim526() {
+  sourcePanel.init();
   const overlay = document.createElement('div');
   overlay.id        = 'sim526-overlay';
   overlay.className = 'inv-overlay';
@@ -265,10 +286,10 @@ export function initSim526() {
   overlay.addEventListener('click', e => { if (e.target === overlay && _mdOnOverlay) closeSim526(); });
   registerPanelShortcut('KeyS', {
     getButton:  () => btn,
-    getOverlay: () => overlay,
-    otherOverlayIds: ALL_PANEL_OVERLAY_IDS.filter(id => id !== 'sim526-overlay'),
+    getOverlay: () => usesLegacyRules() ? overlay : sourcePanel.getOverlay(),
+    otherOverlayIds: ALL_PANEL_OVERLAY_IDS.filter(id => id !== 'sim526-overlay' && id !== 'sim526-source-overlay'),
     open:  openSim526,
-    close: closeSim526,
+    close: () => { closeSim526(); sourcePanel.close(); },
   });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && overlay.classList.contains('active')) closeSim526();

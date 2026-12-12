@@ -69,7 +69,8 @@ export function kingdomCast(f, item, index, settings = {}, random = Math.random)
     case 'xerox': f.xerox = true; break;
     case 'deathbell': {
       event.roll = die(random);
-      const fred = { ...KINGDOM_FRED, maxLife: KINGDOM_FRED.life,
+      const profile = settings.fred ?? KINGDOM_FRED;
+      const fred = { ...profile, maxLife: profile.life,
         hitCount: 0, bypassed: false, sleepRounds: 0, spellsUsed: 0 };
       if (event.roll <= KINGDOM_RULES.deathbell.enemyMax) {
         f.enemyAlly = true;

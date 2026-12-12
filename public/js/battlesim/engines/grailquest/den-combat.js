@@ -2,16 +2,16 @@
 export function createCombat(getContext) {
 // BEGIN EXTRACTED RULES
 function label(section) {
-  const { tk, data, t } = getContext();
+  const { tk, data, t, encounterName } = getContext();
   if (String(section) === '0' || String(section).startsWith('custom:')) return data()?.fight?.spec.name ?? t('battlesim.editor.custom');
 
-  const enemy = tk(`enemy_names.${section}`);
+  const enemy = encounterName(section);
   return String(section).startsWith('dream') ? tk('dream_label', { enemy, number: String(section).slice(5) })
     : tk('encounter_label', { enemy, section });
 }
 
 function update(d) {
-  const { label, renderSim527, saveState } = getContext();
+  const { label, render, saveState } = getContext();
 
   const f = d.fight;
   if (f && f.status !== 'fighting' && !f.recorded) {
@@ -20,7 +20,7 @@ function update(d) {
       ts: Math.max(Date.now(), (d.history.at(-1)?.ts ?? 0) + 1) });
   }
   d.log = d.log.slice(-150);
-  saveState(); renderSim527();
+  saveState(); render();
 }
 
 function guardedConfirm(message, apply) {
@@ -35,12 +35,13 @@ function guardedConfirm(message, apply) {
 }
 
 function start() {
-  const { active, character, createDenFight, customSetup, data, el, guardedConfirm, showAlert, tk, update } = getContext();
+  const { active, character, createFight, customSetup, data, el, guardedConfirm, showAlert, tk, update } = getContext();
 
-  const section = Number(el('encounter').value);
+  const selected = el('encounter').value;
+  const section = selected.startsWith('dream') ? selected : Number(selected);
   const apply = d => {
     try {
-      d.fight = createDenFight(section, character(d), customSetup?.settings(d, {}, section));
+      d.fight = createFight(section, character(d), customSetup?.settings(d, {}, section));
       if (d.fight.spec.entryDamage) d.log.push(tk('entry_damage', { damage: d.fight.spec.entryDamage }));
       for (const event of d.fight.events) if (event.kind === 'evasion') d.log.push(tk('evasion_result', { roll: event.roll }));
     }
@@ -53,7 +54,8 @@ function start() {
 
 function target() {
   const { el } = getContext();
- return Number(el('target').value); }
+  return Number(el('target').value);
+}
 
 function sleep() {
   const { active, character, data, denDream, healDenPlayer, tk, update } = getContext();

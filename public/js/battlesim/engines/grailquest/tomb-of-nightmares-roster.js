@@ -4,16 +4,29 @@ export let TOMB_ENCOUNTERS = Object.freeze([]);
 export let TOMB_DREAMS = Object.freeze([]);
 export let TOMB_COMPANION = Object.freeze({});
 export const TOMB_RULES = {};
-export const loadRoster = createRosterLoader(532, 'CATALOG', rows => {
-  const freeze = spec => Object.freeze({...spec, enemies: Object.freeze(spec.enemies.map(Object.freeze))});
-  const catalogs = ['TOMB_ENCOUNTERS', 'TOMB_DREAMS']
-    .map(name => rows.filter(row => row.catalog === name).map(row => freeze(row.spec)));
-  const support = rows.find(row => row.support)?.support;
-  if (catalogs.some(rows => !rows.length) || !support?.companion || !support.rules) throw new Error('Incomplete encounter catalogs');
-  Object.assign(TOMB_RULES, support.rules);
-  TOMB_ENCOUNTERS = Object.freeze(catalogs[0]);
-  TOMB_DREAMS = Object.freeze(catalogs[1]);
-  TOMB_COMPANION = Object.freeze(support.companion);
+export function createTombRoster(bookId, onLoad) {
+  const catalog = { encounters: [], dreams: [], companion: {}, rules: {} };
+  const loadRoster = createRosterLoader(bookId, 'CATALOG', rows => {
+    const freeze = spec => Object.freeze({ ...spec, enemies: Object.freeze(spec.enemies.map(Object.freeze)) });
+    const groups = ['TOMB_ENCOUNTERS', 'TOMB_DREAMS']
+      .map(name => rows.filter(row => row.catalog === name).map(row => freeze(row.spec)));
+    const support = rows.find(row => row.support)?.support;
+    if (groups.some(group => !group.length) || !support?.companion || !support.rules) {
+      throw new Error('Incomplete encounter catalogs');
+    }
+    [catalog.encounters, catalog.dreams] = groups.map(Object.freeze);
+    catalog.companion = Object.freeze(support.companion);
+    catalog.rules = Object.freeze(support.rules);
+    onLoad?.(catalog);
+  });
+  return { catalog, loadRoster };
+}
+
+export const { catalog: tombCatalog, loadRoster } = createTombRoster(532, catalog => {
+  TOMB_ENCOUNTERS = catalog.encounters;
+  TOMB_DREAMS = catalog.dreams;
+  TOMB_COMPANION = catalog.companion;
+  Object.assign(TOMB_RULES, catalog.rules);
 });
 
 export const TOMB_EQUIPMENT = Object.freeze([

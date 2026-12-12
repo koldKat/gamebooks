@@ -26,9 +26,9 @@ function record(d, force = false) {
 }
 
 function update(d) {
-  const { record, renderSim528, saveState } = getContext();
+  const { record, render, saveState } = getContext();
 
-  record(d); d.log = d.log.slice(-150); saveState(); renderSim528();
+  record(d); d.log = d.log.slice(-150); saveState(); render();
 }
 
 function confirm(message, apply) {

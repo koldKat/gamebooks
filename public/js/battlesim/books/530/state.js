@@ -2,12 +2,13 @@
 export function createState(getContext) {
 // BEGIN EXTRACTED RULES
 function data() {
-  const { ID, character, currentBookId, currentPlaythrough, rules } = getContext();
+  const { bookId, combatOnly, ID, character, currentBookId, currentPlaythrough, rules } = getContext();
 
-  if (Number(currentBookId) !== 530) return null;
+  if (Number(currentBookId) !== bookId) return null;
   const run = currentPlaythrough();
   if (!run) return null;
   const d = run[ID] ||= { player: rules.createKingdomCharacter(), fight: null, history: [], log: [] };
+  if (combatOnly) return d;
   const path = run.path ?? [];
   const from = Math.min(d.observedPathLength ?? path.length, path.length);
   for (const section of path.slice(from)) {

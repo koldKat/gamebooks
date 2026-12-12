@@ -2,10 +2,10 @@
 export function createCombat(getContext) {
 // BEGIN EXTRACTED RULES
 function label(id){
-  const { tk, data, t } = getContext();
+  const { tk, data, t, getEncounter } = getContext();
   if (String(id) === '0' || String(id).startsWith('custom:')) return data()?.fight?.spec.name ?? t('battlesim.editor.custom');
 
-  const enemy=tk(`enemy_names.${id}`);
+  const enemy = getEncounter(id)?.name ?? tk(`enemy_names.${id}`);
   return String(id).startsWith('dream')?tk('dream_label',{enemy,number:String(id).slice(5)})
     :tk('encounter_label',{enemy,section:id});
 }
@@ -49,9 +49,9 @@ function confirm(message,apply){
 }
 
 function start(d,id,settings={}){
-  const { character, customSetup, record, rules } = getContext();
+  const { character, customSetup, getEncounter, record, rules } = getContext();
 
-  const next=rules.startRealmFight(character(d),id,customSetup?.settings(d,settings,id)??settings);
+  const next = rules.startRealmFight(character(d), id, customSetup?.settings(d, settings, id) ?? settings, undefined, getEncounter(id));
   record(d);d.fight=next;d.loggedEvents=0;
 }
 

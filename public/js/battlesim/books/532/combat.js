@@ -2,12 +2,13 @@
 export function createCombat(getContext) {
 // BEGIN EXTRACTED RULES
 function label(id) {
-  const { tk, data, t, rules } = getContext();
+  const { tk, data, t, rules, definition, encounters } = getContext();
   if (String(id) === '0' || String(id).startsWith('custom:')) return data()?.fight?.spec.name ?? t('battlesim.editor.custom');
 
-  const enemy = tk(`enemy_names.${id}`);
+  const specs = encounters();
+  const enemy = definition.combatOnly ? specs.find(spec => spec.id === id)?.name : tk(`enemy_names.${id}`);
   return String(id).startsWith('dream') ? tk('dream_label', { enemy, number: String(id).slice(5) })
-    : tk('encounter_label', { enemy, section: rules.tombDisplaySection(id) });
+    : tk('encounter_label', { enemy, section: rules.tombDisplaySection(id, specs) });
 }
 
 function record(d) {
@@ -56,9 +57,10 @@ function confirm(message, apply) {
 }
 
 function start(d, id, options = {}) {
-  const { character, customSetup, record, rules } = getContext();
+  const { character, customSetup, record, rules, encounters } = getContext();
 
-  const next = rules.startTombFight(character(d), id, customSetup?.settings(d, options, id) ?? options);
+  const next = rules.startTombFight(character(d), id, customSetup?.settings(d, options, id) ?? options,
+    Math.random, encounters());
   record(d); d.fight = next;
 }
 
