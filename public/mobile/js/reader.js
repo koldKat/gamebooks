@@ -24,7 +24,7 @@ import { t } from '../../js/i18n.js';
 import { TROPHY_SVG, BROKEN_SHIELD_SVG, terminalHeadingKey } from '../../js/reading/liveread-shared.js';
 import { showReadingGate, externalReaderLabel, renderExternalReaderNotice } from '../../js/reading/access.js';
 import { renderReadingMatter } from '../../js/reading/content.js';
-import { bindReadingMapEntry, isReadingMapSection, readingChoices } from '../../js/reading/map-entry.js';
+import { bindReadingHintEntry, bindReadingMapEntry, isReadingMapSection, readingChoices } from '../../js/reading/map-entry.js';
 import { bindReadingPreviousEntry } from '../../js/reading/previous-entry.js';
 import { bindReadingSourceFlipbooks } from '../../js/reading/source-flipbook.js';
 import { mountReadingSourceSheets } from '../../js/reading/source-sheet.js';
@@ -655,6 +655,7 @@ function _bindReadingNavigation(top, token, readOnly = false) {
     },
   };
   bindReadingMapEntry(top, options);
+  bindReadingHintEntry(top, options);
   bindReadingPreviousEntry(top, { ...options, getPath: () => run?.path });
 }
 
@@ -690,6 +691,7 @@ async function _previewSection(sec) {
   _readingViewReadOnly = true;
   bindReadingSourceFlipbooks(top, currentBookId);
   bindReadingMapEntry(top, { canNavigate: () => false, onNavigate() {} });
+  bindReadingHintEntry(top, { canNavigate: () => false });
   bindReadingPreviousEntry(top, { canNavigate: () => false });
   top.scrollTop = 0;
 

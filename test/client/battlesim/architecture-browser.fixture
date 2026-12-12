@@ -10587,6 +10587,53 @@ for(const id of BOOK_IDS){
     check(run.sim4231.enemy.stamina===8 && run.sim4231.roundsThisBattle===1,'localized fight uses Magehunter combat rules');
     check(JSON.stringify(run.sim253)===original,'localized fight leaves any original-edition state untouched');
   }
+  if (id===4271 && !PRESENTATION_ONLY) {
+    const run=app.currentPlaythrough();
+    const field=key=>document.getElementById('sim4271-'+key);
+    const original=JSON.stringify(run.sim400);
+    const picker=field('enemy-pick');
+    picker.value='Атинската тълпа';
+    picker.dispatchEvent(new FocusEvent('focus'));
+    let option;
+    for(let i=0;i<30 && !option;i++) {
+      await new Promise(resolve=>setTimeout(resolve,10));
+      option=[...field('enemy-pick-dropdown').querySelectorAll('[role="option"]')]
+        .find(node=>node.textContent.includes('Атинската тълпа'));
+    }
+    check(requestedRosters.has(id) && option,'Bulgarian Altheus loads its own mob preset');
+    option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
+    check(run.sim4271.enemy.might===8 && run.sim4271.enemy.protection===11,'printed mob stats');
+    check(field('e-might').disabled && field('e-prot').disabled,'printed encounter values are locked');
+    check(!field('p-start-stage').disabled,'wounds can be set before the first round');
+    const originalRandom=Math.random;
+    const rolls=[.99,.99,0,0];
+    try {
+      Math.random=()=>rolls.shift() ?? 0;
+      field('strike').click();
+    } finally { Math.random=originalRandom; }
+    check(run.sim4271.enemy.hits===1 && run.sim4271.enemy.stage===0,'each hit removes one member');
+    check(field('e-might-total').textContent.includes('Мощ 7'),'the live panel shows reduced Might');
+    check(field('p-start-stage').disabled,'starting wounds are locked during combat');
+    check(field('log').querySelector('.bsim-log-success'),'successful strikes use the common log color');
+    picker.value='Двамата стражи с големи щитове';
+    picker.dispatchEvent(new Event('input'));
+    for(let i=0;i<30 && !option?.textContent.includes('големи щитове');i++) {
+      await new Promise(resolve=>setTimeout(resolve,10));
+      option=[...field('enemy-pick-dropdown').querySelectorAll('[role="option"]')]
+        .find(node=>node.textContent.includes('големи щитове'));
+    }
+    check(option,'pair of shield guards is selectable');
+    option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
+    const exchanges=[.99,.99,0,0,.99,.99,.99,.99];
+    try {
+      Math.random=()=>exchanges.shift() ?? 0;
+      field('strike').click();
+      field('strike').click();
+    } finally { Math.random=originalRandom; }
+    check(run.sim4271.enemy.companions===0 && run.sim4271.enemy.stage===0,'the second guard takes over unwounded');
+    check(run.sim4271.player.stage===1 && !exchanges.length,'the fresh guard immediately counterattacks');
+    check(JSON.stringify(run.sim400)===original,'localized fight leaves the source edition state untouched');
+  }
   const before=JSON.stringify(app.currentPlaythrough());module.render();
   await Promise.resolve();
   for(const wrapper of overlay.querySelectorAll('.bsim-number-control'))

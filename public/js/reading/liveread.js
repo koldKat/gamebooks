@@ -10,7 +10,7 @@ import { shortcutLabel, registerPanelShortcut, ALL_PANEL_OVERLAY_IDS } from '../
 import { TROPHY_SVG, BROKEN_SHIELD_SVG, terminalHeadingKey } from './liveread-shared.js';
 import { showReadingGate, closeReadingGate, externalReaderLabel, renderExternalReaderNotice } from './access.js';
 import { renderReadingMatter } from './content.js';
-import { bindReadingMapEntry, isReadingMapSection, readingChoices } from './map-entry.js';
+import { bindReadingHintEntry, bindReadingMapEntry, isReadingMapSection, readingChoices } from './map-entry.js';
 import { bindReadingPreviousEntry } from './previous-entry.js';
 import { bindReadingSourceFlipbooks } from './source-flipbook.js';
 import { mountReadingSourceSheets } from './source-sheet.js';
@@ -186,6 +186,7 @@ function _bindReadingNavigation(body, token) {
     },
   };
   bindReadingMapEntry(body, options);
+  bindReadingHintEntry(body, options);
   bindReadingPreviousEntry(body, { ...options, getPath: () => run?.path });
 }
 
@@ -345,6 +346,7 @@ export async function previewSection(sec) {
   mountReadingSourceSheets(body, currentBookId);
   bindReadingSourceFlipbooks(body, currentBookId);
   bindReadingMapEntry(body, { canNavigate: () => false, onNavigate() {} });
+  bindReadingHintEntry(body, { canNavigate: () => false });
   bindReadingPreviousEntry(body, { canNavigate: () => false });
   body.scrollTop = 0;
   document.getElementById('liveread-preview-return').addEventListener('click', e => {

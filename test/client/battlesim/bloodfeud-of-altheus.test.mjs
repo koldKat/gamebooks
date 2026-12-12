@@ -4,19 +4,119 @@ import assert from 'node:assert/strict';
 import { readFileSync } from './simulator-source.mjs';
 import vm from 'node:vm';
 
-function fixture(bookId = 400, saved, nameRules) {
-  const seed = readRosterDocument(bookId);
-  const requiresDivineNameRules = nameRules || seed.enemies.map(row => new RegExp(row.stats.entry.namePattern, row.stats.entry.flags));
+function fixture(bookId = 400, saved, nameRules, { printedEncounters = false, dice = [] } = {}) {
+  const requiresDivineNameRules = nameRules || readRosterDocument(bookId).enemies.map(row =>
+    new RegExp(row.stats.entry.namePattern, row.stats.entry.flags));
   const key = `sim${bookId}`;
   const pt = saved ? { [key]: structuredClone(saved) } : {};
   const source = readFileSync(new URL('../../../public/js/battlesim/engines/cretan.js', import.meta.url), 'utf8')
     .replace(/^import .*;\n/gm, '').replace(/^export /gm, '')
-    .replace('return { init, render, setVisible };', '_renderAll = () => {}; return { data: _data, win: _finishWin, reset: _resetBattle, select: _applyEnemy };');
-  const context = vm.createContext({ requiresDivineNameRules, currentPlaythrough: () => pt, saveState() {}, t: k => k, escapeHtml: s => s });
+    .replace('return { init, render, setVisible };', `_renderAll = () => {}; return { data: _data,
+      win: _finishWin, reset: _resetBattle, select: _applyEnemy, round: _runRound, retreat: _retreat,
+      surrender: _surrender, might: _enemyMight, protection: _enemyProtection };`);
+  const MathWithDice = Object.create(Math);
+  MathWithDice.random = () => {
+    const roll = dice.shift();
+    assert.ok(roll >= 1 && roll <= 6, 'The encounter rolled more dice than expected');
+    return (roll - 0.5) / 6;
+  };
+  const context = vm.createContext({ Math: MathWithDice, requiresDivineNameRules, printedEncounters, currentPlaythrough: () => pt,
+    saveState() {}, t: k => k, escapeHtml: s => s });
   vm.runInContext(source, context);
-  const sim = vm.runInContext(`createCretanSim({bookId:${bookId},idPrefix:'${key}',stateKey:'${key}',i18nPrefix:'${key}',defaultHonour:7,requiresDivineNameRules})`, context);
+  const sim = vm.runInContext(`createCretanSim({bookId:${bookId},idPrefix:'${key}',stateKey:'${key}',i18nPrefix:'${key}',defaultHonour:7,requiresDivineNameRules,printedEncounters})`, context);
   return { sim, data: sim.data() };
 }
+
+function encounter(combat, dice, { name = 'Противник', attack = 5, defense = 12 } = {}) {
+  const { sim, data } = fixture(4271, undefined, [], { printedEncounters: true, dice });
+  sim.select(data, { name, attack, defense, stats: { section: 100, combat } });
+  return { sim, data };
+}
+
+test('printed groups reduce the Might bonus and the next foe starts uninjured', () => {
+  const dice = [6, 6, 1, 1, 6, 6, 6, 6, 6, 6, 1, 1, 6, 6];
+  const { sim, data } = encounter({ group: 2, enemyLimit: 2, win: 119 }, dice);
+  assert.equal(sim.might(data), 6);
+  sim.round();
+  assert.equal(data.enemy.stage, 1);
+  sim.round();
+  assert.equal(data.enemy.stage, 0);
+  assert.equal(sim.might(data), 5);
+  assert.equal(data.player.stage, 1, 'the fresh foe immediately counterattacks');
+  sim.round();
+  sim.round();
+  assert.equal(data.enemy.stage, 2);
+  assert.equal(data.encounterResult.section, 119);
+  assert.equal(data.history.length, 1);
+  sim.round();
+  assert.equal(dice.length, 0);
+  assert.equal(data.history.length, 1);
+  sim.reset();
+  assert.equal(sim.might(data), 6);
+  assert.equal(data.encounterResult, undefined);
+  assert.equal(data.history.length, 1);
+});
+
+test('the mob makes one counterattack and loses one Might per casualty', () => {
+  const dice = Array.from({ length: 4 }, () => [6, 6, 1, 1]).flat().concat(6, 6);
+  const { sim, data } = encounter({ crowdHits: 5, win: 151 }, dice, { attack: 8, defense: 11 });
+  for (let n = 1; n <= 5; n++) {
+    sim.round();
+    assert.equal(sim.might(data), 8 - n);
+    assert.equal(data.enemy.stage, 0);
+    assert.equal(data.player.stage, 0);
+    assert.equal(data.enemy.hits, n);
+  }
+  assert.equal(data.encounterResult.section, 151);
+  assert.equal(data.history[0].outcome, 'win');
+  assert.equal(dice.length, 0);
+});
+
+test('Talos reaches the five-round passage and its separate ichor outcome without recording a fabricated win', () => {
+  const timed = encounter({ weaponMight: 2, roundLimit: 5, roundOutcome: 162, win: 464 },
+    Array(20).fill(1), { attack: 14, defense: 18 });
+  for (let n = 0; n < 6; n++) timed.sim.round();
+  assert.equal(timed.data.roundsThisBattle, 5);
+  assert.equal(timed.data.encounterResult.section, 162);
+  assert.equal(timed.data.history.length, 0);
+
+  const throughIchor = encounter({ decay: 3, decayOutcome: 469, win: 617 }, Array(16).fill(1), { attack: 14, defense: 18 });
+  throughIchor.sim.round();
+  assert.equal(throughIchor.sim.might(throughIchor.data), 11);
+  assert.equal(throughIchor.sim.protection(throughIchor.data), 15);
+  for (let n = 0; n < 5; n++) throughIchor.sim.round();
+  assert.equal(throughIchor.data.roundsThisBattle, 5);
+  assert.equal(throughIchor.data.encounterResult.section, 469);
+  assert.equal(throughIchor.data.history.length, 0);
+});
+
+test('an ambush ends before the hero can spend Honour if the first strike is fatal', () => {
+  const dice = [6, 6];
+  const { sim, data } = encounter({ enemyFirst: true, enemyLimit: 2, win: 159, death: 165 }, dice);
+  data.player.stage = 2;
+  data.player.honourToMight = 2;
+  sim.round();
+  assert.equal(data.enemy.stage, 0);
+  assert.equal(data.player.honour, 7);
+  assert.equal(data.encounterResult.section, 165);
+  assert.equal(data.history[0].outcome, 'loss');
+  assert.equal(dice.length, 0);
+});
+
+test('a failed retreat costs Honour once, and wounds determine the rats’ winning passage', () => {
+  const dice = [6, 6, 6, 6, 6];
+  const { sim, data } = encounter({ win: 213, winWhenWounded: 451, retreat: 490 }, dice);
+  sim.retreat();
+  sim.retreat();
+  assert.equal(data.player.honour, 6);
+  assert.equal(data.encounterResult, undefined);
+  assert.equal(data.player.stage, 1, 'an unsuccessful retreat gives the opponent a strike');
+  data.enemy.stage = 2;
+  sim.round();
+  assert.equal(data.encounterResult.section, 451);
+  assert.equal(data.history[0].playerStage, 1);
+  assert.equal(data.player.stage, 0);
+});
 
 test('new Altheus fights heal survivors and award Honour only above zero', () => {
   for (const honour of [0, 1, 7]) {

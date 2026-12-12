@@ -719,6 +719,25 @@ table.reading-number-grid {
 .reading-map-entry {
   color-scheme: dark;
 }
+.reading-hint-number {
+  display: block;
+  margin: 0 auto .35rem;
+  padding: .2rem .65rem;
+  border: 0;
+  border-radius: .25rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-style: italic;
+  font-weight: 700;
+}
+
+.reading-hint-number:enabled {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: .2em;
+}
+
 .reading-map-entry label {
   display: flex;
   align-items: center;

@@ -11,6 +11,18 @@ export function readingChoices(data, existing = [], manualNavigation = false) {
   return [...new Set([...existing, ...choices])];
 }
 
+// A printed hint may open another episode without listing it as a choice.
+export function bindReadingHintEntry(container, { canNavigate, onNavigate }) {
+  for (const button of container.querySelectorAll('button[data-reading-hint-target]')) {
+    const raw = button.dataset.readingHintTarget;
+    const target = /^[1-9]\d{0,5}$/.test(raw) ? Number(raw) : null;
+    button.disabled = target === null || !canNavigate();
+    button.addEventListener('click', () => {
+      if (!button.disabled && canNavigate()) onNavigate(target);
+    });
+  }
+}
+
 // Map edges are recorded only after the player chooses a printed marker.
 export function bindReadingMapEntry(container, { canNavigate, onNavigate }) {
   for (const form of container.querySelectorAll(MAP_FORM)) {
