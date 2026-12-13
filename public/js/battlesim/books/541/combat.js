@@ -49,7 +49,7 @@ function _applyDamage(target, staKey, staMaxKey, endKey, endMaxKey, staDmg, endD
 }
 
 function _runRound() {
-  const { SVG_SKULL, SVG_TROPHY, _appendLog, _applyDamage, _battleOver, _conflictTarget, _data, _enemyDefeated, _enemyNameSafe, _hasEnemy, _playerAttr, _playerDefeated, _recordOutcome, _renderAll, _roll2d6pair, saveState, t } = getContext();
+  const { SVG_SKULL, SVG_TROPHY, _appendLog, _applyDamage, _battleOver, _conflictTarget, _data, _enemyDefeated, _enemyNameSafe, _hasEnemy, _playerAttr, _playerDefeated, _recordOutcome, _renderAll, _roll2d6pair, saveState, tk } = getContext();
 
   const d = _data();
   if (!d || _battleOver(d)) return;
@@ -63,16 +63,16 @@ function _runRound() {
   const pSuccess = pTarget === 'A' || (pTarget !== '-' && pRoll <= pTarget);
   if (pSuccess) {
     _applyDamage(d.enemy, 'sta', 'staMax', 'end', 'endMax', d.player.weaponSta, d.player.weaponEnd, pDouble1);
-    _appendLog(d, t('battlesim541.log.you_hit', {
+    _appendLog(d, tk('log.you_hit', {
       round: d.roundsThisBattle, target: pTarget, roll: pRoll, enemy: _enemyNameSafe(d),
       sta: d.enemy.sta, staMax: d.enemy.staMax, end: d.enemy.end, endMax: d.enemy.endMax,
     }));
   } else {
-    _appendLog(d, t('battlesim541.log.you_miss', { round: d.roundsThisBattle, target: pTarget, roll: pRoll, enemy: _enemyNameSafe(d) }));
+    _appendLog(d, tk('log.you_miss', { round: d.roundsThisBattle, target: pTarget, roll: pRoll, enemy: _enemyNameSafe(d) }));
   }
 
   if (_hasEnemy(d) && _enemyDefeated(d)) {
-    _appendLog(d, `${SVG_TROPHY} ${t('battlesim541.log.defeated', { enemy: _enemyNameSafe(d) })}`);
+    _appendLog(d, `${SVG_TROPHY} ${tk('log.defeated', { enemy: _enemyNameSafe(d) })}`);
     _recordOutcome(d, 'win');
     saveState();
     _renderAll();
@@ -87,17 +87,17 @@ function _runRound() {
   const eSuccess = eTarget === 'A' || (eTarget !== '-' && eRoll <= eTarget);
   if (eSuccess) {
     _applyDamage(d.player, 'stamina', 'staminaInitial', 'endurance', 'enduranceInitial', d.enemy.weaponSta, d.enemy.weaponEnd, eDouble1);
-    _appendLog(d, t('battlesim541.log.enemy_hits', {
+    _appendLog(d, tk('log.enemy_hits', {
       enemy: _enemyNameSafe(d), target: eTarget, roll: eRoll,
       stamina: d.player.stamina, staminaMax: d.player.staminaInitial,
       endurance: d.player.endurance, enduranceMax: d.player.enduranceInitial,
     }));
   } else {
-    _appendLog(d, t('battlesim541.log.enemy_miss', { enemy: _enemyNameSafe(d), target: eTarget, roll: eRoll }));
+    _appendLog(d, tk('log.enemy_miss', { enemy: _enemyNameSafe(d), target: eTarget, roll: eRoll }));
   }
 
   if (_playerDefeated(d)) {
-    _appendLog(d, `${SVG_SKULL} ${t('battlesim541.log.fallen')}`);
+    _appendLog(d, `${SVG_SKULL} ${tk('log.fallen')}`);
     _recordOutcome(d, 'loss');
   }
 
@@ -106,7 +106,7 @@ function _runRound() {
 }
 
 function _resetBattle() {
-  const { _appendLog, _data, _enemyNameSafe, _renderAll, saveState, t } = getContext();
+  const { _appendLog, _data, _enemyNameSafe, _renderAll, saveState, tk } = getContext();
 
   const d = _data();
   if (!d) return;
@@ -116,8 +116,8 @@ function _resetBattle() {
   d.player.stamina = d.player.staminaInitial;
   d.player.endurance = d.player.enduranceInitial;
   d.roundsThisBattle = 0;
-  if (d.log.length) _appendLog(d, t('battlesim541.log.reset_sep'));
-  _appendLog(d, t('battlesim541.log.reset', { enemy: _enemyNameSafe(d) }));
+  if (d.log.length) _appendLog(d, tk('log.reset_sep'));
+  _appendLog(d, tk('log.reset', { enemy: _enemyNameSafe(d) }));
   saveState();
   _renderAll();
 }

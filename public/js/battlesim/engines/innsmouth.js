@@ -3,11 +3,23 @@ import { customInnsmouthEncounter } from './gateway-opponents.js';
 import { createRosterLoader } from '../roster-data.js';
 
 export let INNSMOUTH_ENCOUNTERS = Object.freeze([]);
-export const loadRoster = createRosterLoader(548, 'BOOK_DATA', rows => {
+function decodeEncounters(rows) {
   const encounters = rows.flatMap(row => row.encounters).sort((a,b) => a.index-b.index);
   if (!encounters.length || new Set(encounters.map(row => row.index)).size !== encounters.length) throw new Error('Incomplete Innsmouth catalog');
-  INNSMOUTH_ENCOUNTERS = Object.freeze(encounters.map(({spec}) => Object.freeze({...spec, enemies: Object.freeze(spec.enemies.map(Object.freeze))})));
+  return Object.freeze(encounters.map(({spec}) => Object.freeze({...spec, enemies: Object.freeze(spec.enemies.map(Object.freeze))})));
+}
+
+export const loadRoster = createRosterLoader(548, 'BOOK_DATA', rows => {
+  INNSMOUTH_ENCOUNTERS = decodeEncounters(rows);
 });
+
+export function createInnsmouthRoster(bookId) {
+  let encounters = Object.freeze([]);
+  const loadRoster = createRosterLoader(bookId, 'BOOK_DATA', rows => {
+    encounters = decodeEncounters(rows);
+  });
+  return { loadRoster, getEncounters: () => encounters };
+}
 
 const attributes = ['speed', 'accuracy', 'stealth', 'detection', 'power'];
 const die = random => Math.floor(random() * 6) + 1;
@@ -40,9 +52,9 @@ function validatePlayer(p) {
   innsmouthWeightPenalty(p.weight);
 }
 
-export function createInnsmouthFight(section, player, options = {}) {
+export function createInnsmouthFight(section, player, options = {}, encounters = INNSMOUTH_ENCOUNTERS) {
   validatePlayer(player);
-  const encounter = customInnsmouthEncounter(section, options.opponents) ?? INNSMOUTH_ENCOUNTERS.find(e => e.section === Number(section));
+  const encounter = customInnsmouthEncounter(section, options.opponents) ?? encounters.find(e => e.section === Number(section));
   if (!encounter) throw new RangeError('Invalid encounter');
   const fight = { version: 1, encounter: structuredClone(encounter), player: structuredClone(player),
     enemies: encounter.enemies.map(e => ({ ...e, initialHealth: e.health })),

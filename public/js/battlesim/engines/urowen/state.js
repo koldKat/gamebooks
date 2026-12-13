@@ -4,7 +4,7 @@ import {createUrowenTransformation,createUrowenPossession,createUrowenMission,cr
 
 const clone=value=>structuredClone(value);
 export function compileUrowenEncounters(source) {
-  if(source.bookId!==550||source.encounters.length!==82)throw new RangeError('Invalid source specification');
+  if(!Number.isSafeInteger(source?.bookId)||source.bookId<1||source.encounters.length!==82)throw new RangeError('Invalid source specification');
   return source.encounters.map(record=>{
     const {byIndex,...common}=record.enemyRules;
     const enemies=record.rows.map((row,index)=>({

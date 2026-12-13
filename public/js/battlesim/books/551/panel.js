@@ -7,16 +7,20 @@ import {t} from '../../../i18n.js';
 import {definition, encounters} from './definition.js';
 import {createDominionsPanel} from '../../engines/dungeons-to-dominions/panel.js';
 
-const panel = createDominionsPanel({document, definition, t, getRoster:() => encounters,
-  getRun:currentPlaythrough, getBookId:() => currentBookId, saveState,
-  getButtonRow:getPlayBtnRow, showAlert, showConfirm,
-  registerShortcut({button, overlay, open, close}) {
-    button.innerHTML = shortcutLabel(t('battlesim.title'));
-    button.setAttribute('aria-keyshortcuts', 'S');
-    registerPanelShortcut('KeyS', {getButton:() => button, getOverlay:() => overlay,
-      otherOverlayIds:ALL_PANEL_OVERLAY_IDS.filter(id => id !== overlay.id), open, close});
-  },
-});
+export function connectBlackwoodPanel(definition, encounters) {
+  return createDominionsPanel({document, definition, t, getRoster:() => encounters,
+    getRun:currentPlaythrough, getBookId:() => currentBookId, saveState,
+    getButtonRow:getPlayBtnRow, showAlert, showConfirm,
+    registerShortcut({button, overlay, open, close}) {
+      button.innerHTML = shortcutLabel(t('battlesim.title'));
+      button.setAttribute('aria-keyshortcuts', 'S');
+      registerPanelShortcut('KeyS', {getButton:() => button, getOverlay:() => overlay,
+        otherOverlayIds:ALL_PANEL_OVERLAY_IDS.filter(id => id !== overlay.id), open, close});
+    },
+  });
+}
+
+const panel = connectBlackwoodPanel(definition, encounters);
 export function initSim551() {panel.init();}
 export function renderSim551() {panel.render();}
 export function setSim551Visible(visible) {panel.setVisible(visible);}

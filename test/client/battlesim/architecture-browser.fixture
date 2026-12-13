@@ -7136,7 +7136,51 @@ for(const id of BOOK_IDS){
     for(const key of ['scimitar','stone','manualRandom'])el(key).checked=false;
     current().fight=null;module.render();
   }
-  if([539,548,550,644,658,663,689,690,700].includes(id)){
+  if ([548,4290].includes(id) && rosterSeeds[id]?.length) {
+    const el = key => document.getElementById('sim'+id+'-'+key);
+    const run = app.currentPlaythrough();
+    const state = run['sim'+id];
+    const otherKey = 'sim'+(id===548?4290:548);
+    run[otherKey] = { history: [{ outcome:'win', ts:42 }], player: { health:9, bullets:3 } };
+    const untouched = JSON.stringify(run[otherKey]);
+    check(requestedRosters.has(id) && el('encounter').options.length===28, 'Innsmouth loads 27 printed encounters and free combat '+id);
+    check(el('encounter').textContent.includes(id===4290?'Първа фигура':'First figure'), 'Innsmouth encounter labels use edition language '+id);
+    el('encounter').value = '560';
+    el('start').click();
+    check(state.fight.openingAvailable && state.fight.enemies[0].accuracy===8, 'Innsmouth gives the optional opening shot in section 560');
+    const random = Math.random;
+    try {
+      Math.random = () => .99;
+      el('opening').click();
+      check(state.fight.status==='win' && state.fight.player.bullets===5 && state.fight.player.conspicuousness===6,
+        'Innsmouth opening shot follows the printed bullet, noise and damage rules');
+    } finally { Math.random = random; }
+    check(JSON.stringify(run[otherKey])===untouched, 'Innsmouth preserves the other edition’s fight state');
+    state.fight = null;
+    el('encounter').value = '0';
+    el('encounter').dispatchEvent(new Event('change', { bubbles:true }));
+  }
+  if([550,4291].includes(id) && rosterSeeds[id]?.length) {
+    const el = key => document.getElementById('sim'+id+'-'+key);
+    const run = app.currentPlaythrough();
+    const otherKey = 'sim'+(id===550?4291:550);
+    const sentinel = {history:[{outcome:'win',ts:42}],fight:{status:'prepared'}};
+    run[otherKey] = sentinel;
+    check(requestedRosters.has(id) && el('encounter').options.length===83, 'Urowen loads print encounters and free combat '+id);
+    el('encounter').value = '348';
+    el('prepare').click();
+    const state = run['sim'+id];
+    check(state.fight.enemies[0].name===(id===4291?'Дип':'Dip'), 'Urowen uses the matching localized roster '+id);
+    check(state.fight.enemies[0].life===27, 'Urowen dip retains printed life');
+    const saved = JSON.stringify(state);
+    module.render();
+    check(JSON.stringify(run['sim'+id])===saved && run[otherKey]===sentinel, 'Urowen keeps both edition states separate');
+    state.fight = null;
+    el('encounter').value = '0';
+    el('encounter').dispatchEvent(new Event('change', {bubbles:true}));
+    module.render();
+  }
+  if([539,548,4290,550,4291,644,658,663,689,690,700].includes(id)){
     const el=key=>document.getElementById('sim'+id+'-'+key);
     if(id===644){el('context').value='manual';el('context').dispatchEvent(new Event('change',{bubbles:true}));}
     if(id===663)el('roll').click();
@@ -7154,7 +7198,7 @@ for(const id of BOOK_IDS){
       modifier:0,killsPerHit:1,attack:0,points:1,playerPoints:100,playerEndurance:10,
       endurance:1,aggression:1,skillCode:1,damageCode:1,weaponCode:0};
     for(const field of editor.querySelectorAll('[data-stat]'))field.value=values[field.dataset.stat]??Math.max(1,Number(field.min));
-    el(id===550?'prepare':'start').click();
+    el([550,4291].includes(id)?'prepare':'start').click();
     const fight=app.currentPlaythrough()['sim'+id].fight;
     check(fight,'custom fight starts '+id);
     const enemy=fight.enemies?.[0]??fight.opponents?.[0]??fight.enemy;
@@ -7266,6 +7310,48 @@ for(const id of BOOK_IDS){
       changeling.spec.id=257;module.render();
     }finally{Math.random=random;}
   }
+  if ([541,4289].includes(id) && rosterSeeds[id]?.some(row => row.stats?.dataset==='TERRORS_ENCOUNTERS')) {
+    const el=key=>document.getElementById('sim'+id+'-'+key);
+    const run=app.currentPlaythrough(), state=run['sim'+id];
+    for (let attempt=0;attempt<30 && el('encounter').options.length<2;attempt++) {
+      await new Promise(resolve=>setTimeout(resolve,10));
+    }
+    check(requestedRosters.has(id) && el('encounter').options.length===33,
+      'Terrors printed encounter dataset loaded for '+id);
+    check(el('encounter').textContent.includes(id===4289?'Три духа ка':'Three ka'),
+      'Terrors group is localized for '+id);
+    const other='sim'+(id===541?4289:541);
+    run[other]={history:[{outcome:'win',ts:42}],player:{stamina:13}};
+    const untouched=JSON.stringify(run[other]), random=Math.random;
+    try {
+      Math.random=()=>.2;
+      el('roll').click();
+      check(!el('round').disabled,'Terrors custom rounds are available before choosing an encounter');
+      Object.assign(state.player,{strength:8,dexterity:8,mentality:8,stamina:16,staminaInitial:16,endurance:16,enduranceInitial:16});
+      el('encounter').value='357';
+      el('encounter').dispatchEvent(new Event('change'));
+      el('printed-start').click();
+      check(state.printedFight?.enemies.length===3&&el('encounter').disabled,'Terrors locks a fixed three-ka fight');
+      el('printed-strike').click();
+      check(state.printedFight.enemies[0].stamina===2&&state.player.stamina===10,
+        'Terrors three Ka attack independently after the double sword strike');
+      check(el('log').querySelectorAll('.bsim-log-danger').length===3,'Terrors logs each enemy attack');
+      el('printed-leave').click();
+      check(state.printedFight.status==='continue'&&state.history.length===0,'leaving a preset does not record a loss');
+      el('encounter').value='314';
+      el('encounter').dispatchEvent(new Event('change'));
+      el('bullets').value='2';
+      el('printed-start').click();
+      el('volley').value='2';
+      Math.random=()=>.99;
+      el('printed-strike').click();
+      check(state.printedFight.bullets===0&&state.printedFight.shotsFired===2,'Terrors volley consumes both selected bullets');
+      check(el('printed-action').value==='improvised','Terrors makes the remaining legal action available after the last bullet');
+      module.render();
+      check(JSON.stringify(run[other])===untouched,'Terrors leaves the other edition’s fight state alone');
+      check(!overlay.textContent.includes('battlesim'+id+'.printed.'),'Terrors translates the active printed controls and log');
+    } finally { Math.random=random; }
+  }
   if (id===4288) {
     const rules=await import('REPO/public/js/battlesim/engines/forbidden-gateway.js');
     const el=key=>document.getElementById('sim4288-'+key);
@@ -7305,10 +7391,11 @@ for(const id of BOOK_IDS){
       check(JSON.stringify(run.sim539)===savedForeign&&JSON.stringify(run.sim4288)===savedLocal,'render preserves both edition states');
     } finally { Math.random=random; }
   }
-  if(id===551){
+  if([551,4292].includes(id)){
     const field=key=>overlay.querySelector('[data-field="'+key+'"]'),action=key=>overlay.querySelector('[data-action="'+key+'"]');
-    const current=()=>app.currentPlaythrough().sim551;
-    check(requestedRosters.has(551),'Blackwood roster loaded through the actual loader');
+    const current=()=>app.currentPlaythrough()['sim'+id];
+    check(requestedRosters.has(id),'Blackwood roster loaded through the actual loader');
+    if(id===4292)check(overlay.textContent.includes('Подготви битката'),'Blackwood Bulgarian actions use the edition language');
     check(button.querySelector('.shortcut-hint-letter')&&button.getAttribute('aria-keyshortcuts')==='S','Blackwood launcher has its S shortcut');
     const name=()=>overlay.querySelector('.bsim-opponent-editor [role=combobox]');
     name().value='Custom opponent';
@@ -7320,6 +7407,7 @@ for(const id of BOOK_IDS){
     const choose=section=>{const input=name();input.value='§'+section;input.dispatchEvent(new Event('input',{bubbles:true}));const option=overlay.querySelector('.bsim-opponent-editor [role=option]');check(option,'Blackwood preset '+section);option.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));};
     choose(558);field('hp').value=20;action('start').click();
     check(current().fight.enemies.length===2&&current().fight.opponent.rules.sequential,'Blackwood woman and knight use two sequential profiles');
+    if(id===4292)check(current().fight.enemies[1].name==='Рицарят','Blackwood localized roster uses the Bulgarian opponent name');
     field('playerDie1').value=6;field('playerDie2').value=6;action('melee').click();
     check(current().fight.enemies[0].hp===0&&current().fight.player.hp===20&&current().fight.status==='fighting','Blackwood next opponent gets no free counterattack');
     field('playerDie1').value=6;field('playerDie2').value=6;action('melee').click();
@@ -10875,7 +10963,7 @@ for(const id of BOOK_IDS){
   else{await desktop.showBattleSimForBook(id);button.click();}
   check(overlay.classList.contains('active'),'saved simulator reopens '+id);
   check(JSON.stringify(app.currentPlaythrough())===before,'save/load restoration preserves fight and history '+id);
-  if(id===551)check(!left.querySelector('.bsim-report'),'Blackwood report stays in the report column after reopening');
+  if([551,4292].includes(id))check(!left.querySelector('.bsim-report'),'Blackwood report stays in the report column after reopening');
   module.setVisible(false);overlay.classList.remove('active');
   results.push(id);
 }

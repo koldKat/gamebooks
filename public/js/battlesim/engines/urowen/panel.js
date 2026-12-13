@@ -1,7 +1,7 @@
 import { createCustomOpponentSetup } from '../../custom-setup.js';
 import { decorateOutcome } from '../../outcome.js';
 import { customUrowenEncounter, urowenOpponentFields } from './opponents.js';
-import {UROWEN_SOURCE,UROWEN_RULES} from './roster.js';
+import {UROWEN_RULES} from './roster.js';
 import {createUrowenCharacter,UROWEN_RACES,UROWEN_CAREERS,upgradeUrowenAttribute,
   changeUrowenExperience} from './core.js';
 import {compileUrowenEncounters,createUrowenSimState,prepareUrowenEncounter} from './state.js';
@@ -14,20 +14,21 @@ import {recoverUrowenDefeat} from './recovery.js';
 import {UROWEN_WEAPON_EFFECTS} from './weapons.js';
 import {UROWEN_ELIXIRS,drinkUrowenElixir} from './elixirs.js';
 
-const ID='sim550';
-const specs=compileUrowenEncounters(UROWEN_SOURCE);
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const stats=['STR','SK','MAG','PER','life','maxLife','power','experience','coins'];
 const equipment=['net','horse','companion','magicGreaves','dragonBoneRing'];
 const spells=['fireball','poppy','lifeSuction','fireEdge','lethalMirror'];
-export function createUrowenPanel({document,t,getRun,getBookId,saveState,showAlert,showConfirm,
+export function createUrowenPanel({definition,getSource,document,t,getRun,getBookId,saveState,showAlert,showConfirm,
   registerShortcut=()=>{},getButtonRow,roll=()=>Math.floor(Math.random()*6)+1}) {
-  const tk=(key,params)=>t(`battlesim550.${key}`,params);
+  const {id:bookId,stateKey:ID,i18nPrefix}=definition;
+  const source=getSource();
+  const specs=compileUrowenEncounters(source);
+  const tk=(key,params)=>t(`${i18nPrefix}.${key}`,params);
   const el=key=>document.getElementById(`${ID}-${key}`);
   let customSetup;
   const active=data=>['prepared','fighting'].includes(data?.fight?.status)||data?.contest?.status==='fighting';
   function data() {
-    if(Number(getBookId())!==550)return null;
+    if(Number(getBookId())!==bookId)return null;
     const run=getRun();return run?run[ID]??=createUrowenSimState():null;
   }
   const player=d=>d.temporary?.player??d.character;
@@ -38,7 +39,7 @@ export function createUrowenPanel({document,t,getRun,getBookId,saveState,showAle
     const run=getRun(),previous=data();if(!previous)return;
     try {
       const next=update(previous)??previous;
-      if(getRun()!==run||Number(getBookId())!==550)return;
+      if(getRun()!==run||Number(getBookId())!==bookId)return;
       for(const row of next.history.slice(previous.history.length)) {
         row.enemy=row.section===0 ? next.fight.enemies.map(e=>e.name).join(' / ') : label(specs.find(spec=>spec.section===row.section));
         row.outcome=row.status==='retreated'?'win':row.status;
@@ -123,10 +124,10 @@ export function createUrowenPanel({document,t,getRun,getBookId,saveState,showAle
       name:tk(String(contest.section)),status:tk('status.'+(contest.status==='finished'?(contest.winner===contest.selected?'win':'loss'):contest.status)),
       score:UROWEN_RULES.contests.point.sections.includes(contest.section)?`${contest.playerPoints} : ${contest.enemyPoints}`:
         contest.section===UROWEN_RULES.contests.drinking.section?`${contest.playerResistance} : ${contest.enemyResistance}`:
-          contest.animals.map(animal=>`${animal.name}: ${animal.life}`).join(' / ')});
-    const animals=UROWEN_SOURCE.animals.filter(animal=>animal.section===Number(el('contest').value));
+          contest.animals.map(animal=>`${animal.displayName??animal.name}: ${animal.life}`).join(' / ')});
+    const animals=source.animals.filter(animal=>animal.section===Number(el('contest').value));
     const selectedAnimal=el('animal').value;
-    el('animal').innerHTML=animals.map(animal=>`<option value="${escape(animal.name)}">${escape(animal.name)}</option>`).join('');
+    el('animal').innerHTML=animals.map(animal=>`<option value="${escape(animal.name)}">${escape(animal.displayName??animal.name)}</option>`).join('');
     if(animals.some(animal=>animal.name===selectedAnimal))el('animal').value=selectedAnimal;
     el('animal').disabled=busy||animals.length===0;
     el('log').innerHTML=d.log.slice(-100).reverse().map(row=>`<div class="bsim-log-${row.playerDamage||row.ongoing||row.supportDamage?'danger':row.enemyDamage||row.damage||row.healed?'success':'muted'}">${escape(tk('result',{
@@ -311,7 +312,7 @@ export function createUrowenPanel({document,t,getRun,getBookId,saveState,showAle
       const stake=Number(el('stake').value);
       if(UROWEN_RULES.contests.point.sections.includes(section))return startUrowenPointBet(previous,section,stake);
       return section===UROWEN_RULES.contests.drinking.section?startUrowenDrinkingBet(previous,stake):startUrowenAnimalBet(previous,section,
-        UROWEN_SOURCE.animals.filter(animal=>animal.section===section),{stake,selected:el('animal').value});
+        source.animals.filter(animal=>animal.section===section),{stake,selected:el('animal').value});
     }));
     el('contest').addEventListener('change',render);
     el('contest_roll').addEventListener('click',()=>action(previous=>previous.contest.section===UROWEN_RULES.contests.drinking.section?
