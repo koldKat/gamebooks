@@ -8,7 +8,7 @@ import {rollDemondoomCharacter} from '../../../public/js/battlesim/engines/demon
 import {prepareDemondoomEncounter} from '../../../public/js/battlesim/engines/demonspawn/demondoom-encounters.js';
 import {createDemondoomFight,demondoomEnemyActive,checkDemondoomFight,determineDemondoomInitiative,
   rollDemondoomAttack,resolveDemondoomDeathLuck,castDemondoomPlayerSpell,castDemondoomEnemySpell,
-  endDemondoomGroupRound} from '../../../public/js/battlesim/engines/demonspawn/demondoom.js';
+  endDemondoomGroupRound,tryDemondoomSpearGrab} from '../../../public/js/battlesim/engines/demonspawn/demondoom.js';
 const high=()=>.999,low=()=>0;
 const make=(section,options={})=>createDemondoomFight(prepareDemondoomEncounter(section,
   {...rollDemondoomCharacter(high),lifePoints:2000,maxLife:2000,power:200,maxPower:200,weapon:'sword',armour:'none'},options));
@@ -80,9 +80,39 @@ test('golden Guard failed-spell routes allow exactly their printed opening attac
     const fight=make(section);
     assert.equal(rollDemondoomAttack(fight,'enemy',0,low).error,'spell-cost-required');
     assert.ok(!castDemondoomPlayerSpell(fight,'fireball',{},high).error);
-    for(let index=0;index<count;index++) {fight.turn='enemy';rollDemondoomAttack(fight,'enemy',0,low);}
+    for(let index=0;index<count;index++) {
+      assert.equal(fight.turn,'enemy');
+      assert.equal(rollDemondoomAttack(fight,'enemy',0,low).kind,'attack');
+    }
     assert.equal(fight.openingStrikes,count);assert.equal(fight.outcome,'reconsider');
   }
+});
+
+test('Amoebix and Web attacks with magic leave the turn with Fire*Wolf',()=>{
+  for(const section of [124,195]) {
+    const fight=make(section);
+    determineDemondoomInitiative(fight,high);
+    assert.equal(castDemondoomPlayerSpell(fight,'fireball',{},high).success,true);
+    assert.equal(fight.turn,'player');
+    assert.equal(fight.round,1);
+    assert.equal(castDemondoomPlayerSpell(fight,'armour',{},high).success,true);
+  }
+});
+
+test('failing to grab the Guardian spear guarantees one hit and leaves another attempt',()=>{
+  const fight=make(149);
+  // The checked catalog supplies this for new encounters. Exercise the
+  // combat rule independently of the installed catalog's deployment version.
+  fight.encounter.spearGrab={maxRoll:2,weapon:20};
+  const rolls=[.999,0,0];
+  const fail=tryDemondoomSpearGrab(fight,()=>rolls.shift());
+  assert.equal(fail.roll,6);
+  assert.ok(fail.damage>0);
+  assert.equal(fight.player.lifePoints,2000-fail.damage);
+  assert.equal(fight.turn,null);
+  assert.equal(tryDemondoomSpearGrab(fight,low).success,true);
+  assert.equal(fight.player.weapon,20);
+  assert.equal(tryDemondoomSpearGrab(fight,low),null);
 });
 
 test('Cave Bear and Assassin natural12 remove half current Life, not half plus ordinary damage',()=>{

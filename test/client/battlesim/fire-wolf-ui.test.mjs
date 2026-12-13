@@ -27,6 +27,7 @@ function fixture(section = 173) {
     currentBookId: 534, pt: { path: [20, 122, 173], sim534: d }, saves: 0, alerts: [],
     currentPlaythrough: () => context.pt, saveState: () => context.saves++,
     showAlert: message => context.alerts.push(message), structuredClone,
+    decorateOutcome() {}, decorateHistory() {},
     escapeHtml: value => String(value), document: { activeElement: null, getElementById: id => node(id.replace('sim534-', '')) },
     t: (key, params = {}) => (strings[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => params[name] ?? `{${name}}`),
     castFireWolfSpell: (m, p, s, o) => magic.castFireWolfSpell(m, p, s, o, () => 0.999),

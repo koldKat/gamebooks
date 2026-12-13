@@ -24,6 +24,7 @@ function fixture(section=100) {
   };
   node('encounter').value=String(section);node('target').value='0';node('spell').value='armour';node('cryptStart').value='6';
   const context=createContext({...base,...encounters,...combat,...spells,...magic,structuredClone,CRYPTS_RULES,
+    decorateOutcome:()=>{},decorateHistory:()=>{},
     currentBookId:535,pt:{sim535:d,path:[1,100]},saves:0,alerts:[],confirmations:[],
     currentPlaythrough:()=>context.pt,saveState:()=>context.saves++,
     showAlert:message=>context.alerts.push(message),showConfirm:(_message,callback)=>context.confirmations.push(callback),

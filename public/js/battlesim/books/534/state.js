@@ -2,9 +2,9 @@
 export function createState(getContext) {
 // BEGIN EXTRACTED RULES
 function data() {
-  const { ID, currentBookId, currentPlaythrough, rollFireWolfCharacter } = getContext();
+  const { ID, bookId, currentBookId, currentPlaythrough, rollFireWolfCharacter } = getContext();
 
-  if (Number(currentBookId) !== 534) return null;
+  if (Number(currentBookId) !== bookId) return null;
   const pt = currentPlaythrough();
   if (!pt) return null;
   return pt[ID] ||= { player: { ...rollFireWolfCharacter(), power: 0, maxPower: 0,

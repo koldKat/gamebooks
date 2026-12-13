@@ -81,9 +81,8 @@ ALL_PANEL_OVERLAY_IDS.push('sim4214-overlay', 'sim4215-overlay', 'sim4216-overla
 ALL_PANEL_OVERLAY_IDS.push('sim4226-overlay', 'sim4231-overlay');
 ALL_PANEL_OVERLAY_IDS.push('sim154-overlay', 'sim4188-overlay', 'sim4189-overlay', 'sim4190-overlay', 'sim4191-overlay', 'sim4192-overlay', 'sim4193-overlay', 'sim4194-overlay', 'sim4196-overlay', 'sim4197-overlay', 'sim4198-overlay', 'sim4199-overlay', 'sim4200-overlay', 'sim4201-overlay', 'sim4202-overlay', 'sim4203-overlay');
 ALL_PANEL_OVERLAY_IDS.push('sim4233-overlay');
-ALL_PANEL_OVERLAY_IDS.push('sim4235-overlay');
-ALL_PANEL_OVERLAY_IDS.push('sim4248-overlay');
-ALL_PANEL_OVERLAY_IDS.push('sim526-source-overlay', 'sim4276-overlay', 'sim4277-overlay', 'sim4278-overlay', 'sim4279-overlay', 'sim4280-overlay', 'sim4281-overlay', 'sim4282-overlay', 'sim4283-overlay');
+ALL_PANEL_OVERLAY_IDS.push('sim4235-overlay', 'sim4236-overlay');
+ALL_PANEL_OVERLAY_IDS.push('sim526-source-overlay', 'sim4276-overlay', 'sim4277-overlay', 'sim4278-overlay', 'sim4279-overlay', 'sim4280-overlay', 'sim4281-overlay', 'sim4282-overlay', 'sim4283-overlay', 'sim4284-overlay', 'sim4285-overlay', 'sim4286-overlay', 'sim4287-overlay', 'sim4288-overlay');
 
 export function registerPanelShortcut(keyCode, { getButton, getOverlay, otherOverlayIds, open, close, extraGuard, capture = false }) {
   document.addEventListener('keydown', e => {
@@ -198,3 +197,9 @@ export function openImageLightbox(src, alt = '') {
   img.alt = alt;
   overlay.classList.add('active');
 }
+
+ALL_PANEL_OVERLAY_IDS.push('sim4239-overlay');
+ALL_PANEL_OVERLAY_IDS.push('sim144-overlay', 'sim445-overlay', 'sim4244-overlay', 'sim4248-overlay');
+ALL_PANEL_OVERLAY_IDS.push('sim4249-overlay');
+ALL_PANEL_OVERLAY_IDS.push('sim3932-overlay');
+ALL_PANEL_OVERLAY_IDS.push('sim4271-overlay');

@@ -21,13 +21,15 @@ for(const [id,name,transform] of [[535,'rollCharacter',false],[536,'replaceChara
       const book=new URL('books/'+id+'/',directory);
       const panel=readFileSync(new URL('panel.js',book),'utf8');
       const ast=context.exports.parse(panel,{ecmaVersion:'latest',sourceType:'module'});
-      const declaration=ast.body.find(node=>node.type==='FunctionDeclaration'&&node.id.name===name);
+      const declarations=ast.body.flatMap(node=>node.type==='ExportNamedDeclaration'&&node.declaration?.type==='FunctionDeclaration'
+        ? node.declaration.body.body : [node]);
+      const declaration=declarations.find(node=>node.type==='FunctionDeclaration'&&node.id.name===name);
       assert.ok(declaration,'Delayed UI actions must retain live panel bindings');
       assert.doesNotMatch(readFileSync(new URL('combat.js',book),'utf8'),new RegExp('function '+name+'\\('));
       const state={player:{lifePoints:10},fight:null,magic:{section:1}};
       const before=JSON.stringify(state);
       let run={},accept,stored=0;
-      const scope={currentBookId:id,currentPlaythrough:()=>run,data:()=>state,
+      const scope={bookId:id,currentBookId:id,currentPlaythrough:()=>run,data:()=>state,
         active:d=>Boolean(d.fight&&!d.fight.outcome),character:d=>d.player,
         tk:key=>key,showConfirm:(_message,callback)=>{accept=callback;},
         store:()=>stored++,rollCryptsCharacter:()=>({lifePoints:20}),

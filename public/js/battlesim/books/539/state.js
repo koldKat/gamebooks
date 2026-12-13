@@ -2,9 +2,9 @@
 export function createState(getContext) {
 // BEGIN EXTRACTED RULES
 function data() {
-  const { ID, currentBookId, currentPlaythrough, log, player, rules } = getContext();
+  const { ID, bookId, currentBookId, currentPlaythrough, rules } = getContext();
 
-  if (Number(currentBookId) !== 539) return null;
+  if (Number(currentBookId) !== bookId) return null;
   const run = currentPlaythrough();
   return run ? run[ID] ||= { player:rules.createShadowsCharacter(),fight:null,history:[],log:[] } : null;
 }

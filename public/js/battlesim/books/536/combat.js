@@ -12,6 +12,7 @@ function append(d,result){
     else if(result.kind==='initiative')message=tk(`status.${result.first??'initiative'}`);
     else if(result.kind==='death-luck')message=tk('luck_log',{result:tk(result.success?'success':'failure'),roll:result.roll});
     else if(result.kind==='manual-damage')message=tk('damage_log',{damage:result.damage});
+    else if(result.kind==='spear-grab')message=tk(result.success?'spear_grab_success':'spear_grab_failure',result);
     else message=tk(result.kind??'success');
     if(result.poisonCheckRequired)message+=' '+tk('poison_note');
   }else if(typeof result==='boolean')message=tk(result?'success':'failure');
@@ -32,10 +33,14 @@ function store(d){
 record(d);saveState();renderSim536();}
 
 function result(d,value) {
-  const { append, showAlert, store, tk } = getContext();
+  const { append, edition, showAlert, store, tk } = getContext();
 
   if(value==null)return;
-  if(value.error)showAlert(tk('error',{reason:value.error.replaceAll('-',' ')}));else append(d,value);
+  if(value.error) {
+    const key=`error.${value.error}`;
+    const reason=tk(key);
+    showAlert(reason===`${edition.i18nPrefix}.${key}` ? tk('error',{reason:value.error.replaceAll('-',' ')}) : reason);
+  } else append(d,value);
   store(d);
 }
 
@@ -54,12 +59,13 @@ function start() {
 }
 
 function act(action) {
-  const { applyDemondoomManualDamage, data, determineDemondoomInitiative, endDemondoomGroupRound, finishDemondoomFight, number, resolveDemondoomDeathLuck, result, rollDemondoomAttack, target } = getContext();
+  const { applyDemondoomManualDamage, data, determineDemondoomInitiative, endDemondoomGroupRound, finishDemondoomFight, number, resolveDemondoomDeathLuck, result, rollDemondoomAttack, target, tryDemondoomSpearGrab } = getContext();
 
   const d=data(),fight=d?.fight;if(!fight||fight.outcome)return;
   let value;
   if(action==='death_luck')value=resolveDemondoomDeathLuck(fight);
   else if(fight.pending)return;
+  else if(action==='spear_grab')value=tryDemondoomSpearGrab(fight);
   else if(action==='initiative')value=determineDemondoomInitiative(fight);
   else if(action==='player_attack'||action==='enemy_attack')value=rollDemondoomAttack(fight,action==='player_attack'?'player':'enemy',target());
   else if(action==='end_round')value=endDemondoomGroupRound(fight);

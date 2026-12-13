@@ -2,9 +2,9 @@
 export function createState(getContext) {
 // BEGIN EXTRACTED RULES
 function data() {
-  const { ID, currentBookId, currentPlaythrough, rollAncientEvilCharacter } = getContext();
+  const { ID, bookId, currentBookId, currentPlaythrough, rollAncientEvilCharacter } = getContext();
 
-  if (Number(currentBookId) !== 537) return null;
+  if (Number(currentBookId) !== bookId) return null;
   const pt = currentPlaythrough();
   if (!pt) return null;
   return pt[ID] ||= { player: { ...rollAncientEvilCharacter(), weapon: 'doombringer', armour: 'none' }, fight: null, history: [], log: [] };

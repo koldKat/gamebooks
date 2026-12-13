@@ -6580,9 +6580,20 @@ for(const id of BOOK_IDS){
       check(rules.denInvisibilityAllowed({section:130})&&rules.denInvisibilityAllowed({section:137})&&!rules.denInvisibilityAllowed({section:'130'}),'Den supplemental invisibility eligibility remains strict');
     }finally{Math.random=random;}
   }
-  if(id===528){
-    const rules=await import('REPO/public/js/battlesim/engines/grailquest/gateway-of-doom.js');
-    const el=key=>document.getElementById('sim528-'+key),state=app.currentPlaythrough().sim528;
+  if(id===528||id===4278){
+    const shared=await import('REPO/public/js/battlesim/engines/grailquest/gateway-of-doom.js');
+    const run=app.currentPlaythrough();
+    const stateKey='sim'+id, otherKey=id===528?'sim4278':'sim528';
+    const el=key=>document.getElementById(stateKey+'-'+key),state=run[stateKey];
+    check(state&&!Object.hasOwn(run,otherKey),'Gateway initializes only its own state key');
+    const otherSavedState={history:[{enemy:'Prior fight',outcome:'win',ts:42}],extension:{keep:true}};
+    run[otherKey]=structuredClone(otherSavedState);
+    const localized=id===4278?await import('REPO/public/js/battlesim/books/4278/definition.js'):null;
+    const rules=localized?shared.createGatewayEngine(localized.getRoster):shared;
+    if(localized){
+      check(el('overlay').querySelector('.inv-modal-title').textContent.includes('Портата на гибелта'),'Gateway localized title');
+      check([...el('encounter').options].find(option=>option.value==='13')?.textContent.includes('Трима гули'),'Gateway localized encounter');
+    }
     const oldFight=(section,extra={},options={})=>{const player={...rules.createGatewayCharacter(),life:100,maxLife:100,speed:20,...extra};const f=rules.createGatewayFight(section,player,options,()=>.999999);delete f.spec.npcRules;f.first||='player';state.fight=f;module.render();return f;};
     const random=Math.random;Math.random=()=>.999999;
     try{
@@ -6604,6 +6615,53 @@ for(const id of BOOK_IDS){
       }
       const wizard=oldFight(113,{bonus:0,hit:12});wizard.foes[0].bolts=1;module.render();el('wizard').value='bolt';el('wizard').dispatchEvent(new Event('change'));el('wizard-round').click();
       check(wizard.player.life===98&&wizard.foes[0].bolts===0,'Gateway wizard bolt metadata damage');
+      check(JSON.stringify(run[otherKey])===JSON.stringify(otherSavedState),'Gateway preserves the other edition’s saved state');
+      delete run[otherKey];
+    }finally{Math.random=random;}
+  }
+  if(id===530||id===4280){
+    const run=app.currentPlaythrough(), translated=id===4280;
+    const stateKey='sim'+id, otherKey=translated?'sim530':'sim4280';
+    const el=key=>document.getElementById(stateKey+'-'+key);
+    check(run[stateKey]&&!Object.hasOwn(run,otherKey),'Kingdom initializes only its own state');
+    const otherSavedState={history:[{enemy:'Prior fight',outcome:'win',ts:42}],extension:{keep:true}};
+    run[otherKey]=structuredClone(otherSavedState);
+    if(translated){
+      check(el('overlay').querySelector('.inv-modal-title').textContent.includes('Царството на ужаса'),'Kingdom localized title');
+      check([...el('encounter').options].find(option=>option.value==='36')?.textContent.includes('Борфакс'),'Kingdom localized encounter');
+      check(!el('sleep')&&!el('city_patrol')&&!el('merlin'),'Kingdom translated panel offers combat only');
+      check([...el('encounter').options].some(option=>option.value==='dream7'),'Kingdom dream encounter is selectable');
+    }else{
+      check(el('sleep')&&el('city_patrol')&&el('merlin'),'Kingdom legacy controls remain available');
+    }
+    const state=run[stateKey], random=Math.random;
+    try {
+      state.fight=null;
+      state.player.life=state.player.maxLife=80;
+      module.render();
+      Math.random=()=>.999999;
+      el('encounter').value='36';
+      el('encounter').dispatchEvent(new Event('change'));
+      el('start').click();
+      const fight=state.fight;
+      check(fight?.spec.id===36&&fight.foes[0].life===70&&fight.foes[1].life===30,
+        'Kingdom shared encounter statistics and second phase '+JSON.stringify({
+          id, selection:el('encounter').value, existing:fight?.spec.id,
+          foes:fight?.foes.map(foe=>foe.life), alerts:document.querySelector('.confirm-overlay.active')?.textContent,
+        }));
+      check(fight.foes[0].alternatingHitBonus.join(',')==='4,5','Kingdom retains printed alternating damage');
+      const saved=JSON.stringify(fight);
+      module.render();module.render();
+      check(JSON.stringify(fight)===saved,'Kingdom preserves fighting state on render');
+      if(translated){
+        fight.player.sectionPoison=2;
+        const poisoned=JSON.stringify(fight);
+        run.path.push(36);
+        module.render();
+        check(JSON.stringify(fight)===poisoned,'Kingdom translated panel has no automatic story updates');
+      }
+      check(JSON.stringify(run[otherKey])===JSON.stringify(otherSavedState),'Kingdom preserves the other edition’s saved state');
+      delete run[otherKey];
     }finally{Math.random=random;}
   }
   if(id===529){
@@ -6683,6 +6741,29 @@ for(const id of BOOK_IDS){
       check(state.player.companion.life===25,'Realm companion input uses database LIFE limit');
       el('companion_life').value='26';el('companion_life').dispatchEvent(new Event('change'));check(state.player.companion.life===25,'Realm companion input rejects excess LIFE');
     }finally{Math.random=random;}
+  }
+  if(id===4281){
+    const run=app.currentPlaythrough();
+    const el=key=>document.getElementById('sim4281-'+key);
+    check(run.sim4281&&!Object.hasOwn(run,'sim531'),'Realm Bulgarian edition initializes only its own state');
+    const originalState={history:[{outcome:'win',ts:42}],extension:{keep:true}};
+    run.sim531=structuredClone(originalState);
+    check(el('overlay').querySelector('.inv-modal-title').textContent.includes('Владенията на хаоса'),'Realm Bulgarian title');
+    check(!el('sleep')&&!el('astral')&&!el('walk')&&!el('strength'),'Realm Bulgarian edition offers combat controls');
+    check([...el('encounter').options].some(option=>option.value==='dream12'),'Realm optional dream combat is selectable');
+    el('maxLife').value='60';
+    el('maxLife').dispatchEvent(new Event('change'));
+    el('life').value='60';
+    el('life').dispatchEvent(new Event('change'));
+    el('encounter').value='155';
+    el('encounter').dispatchEvent(new Event('change'));
+    el('start').click();
+    const fight=run.sim4281.fight;
+    check(fight?.spec.id===155&&fight.foes.length===2,'Realm Bulgarian two-headed dog encounter has both targets');
+    const saved=JSON.stringify(fight);
+    module.render();
+    check(JSON.stringify(run.sim4281.fight)===saved,'Realm Bulgarian fight survives rerender');
+    check(JSON.stringify(run.sim531)===JSON.stringify(originalState),'Realm original saved state remains unchanged');
   }
   if(id===532){
     const rules=await import('REPO/public/js/battlesim/engines/grailquest/tomb-of-nightmares.js');
@@ -6948,36 +7029,47 @@ for(const id of BOOK_IDS){
       check(practice.outcome==='defeat','Fire Wolf database sparring stop');
     }finally{Math.random=random;}
   }
-  if(id===535){
+  if([535,4285].includes(id)){
     const encounters=await import('REPO/public/js/battlesim/engines/demonspawn/crypts-of-terror-encounters.js');
     const core=await import('REPO/public/js/battlesim/engines/demonspawn/crypts-of-terror.js');
     const magic=await import('REPO/public/js/battlesim/engines/demonspawn/crypts-of-terror-magic.js');
     const {CRYPTS_RULES}=await import('REPO/public/js/battlesim/engines/demonspawn/crypts-of-terror-roster.js');
-    const el=key=>document.getElementById('sim535-'+key),state=app.currentPlaythrough().sim535;
+    const translated=id===4285;
+    const {catalog}=translated ? await import('REPO/public/js/battlesim/books/4285/definition.js') : {catalog:encounters.originalCryptsCatalog};
+    const run=app.currentPlaythrough(), state=run['sim'+id];
+    const otherKey='sim'+(translated?535:4285);
+    const untouched=run[otherKey]??={history:[], marker:'other edition'};
+    const el=key=>document.getElementById('sim'+id+'-'+key);
     const start=(section,options={})=>{
       const player={...encounters.rollCryptsCharacter(()=>.5),lifePoints:1000,maxLife:1000,power:250,maxPower:250,wandCharges:3,rosewoodBox:true,weapon:'sword',armour:'none'};
-      const f=core.createCryptsFight(encounters.prepareCryptsEncounter(section,player,{manual:player,...options}));state.fight=f;state.player={...f.player};state.magic=magic.createCryptsMagicSection(section,f.player,f.enemies);state.nextOptions={};el('encounter').value=String(section);module.render();return f;
+      const f=core.createCryptsFight(catalog.prepareEncounter(section,player,{manual:player,...options}));state.fight=f;state.player={...f.player};state.magic=magic.createCryptsMagicSection(section,f.player,f.enemies);state.nextOptions={};el('encounter').value=String(section);module.render();return f;
     };
     const random=Math.random,boxName=CRYPTS_RULES.box.enemyName;
     try{
       const box=start(83);box.enemies[0].lifePoints=17;box.openingStrikes=[0,1];box.manualRound=3;box.extension={keep:true};
+      check(el('target').textContent.includes(translated?'Алхилер':'Alchiller'),'Crypts edition-localized target label');
       const saved=JSON.stringify(box);state.fight=JSON.parse(saved);module.render();module.render();check(JSON.stringify(state.fight)===saved,'Crypts saved wounds, opening strikes and round unchanged');
       el('box').click();check(state.fight.enemies.filter(e=>e.paralysed).length===4&&state.fight.enemies[0].lifePoints===17,'Crypts database box targets and limit');
       CRYPTS_RULES.box.enemyName='Panther';const panther=start(100);check(!el('box').disabled,'Crypts panel uses loaded box target');el('box').click();check(panther.enemies[0].paralysed,'Crypts engine uses same box target');CRYPTS_RULES.box.enemyName=boxName;
       const wight=start(76),strength=wight.player.strength,speed=wight.player.speed,courage=wight.player.courage;el('wight-damage').value='7';el('wight_hit').click();check(wight.player.strength===strength-5&&wight.player.speed===speed-5&&wight.player.courage===courage-5,'Crypts Wight database attribute drain');
       const rat=start(91);rat.turn='enemy';rat.ratHits=2;module.render();Math.random=()=>.999999;el('enemy_attack').click();check(rat.player.ratDisease&&rat.ratHits===3,'Crypts saved rat streak and database disease threshold');
       const orb=start(144,{orb:true});let draws=0;Math.random=()=>{draws++;return 0;};el('orb_test').click();check(orb.outcome==='avoided'&&draws===0,'Crypts section144 possession bypass consumes no random roll');
+      check(run[otherKey]===untouched&&untouched.marker==='other edition'&&untouched.history.length===0,'Crypts editions preserve separate fight state');
     }finally{Math.random=random;CRYPTS_RULES.box.enemyName=boxName;}
   }
-  if(id===536){
+  if([536,4286].includes(id)){
     const encounters=await import('REPO/public/js/battlesim/engines/demonspawn/demondoom-encounters.js');
     const core=await import('REPO/public/js/battlesim/engines/demonspawn/demondoom.js');
     const character=await import('REPO/public/js/battlesim/engines/demonspawn/demondoom-character.js');
     const {DEMONDOOM_RULES}=await import('REPO/public/js/battlesim/engines/demonspawn/demondoom-roster.js');
-    const el=key=>document.getElementById('sim536-'+key),state=app.currentPlaythrough().sim536;
+    const translated=id===4286;
+    const catalog=translated ? (await import('REPO/public/js/battlesim/books/4286/definition.js')).catalog : encounters.originalDemondoomCatalog;
+    const run=app.currentPlaythrough(),otherKey=translated?'sim536':'sim4286';
+    const other=run[otherKey]={marker:'other edition',history:[]};
+    const el=key=>document.getElementById('sim'+id+'-'+key),state=run['sim'+id];
     const start=section=>{
       const player={...character.rollDemondoomCharacter(()=>.5),lifePoints:1000,maxLife:1000,power:250,maxPower:250,weapon:'sword',armour:'none'};
-      const f=core.createDemondoomFight(encounters.prepareDemondoomEncounter(section,player,{spawnCount:2}));
+      const f=core.createDemondoomFight(catalog.prepareEncounter(section,player,{spawnCount:2}));
       for(const enemy of f.enemies){if(enemy.manualWeapon)enemy.weapon=10;if(!Number.isFinite(enemy.strength))enemy.strength=48;if(!Number.isFinite(enemy.skill))enemy.skill=10;}
       state.fight=f;state.player={...f.player};el('encounter').value=String(section);module.render();return f;
     };
@@ -6991,15 +7083,21 @@ for(const id of BOOK_IDS){
       Math.random=()=>.999999;const regent=start(106);regent.turn='enemy';module.render();el('enemy_spell').value='firebolt';el('enemy_cast').click();check(regent.player.lifePoints===925,'Demondoom database enemy firebolt');
       const dragon=start(104);dragon.turn='enemy';dragon.enemyAttacks[0]=2;module.render();Math.random=()=>.5;el('enemy_attack').click();check(dragon.player.lifePoints===920&&dragon.enemyAttacks[0]===3,'Demondoom dragon third attack uses database settings');
       const captain=start(249);captain.turn='enemy';module.render();Math.random=()=>.999999;const power=captain.enemies[0].power;el('enemy_spell').value='blight';el('enemy_cast').click();check(captain.enemies[0].power===power-25&&captain.paralysedPlayerRounds===2,'Demondoom captain database cost and paralysis');
+      check(captain.enemies[0].name===(translated?'Предводител на Отрочетата':'Spawn Captain'),'Demondoom uses the edition-specific roster');
+      check(run[otherKey]===other&&other.history.length===0,'Demondoom editions keep separate saved state');
     }finally{Math.random=random;DEMONDOOM_RULES.enemyMagic.leprosyDivisor=divisor;}
   }
-  if(id===537){
+  if([537,4287].includes(id)){
     const roster=await import('REPO/public/js/battlesim/engines/demonspawn/ancient-evil-roster.js');
     const core=await import('REPO/public/js/battlesim/engines/demonspawn/ancient-evil.js');
-    const el=key=>document.getElementById('sim537-'+key),state=app.currentPlaythrough().sim537;
+    const translated=id===4287;
+    const catalog=translated ? (await import('REPO/public/js/battlesim/books/4287/definition.js')).catalog : roster.originalAncientEvilCatalog;
+    const run=app.currentPlaythrough(),otherKey=translated?'sim537':'sim4287';
+    const other=run[otherKey]={marker:'other edition',history:[]};
+    const el=key=>document.getElementById('sim'+id+'-'+key),state=run['sim'+id];
     const start=section=>{
       const player={...core.rollAncientEvilCharacter(()=>.5),lifePoints:1000,maxLife:1000,power:250,maxPower:250,weapon:'sword',armour:10000};
-      const f=core.createAncientEvilFight(roster.prepareAncientEvilEncounter(section,player,{playerWeapon:10,staffWeapon:10}));state.fight=f;state.player={...f.player};el('encounter').value=String(section);module.render();return f;
+      const f=core.createAncientEvilFight(catalog.prepareEncounter(section,player,{playerWeapon:10,staffWeapon:10}));state.fight=f;state.player={...f.player};el('encounter').value=String(section);module.render();return f;
     };
     const random=Math.random;
     try{
@@ -7009,6 +7107,8 @@ for(const id of BOOK_IDS){
       const stalker=start('215');stalker.turn='enemy';module.render();Math.random=()=>.999999;el('enemy_attack').click();check(stalker.player.lifePoints===925,'Ancient Evil database Stalker fixed damage');
       const dragon=start('174');dragon.turn='enemy';module.render();Math.random=()=>.4;el('enemy_attack').click();check(dragon.player.lifePoints===975,'Ancient Evil database dragon fire roll and damage');
       const serpent=start('52');Math.random=()=>.999999;el('serpent').click();check(serpent.serpentChecked&&serpent.player.lifePoints>0,'Ancient Evil database serpent opening check');
+      check(serpent.enemies[0].name===(translated?'Змия':'Serpent'),'Ancient Evil edition-specific roster');
+      check(run[otherKey]===other&&other.history.length===0,'Ancient Evil editions keep separate saved state');
     }finally{Math.random=random;}
   }
   if(id===644){
@@ -7165,6 +7265,45 @@ for(const id of BOOK_IDS){
       changeling.spec.id='257';module.render();check(!el('weapon').disabled&&el('flee').hidden,'Shadows changeling identity remains strict');
       changeling.spec.id=257;module.render();
     }finally{Math.random=random;}
+  }
+  if (id===4288) {
+    const rules=await import('REPO/public/js/battlesim/engines/forbidden-gateway.js');
+    const el=key=>document.getElementById('sim4288-'+key);
+    const run=app.currentPlaythrough(), state=run.sim4288;
+    check(state&&!run.sim539&&requestedRosters.has(4288),'Bulgarian Shadows has its own saved state and roster');
+    check(el('encounter').textContent.includes('Полтъргайст'),'encounter names come from the localized roster');
+    check(el('check').options.length===33&&el('check').textContent.includes('Тварта дърпа с пипалата си'),'localized printed combat checks');
+    const random=Math.random;
+    const gunFight=(section, bullets)=>{
+      state.player=rules.createShadowsCharacter(()=>.999999);
+      Object.assign(state.player,{bullets,revolver:true,weapon:'revolver'});
+      state.fight=null;
+      el('encounter').value=String(section);
+      module.render();
+      el('start').click();
+    };
+    try {
+      Math.random=()=>.999999;
+      gunFight(60,5);
+      el('attack').click();
+      check(state.fight.player.bullets===4&&state.fight.status==='fighting','section 60 allows the second shot');
+      el('attack').click();
+      check(state.fight.player.bullets===3&&state.fight.status==='continue'&&state.fight.destination===250,'section 60 stops after two shots');
+      gunFight(152,0);
+      el('finishShots').click();
+      check(state.fight.destination===38,'section 152 follows the no-ammunition branch');
+      gunFight(146,3);
+      el('finishShots').click();
+      check(state.fight.destination===90,'section 146 returns to the printed damage check');
+      state.fight=null;
+      el('check').value='232';
+      el('manual_failure').click();
+      check(state.log.at(-1).includes('217'),'section 232 returns to the printed grip check');
+      run.sim539={history:[{ts:42,outcome:'win'}]};
+      const savedForeign=JSON.stringify(run.sim539), savedLocal=JSON.stringify(state);
+      module.render();
+      check(JSON.stringify(run.sim539)===savedForeign&&JSON.stringify(run.sim4288)===savedLocal,'render preserves both edition states');
+    } finally { Math.random=random; }
   }
   if(id===551){
     const field=key=>overlay.querySelector('[data-field="'+key+'"]'),action=key=>overlay.querySelector('[data-action="'+key+'"]');

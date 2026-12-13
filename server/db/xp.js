@@ -872,8 +872,12 @@ SIM_HISTORY_KEYS.push('sim2309', 'sim2310', 'sim2311', 'sim2312');
 SIM_HISTORY_KEYS.push('sim3993', 'sim3994', 'sim4002', 'sim4003', 'sim4004');
 SIM_HISTORY_KEYS.push('sim142', 'sim905', 'sim154', 'sim4188', 'sim4189', 'sim4190', 'sim4191', 'sim4192', 'sim4193', 'sim4194', 'sim4195', 'sim4196', 'sim4197', 'sim4198', 'sim4199', 'sim4200', 'sim4201', 'sim4202', 'sim4203', 'sim4206', 'sim4207', 'sim4208', 'sim4209', 'sim4210', 'sim4211', 'sim4212', 'sim4213');
 SIM_HISTORY_KEYS.push('sim4204', 'sim4205', 'sim4214', 'sim4215', 'sim4216', 'sim4217', 'sim4218', 'sim4219', 'sim4220', 'sim4221', 'sim4222', 'sim4223', 'sim4224', 'sim4225', 'sim4226', 'sim4227', 'sim4228');
-SIM_HISTORY_KEYS.push('sim4229', 'sim4230', 'sim4231', 'sim4232');
-SIM_HISTORY_KEYS.push('sim4276', 'sim4277', 'sim4278', 'sim4279', 'sim4280', 'sim4281', 'sim4282', 'sim4283');
+SIM_HISTORY_KEYS.push('sim4229', 'sim4230', 'sim4231', 'sim4232', 'sim4233', 'sim4234', 'sim4235', 'sim4236');
+SIM_HISTORY_KEYS.push('sim4239', 'sim4240', 'sim4241', 'sim4242', 'sim4243', 'sim4244', 'sim144', 'sim445', 'sim446');
+SIM_HISTORY_KEYS.push('sim3932');
+SIM_HISTORY_KEYS.push('sim4276', 'sim4277', 'sim4278', 'sim4279', 'sim4280', 'sim4281', 'sim4282', 'sim4283', 'sim4284');
+SIM_HISTORY_KEYS.push('sim4285');
+SIM_HISTORY_KEYS.push('sim4286', 'sim4287', 'sim4288');
 const RETIRED_SIM_HISTORY_KEYS = ['sim758', 'sim2116'];
 const CUSTOM_NODE_SHAPES = new Set(['roundedSquare', 'hexagon', 'triangle', 'octagon', 'trapezoid']);
 

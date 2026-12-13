@@ -11,12 +11,12 @@ function append(d,message) {
 d.log.push(message);d.log=d.log.slice(-150);}
 
 function record(d) {
-  const { tk } = getContext();
+  const { enemyLabel, tk } = getContext();
 
   const f=d.fight;
   if (!f||f.recorded||!['win','loss'].includes(f.outcome)) return;
   f.recorded=true;
-  d.history.push({enemy:f.encounter.custom?f.encounter.name:`${[...new Set(f.encounter.enemies)].join(', ')} (${tk('section',{section:f.encounter.section})})`,outcome:f.outcome,
+  d.history.push({enemy:f.encounter.custom?f.encounter.name:`${[...new Set(f.encounter.enemies.map(enemyLabel))].join(', ')} (${tk('section',{section:f.encounter.section})})`,outcome:f.outcome,
     ts:Math.max(Date.now(),(d.history.at(-1)?.ts??0)+1)});
 }
 

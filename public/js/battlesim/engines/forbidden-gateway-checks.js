@@ -2,9 +2,10 @@ import { shadowsConflict, shadowsTest } from './forbidden-gateway.js';
 import { SHADOWS_CHECKS, SHADOWS_RULES } from './forbidden-gateway-roster.js';
 export { SHADOWS_CHECKS } from './forbidden-gateway-roster.js';
 
-export function resolveShadowsCheck(player, section, random = Math.random, manualSuccess) {
+export function resolveShadowsCheck(player, section, random = Math.random, manualSuccess,
+  { checks, rules } = { checks: SHADOWS_CHECKS, rules: SHADOWS_RULES }) {
   if (player.stamina <= 0 || player.endurance <= 0) throw new RangeError('The investigator is defeated');
-  const spec = SHADOWS_CHECKS.find(row => row.section === Number(section));
+  const spec = checks.find(row => row.section === Number(section));
   if (!spec) throw new RangeError('Unknown printed check');
   const rating = spec.rating === 'player' ? player[spec.attribute] : spec.rating;
   let result;
@@ -17,7 +18,7 @@ export function resolveShadowsCheck(player, section, random = Math.random, manua
   const damage = result.success ? spec.successDamage : spec.failureDamage;
   if (damage) for (const [key, amount] of Object.entries(damage)) player[key] = Math.max(0, player[key] - amount);
   if (!result.success && spec.failureMentality) player.mentality = Math.max(0, player.mentality - spec.failureMentality);
-  const destination = player.stamina <= 0 ? spec.death ?? SHADOWS_RULES.death : player.endurance <= 0 ? SHADOWS_RULES.insanity
+  const destination = player.stamina <= 0 ? spec.death ?? rules.death : player.endurance <= 0 ? rules.insanity
     : result.success ? spec.success : spec.failure;
   return { ...result, section: spec.section, damage: damage ?? {}, destination };
 }

@@ -12,7 +12,7 @@ test('Demondoom has nine spells and does not inherit the unavailable Crypt or di
   assert.equal(DEMONDOOM_SPELLS.length,9);
   const costs=Object.fromEntries(DEMONDOOM_SPELLS.map(spell=>[spell.id,spell.cost]));
   assert.equal(costs.crypt,undefined);assert.equal(costs.timewarp,15);assert.equal(costs.xenophobia,20);
-  assert.equal(costs.resurrection,null);assert.equal(costs.retrace,null);
+  assert.equal(costs.resurrection,null);assert.equal(costs.retrace,2);
 });
 
 test('natural inclination is tested once per section and a refusal cannot be rerolled',()=>{

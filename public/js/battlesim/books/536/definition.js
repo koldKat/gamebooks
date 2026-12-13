@@ -8,4 +8,4 @@ export const definition = Object.freeze({
   "i18nPrefix": "battlesim536"
 });
 
-export const actions=['initiative','player_attack','enemy_attack','end_round','death_luck','apply_damage','leprosy_tick','poison','reconsider'];
+export const actions=['spear_grab','initiative','player_attack','enemy_attack','end_round','death_luck','apply_damage','leprosy_tick','poison','reconsider'];

@@ -8,6 +8,7 @@ import { DEMONDOOM_RULES } from './demondoom-roster.js';
 const die = random => Math.floor(random()*6)+1;
 const dice = random => die(random)+die(random);
 function log(fight,event) {fight.log.push(event);if(fight.log.length>150)fight.log.splice(0,fight.log.length-150);return event;}
+const enemyCannotAttack = encounter => ['web','amoebix'].includes(encounter.rule);
 
 export function createDemondoomFight(prepared) {
   const fight={...structuredClone(prepared),round:0,attacks:0,enemyTurns:0,rest:0,turn:prepared.encounter.first??null,
@@ -46,7 +47,7 @@ export function checkDemondoomFight(fight) {
 
 export function determineDemondoomInitiative(fight,random=Math.random) {
   if(fight.outcome||fight.pending||fight.turn||fight.encounter.manualGroup)return null;
-  if(['web','amoebix'].includes(fight.encounter.rule)) {fight.turn='player';return 'player';}
+  if(enemyCannotAttack(fight.encounter)) {fight.turn='player';return 'player';}
   const enemy=fight.enemies[fight.sequence];
   fight.turn=demondoomInitialOrder(fight.player,enemy,dice(random),dice(random));
   return log(fight,{kind:'initiative',first:fight.turn});
@@ -67,12 +68,12 @@ export function endDemondoomGroupRound(fight) {
   checkRoundLimit(fight);return true;
 }
 
-export function rollDemondoomAttack(fight,side,target=0,random=Math.random) {
+export function rollDemondoomAttack(fight,side,target=0,random=Math.random,{guaranteedHit=false}={}) {
   if(fight.outcome||fight.pending)return null;
   if(!['player','enemy'].includes(side)||!Number.isInteger(target)||!demondoomEnemyActive(fight,target))return {error:'no-target'};
   if(!fight.encounter.manualGroup&&fight.turn!==side)return {error:'wrong-turn'};
   const enemy=fight.enemies[target],rule=fight.encounter.rule;
-  if(side==='enemy'&&['web','amoebix'].includes(rule))return {error:'no-enemy-attack'};
+  if(side==='enemy'&&enemyCannotAttack(fight.encounter))return {error:'no-enemy-attack'};
   if(side==='enemy'&&fight.encounter.magicImmune&&!fight.guardSpellPaid)return {error:'spell-cost-required'};
   if(side==='player'&&fight.encounter.mode==='magic')return {error:'magic-route'};
   if(side==='player'&&fight.openingStrikes<(fight.encounter.opening??0))return {error:'enemy-opening'};
@@ -88,7 +89,7 @@ export function rollDemondoomAttack(fight,side,target=0,random=Math.random) {
   if(side==='player'&&!Object.hasOwn(FIRE_WOLF_WEAPONS,fight.player.weapon)&&!(Number.isFinite(fight.player.weapon)&&fight.player.weapon>=0))return {error:'manual-weapon'};
   if(side==='player'&&(fight.rest||fight.attacks>=Math.floor(fight.player.stamina/10))) {
     if(!fight.rest)fight.rest=2;
-    if(['web','amoebix'].includes(rule)) {fight.round+=fight.rest;fight.rest=0;fight.attacks=0;checkRoundLimit(fight);}
+    if(enemyCannotAttack(fight.encounter)) {fight.round+=fight.rest;fight.rest=0;fight.attacks=0;checkRoundLimit(fight);}
     else fight.turn='enemy';
     return log(fight,{kind:'rest'});
   }
@@ -105,7 +106,7 @@ export function rollDemondoomAttack(fight,side,target=0,random=Math.random) {
   if(side==='enemy'&&rule==='cupric')weapon=demondoomAlternatingWeapon(fight.enemyAttacks[target],...DEMONDOOM_RULES.cupricWeapons);
   if(side==='enemy'&&rule==='regina')weapon=DEMONDOOM_RULES.regina.weapon;
   let damage;
-  try {damage=demondoomDamage(rule==='sqquash'&&side==='enemy'?{...attacker,strength:0}:attacker,defender,roll,{weapon,hitThreshold:threshold,halfDamage:side==='player'&&fight.encounter.halfDamage});}
+  try {damage=demondoomDamage(rule==='sqquash'&&side==='enemy'?{...attacker,strength:0}:attacker,defender,guaranteedHit?Math.max(threshold,roll):roll,{weapon,hitThreshold:threshold,halfDamage:side==='player'&&fight.encounter.halfDamage});}
   catch {return {error:'manual-stats'};}
   damage=Math.max(0,damage-(attacker.magicFear??0));
   if(side==='player')applyDemondoomPhysicalDamage(fight.player,enemy,damage,fight.encounter);
@@ -124,8 +125,26 @@ export function rollDemondoomAttack(fight,side,target=0,random=Math.random) {
   checkDemondoomFight(fight);
   checkRoundLimit(fight);
   if(fight.encounter.rule==='immune-spell'&&fight.openingStrikes>=fight.encounter.opening&&!fight.outcome&&!fight.pending)finishDemondoomFight(fight,'reconsider');
-  if(!fight.outcome&&!fight.pending&&sequence===fight.sequence)fight.turn=['web','amoebix'].includes(rule)?'player':side==='player'?'enemy':'player';
+  if(!fight.outcome&&!fight.pending&&sequence===fight.sequence) {
+    const enemyStillOpening = side === 'enemy' && fight.openingStrikes < (fight.encounter.opening ?? 0);
+    fight.turn = enemyStillOpening || (side === 'player' && !enemyCannotAttack(fight.encounter)) ? 'enemy' : 'player';
+  }
   return event;
+}
+
+export function tryDemondoomSpearGrab(fight, random = Math.random) {
+  const spear = fight.encounter.spearGrab;
+  if (!spear || fight.turn || fight.pending || fight.outcome || fight.spearTaken) return null;
+  const roll = die(random);
+  if (roll <= spear.maxRoll) {
+    fight.spearTaken = true;
+    fight.player.weapon = spear.weapon;
+    return log(fight,{kind:'spear-grab',roll,success:true});
+  }
+  fight.turn = 'enemy';
+  const attack = rollDemondoomAttack(fight,'enemy',0,random,{guaranteedHit:true});
+  if (!fight.pending && !fight.outcome) fight.turn = null;
+  return log(fight,{kind:'spear-grab',roll,success:false,damage:attack?.damage ?? 0});
 }
 
 export function castDemondoomEnemySpell(fight,spell,target=0,random=Math.random) {
@@ -189,9 +208,10 @@ export function castDemondoomPlayerSpell(fight,spell,options={},random=Math.rand
   if(result.error)return result;
   if(guardPayment) {fight.guardSpellPaid=true;fight.turn='enemy';}
   if(!guardPayment&&!['timewarp','resurrection','retrace'].includes(spell)) {
-    fight.turn='enemy';if(!fight.encounter.manualGroup)fight.round++;
+    fight.turn=enemyCannotAttack(fight.encounter)?'player':'enemy';
+    if(!fight.encounter.manualGroup)fight.round++;
   }
-  if(result.success) {
+  if(result.success&&!guardPayment) {
     if(result.effect==='timewarp')restoreDemondoomTimewarp(fight);
     else if(spell==='resurrection') {
       const old=fight.player,penalty=(old.resurrectionPenalty??0)+10;
@@ -207,5 +227,6 @@ export function castDemondoomPlayerSpell(fight,spell,options={},random=Math.rand
     }
   }
   checkDemondoomFight(fight);
+  checkRoundLimit(fight);
   log(fight,{kind:'spell',...result});return result;
 }

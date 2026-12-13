@@ -47,6 +47,38 @@ test('Ancient Evil starts with seven rolled attributes, carried Skill and fresh 
   assert.equal(ANCIENT_EVIL_SPELL_COSTS.retrace, 20);
 });
 
+test('Ancient Evil checks and charges the printed 20 Power for Retrace', () => {
+  const f = fight(102, { power: 19, magicSections: { 102: { inclined: true, used: [] } } });
+  f.turn = 'player';
+  const route = { destination: '68', visited: ['68'] };
+  assert.equal(ancientEvilCastAvailability(f.player, 102, 'retrace').error, 'insufficient-power');
+  assert.equal(castAncientEvilSpell(f, 'retrace', route, random(3, 3)).error, 'insufficient-power');
+  assert.equal(f.player.power, 19);
+  f.player.power = 20;
+  assert.equal(castAncientEvilSpell(f, 'retrace', route, random(3, 3)).cost, 20);
+  assert.equal(f.player.power, 0);
+  assert.equal(f.outcome, 'reconsider');
+});
+
+test('failed Timewarp costs Power and ends the player turn', () => {
+  const f = fight(102, { magicSections: { 102: { inclined: true, used: [] } } });
+  f.turn = 'player';
+  assert.equal(castAncientEvilSpell(f, 'timewarp', {}, random(1, 1)).success, false);
+  assert.equal(f.player.power, 35);
+  assert.equal(f.turn, 'enemy');
+});
+
+test('equipped dragonskin stops dragon fire without stopping the physical attack', () => {
+  const withDragonskin = fight(174, { armour: '20' });
+  const physicalOnly = fight(174, { armour: '20', fireproof: true });
+  const withoutDragonskin = fight(174, { armour: 20 });
+  for (const f of [withDragonskin, physicalOnly, withoutDragonskin]) f.turn = 'enemy';
+  const attack = f => rollAncientEvilAttack(f, 'enemy', 0, random(3, 3)).damage;
+  const protectedDamage = attack(withDragonskin);
+  assert.equal(protectedDamage, attack(physicalOnly));
+  assert.equal(attack(withoutDragonskin) - protectedDamage, 25);
+});
+
 test('all Ancient Evil encounter profiles are immutable, finite and source named', () => {
   assert.equal(Object.keys(ANCIENT_EVIL_ROSTER).length, 22);
   assert.equal(ANCIENT_EVIL_ENCOUNTERS.length, 32);

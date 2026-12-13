@@ -1,5 +1,5 @@
 import { createFireWolfFight, fireWolfDamage, fireWolfHitThreshold, resolveFireWolfDeathLuck, FIRE_WOLF_WEAPONS } from './fire-wolf.js';
-import { cryptsChase } from './crypts-of-terror-encounters.js';
+import { assessCryptsChase } from './crypts-of-terror-encounters.js';
 import { CRYPTS_RULES } from './crypts-of-terror-roster.js';
 
 const die = random => Math.floor(random() * 6) + 1;
@@ -18,7 +18,7 @@ export function createCryptsFight(prepared) {
   fight.openingStrikes = [];
   fight.ratHits = 0;
   if (fight.encounter.rule === 'chase') {
-    fight.chaseResult = cryptsChase(fight.player);
+    fight.chaseResult = assessCryptsChase(fight.player, fight.encounter, fight.enemies[0]);
     if (!fight.chaseResult.fasterGuards) {
       fight.chaseEscape = true;
       fight.player.lifePoints -= fight.chaseResult.damage;

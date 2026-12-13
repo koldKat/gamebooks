@@ -8,6 +8,7 @@ import { checkDemondoomInclination, attemptDemondoomSpell, demondoomCastAvailabi
 export { rollDemondoomCharacter as rollAncientEvilCharacter, tradeDemondoomLifeForPower as tradeAncientEvilLifeForPower };
 export const ANCIENT_EVIL_SPELL_COSTS = Object.freeze({ armour: 25, fireball: 15, invisibility: 30,
   paralysis: 30, 'poison-needle': 25, resurrection: 55, retrace: 20, timewarp: 15, xenophobia: 20 });
+const rulesOf = fight => fight.rules ?? ANCIENT_EVIL_RULES;
 const die = random => Math.floor(random() * 6) + 1;
 const dice = random => die(random) + die(random);
 const log = (fight, event) => { fight.log.push(event); if (fight.log.length > 150) fight.log.shift(); return event; };
@@ -67,10 +68,11 @@ export function determineAncientEvilInitiative(fight, random = Math.random) {
 }
 
 function poisonTick(fight) {
+  const rules = rulesOf(fight);
   let damage = 0;
-  if (fight.slimePoison) damage += ANCIENT_EVIL_RULES.slime.tick;
+  if (fight.slimePoison) damage += rules.slime.tick;
   if (fight.player.freyaPoison > 0) {
-    const tick = Math.min(ANCIENT_EVIL_RULES.freya.tick, fight.player.freyaPoison);
+    const tick = Math.min(rules.freya.tick, fight.player.freyaPoison);
     fight.player.freyaPoison -= tick; damage += tick;
   }
   fight.player.lifePoints -= damage;
@@ -94,6 +96,7 @@ function attackDamage(attacker, defender, roll, threshold, options = {}) {
 }
 
 export function rollAncientEvilAttack(fight, side, target = 0, random = Math.random) {
+  const rules = rulesOf(fight);
   if (fight.outcome || fight.pending || !['player', 'enemy'].includes(side) || !ancientEvilEnemyActive(fight, target)) return null;
   if (!fight.manualGroup && fight.turn !== side) return { error: 'wrong-turn' };
   const rule = fight.encounter.rule, player = fight.player, enemy = fight.enemies[target];
@@ -115,7 +118,7 @@ export function rollAncientEvilAttack(fight, side, target = 0, random = Math.ran
   }
   const attacker = side === 'player' ? player : enemy, defender = side === 'player' ? enemy : player;
   const roll = dice(random);
-  const threshold = side === 'player' && rule === 'stalker' ? ANCIENT_EVIL_RULES.stalker.playerHit : fireWolfHitThreshold(attacker);
+  const threshold = side === 'player' && rule === 'stalker' ? rules.stalker.playerHit : fireWolfHitThreshold(attacker);
   const hit = roll >= threshold;
   let damage;
   try { damage = attackDamage(attacker, defender, roll, threshold, {
@@ -126,27 +129,29 @@ export function rollAncientEvilAttack(fight, side, target = 0, random = Math.ran
   if (side === 'player') {
     if (fight.encounter.openingPlayerEach && !fight.openingHits.includes(target)) fight.openingHits.push(target);
     fight.attacks++;
-    if (rule === 'demon') damage = Math.max(0, damage - ANCIENT_EVIL_RULES.demon.reduction);
-    if (rule === 'sorcerers' && roll === ANCIENT_EVIL_RULES.sorcerers.fatalRoll) damage = enemy.lifePoints;
+    if (rule === 'demon') damage = Math.max(0, damage - rules.demon.reduction);
+    if (rule === 'sorcerers' && roll === rules.sorcerers.fatalRoll) damage = enemy.lifePoints;
     enemy.lifePoints -= damage;
-    if (player.weapon === 'doombringer' && rule !== 'demon') player.lifePoints = Math.min(player.maxLife, player.lifePoints + damage * (rule === 'sorcerers' ? ANCIENT_EVIL_RULES.sorcerers.lifeStealMultiplier : 1));
+    if (player.weapon === 'doombringer' && rule !== 'demon') player.lifePoints = Math.min(player.maxLife, player.lifePoints + damage * (rule === 'sorcerers' ? rules.sorcerers.lifeStealMultiplier : 1));
   } else {
     fight.enemyTurns++;
-    if (rule === 'club' && roll === ANCIENT_EVIL_RULES.club.roll) enemy.weapon = ANCIENT_EVIL_RULES.club.weapon;
-    if (rule === 'lethal' && roll === ANCIENT_EVIL_RULES.lethalRoll) damage = player.lifePoints;
-    if (rule === 'stalker' && roll === ANCIENT_EVIL_RULES.stalker.roll) damage = ANCIENT_EVIL_RULES.stalker.damage;
-    if (rule === 'sorcerers' && hit) damage = ANCIENT_EVIL_RULES.sorcerers.hitDamage;
-    if (rule === 'fiery-dragon' && ANCIENT_EVIL_RULES.fieryDragon.rolls.includes(roll) && !player.fireproof) damage += Math.max(0, ANCIENT_EVIL_RULES.fieryDragon.damage - (player.magicArmour ?? 0));
-    if (rule === 'dragon-fumes' && ANCIENT_EVIL_RULES.fumes.rolls.includes(roll)) damage += Math.floor(player.lifePoints / ANCIENT_EVIL_RULES.fumes.divisor);
+    if (rule === 'club' && roll === rules.club.roll) enemy.weapon = rules.club.weapon;
+    if (rule === 'lethal' && roll === rules.lethalRoll) damage = player.lifePoints;
+    if (rule === 'stalker' && roll === rules.stalker.roll) damage = rules.stalker.damage;
+    if (rule === 'sorcerers' && hit) damage = rules.sorcerers.hitDamage;
+    if (rule === 'fiery-dragon' && rules.fieryDragon.rolls.includes(roll) && !player.fireproof && player.armour !== '20') {
+      damage += Math.max(0, rules.fieryDragon.damage - (player.magicArmour ?? 0));
+    }
+    if (rule === 'dragon-fumes' && rules.fumes.rolls.includes(roll)) damage += Math.floor(player.lifePoints / rules.fumes.divisor);
     if (player.magicShield && !fight.shieldUsed && hit) { damage = 0; fight.shieldUsed = true; }
     player.lifePoints -= damage;
-    if (rule === 'slime-poison' && roll === ANCIENT_EVIL_RULES.slime.roll) fight.slimePoison = true;
-    if (rule === 'freya' && hit && !(player.freyaPoison > 0)) player.freyaPoison = ANCIENT_EVIL_RULES.freya.total;
+    if (rule === 'slime-poison' && roll === rules.slime.roll) fight.slimePoison = true;
+    if (rule === 'freya' && hit && !(player.freyaPoison > 0)) player.freyaPoison = rules.freya.total;
     if (!fight.manualGroup && fight.rest && !--fight.rest) fight.attacks = 0;
   }
   const event = { kind: 'attack', side, target, roll, threshold, damage };
   if (rule === 'plank' && hit && defender.lifePoints > 0) {
-    const check = ANCIENT_EVIL_RULES.plank;
+    const check = rules.plank;
     const footing = dice(random) + Math.max(0, Math.floor((defender.skill - check.baseline) / check.divisor));
     event.footing = footing;
     if (footing < check.min) defender.lifePoints = 0;
@@ -163,9 +168,10 @@ export function rollAncientEvilAttack(fight, side, target = 0, random = Math.ran
 }
 
 export function checkAncientEvilSerpent(fight, random = Math.random) {
+  const rules = rulesOf(fight);
   if (!fight.encounter.openingCheck || fight.serpentChecked || fight.pending || fight.outcome) return null;
   fight.serpentChecked = true;
-  const check = ANCIENT_EVIL_RULES.serpent;
+  const check = rules.serpent;
   const roll = dice(random) + Math.max(0, Math.floor((fight.player.speed - check.baseline) / check.divisor));
   if (roll < check.min) { fight.player.lifePoints = 0; checkAncientEvilFight(fight); }
   return log(fight, { kind: 'serpent', roll, success: roll >= check.min });
@@ -186,7 +192,7 @@ export function resolveAncientEvilDeathLuck(fight, random = Math.random) {
 }
 
 export function ancientEvilCastAvailability(player, section, spell) {
-  return demondoomCastAvailability(player, section, spell, ANCIENT_EVIL_SPELL_COSTS[spell]);
+  return demondoomCastAvailability(player, section, spell, undefined, ANCIENT_EVIL_SPELL_COSTS[spell]);
 }
 
 export function castAncientEvilSpell(fight, spell, options = {}, random = Math.random) {
@@ -200,7 +206,7 @@ export function castAncientEvilSpell(fight, spell, options = {}, random = Math.r
   if (!ancientEvilEnemyActive(fight, target)) return { error: 'no-target' };
   checkDemondoomInclination(fight.player, fight.encounter.section, random);
   const immune = fight.encounter.attackMagicImmune && ['fireball', 'poison-needle', 'paralysis', 'xenophobia'].includes(spell);
-  const result = attemptDemondoomSpell(fight.player, fight.encounter.section, spell, { manualCost: ANCIENT_EVIL_SPELL_COSTS[spell], magicImmune: immune }, random);
+  const result = attemptDemondoomSpell(fight.player, fight.encounter.section, spell, { costOverride: ANCIENT_EVIL_SPELL_COSTS[spell], magicImmune: immune }, random);
   if (result.error) return result;
   const player = fight.player, enemy = fight.enemies[target];
   if (result.success && !immune) {
@@ -227,7 +233,7 @@ export function castAncientEvilSpell(fight, spell, options = {}, random = Math.r
   }
   const sequence = fight.sequence;
   checkAncientEvilFight(fight);
-  if (!fight.outcome && !fight.pending && spell !== 'timewarp' && sequence === fight.sequence) fight.turn = 'enemy';
+  if (!fight.outcome && !fight.pending && (spell !== 'timewarp' || !result.success) && sequence === fight.sequence) fight.turn = 'enemy';
   return log(fight, { kind: 'spell', ...result });
 }
 

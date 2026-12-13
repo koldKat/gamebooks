@@ -2,7 +2,7 @@
 export function createCombat(getContext) {
 // BEGIN EXTRACTED RULES
 function append(d, value) {
-  const { result, tk } = getContext();
+  const { tk } = getContext();
 
   let message;
   if (typeof value !== 'object') message = tk(value ? 'success' : 'failure');
@@ -18,23 +18,26 @@ function append(d, value) {
 }
 
 function store(d) {
-  const { ANCIENT_EVIL_ROSTER, renderSim537, saveState, tk } = getContext();
+  const { catalog, renderSim537, saveState, tk } = getContext();
 
   const fight = d.fight;
   if (fight && !fight.recorded && ['win', 'loss'].includes(fight.outcome)) {
     fight.recorded = true;
-    d.history.push({ enemy: fight.encounter.custom ? fight.encounter.name : `${fight.encounter.enemies.map(key => ANCIENT_EVIL_ROSTER[key].name).join(', ')} (${tk('section', { section: fight.encounter.section })})`, outcome: fight.outcome,
+    d.history.push({ enemy: fight.encounter.custom ? fight.encounter.name : `${fight.encounter.enemies.map(key => catalog.roster[key].name).join(', ')} (${tk('section', { section: fight.encounter.section })})`, outcome: fight.outcome,
       ts: Math.max(Date.now(), (d.history.at(-1)?.ts ?? 0) + 1) });
   }
   saveState(); renderSim537();
 }
 
 function result(d, value) {
-  const { append, showAlert, store, tk } = getContext();
+  const { append, edition, showAlert, store, tk } = getContext();
 
   if (value == null) return;
-  if (value.error) showAlert(tk('error', { reason: value.error.replaceAll('-', ' ') }));
-  else append(d, value);
+  if (value.error) {
+    const key = 'error.' + value.error;
+    const translation = tk(key);
+    showAlert(translation === edition.i18nPrefix + '.' + key ? tk('error', { reason: value.error.replaceAll('-', ' ') }) : translation);
+  } else append(d, value);
   store(d);
 }
 

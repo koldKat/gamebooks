@@ -3,7 +3,7 @@ import { applyDemondoomSpellDamage } from './demondoom-rules.js';
 export const DEMONDOOM_SPELLS = Object.freeze([
   {id:'armour',cost:25}, {id:'fireball',cost:15}, {id:'invisibility',cost:30,oncePerAdventure:true},
   {id:'paralysis',cost:30,oncePerAdventure:true}, {id:'poison-needle',cost:25},
-  {id:'resurrection',cost:null,manual:true}, {id:'retrace',cost:null,manual:true},
+  {id:'resurrection',cost:null,manual:true}, {id:'retrace',cost:2},
   {id:'timewarp',cost:15}, {id:'xenophobia',cost:20},
 ].map(Object.freeze));
 const die = random => Math.floor(random() * 6) + 1;
@@ -16,7 +16,7 @@ export function checkDemondoomInclination(player, section, random = Math.random)
   return player.magicSections[id].inclined;
 }
 
-export function demondoomCastAvailability(player, section, spellId, manualCost) {
+export function demondoomCastAvailability(player, section, spellId, manualCost, costOverride) {
   const spell = DEMONDOOM_SPELLS.find(spell=>spell.id===spellId);
   if (!spell) return {error:'unknown-spell'};
   const state = player.magicSections?.[String(section)];
@@ -24,7 +24,7 @@ export function demondoomCastAvailability(player, section, spellId, manualCost) 
   if (!state.inclined) return {error:'unwilling'};
   if (state.used.includes(spellId)) return {error:'used-this-section'};
   if (spell.oncePerAdventure && player.adventureSpells?.includes(spellId)) return {error:'used-this-adventure'};
-  const cost = spell.cost ?? manualCost;
+  const cost = costOverride ?? spell.cost ?? manualCost;
   if (!Number.isFinite(cost) || cost < 0) return {error:'manual-cost-required'};
   if (!Number.isFinite(player.power) || player.power < cost) return {error:'insufficient-power'};
   if (player.lifePoints <= 0 && spellId !== 'resurrection') return {error:'dead'};
@@ -32,7 +32,7 @@ export function demondoomCastAvailability(player, section, spellId, manualCost) 
 }
 
 export function attemptDemondoomSpell(player, section, spellId, options = {}, random = Math.random) {
-  const available = demondoomCastAvailability(player,section,spellId,options.manualCost);
+  const available = demondoomCastAvailability(player,section,spellId,options.manualCost,options.costOverride);
   if (available.error) return available;
   const {spell,cost} = available;
   const state = player.magicSections[String(section)];

@@ -32,6 +32,16 @@ export function readFileSync(file, options) {
     panel = "const stateKey = 'sim267';\nconst readRules = () => ({ENCOUNTER_RULES});\n" +
       panel.slice(panel.indexOf('  const SVG_SKULL'), panel.indexOf('  return { init: initSim267'));
   }
+  if (match[1] === '534') {
+    const body = panel.slice(panel.indexOf('  const tk ='), panel.indexOf('  return { init: initSim534'));
+    panel = "const bookId = 534, edition = { i18nPrefix: 'battlesim534' };\nlet customSetup;\n" +
+      "const catalog = { get encounters() { return FIRE_WOLF_ENCOUNTERS; } };\n" + body;
+  }
+  if (match[1] === '535') {
+    const body = panel.slice(panel.indexOf('  const tk='), panel.indexOf('  return { init: initSim535'));
+    panel = "const bookId = 535, edition = { i18nPrefix: 'battlesim535' }, catalog = originalCryptsCatalog;\n" +
+      "const enemyLabel = name => catalog.enemyLabel(name);\nlet customSetup;\n" + body;
+  }
   const definition=read(path.join(directory,'definition.js'),'utf8');
   const constants=definition.slice(definition.indexOf('\n});')+5).replace(/^export /gm,'');
   const functions=modules.map(name=>read(path.join(directory,name+'.js'),'utf8')

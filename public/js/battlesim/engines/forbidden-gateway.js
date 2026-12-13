@@ -1,5 +1,5 @@
 import { customShadowsEncounter } from './gateway-opponents.js';
-import { SHADOWS_ENCOUNTERS, SHADOWS_RULES } from './forbidden-gateway-roster.js';
+import { shadowsCatalog } from './forbidden-gateway-roster.js';
 export { SHADOWS_ENCOUNTERS, SHADOWS_RULES, loadRoster } from './forbidden-gateway-roster.js';
 
 const attributes = ['strength', 'mentality', 'dexterity'];
@@ -15,8 +15,6 @@ export const SHADOWS_WEAPONS = Object.freeze({
   hunterSpear: { stamina: 0, endurance: 4 },
   revolver: { stamina: '2d6', endurance: 0 },
 });
-
-export const shadowsLocksWeapon = id => id === SHADOWS_RULES.changelingId;
 
 export function createShadowsCharacter(random = Math.random) {
   const player = { bullets: 0, revolver: false, spiritSpear: false, hunterSpear: false,
@@ -74,60 +72,6 @@ export function shadowsTargets(fight) {
   return fight.enemies.flatMap((enemy, index) => aliveEnemy(enemy) ? [{ enemy, index }] : []);
 }
 
-export function settleShadows(fight) {
-  if (fight.status !== 'fighting') return;
-  if (fight.player.stamina <= 0 || fight.player.endurance <= 0) {
-    fight.status = 'loss';
-    fight.destination = fight.spec.custom ? null : fight.player.stamina <= 0 ? fight.spec.death ?? SHADOWS_RULES.death : fight.spec.insanity ?? SHADOWS_RULES.insanity;
-  } else if (!shadowsTargets(fight).length) {
-    fight.status = 'win'; fight.destination = fight.options.diningRoom ? fight.spec.diningWin ?? fight.spec.win : fight.spec.win;
-  }
-}
-
-function nextRound(fight) {
-  settleShadows(fight);
-  if (fight.status !== 'fighting') return;
-  const enemies = shadowsTargets(fight).map(row => row.index);
-  fight.queue = fight.spec.enemyFirst ? [...enemies, -1] : [-1, ...enemies];
-  fight.round++;
-}
-
-export function startShadowsFight(player, id, options = {}) {
-  validate(player);
-  const spec = customShadowsEncounter(id, options.opponents) ?? SHADOWS_ENCOUNTERS.find(row => row.id === Number(id));
-  if (!spec) throw new RangeError('Unknown encounter');
-  const fight = { version: 1, player: structuredClone(player), spec: structuredClone(spec),
-    options: { diningRoom: !!options.diningRoom }, status: 'fighting', round: 0, queue: [],
-    opening: !!spec.opening, strikes: 0, enemies: spec.enemies.map(enemy => enemy.copyPlayer
-      ? { ...enemy, strength: player.strength, stamina: player.stamina, dexterity: player.dexterity }
-      : { ...enemy }) };
-  if (spec.mode === 'lurker') fight.phase = 'slime';
-  if (options.remainingHealth !== undefined) {
-    if (spec.enemies.length !== 1 || spec.enemies[0].copyPlayer) throw new RangeError('This encounter cannot override enemy health');
-    const key = spec.enemies[0].stamina === undefined ? 'endurance' : 'stamina';
-    const value = options.remainingHealth;
-    if (!Number.isFinite(value) || value <= 0 || value > spec.enemies[0][key]) throw new RangeError('Invalid remaining enemy health');
-    fight.enemies[0][key] = value;
-  }
-  if (spec.unarmed) fight.player.weapon = 'fists';
-  if (spec.mode === 'ordinary' && !fight.opening) nextRound(fight);
-  return fight;
-}
-
-export function resolveShadowsOpening(fight, random = Math.random, flee = false) {
-  if (fight.status !== 'fighting' || !fight.opening) return null;
-  const result = shadowsTest(fight.player, 'dexterity', random);
-  fight.opening = false;
-  const rules = fight.spec.openingRules ?? SHADOWS_ENCOUNTERS.find(row => row.id === fight.spec.id)?.openingRules;
-  if (rules?.winOnSuccess && result.success) { fight.status = 'win'; fight.destination = fight.spec.win; }
-  else if (rules?.escapeOnSuccess && result.success && flee) { fight.status = 'escaped'; fight.destination = rules.escape; }
-  else {
-    if (rules?.weaponOnFailure) fight.player.weapon = result.success ? rules.weaponOnSuccess : rules.weaponOnFailure;
-    nextRound(fight);
-  }
-  return result;
-}
-
 function applyDamage(target, damage) {
   for (const key of ['stamina', 'endurance']) if (target[key] !== undefined) target[key] = Math.max(0, target[key] - (damage[key] ?? 0));
 }
@@ -159,89 +103,156 @@ export function shootShadowsTarget(player, random = Math.random) {
   return { ...result, damageRolls, damage: total(damageRolls) * (result.rolls.every(value => value === 1) ? 2 : 1) };
 }
 
-export function shadowsAttack(fight, target = 0, random = Math.random) {
-  if (fight.status !== 'fighting' || fight.opening || fight.spec.mode !== 'ordinary') return null;
-  const actor = fight.queue[0];
-  let result;
-  if (actor === -1) {
-    result = playerStrike(fight, target, random);
-    if (!result) return null;
-  } else {
-    const enemy = fight.enemies[actor];
-    if (!enemy || !aliveEnemy(enemy)) return null;
-    const test = enemy.disbelief ? shadowsConflict(enemy.mentality, fight.player.mentality, random)
-      : shadowsTest(enemy, 'dexterity', random);
-    const damage = test.success ? { ...enemy.damage } : { stamina: 0, endurance: 0 };
-    if (test.success && !enemy.disbelief && test.rolls.every(value => value === 1)) for (const key of Object.keys(damage)) damage[key] *= 2;
-    if (enemy.disbelief && !test.success) enemy.endurance = Math.max(0, enemy.endurance - SHADOWS_RULES.disbeliefLoss);
-    applyDamage(fight.player, damage);
-    result = { ...test, actor, target: -1, damage, disbelief: !!enemy.disbelief && !test.success };
-  }
-  fight.queue.shift(); settleShadows(fight);
-  fight.queue = fight.queue.filter(index => index === -1 || aliveEnemy(fight.enemies[index]));
-  if (!fight.queue.length) nextRound(fight);
-  return result;
-}
-
-export function shadowsScriptStrike(fight, random = Math.random) {
-  if (fight.status !== 'fighting' || !['twoStrikes', 'gunOnly'].includes(fight.spec.mode)) return null;
-  if (fight.spec.mode === 'gunOnly' && fight.player.weapon !== 'revolver') return null;
-  const result = playerStrike(fight, 0, random); if (!result) return null;
-  fight.strikes++; settleShadows(fight);
-  if (fight.status === 'fighting' && fight.spec.mode === 'twoStrikes' && fight.strikes >= SHADOWS_RULES.scriptStrikes) {
-    fight.status = 'continue'; fight.destination = fight.spec.continuation;
-  }
-  return result;
-}
-
 export function finishShadowsShots(fight) {
   if (fight.status !== 'fighting' || fight.spec.mode !== 'gunOnly') return false;
-  fight.status = 'continue'; fight.destination = fight.spec.continuation; return true;
+  const { continuation, emptyContinuation } = fight.spec;
+  fight.status = 'continue';
+  fight.destination = fight.player.bullets === 0 && fight.strikes === 0 && emptyContinuation != null
+    ? emptyContinuation : continuation;
+  return true;
 }
 
-export function shadowsLurker(fight, action, random = Math.random) {
-  if (fight.status !== 'fighting' || fight.spec.mode !== 'lurker') return null;
-  const enemy = fight.enemies[0], player = fight.player;
-  const rules = fight.spec.lurkerRules ?? SHADOWS_ENCOUNTERS.find(row => row.mode === 'lurker').lurkerRules;
-  const destinations = rules.destinations;
-  let result;
-  if (action === 'slime' && fight.phase === 'slime') {
-    const streams = Array.from({length: rules.streamCount}, () => shadowsTest(enemy, 'dexterity', random));
-    const hits = streams.filter(stream => stream.success).length, damage = { stamina: hits * rules.streamDamage, endurance: 0 };
-    applyDamage(player, damage); fight.phase = hits ? 'held' : 'choice';
-    result = { streams, damage, destination: hits ? destinations.held : null };
-  } else if (action === 'breakFree' && fight.phase === 'held') {
-    result = shadowsConflict(player.strength, rules.breakStrength, random);
-    fight.phase = result.success ? 'escape' : 'knockdown';
-    result.destination = result.success ? destinations.freed : destinations.failed;
-  } else if (action === 'resist' && fight.phase === 'knockdown') {
-    const attack = shadowsConflict(rules.resistStrength, player.strength, random);
-    result = { ...attack, success: !attack.success, destination: attack.success ? destinations.killed : destinations.resisted };
-    if (attack.success) { player.stamina = 0; fight.status = 'loss'; fight.destination = destinations.killed; }
-    else fight.phase = 'lastBreakFree';
-  } else if (action === 'breakFree' && fight.phase === 'lastBreakFree') {
-    result = shadowsConflict(player.strength, rules.breakStrength, random);
-    fight.status = 'continue'; fight.destination = result.success ? destinations.freed : destinations.failed;
-    result.destination = fight.destination;
-  } else if (action === 'escape' && ['choice', 'escape'].includes(fight.phase)) {
-    result = shadowsTest(player, 'dexterity', random);
-    fight.status = 'continue'; fight.destination = result.success ? destinations.escape : destinations.escapeFail;
-    result.destination = fight.destination;
-  } else if (action === 'salt' && fight.phase === 'choice') {
-    const test = shadowsTest(player, 'dexterity', random);
-    const rolls = test.success ? dice(random) : [], damage = { stamina: total(rolls), endurance: 0 };
-    applyDamage(enemy, damage); fight.phase = 'slime';
-    result = { ...test, damageRolls: rolls, damage, destination: test.success ? destinations.saltHit : destinations.saltMiss, manualInventory: true };
-  } else if (action === 'gun' && fight.phase === 'choice' && player.weapon === 'revolver') {
-    result = playerStrike(fight, 0, random, rules.gunMultiplier);
-    if (!result) return null;
-    fight.phase = 'gun';
-  } else if (action === 'gun' && fight.phase === 'gun' && player.weapon === 'revolver') {
-    result = playerStrike(fight, 0, random, rules.gunMultiplier);
-    if (!result) return null;
-  } else if (action === 'finishShots' && fight.phase === 'gun') {
-    fight.phase = 'slime'; result = { destination: destinations.afterShots };
-  } else return null;
-  settleShadows(fight);
-  return result;
+export function createShadowsCombatRules(catalog) {
+  const shadowsLocksWeapon = id => id === catalog.rules.changelingId;
+
+  function settleShadows(fight) {
+    if (fight.status !== 'fighting') return;
+    if (fight.player.stamina <= 0 || fight.player.endurance <= 0) {
+      fight.status = 'loss';
+      fight.destination = fight.spec.custom ? null : fight.player.stamina <= 0 ? fight.spec.death ?? catalog.rules.death : fight.spec.insanity ?? catalog.rules.insanity;
+    } else if (!shadowsTargets(fight).length) {
+      fight.status = 'win'; fight.destination = fight.options.diningRoom ? fight.spec.diningWin ?? fight.spec.win : fight.spec.win;
+    }
+  }
+
+  function nextRound(fight) {
+    settleShadows(fight);
+    if (fight.status !== 'fighting') return;
+    const enemies = shadowsTargets(fight).map(row => row.index);
+    fight.queue = fight.spec.enemyFirst ? [...enemies, -1] : [-1, ...enemies];
+    fight.round++;
+  }
+
+  function startShadowsFight(player, id, options = {}) {
+    validate(player);
+    const spec = customShadowsEncounter(id, options.opponents) ?? catalog.encounters.find(row => row.id === Number(id));
+    if (!spec) throw new RangeError('Unknown encounter');
+    const fight = { version: 1, player: structuredClone(player), spec: structuredClone(spec),
+      options: { diningRoom: !!options.diningRoom }, status: 'fighting', round: 0, queue: [],
+      opening: !!spec.opening, strikes: 0, enemies: spec.enemies.map(enemy => enemy.copyPlayer
+        ? { ...enemy, strength: player.strength, stamina: player.stamina, dexterity: player.dexterity }
+        : { ...enemy }) };
+    if (spec.mode === 'lurker') fight.phase = 'slime';
+    if (options.remainingHealth !== undefined) {
+      if (spec.enemies.length !== 1 || spec.enemies[0].copyPlayer) throw new RangeError('This encounter cannot override enemy health');
+      const key = spec.enemies[0].stamina === undefined ? 'endurance' : 'stamina';
+      const value = options.remainingHealth;
+      if (!Number.isFinite(value) || value <= 0 || value > spec.enemies[0][key]) throw new RangeError('Invalid remaining enemy health');
+      fight.enemies[0][key] = value;
+    }
+    if (spec.unarmed) fight.player.weapon = 'fists';
+    if (spec.mode === 'ordinary' && !fight.opening) nextRound(fight);
+    return fight;
+  }
+
+  function resolveShadowsOpening(fight, random = Math.random, flee = false) {
+    if (fight.status !== 'fighting' || !fight.opening) return null;
+    const result = shadowsTest(fight.player, 'dexterity', random);
+    fight.opening = false;
+    const rules = fight.spec.openingRules ?? catalog.encounters.find(row => row.id === fight.spec.id)?.openingRules;
+    if (rules?.winOnSuccess && result.success) { fight.status = 'win'; fight.destination = fight.spec.win; }
+    else if (rules?.escapeOnSuccess && result.success && flee) { fight.status = 'escaped'; fight.destination = rules.escape; }
+    else {
+      if (rules?.weaponOnFailure) fight.player.weapon = result.success ? rules.weaponOnSuccess : rules.weaponOnFailure;
+      nextRound(fight);
+    }
+    return result;
+  }
+
+  function shadowsAttack(fight, target = 0, random = Math.random) {
+    if (fight.status !== 'fighting' || fight.opening || fight.spec.mode !== 'ordinary') return null;
+    const actor = fight.queue[0];
+    let result;
+    if (actor === -1) {
+      result = playerStrike(fight, target, random);
+      if (!result) return null;
+    } else {
+      const enemy = fight.enemies[actor];
+      if (!enemy || !aliveEnemy(enemy)) return null;
+      const test = enemy.disbelief ? shadowsConflict(enemy.mentality, fight.player.mentality, random)
+        : shadowsTest(enemy, 'dexterity', random);
+      const damage = test.success ? { ...enemy.damage } : { stamina: 0, endurance: 0 };
+      if (test.success && !enemy.disbelief && test.rolls.every(value => value === 1)) for (const key of Object.keys(damage)) damage[key] *= 2;
+      if (enemy.disbelief && !test.success) enemy.endurance = Math.max(0, enemy.endurance - catalog.rules.disbeliefLoss);
+      applyDamage(fight.player, damage);
+      result = { ...test, actor, target: -1, damage, disbelief: !!enemy.disbelief && !test.success };
+    }
+    fight.queue.shift(); settleShadows(fight);
+    fight.queue = fight.queue.filter(index => index === -1 || aliveEnemy(fight.enemies[index]));
+    if (!fight.queue.length) nextRound(fight);
+    return result;
+  }
+
+  function shadowsScriptStrike(fight, random = Math.random) {
+    if (fight.status !== 'fighting' || !['twoStrikes', 'gunOnly'].includes(fight.spec.mode)) return null;
+    if (fight.spec.mode === 'gunOnly' && fight.player.weapon !== 'revolver') return null;
+    const result = playerStrike(fight, 0, random); if (!result) return null;
+    fight.strikes++; settleShadows(fight);
+    if (fight.status === 'fighting' && fight.spec.mode === 'twoStrikes' && fight.strikes >= catalog.rules.scriptStrikes) {
+      fight.status = 'continue'; fight.destination = fight.spec.continuation;
+    }
+    if (fight.spec.mode === 'gunOnly' && fight.strikes === fight.spec.maxShots) finishShadowsShots(fight);
+    return result;
+  }
+
+  function shadowsLurker(fight, action, random = Math.random) {
+    if (fight.status !== 'fighting' || fight.spec.mode !== 'lurker') return null;
+    const enemy = fight.enemies[0], player = fight.player;
+    const rules = fight.spec.lurkerRules ?? catalog.encounters.find(row => row.mode === 'lurker').lurkerRules;
+    const destinations = rules.destinations;
+    let result;
+    if (action === 'slime' && fight.phase === 'slime') {
+      const streams = Array.from({length: rules.streamCount}, () => shadowsTest(enemy, 'dexterity', random));
+      const hits = streams.filter(stream => stream.success).length, damage = { stamina: hits * rules.streamDamage, endurance: 0 };
+      applyDamage(player, damage); fight.phase = hits ? 'held' : 'choice';
+      result = { streams, damage, destination: hits ? destinations.held : null };
+    } else if (action === 'breakFree' && fight.phase === 'held') {
+      result = shadowsConflict(player.strength, rules.breakStrength, random);
+      fight.phase = result.success ? 'escape' : 'knockdown';
+      result.destination = result.success ? destinations.freed : destinations.failed;
+    } else if (action === 'resist' && fight.phase === 'knockdown') {
+      const attack = shadowsConflict(rules.resistStrength, player.strength, random);
+      result = { ...attack, success: !attack.success, destination: attack.success ? destinations.killed : destinations.resisted };
+      if (attack.success) { player.stamina = 0; fight.status = 'loss'; fight.destination = destinations.killed; }
+      else fight.phase = 'lastBreakFree';
+    } else if (action === 'breakFree' && fight.phase === 'lastBreakFree') {
+      result = shadowsConflict(player.strength, rules.breakStrength, random);
+      fight.status = 'continue'; fight.destination = result.success ? destinations.freed : destinations.failed;
+      result.destination = fight.destination;
+    } else if (action === 'escape' && ['choice', 'escape'].includes(fight.phase)) {
+      result = shadowsTest(player, 'dexterity', random);
+      fight.status = 'continue'; fight.destination = result.success ? destinations.escape : destinations.escapeFail;
+      result.destination = fight.destination;
+    } else if (action === 'salt' && fight.phase === 'choice') {
+      const test = shadowsTest(player, 'dexterity', random);
+      const rolls = test.success ? dice(random) : [], damage = { stamina: total(rolls), endurance: 0 };
+      applyDamage(enemy, damage); fight.phase = 'slime';
+      result = { ...test, damageRolls: rolls, damage, destination: test.success ? destinations.saltHit : destinations.saltMiss, manualInventory: true };
+    } else if (action === 'gun' && fight.phase === 'choice' && player.weapon === 'revolver') {
+      result = playerStrike(fight, 0, random, rules.gunMultiplier);
+      if (!result) return null;
+      fight.phase = 'gun';
+    } else if (action === 'gun' && fight.phase === 'gun' && player.weapon === 'revolver') {
+      result = playerStrike(fight, 0, random, rules.gunMultiplier);
+      if (!result) return null;
+    } else if (action === 'finishShots' && fight.phase === 'gun') {
+      fight.phase = 'slime'; result = { destination: destinations.afterShots };
+    } else return null;
+    settleShadows(fight);
+    return result;
+  }
+
+  return { shadowsLocksWeapon, settleShadows, startShadowsFight, resolveShadowsOpening, shadowsAttack, shadowsScriptStrike, shadowsLurker };
 }
+
+export const { shadowsLocksWeapon, settleShadows, startShadowsFight, resolveShadowsOpening, shadowsAttack, shadowsScriptStrike, shadowsLurker } = createShadowsCombatRules(shadowsCatalog);
