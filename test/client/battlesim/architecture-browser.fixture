@@ -1116,7 +1116,9 @@ for(const id of BOOK_IDS){
     overlay.querySelector('input[role=combobox]').value='Test opponent';
     action('start').click();check(app.currentPlaythrough().sim581.fight.opponent.section===undefined,'Savage Realms custom battle works without preset');
   }
-  if(id===567){
+  if(id===567 || id===4296){
+    const stateKey=`sim${id}`;
+    if(id===4296) check(/[А-Яа-я]/.test(overlay.querySelector('.inv-modal-title').textContent),'Craven Bulgarian title');
     const run=app.currentPlaythrough(),action=key=>overlay.querySelector('[data-action="'+key+'"]');
     const seeds=rosterSeeds[id].map(row=>row.stats.entry.spec);
     for(const entry of seeds){
@@ -1125,27 +1127,29 @@ for(const id of BOOK_IDS){
       check(option,'Craven actual preset '+entry.section);option.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));
       check(Number(overlay.querySelector('[data-field=rounds]').value)===entry.rounds,'Craven preset retains printed round count '+entry.section);
       check(overlay.querySelectorAll('.bsim-opponent-row').length===entry.profiles.length,'Craven preset group size '+entry.section);
-      check(!run.sim567,'Craven preset inspection does not create a battle');
+      check(!run[stateKey],'Craven preset inspection does not create a battle');
+      if(id===4296) check(/[А-Яа-я]/.test(option.textContent),'Craven localized opponent name '+entry.section);
     }
     const last=overlay.querySelector('input[role=combobox]');last.value='';last.dispatchEvent(new FocusEvent('focus'));
     [...overlay.querySelectorAll('[role=option]')].find(node=>node.textContent.includes('(§533)')).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));
-    action('start').click();check(run.sim567.fight.opponent.section===533,'Craven starts selected encounter without reverting to custom');
+    action('start').click();check(run[stateKey].fight.opponent.section===533,'Craven starts selected encounter without reverting to custom');
     check(overlay.querySelector('[data-field=ttp]').disabled,'Craven setup locks during combat');
     for(let i=0;i<6;i++){
-      const control=document.getElementById('sim567-controls'),first=control.querySelectorAll('[data-field=die1]'),second=control.querySelectorAll('[data-field=die2]');
+      const control=document.getElementById(stateKey+'-controls'),first=control.querySelectorAll('[data-field=die1]'),second=control.querySelectorAll('[data-field=die2]');
       first[0].value=3;second[0].value=4;first[1].value=1;second[1].value=2;
-      action('roll').click();check(run.sim567.fight.pending.player[0]===3,'Craven uses entered dice');
+      action('roll').click();check(run[stateKey].fight.pending.player[0]===3,'Craven uses entered dice');
       const resolve=action('resolve');resolve.click();
-      const saved=JSON.stringify(run.sim567);resolve.click();check(JSON.stringify(run.sim567)===saved,'Craven rejects detached stale action');
+      const saved=JSON.stringify(run[stateKey]);resolve.click();check(JSON.stringify(run[stateKey])===saved,'Craven rejects detached stale action');
     }
-    check(run.sim567.fight.result==='win'&&run.sim567.fight.status==='fighting'&&run.sim567.history.length===0,'Craven final roll waits for confirmation');
+    check(run[stateKey].fight.result==='win'&&run[stateKey].fight.status==='fighting'&&run[stateKey].history.length===0,'Craven final roll waits for confirmation');
     const finish=action('finish');finish.click();finish.click();
-    check(run.sim567.fight.status==='win'&&run.sim567.history.length===1,'Craven victory records exactly once');
+    check(run[stateKey].fight.status==='win'&&run[stateKey].history.length===1,'Craven victory records exactly once');
+    check(!run[id===4296?'sim567':'sim4296'],'Craven editions store combat under distinct keys');
     check(right.querySelector('.bsim-log-success')&&right.querySelector('.bsim-log-accent'),'Craven logs use shared score and dice colors');
-    const saved=JSON.stringify(run.sim567);module.render();check(JSON.stringify(run.sim567)===saved,'Craven render preserves confirmed fight');
+    const saved=JSON.stringify(run[stateKey]);module.render();check(JSON.stringify(run[stateKey])===saved,'Craven render preserves confirmed fight');
     action('custom').click();const two=overlay.querySelector('[data-field=pair]');two.checked=true;two.dispatchEvent(new Event('change'));
     check(overlay.querySelectorAll('.bsim-opponent-row').length===2,'Craven custom encounters allow paired opponents');
-    action('start').click();check(run.sim567.fight.enemies===2&&run.sim567.fight.opponent.section===0,'Craven custom paired battle starts without a preset');
+    action('start').click();check(run[stateKey].fight.enemies===2&&run[stateKey].fight.opponent.section===0,'Craven custom paired battle starts without a preset');
   }
   if(id===481){
     const el=key=>document.getElementById('sim481-'+key),run=app.currentPlaythrough();
@@ -6933,8 +6937,16 @@ for(const id of BOOK_IDS){
     }
     el('context').value='201';module.render();check(!el('randomEnemy-row').hidden,'Thieves original random encounter remains available');
   }
-  if(id===555||id===557){
+  if([555,557,4294,4295].includes(id)){
     const el=key=>document.getElementById('sim'+id+'-'+key);
+    if(id===4294){
+      check(overlay.querySelector('.inv-modal-title').textContent.includes('Мрак над Аркъм'),'Arkham Bulgarian title follows the edition');
+      check([...el('encounter').options].some(option=>option.value==='15'&&option.textContent.includes('Трилогоги')),'Arkham Bulgarian encounter names come from its roster');
+    }
+    if(id===4295){
+      check(overlay.querySelector('.inv-modal-title').textContent.includes('Метаморфозата в Кингспорт'),'Kingsport Bulgarian title follows the edition');
+      check([...el('encounter').options].some(option=>option.value==='37'&&option.textContent.includes('Рояк паяци')),'Kingsport Bulgarian encounter names come from its roster');
+    }
     const editor=overlay.querySelector('.bsim-opponent-editor');
     const name=editor.querySelector('[role="combobox"]');
     name.focus();name.dispatchEvent(new Event('input',{bubbles:true}));check(editor.querySelector('[role="option"]'),'threshold autocomplete '+id+' '+JSON.stringify({value:name.value,disabled:name.disabled,hidden:editor.hidden,selection:el('encounter').value,encounterOptions:el('encounter').options.length}));
@@ -6945,6 +6957,7 @@ for(const id of BOOK_IDS){
     el('start').click();
     const data=app.currentPlaythrough()['sim'+id];
     check(data.fight?.spec.custom&&name.disabled,'threshold custom fight '+id);
+    if(id===4295)check(!app.currentPlaythrough().sim557,'Kingsport Bulgarian writes only its own run history');
     el('roll').click();el('roll').click();
     check(data.history.at(-1)?.enemy==='Custom threshold fight','threshold custom result '+id);
     check(!/\b(?:null|undefined)\b/.test(el('status').textContent),'custom result has no invalid destination '+id);

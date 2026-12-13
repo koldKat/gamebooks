@@ -8,7 +8,7 @@ export function createThresholdSetup({document, id, t, tk, encounters, getRun, g
     fields: thresholdFields.map(field => ({...field, label: t('battlesim.threshold.' + field.key)})),
     presets: encounters.map(entry => {
       const targets = entry.thresholds ?? entry.rounds.map(round => round.target);
-      return {...defaults, displayName: tk('enemy.' + entry.section), presetSection: entry.section,
+      return {...defaults, displayName: entry.name ?? tk('enemy.' + entry.section), presetSection: entry.section,
         roundsCount: targets.length, winsRequired: entry.wins ?? (entry.countWins ? Math.ceil(targets.length / 2) : 0),
         ...Object.fromEntries([1, 2, 3, 4].map(index => ['threshold' + index, targets[index - 1] ?? targets.at(-1)])),
       };

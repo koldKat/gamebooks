@@ -9,6 +9,15 @@ export const KINGSPORT_PROFILES = {
 };
 export let KINGSPORT_ENCOUNTERS = [];
 export const loadRoster = createRosterLoader(557, 'KINGSPORT_ENCOUNTERS', rows => { KINGSPORT_ENCOUNTERS = rows; });
+export const getKingsportEncounters = () => KINGSPORT_ENCOUNTERS;
+
+export function createKingsportRoster(bookId) {
+  let encounters = [];
+  return {
+    loadRoster: createRosterLoader(bookId, 'KINGSPORT_ENCOUNTERS', rows => { encounters = rows; }),
+    getEncounters: () => encounters,
+  };
+}
 function die(random) {
   const n = random();
   if (!Number.isFinite(n) || n < 0 || n >= 1) throw new RangeError('Invalid random value');
@@ -26,10 +35,10 @@ export function createKingsportCharacter(profile) {
     ...Object.fromEntries(KINGSPORT_FLAGS.map(key => [key, false])),
     agile: profile === 'jacqueline', cautious: profile === 'lola' };
 }
-export function createKingsportFight(section, player, options = {}) {
+export function createKingsportFight(section, player, options = {}, encounters = KINGSPORT_ENCOUNTERS) {
   validate(player);
-  const spec = KINGSPORT_ENCOUNTERS.find(e => e.section === Number(section))
-    ?? customThresholdEncounter(KINGSPORT_ENCOUNTERS, section, options.opponents, 'kingsport');
+  const spec = encounters.find(e => e.section === Number(section))
+    ?? customThresholdEncounter(encounters, section, options.opponents, 'kingsport');
   if (!spec) throw new RangeError('Invalid encounter');
   return { spec: structuredClone(spec), player: structuredClone(player), rounds: [], status: 'fighting', recorded: false };
 }

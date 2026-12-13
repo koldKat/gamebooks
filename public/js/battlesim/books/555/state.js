@@ -2,9 +2,9 @@
 export function createState(getContext) {
 // BEGIN EXTRACTED RULES
 function data() {
-  const { ID, createArkhamCharacter, currentBookId, currentPlaythrough, initialStats } = getContext();
+  const { ID, bookId, createArkhamCharacter, currentBookId, currentPlaythrough, initialStats } = getContext();
 
-  if (Number(currentBookId) !== 555) return null;
+  if (Number(currentBookId) !== bookId) return null;
   const pt = currentPlaythrough();
   return pt ? pt[ID] ||= { player: createArkhamCharacter('agnes', initialStats), fight: null, history: [], log: [] } : null;
 }

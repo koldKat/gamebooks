@@ -4,6 +4,14 @@ import { customThresholdEncounter } from './threshold-opponents.js';
 export let ARKHAM_ENCOUNTERS = [];
 export const loadRoster = createRosterLoader(555, 'ARKHAM_ENCOUNTERS', rows => { ARKHAM_ENCOUNTERS = rows; });
 
+export function createArkhamRoster(bookId) {
+  let encounters = [];
+  return {
+    getEncounters: () => encounters,
+    loadRoster: createRosterLoader(bookId, 'ARKHAM_ENCOUNTERS', rows => { encounters = rows; }),
+  };
+}
+
 function die(random) {
   const value = random();
   if (!Number.isFinite(value) || value < 0 || value >= 1) throw new RangeError('Invalid random value');
@@ -18,9 +26,9 @@ export function createArkhamCharacter(profile, stats) {
     rites: false, agile: false, fear: false, sorcererUsed: false, weaponUsed: false };
 }
 
-export function createArkhamFight(section, player, sorcerer = false, options = {}) {
-  const spec = ARKHAM_ENCOUNTERS.find(e => e.section === Number(section))
-    ?? customThresholdEncounter(ARKHAM_ENCOUNTERS, section, options.opponents, 'arkham');
+export function createArkhamFight(section, player, sorcerer = false, options = {}, encounters = ARKHAM_ENCOUNTERS) {
+  const spec = encounters.find(e => e.section === Number(section))
+    ?? customThresholdEncounter(encounters, section, options.opponents, 'arkham');
   if (!spec || !player || sorcerer && (player.profile !== 'agnes' || player.sorcererUsed))
     throw new RangeError('Invalid encounter');
   for (const key of ['willpower', 'intellect', 'combat', 'health', 'sanity', 'resources', 'clues', 'doom'])
