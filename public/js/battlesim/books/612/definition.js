@@ -5,12 +5,18 @@ export const definition = Object.freeze({
   i18nPrefix: 'battlesim612', extendedRules: true,
 });
 
-let encounters;
-export const getEncounters = () => encounters;
-export const loadRoster = createRosterLoader(definition.id, 'SHADOW_THIEF', rows => {
-  if (rows.length !== 13 || new Set(rows.map(row => row.section)).size !== rows.length ||
-      rows.some(row => !row.enemies?.length)) {
-    throw new RangeError('Incomplete Hunted encounter catalog');
-  }
-  encounters = rows;
-});
+export function createHuntedRoster(bookId) {
+  let encounters;
+  return {
+    getEncounters: () => encounters,
+    loadRoster: createRosterLoader(bookId, 'SHADOW_THIEF', rows => {
+      if (rows.length !== 13 || new Set(rows.map(row => row.section)).size !== rows.length ||
+          rows.some(row => !row.enemies?.length)) {
+        throw new RangeError('Incomplete Hunted encounter catalog');
+      }
+      encounters = rows;
+    }),
+  };
+}
+
+export const {getEncounters, loadRoster} = createHuntedRoster(definition.id);

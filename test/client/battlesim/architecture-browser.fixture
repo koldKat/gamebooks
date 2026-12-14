@@ -1028,7 +1028,8 @@ for(const id of BOOK_IDS){
       action('start').click();check(app.currentPlaythrough().sim601.fight.encounter.key===''&&app.currentPlaythrough().sim601.fight.encounter.rounds.length===1,'Deadpool custom fight needs no preset');
     }finally{Math.random=random;}
   }
-  if(id===592){
+  if(id===592 || id===71){
+    const stateKey="sim"+id, otherStateKey=id===71?"sim592":"sim71";
     const run=app.currentPlaythrough(),field=key=>overlay.querySelector('[data-field="'+key+'"]'),
       action=key=>overlay.querySelector('[data-action="'+key+'"]');
     const choose=section=>{
@@ -1037,34 +1038,42 @@ for(const id of BOOK_IDS){
       const option=overlay.querySelector('[role="option"]');check(option,'Shadow preset '+section);
       option.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));
     };
-    const {encounters}=await import('REPO/public/js/battlesim/books/592/definition.js');
-    check(requestedRosters.has(592)&&encounters.length===34,'Shadow API roster has34encounters');
-    for(const entry of encounters){choose(entry.section);check(!run.sim592,'Shadow preset inspection creates no battle');}
+    const {encounters}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
+    check(requestedRosters.has(id)&&encounters.length===34,'Shadow API roster has34encounters');
+    if(id===71) check(overlay.querySelector('.inv-modal-title').textContent==='Ловец на сенки','Shadow Bulgarian edition title');
+    for(const entry of encounters){
+      choose(entry.section);
+      if(id===71) check(/[А-Яа-я]/.test(entry.name),'Shadow Bulgarian preset '+entry.section);
+      check(!run[stateKey]&&!run[otherStateKey],'Shadow preset inspection creates no battle');
+    }
     choose(129);field('armor').value='leather';action('start').click();
-    check(run.sim592.fight.encounter.section==='129'&&run.sim592.fight.core.enemies.length===3,'Shadow keeps selected guard encounter');
+    check(run[stateKey].fight.encounter.section==='129'&&run[stateKey].fight.core.enemies.length===3,'Shadow keeps selected guard encounter');
     const random=Math.random;
     try{
       Math.random=()=>0;const stale=action('attack.7');stale.click();
-      check(run.sim592.fight.player.hp===8&&run.sim592.fight.core.enemies[0].rounds===3,'Shadow all living guards attack with separate armor');
-      const saved=JSON.stringify(run.sim592);stale.click();check(JSON.stringify(run.sim592)===saved,'Shadow detached stale action rejected');
+      check(run[stateKey].fight.player.hp===8&&run[stateKey].fight.core.enemies[0].rounds===3,'Shadow all living guards attack with separate armor');
+      const saved=JSON.stringify(run[stateKey]);stale.click();check(JSON.stringify(run[stateKey])===saved,'Shadow detached stale action rejected');
       Math.random=()=>0.99;
       for(let n=0;n<3;n++)action('attack.11').click();
-      check(run.sim592.fight.status==='win'&&run.sim592.history.length===1,'Shadow group records one outcome');
-      const done=JSON.stringify(run.sim592);module.render();check(JSON.stringify(run.sim592)===done,'Shadow render preserves fight');
+      check(run[stateKey].fight.status==='win'&&run[stateKey].history.length===1,'Shadow group records one outcome');
+      check(!run[otherStateKey],'Shadow fights stay with the current edition');
+      const done=JSON.stringify(run[stateKey]);module.render();check(JSON.stringify(run[stateKey])===done,'Shadow render preserves fight');
       choose(167);field('arrows').value='1';field('skill').value='5';action('start').click();action('shoot').click();
-      check(run.sim592.fight.status==='loss'&&run.sim592.fight.targets.filter(e=>e.hp).length===2&&run.sim592.fight.player.hp===8,'Shadow archery tracks survivors without melee damage');
+      check(run[stateKey].fight.status==='loss'&&run[stateKey].fight.targets.filter(e=>e.hp).length===2&&run[stateKey].fight.player.hp===8,'Shadow archery tracks survivors without melee damage');
       choose(38);field('remaining').value='1';action('start').click();action('defend').click();
-      check(run.sim592.fight.status==='win'&&run.sim592.fight.destination===139&&run.sim592.history.length===3,'Shadow Wowl uses surviving beasts');
+      check(run[stateKey].fight.status==='win'&&run[stateKey].fight.destination===139&&run[stateKey].history.length===3,'Shadow Wowl uses surviving beasts');
       choose(198);field('captured').value='2';action('start').click();
-      check(run.sim592.fight.core.enemies.length===4&&run.sim592.fight.core.enemies[3].hp===2,'Shadow removes net-caught goblins from bottom');
-      const old=run.sim592,oldAction=action('attack.7');app.state.playthroughs=[{startedAt:2,path:[1]}];
-      oldAction.click();check(!app.currentPlaythrough().sim592&&run.sim592===old,'Shadow stale run cannot change either fight');
+      check(run[stateKey].fight.core.enemies.length===4&&run[stateKey].fight.core.enemies[3].hp===2,'Shadow removes net-caught goblins from bottom');
+      const old=run[stateKey],oldAction=action('attack.7');app.state.playthroughs=[{startedAt:2,path:[1]}];
+      oldAction.click();check(!app.currentPlaythrough()[stateKey]&&run[stateKey]===old,'Shadow stale run cannot change either fight');
       module.render();action('custom').click();
       const input=overlay.querySelector('input[role="combobox"]');input.value='Practice guard';
-      action('start').click();check(app.currentPlaythrough().sim592.fight.encounter.key===''&&app.currentPlaythrough().sim592.fight.core.enemies.length===1,'Shadow custom encounter needs no preset');
+      action('start').click();check(app.currentPlaythrough()[stateKey].fight.encounter.key===''&&app.currentPlaythrough()[stateKey].fight.core.enemies.length===1,'Shadow custom encounter needs no preset');
     }finally{Math.random=random;}
   }
-  if(id===581){
+  if(id===581 || id===4299){
+    const stateKey=`sim${id}`;
+    if(id===4299) check(overlay.querySelector('.inv-modal-title').textContent==='Равновесието на съдбата','Savage Realms Bulgarian title');
     const run=app.currentPlaythrough(),action=key=>overlay.querySelector('[data-action="'+key+'"]');
     const field=key=>[...overlay.querySelectorAll('[data-field]')].find(node=>node.dataset.field===key);
     const specs=[...new Map(rosterSeeds[id].map(row=>[row.stats.entryIndex,row.stats.entry.spec])).values()];
@@ -1079,42 +1088,44 @@ for(const id of BOOK_IDS){
     check(specs.length===168,'Savage Realms full installed roster');
     for(const entry of specs){
       choose(entry);
+      if(id===4299) check(/[А-Яа-я]/.test(entry.name),'Savage Realms Bulgarian preset name '+entry.key);
       check(overlay.querySelectorAll('.bsim-opponent-row').length===entry.profiles.length,'Savage Realms preset group '+entry.key);
-      check(!run.sim581,'Savage Realms preset inspection creates no battle');
+      check(!run[stateKey],'Savage Realms preset inspection creates no battle');
     }
     choose(specs.find(entry=>entry.section===3));
     field('useCompanion').checked=false;
     field('bonus').value='1';
     action('start').click();
-    check(run.sim581.fight.opponent.section===3&&run.sim581.fight.enemies[0].stopHp===15,'Savage Realms retains selected partial encounter');
+    check(run[stateKey].fight.opponent.section===3&&run[stateKey].fight.enemies[0].stopHp===15,'Savage Realms retains selected partial encounter');
+    check(!run[id===4299?'sim581':'sim4299'],'Savage Realms separate edition state');
     check(field('hp').disabled,'Savage Realms locks setup');
     for(let i=0;i<2;i++){
       field('die.player').value=6;field('die.enemy').value=1;
-      action('roll').click();check(run.sim581.fight.pending.player===6,'Savage Realms manual dice');
+      action('roll').click();check(run[stateKey].fight.pending.player===6,'Savage Realms manual dice');
       field('damageDie').value=6;
       const resolve=action('resolve');resolve.click();
-      const saved=JSON.stringify(run.sim581);resolve.click();check(JSON.stringify(run.sim581)===saved,'Savage Realms stale action ignored');
+      const saved=JSON.stringify(run[stateKey]);resolve.click();check(JSON.stringify(run[stateKey])===saved,'Savage Realms stale action ignored');
     }
-    check(run.sim581.fight.result==='win'&&run.sim581.history.length===0,'Savage Realms provisional victory');
+    check(run[stateKey].fight.result==='win'&&run[stateKey].history.length===0,'Savage Realms provisional victory');
     const finish=action('finish');finish.click();finish.click();
-    check(run.sim581.history.length===1&&run.sim581.fight.status==='win','Savage Realms records victory once');
+    check(run[stateKey].history.length===1&&run[stateKey].fight.status==='win','Savage Realms records victory once');
     check(field('bonus').value==='0','Savage Realms potion bonus expires after one battle');
-    const saved=JSON.stringify(run.sim581);module.render();check(JSON.stringify(run.sim581)===saved,'Savage Realms rendering preserves fight');
+    const saved=JSON.stringify(run[stateKey]);module.render();check(JSON.stringify(run[stateKey])===saved,'Savage Realms rendering preserves fight');
     choose(specs.find(entry=>entry.section===196));field('count').value=4;
     action('start').click();
-    check(run.sim581.fight.enemies.length===4&&run.sim581.fight.companion.name==='Mateo','Savage Realms variable allied encounter');
+    check(run[stateKey].fight.enemies.length===4&&run[stateKey].fight.companion.name===(id===4299?'Матео':'Mateo'),'Savage Realms variable allied encounter');
     field('die.player').value=6;field('die.enemy').value=1;field('die.companion').value=5;
     action('roll').click();field('hit.player').checked=true;field('hit.companion').checked=true;
     for(const input of overlay.querySelectorAll('[data-field=damageDie]'))input.value=3;
     action('resolve').click();
-    check(run.sim581.fight.enemies[0].hp===1&&run.sim581.fight.events.at(-1).manualAlliedResolution,'Savage Realms manual allied allocation');
+    check(run[stateKey].fight.enemies[0].hp===1&&run[stateKey].fight.events.at(-1).manualAlliedResolution,'Savage Realms manual allied allocation');
     check(right.querySelector('.bsim-log-success')&&right.querySelector('.bsim-log-muted'),'Savage Realms semantic combat logs');
-    const original=run.sim581;app.state.playthroughs=[{startedAt:2,path:[1]}];
-    const stale=action('roll');stale.click();check(!app.currentPlaythrough().sim581&&run.sim581===original,'Savage Realms stale run cannot change either fight');
+    const original=run[stateKey];app.state.playthroughs=[{startedAt:2,path:[1]}];
+    const stale=action('roll');stale.click();check(!app.currentPlaythrough()[stateKey]&&run[stateKey]===original,'Savage Realms stale run cannot change either fight');
     module.render();action('custom').click();
     check(overlay.querySelectorAll('.bsim-opponent-row').length===1,'Savage Realms fresh custom encounter');
     overlay.querySelector('input[role=combobox]').value='Test opponent';
-    action('start').click();check(app.currentPlaythrough().sim581.fight.opponent.section===undefined,'Savage Realms custom battle works without preset');
+    action('start').click();check(app.currentPlaythrough()[stateKey].fight.opponent.section===undefined,'Savage Realms custom battle works without preset');
   }
   if(id===567 || id===4296){
     const stateKey=`sim${id}`;
@@ -10351,41 +10362,57 @@ for(const id of BOOK_IDS){
       Math.random = savedRandom;
     }
   }
-  if (id === 611 && !PRESENTATION_ONLY) {
+  if ((id === 611 || id === 4300) && !PRESENTATION_ONLY) {
     const field = key => overlay.querySelector('[data-field="' + key + '"]');
     const action = key => overlay.querySelector('[data-action="' + key + '"]');
     const encounter = field('encounter');
     const run = app.currentPlaythrough();
+    const stateKey = 'sim' + id;
+    const otherEdition = id === 611 ? 'sim4300' : 'sim611';
     check(requestedRosters.has(id) && encounter.options.length === 13, 'Jailbreak loads 12 printed encounters and a custom battle');
+    if (id === 4300) {
+      check(overlay.querySelector('.inv-modal-title').textContent === 'Бягство от затвора — симулатор на битки',
+        'Jailbreak Bulgarian title');
+      check([...encounter.options].every(option => /[А-Яа-я]/.test(option.textContent))
+        && action('start').textContent.includes('Започни битка'), 'Jailbreak uses the Bulgarian roster and classic controls');
+    }
     encounter.value = '102';
     encounter.dispatchEvent(new Event('change'));
     field('count').value = '2';
     field('skill').value = '100';
     action('start').click();
-    check(encounter.disabled && run.sim611.fight.opponents.length === 2 && !field('target'),
+    check(encounter.disabled && run[stateKey].fight.opponents.length === 2 && !field('target'),
       'Jailbreak locks setup and fights the skeletons in sequence');
     for (let round = 0; round < 6; round++) action('roll').click();
-    check(run.sim611.history.length === 1 && right.textContent.includes('131') &&
+    check(!run[otherEdition] && run[stateKey].history.length === 1 && right.textContent.includes('131') &&
       right.querySelector('[data-bsim-outcome-icon]') && run.path.join(',') === '1',
       'Jailbreak records a victory and displays the printed destination while preserving the reader path');
   }
-  if (id === 612 && !PRESENTATION_ONLY) {
+  if ((id === 612 || id === 4301) && !PRESENTATION_ONLY) {
     const field = key => overlay.querySelector('[data-field="' + key + '"]');
     const action = key => overlay.querySelector('[data-action="' + key + '"]');
     const encounter = field('encounter');
     const run = app.currentPlaythrough();
+    const stateKey = 'sim' + id;
+    const otherEdition = id === 612 ? 'sim4301' : 'sim612';
+    const previousPassage = id === 612 ? 'the previous passage' : 'предишния епизод';
     const choose = section => {
       encounter.value = String(section);
       encounter.dispatchEvent(new Event('change'));
     };
-    check(requestedRosters.has(id) && encounter.options.length === 14, 'Hunted loads all printed combat presets');
+    check(requestedRosters.has(id) && encounter.options.length === 14, 'Hunted loads 13 printed combat presets and custom setup');
+    if (id === 4301) {
+      check(overlay.querySelector('.inv-modal-title').textContent === 'Преследван — симулатор на битки' &&
+        [...encounter.options].every(option => /[А-Яа-я]/.test(option.textContent)) &&
+        action('start').textContent.includes('Започни битка'), 'Hunted loads Bulgarian labels and roster');
+    }
     choose(201);
     const opponent = overlay.querySelector('[data-stat="endurance"]');
     check(opponent.value === '' && !field('roundLimit').closest('label').hidden, 'Hunted prompts for current pursuit stats');
     opponent.value = '4';
     field('fortune').value = '12';
     action('start').click();
-    check(encounter.disabled && run.sim612.fight.opponents[0].endurance === 4 && run.sim612.fight.player.fortune === 11,
+    check(encounter.disabled && run[stateKey].fight.opponents[0].endurance === 4 && run[stateKey].fight.player.fortune === 11,
       'Hunted applies the opening Fortune test and preserves supplied Endurance');
     const savedRandom = Math.random;
     try {
@@ -10395,11 +10422,30 @@ for(const id of BOOK_IDS){
     } finally {
       Math.random = savedRandom;
     }
-    check(run.sim612.history.length === 1 && right.textContent.includes('the previous passage') &&
+    check(!run[otherEdition] && run[stateKey].history.length === 1 && right.textContent.includes(previousPassage) &&
       right.querySelector('[data-bsim-outcome-icon]') && run.path.join(',') === '1',
-      'Hunted ends the fight at two Endurance and leaves navigation to the player');
+      'Hunted ends the fight at two Endurance, leaves navigation to the player and saves independent edition state');
+    if (id === 4301) {
+      choose(120);
+      field('skill').value = '9';
+      field('endurance').value = '12';
+      action('start').click();
+      const dice = [0.18, 0.18, 0.36, 0.18, 0.57, 0.57];
+      try {
+        Math.random = () => dice.shift() ?? 0;
+        action('roll').click();
+        check(run[stateKey].fight.player.endurance === 10 && run[stateKey].fight.usedDoubles.join(',') === '4',
+          'Hunted applies eel double four damage once');
+        dice.push(0.18, 0.18, 0.36, 0.18, 0.57, 0.57);
+        action('roll').click();
+        check(run[stateKey].fight.player.endurance === 10 && right.textContent.includes('вече е отчетен'),
+          'Hunted ignores repeated eel doubles and reports them in Bulgarian');
+      } finally {
+        Math.random = savedRandom;
+      }
+    }
   }
-  if (id === 613 && !PRESENTATION_ONLY) {
+  if ((id === 613 || id === 4302) && !PRESENTATION_ONLY) {
     const field = key => overlay.querySelector('[data-field="' + key + '"]');
     const action = key => overlay.querySelector('[data-action="' + key + '"]');
     const encounter = field('encounter');
@@ -10408,6 +10454,10 @@ for(const id of BOOK_IDS){
       encounter.dispatchEvent(new Event('change'));
     };
     check(requestedRosters.has(id) && encounter.options.length === 49, 'Heroes loads all 48 encounter presets');
+    if (id === 4302) {
+      check(overlay.textContent.includes('Герои') && encounter.options[1].textContent.includes('Елрад'),
+        'Bulgarian Heroes loads localized labels and roster regardless of app language');
+    }
     choose(399);
     check(!field('fireEndurance').closest('details').hidden &&
       field('enemyMountAggression').closest('label').hidden, 'Bael shows elemental setup');
@@ -10424,7 +10474,9 @@ for(const id of BOOK_IDS){
     field('enemyMountEndurance').value = '2';
     action('start').click();
     const run = app.currentPlaythrough();
-    check(run.sim613?.fight.player.mount.aggression === 20 && encounter.disabled, 'Heroes locks mounted setup');
+    const stateKey = 'sim' + id;
+    const otherEdition = id === 613 ? 'sim4302' : 'sim613';
+    check(run[stateKey]?.fight.player.mount.aggression === 20 && !run[otherEdition] && encounter.disabled, 'Heroes locks mounted setup');
     const savedRandom = Math.random;
     try {
       const values = [0.99, 0.99, 0, 0, 0.99];
@@ -10433,8 +10485,8 @@ for(const id of BOOK_IDS){
     } finally {
       Math.random = savedRandom;
     }
-    check(run.sim613.fight.outcome === 'dismounted' && right.textContent.includes('192') &&
-      run.sim613.fight.opponents[0].endurance === 15 && run.path.join(',') === '1',
+    check(run[stateKey].fight.outcome === 'dismounted' && right.textContent.includes('192') &&
+      run[stateKey].fight.opponents[0].endurance === 15 && run.path.join(',') === '1',
       'Heroes records the printed dismount route and leaves navigation to the player');
   }
   if (id === 2162 && !PRESENTATION_ONLY) {

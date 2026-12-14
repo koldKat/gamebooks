@@ -36,7 +36,7 @@ export function createShadowThiefPanel({document, definition, t, getEncounters, 
   const mountedCombat = definition.mountedCombat;
   const ui = createD20Forms(document, key, name => t(
     (name === 'title' || (mountedCombat && heroLabels.has(name))
-      ? definition.i18nPrefix : 'battlesim611') + '.' + name));
+      ? definition.i18nPrefix : (definition.classicI18nPrefix ?? 'battlesim611')) + '.' + name));
   const label = (name, values = {}) => Object.entries(values).reduce(
     (line, [field, value]) => line.replace('{' + field + '}', () => String(value)), ui.tr(name));
   const run = () => Number(getBookId()) === definition.id ? getRun() : null;
