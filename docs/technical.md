@@ -260,7 +260,9 @@ Simulator panels access runs through `battlesim/run-context.js`. Localized editi
 
 The shared group battle panel applies optional `groupBattle` rules from the opponent preset at selection time and persists their progress in the run. A printed round or hit limit can stop an encounter without awarding victory. The reader handles the next story choice.
 
-Shared engine families live under `engines/`. Engines own combat calculations, phases, actions, validation, and reusable panel behavior. Book adapters supply identity, application wiring, source-language strings, and declarative options. Opponents, charts, encounter exceptions, and printed combat notes remain in the database.
+Shared engine families live under `engines/`. Engines own combat calculations, phases, actions, validation, and reusable panel behavior. Book adapters supply identity, application wiring, source-language strings, and declarative options. Opponents, charts, encounter exceptions, and printed combat notes remain in the database. Localized editions load their own roster and retain an independent run-state key while sharing the source edition’s combat engine. A naval preset can supply a fixed dice formula and a destination in another volume. The panel omits crew modifiers for those presets and displays the destination without navigating the reader.
+
+An engine shared across editions resolves supplemental rules against that edition’s loaded roster. Older saved fights keep their captured combat stats and can use the roster for rules that are absent from the saved data. Combat dice presets can declare which ship or crew inputs they use and whether the result counts as a battle outcome or leads to a separate encounter in the reader.
 
 The Quahnarren engine stores a separate Battle Box for each opponent in the saved fight. Its panel uses encounter data to select combat order and apply opening modifiers or encounter-specific objectives.
 

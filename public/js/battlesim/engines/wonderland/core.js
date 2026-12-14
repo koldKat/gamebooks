@@ -1,7 +1,7 @@
-import { WONDERLAND_ENCOUNTERS, WONDERLAND_RULES } from './roster.js';
+import { wonderlandRoster } from './roster.js';
 import { wonderlandDraw, wonderlandInteger } from './random.js';
 
-const rulesFor = encounter => encounter.specialRules ?? WONDERLAND_ENCOUNTERS.find(row => row.section === encounter.section)?.specialRules ?? {};
+const rulesFor = (encounter, roster) => encounter.specialRules ?? roster.encounters.find(row => row.section === encounter.section)?.specialRules ?? {};
 const clone = value => structuredClone(value);
 const weapons = new Set(['unarmed', 'scissors', 'spade', 'knife', 'tusk', 'axe', 'vorpal', 'club', 'mallet']);
 const protections = new Set(['none', 'shell', 'tray', 'coat']);
@@ -17,7 +17,7 @@ function initiative(value) {
   return value;
 }
 
-export function startWonderlandFight(player, encounter, options = {}) {
+export function startWonderlandFight(player, encounter, options = {}, roster = wonderlandRoster) {
   if (!encounter || !encounter.enemies?.length) throw new RangeError('Missing encounter');
   const weapon = options.weapon ?? 'unarmed', protection = options.protection ?? 'none';
   if (!weapons.has(weapon) || !protections.has(protection)) throw new RangeError('Invalid equipment');
@@ -36,9 +36,9 @@ export function startWonderlandFight(player, encounter, options = {}) {
     if (enemies.length !== 1) throw new RangeError('Choose the pepper target explicitly for a group');
     enemies[0].combat = Math.max(0, enemies[0].combat - 1);
   }
-  const teapotInjury = !!rulesFor(encounter).teapotInjury && !!options.teapotInjury;
+  const teapotInjury = !!rulesFor(encounter, roster).teapotInjury && !!options.teapotInjury;
   const first = initiative(options.initiative ?? (teapotInjury ? 'enemy' : encounter.initiative));
-  const activeCount = encounter.gardeners ? WONDERLAND_RULES.gardeners.active : encounter.sequential ? 1 : encounter.stages?.[0] ?? enemies.length;
+  const activeCount = encounter.gardeners ? roster.rules.gardeners.active : encounter.sequential ? 1 : encounter.stages?.[0] ?? enemies.length;
   return { player: p, enemies, initialEndurance: p.endurance, weapon, protection, mode,
     section: encounter.section, encounter: clone(encounter), initiative: first, startingInitiative: first,
     active: Array.from({ length: activeCount }, (_, i) => i), waiting: activeCount,
@@ -48,10 +48,10 @@ export function startWonderlandFight(player, encounter, options = {}) {
     enemyStreaks: enemies.map(() => 0) };
 }
 
-function complete(fight, status) {
+function complete(fight, status, roster) {
   fight.status = status;
   fight.pendingInitiative = false;
-  const rules = rulesFor(fight.encounter);
+  const rules = rulesFor(fight.encounter, roster);
   if (rules.restoreEndurance === 'always') fight.player.endurance = fight.initialEndurance;
   if (rules.restoreEndurance === 'winOrHalfLoss') {
     fight.player.endurance = status === 'win' ? fight.initialEndurance
@@ -59,14 +59,14 @@ function complete(fight, status) {
   }
 }
 
-function advance(fight) {
-  if (fight.player.endurance <= 0) { complete(fight, 'loss'); return; }
+function advance(fight, roster) {
+  if (fight.player.endurance <= 0) { complete(fight, 'loss', roster); return; }
   const survivors = fight.active.filter(i => fight.enemies[i].endurance > 0);
   fight.defeated += fight.active.length - survivors.length;
   fight.active = survivors;
   if (fight.encounter.gardeners) {
-    if (fight.defeated >= WONDERLAND_RULES.gardeners.defeated) { complete(fight, 'win'); return; }
-    if (survivors.length < WONDERLAND_RULES.gardeners.active && fight.waiting < fight.enemies.length) fight.active.push(fight.waiting++);
+    if (fight.defeated >= roster.rules.gardeners.defeated) { complete(fight, 'win', roster); return; }
+    if (survivors.length < roster.rules.gardeners.active && fight.waiting < fight.enemies.length) fight.active.push(fight.waiting++);
   } else if (!survivors.length && fight.waiting < fight.enemies.length) {
     const count = fight.encounter.sequential ? 1 : fight.encounter.stages?.[++fight.stage];
     if (!count) throw new RangeError('Missing group stage');
@@ -75,7 +75,7 @@ function advance(fight) {
     fight.pendingInitiative = false;
     return;
   }
-  if (!fight.active.length) complete(fight, 'win');
+  if (!fight.active.length) complete(fight, 'win', roster);
 }
 
 export function resolveWonderlandInitiative(fight, side) {
@@ -86,9 +86,9 @@ export function resolveWonderlandInitiative(fight, side) {
   return next;
 }
 
-export function wonderlandRound(fight, { roll, random } = {}) {
+export function wonderlandRound(fight, { roll, random } = {}, roster = wonderlandRoster) {
   if (fight.status !== 'fighting' || fight.pendingInitiative) throw new RangeError('Fight is not ready');
-  const next = clone(fight), draws = [], rules = rulesFor(fight.encounter);
+  const next = clone(fight), draws = [], rules = rulesFor(fight.encounter, roster);
   const draw = (count = 2) => {
     const result = wonderlandDraw(next.mode, roll, random, count);
     draws.push(result);
@@ -107,7 +107,7 @@ export function wonderlandRound(fight, { roll, random } = {}) {
     next.enemyStreaks[result.index] = result.outcome === 'enemy' ? next.enemyStreaks[result.index] + 1 : 0;
     if (result.outcome === 'player') {
       damage = next.weapon === 'unarmed' ? 2 : next.weapon === 'vorpal'
-        ? next.encounter.ironScales ? WONDERLAND_RULES.ironScalesDamage : 4 : 3;
+        ? next.encounter.ironScales ? roster.rules.ironScalesDamage : 4 : 3;
       if (rules.playerDamage !== undefined) damage = rules.playerDamage;
       if (rules.scissors && next.weapon === 'scissors') {
         damage = rules.scissors.damage; enemy.combat = Math.max(0, enemy.combat - rules.scissors.combatDrain);
@@ -151,6 +151,6 @@ export function wonderlandRound(fight, { roll, random } = {}) {
     // Mixed group outcomes do not specify who receives the single initiative bonus.
     next.pendingInitiative = true;
   }
-  advance(next);
+  advance(next, roster);
   return { fight: next, playerRating, results, draws, playerLoss: incoming, combatDrain };
 }

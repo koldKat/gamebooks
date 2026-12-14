@@ -6214,6 +6214,125 @@ for(const id of BOOK_IDS){
       check(current().character.stamina===0&&current().character.shards===7&&current().log.at(-1).includes('680'),'War-Torn database naval death destination');
     }finally{Math.random=random;}
   }
+  if(id===4303){
+    const { roster } = await import('REPO/public/js/battlesim/books/4303/definition.js');
+    const original = await import('REPO/public/js/battlesim/engines/fabled-lands/roster.js');
+    const el = key => document.getElementById('sim4303-' + key);
+    const run = app.currentPlaythrough();
+    const previousEnglishState = JSON.stringify(run.sim674);
+    check(roster.fights.length === 39 && roster.fights !== original.WAR_TORN_FIGHTS,
+      'Bulgarian War-Torn roster belongs to its own edition');
+    check([...el('seaContext').options].map(option => option.value).join(',') === '51,311',
+      'Bulgarian War-Torn includes only the naval combat checks');
+    check(el('abilityRoll').closest('details').hidden && el('ship').closest('label').hidden,
+      'Bulgarian War-Torn keeps standalone travel and task checks out of the simulator');
+    if (!run.sim4303.character) el('create').click();
+    run.sim4303.fight = null;
+    run.sim4303.character.stamina = 5;
+    module.render();
+    const underwaterIndex = roster.fights.findIndex(fight => fight.section === 121);
+    el('context').value = String(underwaterIndex);
+    el('context').dispatchEvent(new Event('change', { bubbles: true }));
+    check(el('contextNote').textContent.includes('подводното наказание'), 'Localized underwater note');
+    check(roster.fights[underwaterIndex].enemies.map(enemy => enemy.defence).join(',') === '7,6,7',
+      'The sequential underwater roster uses the printed Defence scores');
+    el('seaContext').value = '51';
+    el('crew').value = 'poor';
+    const random = Math.random;
+    try {
+      Math.random = () => 0;
+      el('seaRoll').click();
+      check(run.sim4303.character.stamina === 0 && run.sim4303.log.at(-1).includes('680'),
+        'Bulgarian naval defeat uses the localized reader destination');
+    } finally { Math.random = random; }
+    check(JSON.stringify(run.sim674) === previousEnglishState,
+      'Bulgarian fight leaves the English saved state unchanged');
+  }
+  if(id===4304){
+    const { roster } = await import('REPO/public/js/battlesim/books/4304/definition.js');
+    const original = await import('REPO/public/js/battlesim/engines/fabled-lands/cities-of-gold.js');
+    const el = key => document.getElementById('sim4304-' + key);
+    const run = app.currentPlaythrough();
+    const previousEnglishState = JSON.stringify(run.sim675);
+    check(roster.fights.length === 26 && roster.fights !== original.CITIES_OF_GOLD_FIGHTS,
+      'Bulgarian Cities of Gold has a separate roster');
+    check([...el('seaContext').options].map(option => option.value).join(',') === '461,485,503,538,659,670,680',
+      'Only the seven ship fights are offered');
+    check(el('abilityRoll').closest('details').hidden && el('ship').closest('label').hidden,
+      'Travel and standalone task checks stay in the reader');
+    if (!run.sim4304.character) el('create').click();
+    check(run.sim4304.character.rank === 2 && run.sim4304.character.stamina === 13,
+      'Bulgarian edition uses book two starting stats');
+    run.sim4304.fight = null;
+    module.render();
+    for (const [section, label, expected] of [
+      ['503', 'Дворът на скритите лица', '444'],
+      ['670', 'Разкъсаното от войната кралство', '140'],
+    ]) {
+      el('seaContext').value = section;
+      el('seaContext').dispatchEvent(new Event('change', { bubbles: true }));
+      check(el('crew').closest('label').hidden, 'Fixed ship rolls omit irrelevant crew inputs');
+      const historyLength = run.sim4304.history.length;
+      const random = Math.random;
+      try {
+        Math.random = () => 0.999;
+        el('seaRoll').click();
+      } finally { Math.random = random; }
+      check(run.sim4304.log.at(-1).includes(label) && run.sim4304.log.at(-1).includes(expected),
+        'Cross-book destination names the correct book and passage');
+      check(run.sim4304.character.stamina === 13 && run.sim4304.history.length === historyLength,
+        'Continuing into another book does not grant a battle victory');
+    }
+    const vampire = roster.fights.find(fight => fight.section === 462);
+    check(vampire.unarmoured && vampire.enemies[0].name === 'Вампир', 'Localized vampire rule and name');
+    const brigands = roster.fights.find(fight => fight.section === 726);
+    check(brigands.entryDice === 1 && brigands.entryArmour && brigands.enemies.length === 3 && !brigands.simultaneous,
+      'Ambushers fire first and then fight successively');
+    check(JSON.stringify(run.sim675) === previousEnglishState,
+      'Bulgarian simulator leaves English saved state unchanged');
+  }
+  if(id===4305){
+    const { roster } = await import('REPO/public/js/battlesim/books/4305/definition.js');
+    const el = key => document.getElementById('sim4305-' + key);
+    const run = app.currentPlaythrough();
+    const english = JSON.stringify(run.sim676);
+    const game = () => run.sim4305;
+    check(roster.fights.length === 15 && roster.fights.find(fight => fight.section === 587).enemies.length === 3,
+      'Localized roster includes the three sequential Furies');
+    check([...el('seaContext').options].map(option => option.value).join(',') === '186,201,214,286,361,392,397,465,474,523,541,565,647',
+      'Travel and storms stay in the reader');
+    if (!game().character) el('create').click();
+    check(game().character.rank === 3 && game().character.stamina === 16 && game().character.armour === 3,
+      'Volume three uses its own starting stats');
+    game().fight = null;
+    module.render();
+    const selectSea = section => {
+      el('seaContext').value = section;
+      el('seaContext').dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    selectSea('465');
+    check(!el('ship').closest('label').hidden && el('crew').closest('label').hidden,
+      'Kraken check shows the ship but does not use a crew modifier');
+    selectSea('541');
+    check(el('ship').closest('label').hidden && !el('crew').closest('label').hidden,
+      'Ramming uses the crew, independent of ship type');
+    const random = Math.random;
+    try {
+      const history = game().history.length;
+      Math.random = () => 0;
+      el('crew').value = 'poor';
+      el('seaRoll').click();
+      check(game().log.at(-1).includes('523') && game().history.length === history,
+        'Ramming transition leaves boarding to the player and awards no battle outcome');
+      selectSea('647');
+      Math.random = () => .999;
+      el('crew').value = 'excellent';
+      el('seaRoll').click();
+      check(game().log.at(-1).includes('448') && game().history.at(-1).outcome === 'win',
+        'Hydra victory follows the printed route and records a win');
+    } finally { Math.random = random; }
+    check(JSON.stringify(run.sim676) === english, 'Localized simulator preserves English saved state');
+  }
   if(id===412||id===735){
     const el=key=>document.getElementById('sim'+id+'-'+key);
     const editor=overlay.querySelector('.bsim-opponent-editor');
@@ -6426,8 +6545,10 @@ for(const id of BOOK_IDS){
 
     }
   }
-  if(id===636){
-    const el=key=>document.getElementById('sim636-'+key);
+  if(id===636 || id===269){
+    const stateKey = "sim" + id;
+    const otherKey = id===636 ? "sim269" : "sim636";
+    const el=key=>document.getElementById(stateKey+'-'+key);
     const editor=overlay.querySelector('.bsim-opponent-editor');
     const name=editor.querySelector('[role="combobox"]');
     name.focus();name.dispatchEvent(new Event('input',{bubbles:true}));check(editor.querySelector('[role="option"]'),'Wonderland autocomplete');
@@ -6436,14 +6557,14 @@ for(const id of BOOK_IDS){
     editor.querySelector('[data-stat="combat"]').value=0;
     editor.querySelector('[data-stat="endurance"]').value=.5;
     el('initiative').value='player';el('start').click();
-    const data=app.currentPlaythrough().sim636;
+    const data=app.currentPlaythrough()[stateKey];
     check(data.fight?.encounter.custom&&data.fight.enemies[0].endurance===.5,'Wonderland custom half-point stats');
     check(name.disabled,'Wonderland setup locked');
     const legacy=structuredClone(app.currentPlaythrough());
-    delete legacy.sim636.opponentSetup;
-    Object.assign(legacy.sim636.setup,{'sim636-encounter':'78',
-      'sim636-enemy0Combat':'0','sim636-enemy0Endurance':'4.5',
-      'sim636-enemy1Combat':'5','sim636-enemy1Endurance':'9.5'});
+    delete legacy[stateKey].opponentSetup;
+    Object.assign(legacy[stateKey].setup,{[stateKey+'-encounter']:'78',
+      [stateKey+'-enemy0Combat']:'0',[stateKey+'-enemy0Endurance']:'4.5',
+      [stateKey+'-enemy1Combat']:'5',[stateKey+'-enemy1Endurance']:'9.5'});
     const saved=JSON.stringify(legacy);
     app.state.playthroughs=[legacy];module.render();
     const rows=editor.querySelectorAll('.bsim-opponent-row');
@@ -6452,18 +6573,30 @@ for(const id of BOOK_IDS){
       &&rows[1].querySelector('[data-stat="combat"]').value==='5'
       &&rows[1].querySelector('[data-stat="endurance"]').value==='9.5','legacy Wonderland edited opponents restored');
     check(JSON.stringify(app.currentPlaythrough())===saved,'legacy Wonderland restoration preserves saved fight');
-    legacy.sim636.fight.status='cancelled';module.render();el('start').click();
-    check(app.currentPlaythrough().sim636.fight.enemies[0].combat===0
-      &&app.currentPlaythrough().sim636.fight.enemies[0].endurance===4.5
-      &&app.currentPlaythrough().sim636.fight.enemies[1].endurance===9.5,'legacy Wonderland settings start the next fight');
+    legacy[stateKey].fight.status='cancelled';module.render();el('start').click();
+    check(app.currentPlaythrough()[stateKey].fight.enemies[0].combat===0
+      &&app.currentPlaythrough()[stateKey].fight.enemies[0].endurance===4.5
+      &&app.currentPlaythrough()[stateKey].fight.enemies[1].endurance===9.5,'legacy Wonderland settings start the next fight');
     const core=await import('REPO/public/js/battlesim/engines/wonderland/core.js');
-    const {WONDERLAND_ENCOUNTERS}=await import('REPO/public/js/battlesim/engines/wonderland/roster.js');
-    const current=()=>app.currentPlaythrough().sim636,random=Math.random;
+    const {wonderlandRoster}=await import('REPO/public/js/battlesim/engines/wonderland/roster.js');
+    const roster = id===636 ? wonderlandRoster : (await import('REPO/public/js/battlesim/books/269/definition.js')).roster;
+    check(roster.encounters.length===52 && requestedRosters.has(id),'Wonderland loads the edition-specific database roster');
+    check(!app.currentPlaythrough()[otherKey],'Wonderland does not initialize the other edition state');
+    if(id===269){
+      check(el('overlay').querySelector('.inv-modal-title').textContent.includes('Алиса в страната на кошмарите'),'Wonderland Bulgarian strings through the lazy loader');
+      check(roster.encounters.find(row=>row.section===234)?.initiative==='enemy','Wonderland bat gets printed initiative');
+      const flies=roster.encounters.find(row=>row.section===404);
+      check(flies.enemies[0].name==='Първа огнена драконова муха','Wonderland Bulgarian roster names');
+      const fight=core.startWonderlandFight({combat:1,endurance:20},flies,{initiative:'enemy'},roster);
+      const dice=[1,1,6,6,6,6];
+      check(core.wonderlandRound(fight,{roll:()=>dice.shift()},roster).playerLoss===6,'Wonderland enhanced flames damage applies to both insects');
+    }
+    const current=()=>app.currentPlaythrough()[stateKey],random=Math.random;
     try{
-      const garden=core.startWonderlandFight({combat:10,endurance:30},WONDERLAND_ENCOUNTERS.find(s=>s.section===26));garden.defeated=1;garden.active=[1,2];garden.waiting=3;garden.enemies[0].endurance=0;garden.enemies[1].endurance=.5;garden.enemies[2].endurance=9.5;garden.extension={keep:true};current().fight=garden;
+      const garden=core.startWonderlandFight({combat:10,endurance:30},roster.encounters.find(s=>s.section===26),{},roster);garden.defeated=1;garden.active=[1,2];garden.waiting=3;garden.enemies[0].endurance=0;garden.enemies[1].endurance=.5;garden.enemies[2].endurance=9.5;garden.extension={keep:true};current().fight=garden;
       const before=JSON.stringify(garden);module.render();module.render();check(JSON.stringify(current().fight)===before,'Wonderland saved gardener counts and fractional wounds unchanged');
       let i=0;Math.random=()=>(([6,6,1,1,1,1][i++]??1)-.5)/6;el('attack').click();check(current().fight.status==='win'&&current().fight.defeated===2&&current().fight.enemies[2].endurance===7.5&&current().fight.extension.keep,'Wonderland database gardener completion uses saved progress');
-      current().fight=core.startWonderlandFight({combat:20,endurance:30},WONDERLAND_ENCOUNTERS.find(s=>s.section===287),{weapon:'vorpal'});module.render();i=0;Math.random=()=>(([6,6,1,1][i++]??1)-.5)/6;el('attack').click();check(current().fight.enemies[0].endurance===15,'Wonderland database iron scales damage');
+      current().fight=core.startWonderlandFight({combat:20,endurance:30},roster.encounters.find(s=>s.section===287),{weapon:'vorpal'},roster);module.render();i=0;Math.random=()=>(([6,6,1,1][i++]??1)-.5)/6;el('attack').click();check(current().fight.enemies[0].endurance===15,'Wonderland database iron scales damage');
       current().fight.status='cancelled';module.render();el('encounter').value='271';el('encounter').dispatchEvent(new Event('change'));check(!el('teapotRow').hidden,'Wonderland database teapot scene visibility');el('teapotInjury').checked=true;el('teapotInjury').dispatchEvent(new Event('change'));check(el('initiative').value==='enemy','Wonderland database teapot scene initiative');
       el('encounter').value='27';el('encounter').dispatchEvent(new Event('change'));check(el('teapotRow').hidden,'Wonderland teapot option absent for other scenes');
     }finally{Math.random=random;}

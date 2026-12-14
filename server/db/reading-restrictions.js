@@ -39,6 +39,11 @@ function createReadingRestrictions(db) {
     CREATE TABLE IF NOT EXISTS restricted_book_readers (
       user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE
     );
+    CREATE TABLE IF NOT EXISTS book_reader_denials (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+      PRIMARY KEY (user_id, book_id)
+    );
     CREATE TABLE IF NOT EXISTS book_reading_modes (
       book_id INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
       mode TEXT NOT NULL CHECK(mode IN ('regular', 'external', 'disabled')),
@@ -72,6 +77,8 @@ function createReadingRestrictions(db) {
     for (const [id, slug] of verifiedPlaySlugs) addSource.run(`https://gamebook.bg/gamebooks/${slug}`, id);
   })();
   const allowedReader = db.prepare('SELECT 1 FROM restricted_book_readers WHERE user_id = ?');
+  const deniedReader = db.prepare('SELECT 1 FROM book_reader_denials WHERE user_id = ? AND book_id = ?');
+  const readerDenials = db.prepare('SELECT book_id FROM book_reader_denials WHERE user_id = ?').pluck();
   const restrictedBook = db.prepare(`
     SELECT 1 FROM book_reading_restrictions WHERE book_id = ?
     UNION ALL
@@ -111,6 +118,7 @@ function createReadingRestrictions(db) {
   }
 
   function canOpenReader(userId, bookId) {
+    if (userId != null && deniedReader.get(userId, bookId)) return false;
     const override = overrideFor.get(bookId);
     if (override) return override.mode !== 'disabled';
     return isAllowedReader(userId) || !restrictedBook.get(bookId, bookId);
@@ -151,10 +159,18 @@ function createReadingRestrictions(db) {
   function view(userId, admin = false) {
     const { disabled, fullyDisabled, external } = readingPolicies();
     const allowed = admin || isAllowedReader(userId);
+    const denied = allowed ? fullyDisabled : disabled;
     const badges = new Map();
     if (allowed) for (const id of disabled) badges.set(id, true);
     for (const id of external.keys()) badges.set(id, 'external');
-    return { denied: allowed ? fullyDisabled : disabled, badges, external };
+    if (userId != null) {
+      for (const id of readerDenials.all(userId)) {
+        denied.add(id);
+        badges.delete(id);
+        external.delete(id);
+      }
+    }
+    return { denied, badges, external };
   }
 
   function setMode(bookId, input) {

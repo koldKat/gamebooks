@@ -11,7 +11,7 @@ import { FABLED_SEA_CHECKS, fabledSeaCheck } from '../../../public/js/battlesim/
 import { newFabledCharacter, fabledDefence, fabledAbilityCheck, fabledRankCheck }
   from '../../../public/js/battlesim/engines/fabled-lands/character.js';
 import { startFabledFight, fabledRound, fleeFabledFight } from '../../../public/js/battlesim/engines/fabled-lands/core.js';
-import { CITIES_OF_GOLD_FIGHTS, CITIES_OF_GOLD_SEA_CHECKS, CITIES_OF_GOLD_RULES, citiesOfGoldSeaCheck } from '../../../public/js/battlesim/engines/fabled-lands/cities-of-gold.js';
+import { CITIES_OF_GOLD_FIGHTS, CITIES_OF_GOLD_SEA_CHECKS, CITIES_OF_GOLD_RULES, citiesOfGoldSeaCheck, createCitiesOfGoldSeaCheck } from '../../../public/js/battlesim/engines/fabled-lands/cities-of-gold.js';
 import { BLOOD_DARK_DEFAULTS, BLOOD_DARK_FIGHTS, BLOOD_DARK_SEA_CHECKS, BLOOD_DARK_RULES, bloodDarkSeaCheck } from '../../../public/js/battlesim/engines/fabled-lands/blood-dark-sea.js';
 import { HOWLING_DEFAULTS, HOWLING_FIGHTS, HOWLING_SEA_CHECKS, HOWLING_RULES, howlingSeaCheck } from '../../../public/js/battlesim/engines/fabled-lands/howling-darkness.js';
 
@@ -19,6 +19,24 @@ const rolls = (...values) => () => { assert.ok(values.length, 'Unexpected die ro
 const enemy = (changes = {}) => ({ name: 'Wolf', combat: 3, defence: 5, stamina: 7, ...changes });
 const fight = (config = {}, character = {}) => startFabledFight({ enemies: [enemy()], ...config },
   { ...newFabledCharacter(), ...character });
+
+test('Fixed naval rolls ignore profession, rank and crew and preserve cross-volume destinations', () => {
+  const check=createCitiesOfGoldSeaCheck({99:{kind:'naval',fixedRoll:{
+    dice:2,modifier:3,thresholds:[6,9],outcomes:[
+      {status:'loss',destination:20,lethal:true},
+      {status:'loss',destination:21},
+      {status:'draw',destination:22,volume:'bookFive'},
+    ],
+  }}},{});
+  const character=newFabledCharacter('warrior',{rank:5,stamina:13});
+  const lethal=check(99,character,{crew:'excellent'},rolls(1,2));
+  assert.deepEqual([lethal.total,lethal.damage,lethal.character.stamina,lethal.destination],[6,13,0,20]);
+  const capture=check(99,character,{crew:'average'},rolls(3,3));
+  assert.deepEqual([capture.total,capture.damage,capture.status,capture.destination],[9,0,'loss',21]);
+  const continuation=check(99,character,{crew:'poor'},rolls(3,4));
+  assert.deepEqual([continuation.total,continuation.status,continuation.destination,continuation.volume],[10,'draw',22,'bookFive']);
+  assert.equal(character.stamina,13);
+});
 
 test('Howling sea dice, crew bonuses, thresholds and naval outcomes follow its own metadata', () => {
   const rules=structuredClone(HOWLING_RULES),storm=structuredClone(HOWLING_SEA_CHECKS[11]),naval=structuredClone(HOWLING_SEA_CHECKS[338]);

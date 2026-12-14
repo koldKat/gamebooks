@@ -77,6 +77,27 @@ test('restricted books require an explicit reader even with an existing unlock',
 });
 
 test('only verified online editions get the external reader and admin overrides take precedence', () => {
+test('a reader denial hides one book for one account and preserves its unlock and runs', () => {
+  const { db, access } = fixture();
+  try {
+    db.exec(`INSERT INTO book_reader_denials VALUES (1, 202);
+      INSERT INTO restricted_book_readers VALUES (1);
+      INSERT INTO book_reading_modes (book_id, mode) VALUES (202, 'regular');
+      INSERT OR REPLACE INTO reading_unlocks (user_id,book_id,cost_gc) VALUES (1,202,4);`);
+    assert.equal(access.getAccess(1, 202), null);
+    assert.equal(access.getReadingMatter(1, 202), null);
+    assert.equal(access.canRead(1, 202), false);
+    assert.equal(access.unlock(1, 202, 4).error, 'not_found');
+    assert.equal(access.deniedBookIds(1).has(202), true);
+    assert.equal(access.deniedBookIds(2).has(202), false);
+    assert.equal(access.deniedBookIds(null).has(202), false);
+    assert.equal(access.getAccess(2, 202).bookId, 202);
+    assert.equal(access.getAccess(1, 263).bookId, 263);
+    assert.equal(db.prepare('SELECT cost_gc FROM reading_unlocks WHERE user_id = 1 AND book_id = 202').pluck().get(), 4);
+    assert.deepEqual(JSON.parse(db.prepare('SELECT state_data FROM user_books WHERE user_id = 1 AND book_id = 202').pluck().get()).playthroughs, [{path: [1, 2]}]);
+  } finally { db.close(); }
+});
+
   const { db, access } = fixture();
   try {
     db.exec(`INSERT INTO restricted_book_readers VALUES (2);

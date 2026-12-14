@@ -14,7 +14,9 @@ const escape = value => String(value).replace(/[&<>"']/g,
 export function createFabledPanel({ document, t, getRun, getBookId, saveState,
   showAlert, showConfirm, getButtonRow, registerShortcut = () => {},
   bookId = 674, fights = WAR_TORN_FIGHTS, seaChecks = FABLED_SEA_CHECKS,
-  seaCheck = fabledSeaCheck, characterDefaults = {}, extraFlags = [], encounterOptions = [],
+  seaCheck = fabledSeaCheck, warTornNotes = bookId === 674 ? WAR_TORN_RULES : null,
+  combatOnly = false, combatSeaKinds = ['naval'], seaShipKinds = [], characterDefaults = {},
+  extraFlags = [], encounterOptions = [],
   extraFields = [], createCharacter = profession => newFabledCharacter(profession, characterDefaults),
   validateCharacter = validateFabledCharacter, characterDefence = fabledDefence,
   abilityCheck = fabledAbilityCheck, extendPanel = () => ({}), opponentStatUnavailable,
@@ -115,13 +117,13 @@ export function createFabledPanel({ document, t, getRun, getBookId, saveState,
     for (const option of encounterOptions) el(option.key+'-row').hidden = !option.sections.includes(spec.section);
     if (spec.threshold !== undefined) notes.push(tk('threshold', { stamina: spec.threshold, section: spec.win }));
     if (spec.attackModifier) notes.push(tk('penalty', { amount: spec.attackModifier }));
-    if (bookId === 674 && spec.section === WAR_TORN_RULES.underwaterSection) notes.push(tk('underwater'));
+    if (spec.section === warTornNotes?.underwaterSection) notes.push(tk('underwater'));
     if (spec.woundEffect) notes.push(tk('effect.' + spec.woundEffect));
     if (spec.special) notes.push(tk('effect.' + spec.special));
     if (spec.winChoices) notes.push(tk('winChoices', { sections: spec.winChoices.join(', ') }));
     if (spec.surrender) notes.push(tk('canSurrender'));
     if (spec.flee) notes.push(tk('canFlee'));
-    if (bookId === 674 && spec.section === WAR_TORN_RULES.magicWeaponSection) notes.push(tk('magicWeapon'));
+    if (spec.section === warTornNotes?.magicWeaponSection) notes.push(tk('magicWeapon'));
     el('contextNote').textContent = notes.join('\n');
   }
   function render() {
@@ -174,6 +176,9 @@ export function createFabledPanel({ document, t, getRun, getBookId, saveState,
     el('luckReroll').disabled = !busy || !character?.luckBlessing;
     if (el('luckReroll').disabled) el('luckReroll').value = '';
     for (const key of ['abilityRoll', 'rankRoll', 'seaRoll']) el(key).disabled = !supported(game) || busy || !character?.stamina;
+    const seaSpec = seaChecks[el('seaContext').value];
+    el('crew').closest('label').hidden = !!(seaSpec?.fixedRoll || seaSpec?.crewIrrelevant);
+    el('ship').closest('label').hidden = combatOnly && !seaShipKinds.includes(seaSpec?.kind);
     el('safetyFromStorms').disabled = !character?.stormsBlessing && !character?.permanentStorms;
     if (el('safetyFromStorms').disabled) el('safetyFromStorms').checked = false;
     el('status').textContent = fight ? [tk('status.' + fight.status), tk('rounds', { count: fight.rounds }),
@@ -221,8 +226,16 @@ export function createFabledPanel({ document, t, getRun, getBookId, saveState,
       el('step').parentElement.insertAdjacentHTML('beforebegin', `<label class="inv-edit-row" id="${ID}-target-row"><span class="inv-edit-label">${escape(tk('target'))}</span><select class="inv-edit-input" id="${ID}-target"></select></label>`);
     }
     const sea = document.createElement('details');
-    sea.innerHTML = `<summary>${escape(tk('sea'))}</summary><label class="inv-edit-row"><span class="inv-edit-label">${escape(tk('seaContext'))}</span><select class="inv-edit-input" id="${ID}-seaContext">${Object.entries(seaChecks).map(([section, spec]) => `<option value="${section}">${escape(tk('seaKind.' + spec.kind))} (${section})</option>`).join('')}</select></label>${select('ship', ['barque', 'brigantine', 'galleon'])}${select('crew', ['poor', 'average', 'good', 'excellent'])}${checkbox('safetyFromStorms')}${button('seaRoll')}`;
+    const seaOptions = Object.entries(seaChecks)
+      .filter(([, spec]) => !combatOnly || combatSeaKinds.includes(spec.kind))
+      .map(([section, spec]) => `<option value="${section}">${escape(tk('seaKind.' + spec.kind))} (${section})</option>`).join('');
+    sea.innerHTML = `<summary>${escape(tk('sea'))}</summary><label class="inv-edit-row"><span class="inv-edit-label">${escape(tk('seaContext'))}</span><select class="inv-edit-input" id="${ID}-seaContext">${seaOptions}</select></label>${select('ship', ['barque', 'brigantine', 'galleon'])}${select('crew', ['poor', 'average', 'good', 'excellent'])}${checkbox('safetyFromStorms')}${button('seaRoll')}`;
     overlay.querySelector('.bsim-col-left').appendChild(sea);
+    if (combatOnly) {
+      el('abilityRoll').closest('details').hidden = true;
+      el('stormsBlessing-row').hidden = true;
+      el('safetyFromStorms-row').hidden = true;
+    }
     extension = extendPanel({el, tk, button, checkbox, select, field, number, action, report, active, overlay, render});
     const btn = document.createElement('button');
     btn.id = ID + '-btn'; btn.textContent = t('battlesim.title'); btn.style.display = 'none';
@@ -294,6 +307,7 @@ export function createFabledPanel({ document, t, getRun, getBookId, saveState,
       if (result.character) { game.fight = null; game.character = result.character; }
       game.log.push(tk('checkResult', { total: result.total, result: tk(result.success ? 'success' : 'failure') }));
     }));
+    el('seaContext').addEventListener('change', render);
     el('seaRoll').addEventListener('click', () => action(game => {
       if (active(game)) return;
       const result = seaCheck(number('seaContext'), game.character, { ship: el('ship').value,
@@ -301,7 +315,8 @@ export function createFabledPanel({ document, t, getRun, getBookId, saveState,
       game.fight = null; game.character = result.character;
       if (result.crew) el('crew').value = result.crew;
       game.log.push(result.usedBlessing ? tk('stormBlessingUsed') : tk('seaResult', { total: result.total, damage: result.damage }));
-      game.log.push(tk('destination', { section: result.destination }));
+      game.log.push(result.volume ? tk('externalDestination', { section: result.destination, book: tk('volume.' + result.volume) })
+        : tk('destination', { section: result.destination }));
       if (['win', 'loss'].includes(result.status)) game.history.push({ enemy: tk('seaKind.' + (result.kind || 'naval')), outcome: result.status,
         ts: Math.max(Date.now(), (game.history.at(-1)?.ts ?? 0) + 1) });
     }));

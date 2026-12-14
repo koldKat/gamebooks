@@ -1,24 +1,23 @@
 import { decorateOutcome, decorateHistory } from '../../outcome.js';
-import { WONDERLAND_ENCOUNTERS, isWonderlandTeapot } from './roster.js';
 import { createWonderlandCharacter, wonderlandTest, wonderlandInteger } from './random.js';
 import { startWonderlandFight, wonderlandRound, resolveWonderlandInitiative } from './core.js';
 import { createOpponentEditor } from '../../opponents.js';
 
-const ID = 'sim636';
 const attributes = ['agility', 'logic', 'combat', 'endurance', 'insanity'];
 const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function createWonderlandPanel({ document, t, getRun, getBookId, saveState, showAlert,
-  showConfirm, getButtonRow, registerShortcut = () => {} }) {
-  const tk = (key, params) => t('battlesim636.' + key, params);
+  showConfirm, getButtonRow, definition, roster, registerShortcut = () => {} }) {
+  const ID = definition.stateKey;
+  const tk = (key, params) => t(definition.i18nPrefix + '.' + key, params);
   const el = key => document.getElementById(ID + '-' + key);
   let shownRun, shownData, opponents;
   const busy = d => d?.fight?.status === 'fighting';
-  const spec = () => WONDERLAND_ENCOUNTERS.find(row => row.section === Number(el('encounter').value)) ?? {section: 0, custom: true};
+  const spec = () => roster.encounters.find(row => row.section === Number(el('encounter').value)) ?? {section: 0, custom: true};
   const label = row => row.custom ? row.enemies.map(e => e.name).join(' / ')
     : tk('encounter_label', { enemy: row.enemies.map(e => e.name).join(' / '), section: row.section });
   function data() {
-    if (Number(getBookId()) !== 636) return null;
+    if (Number(getBookId()) !== definition.id) return null;
     const run = getRun();
     return run ? run[ID] ||= { character: createWonderlandCharacter({ agility: 3, logic: 3, combat: 3, endurance: 1 }),
       setup: {}, fight: null, history: [], log: [] } : null;
@@ -43,7 +42,7 @@ export function createWonderlandPanel({ document, t, getRun, getBookId, saveStat
     try {
       const d = structuredClone(original);
       update(d);
-      if (getRun() !== run || Number(getBookId()) !== 636) return;
+      if (getRun() !== run || Number(getBookId()) !== definition.id) return;
       if (d.fight && !d.fight.recorded && ['win', 'loss'].includes(d.fight.status)) {
         d.fight.recorded = true;
         d.history.push({ enemy: d.encounter, outcome: d.fight.status,
@@ -84,7 +83,7 @@ export function createWonderlandPanel({ document, t, getRun, getBookId, saveStat
       protection: el('protection').value, teapotInjury: el('teapotInjury').checked,
       cake: el('cake').checked, cakeUses: d.character.cakeUses,
       pepper: el('pepper').checked, pepperUses: d.character.pepperUses,
-    });
+    }, roster);
     d.character.cakeUses -= d.fight.cakeSpent;
     d.character.pepperUses -= d.fight.pepperSpent;
     d.character.endurance = d.fight.player.endurance;
@@ -93,7 +92,7 @@ export function createWonderlandPanel({ document, t, getRun, getBookId, saveStat
     d.log.push(tk('started', { enemy: d.encounter }));
   }
   function step(d) {
-    const result = wonderlandRound(d.fight);
+    const result = wonderlandRound(d.fight, undefined, roster);
     d.fight = result.fight;
     d.character.combat = d.fight.player.combat;
     d.character.endurance = d.fight.player.endurance;
@@ -113,7 +112,7 @@ export function createWonderlandPanel({ document, t, getRun, getBookId, saveStat
     opponents.fixCount(!row.custom);
     el('initiative').value = row.initiative ?? '';
     el('teapotInjury').checked = false;
-    el('teapotRow').hidden = !isWonderlandTeapot(row.section);
+    el('teapotRow').hidden = row.section !== roster.rules.teapotSection;
     el('pepper').checked = false;
   }
   function render() {
@@ -167,13 +166,13 @@ export function createWonderlandPanel({ document, t, getRun, getBookId, saveStat
     if (el('overlay')) return;
     const overlay = document.createElement('div');
     overlay.id = ID + '-overlay'; overlay.className = 'inv-overlay';
-    overlay.innerHTML = `<div class="inv-modal bsim-modal bsim-compact-form"><div class="inv-modal-hdr"><span class="inv-modal-title">${escape(tk('title'))}</span><button class="inv-close-btn" id="${ID}-close" aria-label="${escape(t('btn.close'))}">&times;</button></div><div class="bsim-body"><div class="bsim-col bsim-col-left"><div id="${ID}-setup"><p>${escape(tk('note'))}</p><div class="bsim-side"><div class="bsim-side-title">${escape(tk('alice'))}</div>${attributes.map(key => input(key, key, key === 'endurance' ? 21 : key === 'insanity' ? 0 : 9, 0, key === 'endurance' ? '.5' : 1)).join('')}<details><summary>${escape(tk('abilities'))}</summary>${input('curiouser', 'curiouser', 3)}${input('pen', 'pen', 3)}${input('cakeUses')}${input('pepperUses')}</details><details><summary>${escape(tk('newCharacter'))}</summary><p>${escape(tk('allocationNote'))}</p>${['agility', 'logic', 'combat', 'endurance'].map(key => input('points_' + key, key, key === 'endurance' ? 1 : 3)).join('')}${button('allocate')}</details></div>${select('mode', ['dice', 'cards'])}${select('weapon', ['unarmed', 'scissors', 'spade', 'knife', 'tusk', 'axe', 'vorpal', 'club', 'mallet'])}${select('protection', ['none', 'shell', 'tray', 'coat'])}<label class="inv-edit-row">${escape(tk('encounter'))}<select class="inv-edit-input" id="${ID}-encounter">${WONDERLAND_ENCOUNTERS.map(row => `<option value="${row.section}">${escape(label(row))}</option>`).join('')}</select></label>${select('initiative', ['', 'player', 'enemy', 'none'])}<div id="${ID}-teapotRow">${check('teapotInjury')}</div>${check('cake')}${check('pepper')}<details><summary>${escape(tk('enemyStats'))}</summary><div id="${ID}-enemies"></div></details></div><div class="bsim-btn-row">${button('start')}${button('cancel')}${button('attack')}</div><div id="${ID}-status" class="bsim-status"></div><div id="${ID}-initiativeDecision"><p>${escape(tk('mixed'))}</p>${select('nextInitiative', ['player', 'enemy', 'none'])}${button('resolve')}</div><details><summary>${escape(tk('tests'))}</summary>${select('attribute', attributes)}${button('test')}</details></div><div class="bsim-col bsim-col-right"><details class="bsim-history"><summary>${escape(tk('history'))}</summary><div class="bsim-history-list" id="${ID}-history"></div></details><div class="bsim-log" id="${ID}-log"></div></div></div></div>`;
+    overlay.innerHTML = `<div class="inv-modal bsim-modal bsim-compact-form"><div class="inv-modal-hdr"><span class="inv-modal-title">${escape(tk('title'))}</span><button class="inv-close-btn" id="${ID}-close" aria-label="${escape(t('btn.close'))}">&times;</button></div><div class="bsim-body"><div class="bsim-col bsim-col-left"><div id="${ID}-setup"><p>${escape(tk('note'))}</p><div class="bsim-side"><div class="bsim-side-title">${escape(tk('alice'))}</div>${attributes.map(key => input(key, key, key === 'endurance' ? 21 : key === 'insanity' ? 0 : 9, 0, key === 'endurance' ? '.5' : 1)).join('')}<details><summary>${escape(tk('abilities'))}</summary>${input('curiouser', 'curiouser', 3)}${input('pen', 'pen', 3)}${input('cakeUses')}${input('pepperUses')}</details><details><summary>${escape(tk('newCharacter'))}</summary><p>${escape(tk('allocationNote'))}</p>${['agility', 'logic', 'combat', 'endurance'].map(key => input('points_' + key, key, key === 'endurance' ? 1 : 3)).join('')}${button('allocate')}</details></div>${select('mode', ['dice', 'cards'])}${select('weapon', ['unarmed', 'scissors', 'spade', 'knife', 'tusk', 'axe', 'vorpal', 'club', 'mallet'])}${select('protection', ['none', 'shell', 'tray', 'coat'])}<label class="inv-edit-row">${escape(tk('encounter'))}<select class="inv-edit-input" id="${ID}-encounter">${roster.encounters.map(row => `<option value="${row.section}">${escape(label(row))}</option>`).join('')}</select></label>${select('initiative', ['', 'player', 'enemy', 'none'])}<div id="${ID}-teapotRow">${check('teapotInjury')}</div>${check('cake')}${check('pepper')}<details><summary>${escape(tk('enemyStats'))}</summary><div id="${ID}-enemies"></div></details></div><div class="bsim-btn-row">${button('start')}${button('cancel')}${button('attack')}</div><div id="${ID}-status" class="bsim-status"></div><div id="${ID}-initiativeDecision"><p>${escape(tk('mixed'))}</p>${select('nextInitiative', ['player', 'enemy', 'none'])}${button('resolve')}</div><details><summary>${escape(tk('tests'))}</summary>${select('attribute', attributes)}${button('test')}</details></div><div class="bsim-col bsim-col-right"><details class="bsim-history"><summary>${escape(tk('history'))}</summary><div class="bsim-history-list" id="${ID}-history"></div></details><div class="bsim-log" id="${ID}-log"></div></div></div></div>`;
     document.body.appendChild(overlay);
     el('encounter').insertAdjacentHTML('afterbegin', `<option value="0">${escape(t('battlesim.editor.custom'))}</option>`);
     el('encounter').value = '0';
     opponents = createOpponentEditor({document, id: ID, t,
       fields: [{key: 'combat', label: tk('combat')}, {key: 'endurance', label: tk('endurance'), min: .5, step: .5}],
-      presets: WONDERLAND_ENCOUNTERS.flatMap(entry => entry.enemies)});
+      presets: roster.encounters.flatMap(entry => entry.enemies)});
     el('enemies').closest('details').replaceWith(opponents.element);
     const btn = document.createElement('button'); btn.id = ID + '-btn'; btn.textContent = t('battlesim.title'); btn.style.display = 'none';
     getButtonRow().appendChild(btn); btn.addEventListener('click', open);
@@ -184,7 +183,7 @@ export function createWonderlandPanel({ document, t, getRun, getBookId, saveStat
     overlay.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); close(); } });
     registerShortcut({ button: btn, overlay, open, close });
     el('encounter').addEventListener('change', () => preset());
-    el('teapotInjury').addEventListener('change', () => { if (isWonderlandTeapot(spec()?.section)) el('initiative').value = el('teapotInjury').checked ? 'enemy' : 'player'; });
+    el('teapotInjury').addEventListener('change', () => { if (spec().section === roster.rules.teapotSection) el('initiative').value = el('teapotInjury').checked ? 'enemy' : 'player'; });
     el('setup').addEventListener('change', () => { if (!busy(data())) action(saveCharacter); });
     el('start').addEventListener('click', () => action(start));
     el('attack').addEventListener('click', () => action(step));
