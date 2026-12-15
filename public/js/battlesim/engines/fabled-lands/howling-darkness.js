@@ -16,37 +16,45 @@ export const loadRoster = createRosterLoader(677, 'FIGHTS', rows => {
   Object.assign(HOWLING_RULES, support.rules);
 });
 
-export function howlingSeaCheck(section, input, options = {}, roll) {
+export function howlingSeaCheck(section, input, options, roll) {
+  return resolveSeaCheck(HOWLING_SEA_CHECKS, HOWLING_RULES, section, input, options, roll);
+}
+
+export function createHowlingSeaCheck(checks, rules) {
+  return (section, input, options, roll) => resolveSeaCheck(checks, rules, section, input, options, roll);
+}
+
+function resolveSeaCheck(checks, rules, section, input, options = {}, roll) {
   validateFabledCharacter(input, true);
-  if (!Object.hasOwn(HOWLING_SEA_CHECKS, section)) throw new RangeError('Invalid sea check');
+  if (!Object.hasOwn(checks, section)) throw new RangeError('Invalid sea check');
   const { ship = 'barque', crew = 'average', safetyFromStorms = false } = options;
   if (!['barque', 'brigantine', 'galleon'].includes(ship)
     || !['poor', 'average', 'good', 'excellent'].includes(crew)
     || typeof safetyFromStorms !== 'boolean') throw new RangeError('Invalid ship settings');
-  const spec = HOWLING_SEA_CHECKS[section], character = structuredClone(input);
+  const spec = checks[section], character = structuredClone(input);
   if (safetyFromStorms) {
     if (spec.kind !== 'storm' || !character.stormsBlessing) throw new RangeError('Storm blessing unavailable');
     character.stormsBlessing = false;
     return { character, total: null, damage: 0, destination: spec.blessingDestination,
       status: 'safe', kind: spec.kind, usedBlessing: true };
   }
-  const count = spec.kind === 'storm' ? HOWLING_RULES.shipDice[ship]
-    : spec.kind === 'naval' && character.profession === 'warrior' ? HOWLING_RULES.warriorNavalDice : HOWLING_RULES.otherDice;
-  let total = Object.hasOwn(HOWLING_RULES.crewModifiers, spec.kind) ? HOWLING_RULES.crewModifiers[spec.kind][crew] : 0;
-  if (HOWLING_RULES.rankKinds.includes(spec.kind)) total += character.rank;
+  const count = spec.kind === 'storm' ? rules.shipDice[ship]
+    : spec.kind === 'naval' && character.profession === 'warrior' ? rules.warriorNavalDice : rules.otherDice;
+  let total = Object.hasOwn(rules.crewModifiers, spec.kind) ? rules.crewModifiers[spec.kind][crew] : 0;
+  if (rules.rankKinds.includes(spec.kind)) total += character.rank;
   for (let index = 0; index < count; index++) total += fabledDie(roll);
   let destination, damage = 0, status = 'story';
   if (spec.kind === 'shipwreck') {
     if (total > character.rank) damage = character.stamina;
-    else for (let index = 0; index < HOWLING_RULES.wreckDamageDice; index++) damage += fabledDie(roll);
-    destination = spec.destinations[HOWLING_RULES.wreckSurvivorOutcome];
+    else for (let index = 0; index < rules.wreckDamageDice; index++) damage += fabledDie(roll);
+    destination = spec.destinations[rules.wreckSurvivorOutcome];
   } else {
-    const bounds = spec.bounds ?? HOWLING_RULES.thresholds[spec.kind];
+    const bounds = spec.bounds ?? rules.thresholds[spec.kind];
     const matched = bounds.findIndex(bound => total <= bound), outcome = matched < 0 ? bounds.length : matched;
     destination = spec.destinations[outcome];
-    if (spec.kind === 'naval') status = outcome === HOWLING_RULES.navalWinOutcome ? 'win' : outcome === HOWLING_RULES.navalLossOutcome ? 'loss' : 'draw';
+    if (spec.kind === 'naval') status = outcome === rules.navalWinOutcome ? 'win' : outcome === rules.navalLossOutcome ? 'loss' : 'draw';
   }
   character.stamina = Math.max(0, character.stamina - damage);
-  return { character, total, damage, destination: character.stamina ? destination : HOWLING_RULES.deathDestination,
+  return { character, total, damage, destination: character.stamina ? destination : rules.deathDestination,
     status, kind: spec.kind, usedBlessing: false };
 }

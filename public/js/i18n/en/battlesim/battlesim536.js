@@ -48,7 +48,7 @@ export default {
   'battlesim536.enemy_spell':'Opponent spell',
   'battlesim536.enemy_cast':'Selected opponent casts spell',
   'battlesim536.manual_cost':'Power cost: enter from your rules',
-  'battlesim536.manual_cost_note':'The scan omits Resurrection cost and has a faint Retrace cost. Enter your confirmed cost; no previous-book cost is assumed.',
+  'battlesim536.manual_cost_note':'The printed table leaves the Resurrection cost blank. Enter the cost used at your table.',
   'battlesim536.destination':'Previously visited destination for Retrace',
   'battlesim536.trade_amount':'Life to exchange for Power',
   'battlesim536.trade':'Exchange Life for Power',
@@ -104,4 +104,9 @@ export default {
   'battlesim536.status.avoided':'Combat avoided',
   'battlesim536.status.warped':'Continue at the selected section',
   'battlesim536.status.reconsider':'Return to the encounter choices',
+  'battlesim536.life_abbr':'Life',
+  'battlesim536.spear_grab':'Try to seize the spear',
+  'battlesim536.spear_grab_success':'Rolled {roll}. Fire*Wolf seizes the spear.',
+  'battlesim536.spear_grab_failure':'Rolled {roll}. The Guardian strikes for {damage} Life.',
+  'battlesim536.weapon.guardian_spear':"Guardian's spear (+20)",
 };

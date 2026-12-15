@@ -15,20 +15,56 @@ function freezeCatalog(value) {
   }
   return value;
 }
-export const loadRoster = createRosterLoader(689, 'CATALOG', entries => {
-  const settings = entries.find(entry => entry.support)?.support.rules;
-  if (!settings) throw new Error('Incomplete Valley settings');
+function parseValleyCatalog(entries) {
+  const support = entries.find(entry => entry.support)?.support;
+  if (!support?.rules) throw new Error('Incomplete Valley settings');
   const fights = entries.filter(entry => entry.kind === 'fight').map(entry => entry.spec);
-  installValleyRoster(fights.flatMap(fight => fight.enemies), settings);
-  VALLEY_FIGHTS = freezeCatalog(fights);
-  VALLEY_ARMIES = freezeCatalog(Object.fromEntries(entries.filter(entry => entry.kind === 'army').map(entry => [entry.section, entry.spec])));
-  VALLEY_NAVAL = freezeCatalog(Object.fromEntries(entries.filter(entry => entry.kind === 'naval').map(entry => [entry.section, entry.spec])));
+  installValleyRoster(fights.flatMap(fight => fight.enemies), support.rules);
+  return freezeCatalog({
+    fights,
+    armies: Object.fromEntries(entries.filter(entry => entry.kind === 'army').map(entry => [entry.section, entry.spec])),
+    naval: Object.fromEntries(entries.filter(entry => entry.kind === 'naval').map(entry => [entry.section, entry.spec])),
+    names: support.names ?? {},
+  });
+}
+
+export const loadRoster = createRosterLoader(689, 'CATALOG', entries => {
+  const catalog = parseValleyCatalog(entries);
+  VALLEY_FIGHTS = catalog.fights;
+  VALLEY_ARMIES = catalog.armies;
+  VALLEY_NAVAL = catalog.naval;
 });
 
-export function startValleyFight(party,section,{participants,codes=[],hygliph=false,enlightened=false,shipInMordain=false,
+export function createValleyEdition(bookId) {
+  let catalog;
+  return {
+    loadRoster: createRosterLoader(bookId, 'CATALOG', entries => { catalog = parseValleyCatalog(entries); }),
+    get fights() { return catalog.fights; },
+    get armies() { return catalog.armies; },
+    get naval() { return catalog.naval; },
+    displayName: name => Object.hasOwn(catalog.names, name) ? catalog.names[name] : name,
+    startFight: (party, section, options) => startValleyFightFrom(catalog.fights, party, section, options),
+    startArmy: (player, section, codes) => startValleyArmyFrom(catalog.armies, player, section, codes),
+    startNaval: (ship, section) => startValleyNavalFrom(catalog.naval, ship, section),
+  };
+}
+
+export function startValleyFight(party, section, options) {
+  return startValleyFightFrom(VALLEY_FIGHTS, party, section, options);
+}
+
+export function startValleyArmy(player, section, codes) {
+  return startValleyArmyFrom(VALLEY_ARMIES, player, section, codes);
+}
+
+export function startValleyNaval(ship, section) {
+  return startValleyNavalFrom(VALLEY_NAVAL, ship, section);
+}
+
+function startValleyFightFrom(fights,party,section,{participants,codes=[],hygliph=false,enlightened=false,shipInMordain=false,
   rage=false,slaveDamage,stealthHero,stealthOutcome,cursedMember,knockout=false,undercover=false}={}) {
   legendaryInteger(section,1);
-  const battle=VALLEY_FIGHTS.find(fight=>fight.section===section);
+  const battle=fights.find(fight=>fight.section===section);
   const settings=VALLEY_SETTINGS,sections=settings.sections;
   if (!battle || !Array.isArray(party) || !Array.isArray(codes) || codes.some(code=>typeof code!=='string'))
     throw new RangeError('Choose a Valley of Bones fight and party');
@@ -77,9 +113,9 @@ export function startValleyFight(party,section,{participants,codes=[],hygliph=fa
   return startLegendaryFight(party,enemies,rules,selected);
 }
 
-export function startValleyArmy(player,section,codes=[]) {
+function startValleyArmyFrom(armies,player,section,codes=[]) {
   legendaryInteger(section,1);
-  const battle=Object.hasOwn(VALLEY_ARMIES,section) && VALLEY_ARMIES[section];
+  const battle=Object.hasOwn(armies,section) && armies[section];
   if (!battle || !Array.isArray(codes) || codes.some(code=>typeof code!=='string'))
     throw new RangeError('Choose a Valley of Bones army battle and codes');
   const settings=VALLEY_SETTINGS;
@@ -95,9 +131,9 @@ export function startValleyArmy(player,section,codes=[]) {
     descantos:!!battle.descantos && !codes.includes(settings.codes.descantos)});
 }
 
-export function startValleyNaval(ship,section) {
+function startValleyNavalFrom(naval,ship,section) {
   legendaryInteger(section,1);
-  const enemy=Object.hasOwn(VALLEY_NAVAL,section) && VALLEY_NAVAL[section];
+  const enemy=Object.hasOwn(naval,section) && naval[section];
   if (!enemy) throw new RangeError('Choose a Valley of Bones naval battle');
   return startLegendaryNaval(ship,{name:enemy.name,fighting:enemy.fighting,health:enemy.health},
     {section,win:enemy.win,loss:enemy.loss,fightingPenalty:enemy.fightingPenalty??0});

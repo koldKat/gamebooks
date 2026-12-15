@@ -235,6 +235,8 @@ The storage API is `storeImage(format, base64, bookId)` and `externalizeImages(h
 
 Simulators are optional encounter tools. Book navigation, story rewards, travel, recruitment, and campaign progression remain in the reader. Opponents, combat charts, and encounter metadata live in `book_enemies`.
 
+The shared Cretan engine accepts optional encounter metadata from the book’s roster. It can apply starting wounds, group modifiers, strike order, and round limits, and show the printed destination when a fight ends. Localized editions keep their own roster and saved-state key.
+
 ```text
 public/js/battlesim/
   battlesimNNN.js           Compatibility exports
@@ -254,9 +256,11 @@ public/js/battlesim/
 
 Desktop and mobile load simulator modules and translations lazily. Launcher registration, the database availability flag, and XP-history registration must agree. `scripts/check-battlesim-registration.js` checks installed registration.
 
+The Serpent King editions share the same combat engine, panel factory, and canonical database roster. Each edition retains its own panel identity, translation namespace, and saved-state key.
+
 The Combat Heroes family keeps ground and aerial rules separate. The aerial roster supplies a firing grid and critical-hit charts for each ship. The panel resolves combat and records damage on the active run while players select their printed picture-views in the reader.
 
-Simulator panels access runs through `battlesim/run-context.js`. Localized editions can instantiate the original panel from their own definition, which supplies the book ID for opponent data, the translation prefix, and the saved-state key. A localized roster can use a stable roster key to link paired opponents within its edition. Army skirmishes load their casualty table and encounter sizes from the roster and keep troop counts separate from personal combat. With no active run, the run context supplies an isolated display copy and blocks saves and mutating requests. The shared layout disables editing controls while preserving close controls and expandable reports.
+Simulator panels access runs through `battlesim/run-context.js`. Localized editions can instantiate the original panel from their own definition, which supplies the book ID for opponent data, the translation prefix, and the saved-state key. A localized roster can use a stable roster key to link paired opponents within its edition or attach display names to the names used by existing combat rules. Army skirmishes load their casualty table and encounter sizes from the roster and keep troop counts separate from personal combat. With no active run, the run context supplies an isolated display copy and blocks saves and mutating requests. The shared layout disables editing controls while preserving close controls and expandable reports.
 
 The shared group battle panel applies optional `groupBattle` rules from the opponent preset at selection time and persists their progress in the run. A printed round or hit limit can stop an encounter without awarding victory. The reader handles the next story choice.
 

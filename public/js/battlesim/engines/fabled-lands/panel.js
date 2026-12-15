@@ -232,6 +232,7 @@ export function createFabledPanel({ document, t, getRun, getBookId, saveState,
     sea.innerHTML = `<summary>${escape(tk('sea'))}</summary><label class="inv-edit-row"><span class="inv-edit-label">${escape(tk('seaContext'))}</span><select class="inv-edit-input" id="${ID}-seaContext">${seaOptions}</select></label>${select('ship', ['barque', 'brigantine', 'galleon'])}${select('crew', ['poor', 'average', 'good', 'excellent'])}${checkbox('safetyFromStorms')}${button('seaRoll')}`;
     overlay.querySelector('.bsim-col-left').appendChild(sea);
     if (combatOnly) {
+      sea.hidden = !seaOptions;
       el('abilityRoll').closest('details').hidden = true;
       el('stormsBlessing-row').hidden = true;
       el('safetyFromStorms-row').hidden = true;

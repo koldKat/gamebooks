@@ -10,6 +10,7 @@ export default {
   'battlesim534.charm': 'Charm',
   'battlesim534.attraction': 'Attraction',
   'battlesim534.lifePoints': 'Life Points',
+  'battlesim534.life_short': 'LP',
   'battlesim534.maxLife': 'Maximum Life Points',
   'battlesim534.power': 'Power',
   'battlesim534.maxPower': 'Maximum Power',

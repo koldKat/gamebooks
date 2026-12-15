@@ -1,5 +1,21 @@
-// English translations: simulator 402 (Cretan Chronicles, MIGHT/PROTECTION engine).
+import cretan from './battlesim401.js';
+
+const translations = Object.fromEntries(
+  Object.entries(cretan).map(([key, value]) => [key.replace('battlesim401.', 'battlesim402.'), value]),
+);
+
 export default {
+  ...translations,
+  'battlesim402.ui.group_count': 'Opponents at the start',
+  'battlesim402.ui.healing_flower': 'Use the white flower (episode 205)',
+  'battlesim402.log.flower_first_strike': 'You give up your first strike to use the white flower.',
+  'battlesim402.log.flower_wound': 'The white flower delays the fatal wound.',
+  'battlesim402.cart.ready': 'Roll for both fighters, starting with Altheus.',
+  'battlesim402.cart.roll': '{who} rolls {dice}.',
+  'battlesim402.cart.heroFalls': 'Altheus falls off the cart.',
+  'battlesim402.cart.enemyFalls': 'The farmer falls off the cart.',
+  'battlesim402.cart.heroKnockedOut': 'Altheus is knocked unconscious.',
+  'battlesim402.cart.enemyKnockedOut': 'The farmer is knocked unconscious.',
   'battlesim402.ui.you': 'Altheus (you)',
   'battlesim402.ui.enemy': 'Opponent',
   'battlesim402.ui.pick': 'Pick',

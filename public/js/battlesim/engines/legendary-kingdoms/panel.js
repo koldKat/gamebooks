@@ -19,7 +19,7 @@ export function createLegendaryPanel({ document, t, getRun, getBookId, saveState
   const {bookId = 689,stateKey = 'sim'+bookId,i18nPrefix = 'battlesim'+bookId,
     fights = VALLEY_FIGHTS,armies = VALLEY_ARMIES,naval = VALLEY_NAVAL,
     startFight = startValleyFight,startArmy = startValleyArmy,startNaval = startValleyNaval,
-    spells = VALLEY_SPELLS,partySetup} = configuration;
+    spells = VALLEY_SPELLS, partySetup, displayName = name => name} = configuration;
   const ID=stateKey,tk=(key,params)=>t(i18nPrefix+'.'+key,params);
   const LEGENDARY_SPELLS = spells;
   const checkBoostSpells = {survival:'wolfSpirit',lore:'wisdom',charisma:'silverTongue',...configuration.checkBoostSpells};
@@ -49,8 +49,8 @@ export function createLegendaryPanel({ document, t, getRun, getBookId, saveState
   }
   function title(fight) {
     if (fight.kind==='army') return tk('army.'+fight.rules.section);
-    if (fight.kind==='naval') return fight.enemy.name;
-    return [...new Set(fight.enemies.map(enemy=>enemy.name))].join(' / ');
+    if (fight.kind==='naval') return displayName(fight.enemy.name);
+    return [...new Set(fight.enemies.map(enemy=>displayName(enemy.name)))].join(' / ');
   }
   function sync(game) {
     const fight=game.fight;
@@ -102,8 +102,8 @@ export function createLegendaryPanel({ document, t, getRun, getBookId, saveState
   function report(game,fight,kind) {game.fight={...fight,kind};}
   function contextOptions() {
     const mode=el('mode').value;
-    if (mode==='personal') return [[0,t('battlesim.editor.custom')],...fights.map(f=>[f.section,(f.dynamic?tk('enchanted'):f.enemies[0].name)+' ('+f.section+')'])];
-    if (mode==='naval') return Object.entries(naval).map(([section,f])=>[section,f.name+' ('+section+')']);
+    if (mode==='personal') return [[0,t('battlesim.editor.custom')],...fights.map(f=>[f.section,(f.dynamic?tk('enchanted'):displayName(f.enemies[0].name))+' ('+f.section+')'])];
+    if (mode==='naval') return Object.entries(naval).map(([section,f])=>[section,displayName(f.name)+' ('+section+')']);
     return Object.keys(armies).map(section=>[section,tk('army.'+section)+' ('+section+')']);
   }
   function contextChanged() {options('context',contextOptions());render();}
@@ -116,7 +116,7 @@ export function createLegendaryPanel({ document, t, getRun, getBookId, saveState
     const friendly=['armourOfHeaven','soothingTouch'].includes(el('spell').value);
     const fight=game.fight;
     const rows=friendly?game.party.flatMap((hero,index)=>hero.health>0&&(!busy(game)||fight.kind!=='personal'||fight.participants.includes(index))?[[index,hero.name]]:[]):
-      fight?.kind==='personal'?fight.enemies.flatMap((enemy,index)=>activeLegendaryEnemy(fight,index)?[[index,enemy.name]]:[]):[];
+      fight?.kind==='personal'?fight.enemies.flatMap((enemy,index)=>activeLegendaryEnemy(fight,index)?[[index,displayName(enemy.name)]]:[]):[];
     options('spellTarget',rows);options('spellTarget2',rows);
     if (el('spellTarget2').value===el('spellTarget').value&&rows.length>1)
       el('spellTarget2').value=String(rows.find(([value])=>String(value)!==el('spellTarget').value)[0]);
@@ -160,7 +160,7 @@ export function createLegendaryPanel({ document, t, getRun, getBookId, saveState
     options('checkMember1',living);options('checkMember2',[['',tk('none')],...living]);
     options('cursedMember',living);options('stealthHero',living);
     options('caster',living.filter(([index])=>game.party[index].spellcaster));spellOptions(game);
-    if (fight?.kind==='personal') options('target',fight.enemies.flatMap((enemy,index)=>activeLegendaryEnemy(fight,index)?[[index,enemy.name]]:[]));
+    if (fight?.kind==='personal') options('target',fight.enemies.flatMap((enemy,index)=>activeLegendaryEnemy(fight,index)?[[index,displayName(enemy.name)]]:[]));
     else options('target',[]);
     el('start').disabled=active||blocked||!game.party.length;
     el('personalActions').hidden=!active||fight.kind!=='personal';
@@ -211,8 +211,8 @@ export function createLegendaryPanel({ document, t, getRun, getBookId, saveState
     for (const container of ['personalSetup','shipSetup','armySetup']) for (const input of el(container).querySelectorAll('input,select')) input.disabled=active||blocked;
     el('checkResult').textContent=game.check?tk('checkEvent',{successes:game.check.successes,required:game.check.required}):'';
     el('status').textContent=fight?[tk('status.'+fight.status),tk('round',{round:fight.round}),
-      ...(fight.kind==='personal'?fight.enemies.map(enemy=>`${enemy.name}: ${enemy.health} ${tk('health')}`):
-        fight.kind==='naval'?[`${fight.ship.name}: ${fight.ship.health}`,`${fight.enemy.name}: ${fight.enemy.health}`]:
+      ...(fight.kind==='personal'?fight.enemies.map(enemy=>`${displayName(enemy.name)}: ${enemy.health} ${tk('health')}`):
+        fight.kind==='naval'?[`${fight.ship.name}: ${fight.ship.health}`,`${displayName(fight.enemy.name)}: ${fight.enemy.health}`]:
         fight.player.map((zone,index)=>tk('zone.'+index)+': '+zone.filter(Boolean).map(unit=>`${unit.name} (${unit.strength}/${unit.morale})`).join(' / '))),
       ...(fight.destination?[tk('destination',{section:fight.destination})]:[])].join('\n'):'';
     el('phase').textContent=active&&fight.kind==='personal'?tk(fight.pending?'assignPrompt':fight.phase==='player'?'playerPrompt':'enemyPrompt'):'';
@@ -233,14 +233,14 @@ export function createLegendaryPanel({ document, t, getRun, getBookId, saveState
     extension?.render?.(game);
   }
   function eventText(event,game) {
-    const hero=game.party[event.memberIndex]?.name??'',enemy=game.fight?.enemies?.[event.enemyIndex??event.targetIndex]?.name??'';
+    const hero=game.party[event.memberIndex]?.name??'',enemy=displayName(game.fight?.enemies?.[event.enemyIndex??event.targetIndex]?.name??'');
     if (game.fight?.kind==='naval' && ['shipAttack','enemyAttack'].includes(event.type))
-      return tk('attackEvent',{name:event.type==='shipAttack'?game.fight.ship.name:game.fight.enemy.name,
-        target:event.type==='shipAttack'?game.fight.enemy.name:game.fight.ship.name,damage:event.damage,dice:event.dice.join(' + ')});
+      return tk('attackEvent',{name:event.type==='shipAttack'?game.fight.ship.name:displayName(game.fight.enemy.name),
+        target:event.type==='shipAttack'?displayName(game.fight.enemy.name):game.fight.ship.name,damage:event.damage,dice:event.dice.join(' + ')});
     if (game.fight?.kind==='army' && event.type===undefined)
       return tk('armyEvent',{zone:tk('zone.'+event.zone),player:event.playerScore,enemy:event.enemyScore});
     if (event.type==='playerAttack'||event.type==='spellAttack'||event.type==='surpriseAttack'||event.type==='yuYanAttack')
-      return tk('attackEvent',{name:event.type==='yuYanAttack'?'Yu Yan':hero,target:enemy,damage:event.damage,dice:(event.dice??[]).join(' + ')});
+      return tk('attackEvent',{name:event.type==='yuYanAttack'?displayName('Yu Yan'):hero,target:enemy,damage:event.damage,dice:(event.dice??[]).join(' + ')});
     if (event.type==='enemyAttack') return tk('enemyEvent',{name:enemy,hits:event.hits,dice:event.dice.join(' + ')});
     if (event.type==='damage') return tk('damageEvent',{name:hero,damage:event.lost});
     return tk('event.'+(event.type??'round'),{...event,name:hero,enemy});
@@ -252,7 +252,7 @@ export function createLegendaryPanel({ document, t, getRun, getBookId, saveState
     document.body.appendChild(overlay);wireLegendarySetup(ID,el);
     customSetup=createCustomOpponentSetup({document,id:ID,t,getRun,getData:data,selectKey:'context',isBusy:busy,
       fields:legendaryOpponentFields.map(f=>({...f,label:tk('opponent.'+f.key)})),
-      presets:fights.flatMap(f=>f.enemies).filter(e=>Number.isFinite(e.attack)&&Number.isFinite(e.threshold)).map(e=>({...e,displayName:e.name})),
+      presets:fights.flatMap(f=>f.enemies).filter(e=>Number.isFinite(e.attack)&&Number.isFinite(e.threshold)).map(e=>({...e,name:displayName(e.name),displayName:displayName(e.name)})),
     });
     el('personalSetup').after(el('codes').closest('label'));
     const lootActions=document.createElement('div');lootActions.id=ID+'-lootActions';lootActions.className='bsim-btn-row';
@@ -291,7 +291,8 @@ export function createLegendaryPanel({ document, t, getRun, getBookId, saveState
       const index=number('recruitSlot');
       confirm(game=>{
         if(busy(game)||!game.party[index]||game.party.some(hero=>hero.profileId==='skullcracker'))return;
-        game.party[index]=newValleySkullcracker();game.fight=null;game.check=null;
+        const recruit=newValleySkullcracker();
+        game.party[index]={...recruit,name:displayName(recruit.name)};game.fight=null;game.check=null;
       },'recruitConfirm');
     });
     }

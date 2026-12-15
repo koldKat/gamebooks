@@ -1,4 +1,4 @@
-const labels={
+export const labels={
   "opponent.attack": "Зарове за атака",
   "opponent.threshold": "Праг за вражески удар",
   "opponent.defence": "Защита",
