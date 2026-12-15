@@ -5,7 +5,7 @@ import { legendaryArmyChooseScheduled } from './army.js';
 import { legendarySurrenderCargo } from './naval.js';
 import { legendaryEscape } from './party-form.js';
 
-export function mountCrownActions(api) {
+export function mountCrownActions(api, displayName = name => name) {
   const {document,ID,el,number,tk,button,select,options,selectedIndices,action,report,render} = api;
   const container = document.createElement('div');
   container.id = ID+'-crownActions';
@@ -97,7 +97,7 @@ export function mountCrownActions(api) {
           (!pending.distinctGroup || el('sameRecipient').checked || !fight.enemyRecipientGroups?.[groupKey]?.includes(index)));
         const recipients = rows(eligible);
         if (fight.companion && !fight.companion.injured && pending.forcedMember === undefined &&
-            !pending.unpreventable && !pending.stunOnly) recipients.push(['companion',fight.companion.name]);
+            !pending.unpreventable && !pending.stunOnly) recipients.push(['companion',displayName(fight.companion.name)]);
         options('recipient',recipients);
         el('potion').disabled ||= el('recipient').value === 'companion';
       }

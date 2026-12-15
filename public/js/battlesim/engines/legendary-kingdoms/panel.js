@@ -195,7 +195,13 @@ export function createLegendaryPanel({ document, t, getRun, getBookId, saveState
     el('castAdventure').disabled=active||blocked||!selectedSpell?.charged||
       !LEGENDARY_SPELLS[selectedSpell?.id]?.scopes.includes('adventure')||Object.values(checkBoostSpells).includes(selectedSpell?.id);
     if(active&&fight.kind==='army') {
-      options('armyPosition',fight.enemy[number('armyTarget')]?.flatMap((unit,index)=>unit?[[index,tk(index===0?'front':'support')]]:[])??[]);
+      const enemyZone = fight.enemy[number('armyTarget')] ?? [];
+      options('armyPosition', enemyZone.flatMap((unit, index) => {
+        if (!unit) return [];
+        const position = tk(index === 0 ? 'front' : 'support');
+        const unitName = displayName(unit.name);
+        return [[index, unitName === unit.name ? position : position + ' · ' + unitName]];
+      }));
     }
     el('castStrategy').disabled ||= !selectedSpell?.charged || (fight?.kind==='army'&&(fight.zone!==0||!el('armyPosition').value));
     if (configuration.limitArmyCasters && fight?.kind==='army')

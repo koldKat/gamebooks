@@ -9,7 +9,7 @@ const guardCount = () => CROWN_FIGHTS.find(fight=>fight.section===CROWN_SETTINGS
 const troopTypes = ['infantry','cavalry','missile','longbow'];
 const garrisons = ['beverstone','fosterly','brightsands','highpoint'];
 
-export function mountCrownSetup(api) {
+export function mountCrownSetup(api, displayName = name => name) {
   const {document,ID,el,tk,button,check,field,select,options,render,data} = api;
   const host = document.createElement('div');host.id = ID+'-crownSetup';
   host.innerHTML = conditions().map(([key,type]) => {
@@ -62,7 +62,7 @@ export function mountCrownSetup(api) {
       }
       const encounter = CROWN_FIGHTS.find(fight => fight.section === section);
       options('defeatedEnemies',(encounter?.enemies ?? []).filter(enemy => section !== CROWN_SETTINGS.sections.priorDuel ||
-        CROWN_SETTINGS.defeated.restrictedNames.includes(enemy.name)).map(enemy => [enemy.name,enemy.name]));
+        CROWN_SETTINGS.defeated.restrictedNames.includes(enemy.name)).map(enemy => [enemy.name,displayName(enemy.name)]));
       const walls = section === CROWN_SETTINGS.sections.guards && el('guardApproach').value === 'walls';
       el('arrivalOrder').hidden = !walls;
       for (let index=0;index<4;index++) {
@@ -70,7 +70,7 @@ export function mountCrownSetup(api) {
         el('heroArrival-'+index).closest('label').hidden = index >= heroes.length;
       }
       for (let index=0;index<guardCount();index++) options('guardArrival-'+index,
-        section === CROWN_SETTINGS.sections.guards ? encounter.enemies.map(enemy => [enemy.name,enemy.name]) : []);
+        section === CROWN_SETTINGS.sections.guards ? encounter.enemies.map(enemy => [enemy.name,displayName(enemy.name)]) : []);
       if (section === CROWN_SETTINGS.sections.guards && lastGuardSection !== CROWN_SETTINGS.sections.guards)
         encounter.enemies.forEach((enemy,index) => {el('guardArrival-'+index).value = enemy.name;});
       lastGuardSection = section;
