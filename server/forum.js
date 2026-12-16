@@ -41,13 +41,33 @@ function renderBody(s) {
 
 function forumEmailPreview(body) {
   const entities = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
-  const text = renderBody(body)
-    .replace(/<br>/g, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&(?:amp|lt|gt|quot|#39);/g, entity => entities[entity])
+  const decode = text => text.replace(/&(?:amp|lt|gt|quot|#39);/g, entity => entities[entity]);
+  // Keep the forum renderer's formatting but use plain labels for links in the email.
+  const rendered = renderBody(body.trim())
+    .replace(/<\/?a\b[^>]*>/g, '')
     .replace(/\{(?:color:[a-z]+|\/color)\}/gi, '')
-    .trim();
-  return text.length > 500 ? text.slice(0, 500).trimEnd() + '…' : text;
+    .replace(/<br>/g, '\n');
+  const plain = decode(rendered.replace(/<[^>]+>/g, '')).trim();
+  if (plain.length <= 500) return { text: plain, html: rendered };
+
+  const excerpt = plain.slice(0, 500).trimEnd();
+  const open = [];
+  let html = '', remaining = excerpt.length;
+  for (const token of rendered.match(/<[^>]+>|[^<]+/g) || []) {
+    if (!remaining) break;
+    const tag = /^<(\/?)(span|strong|em|u|s)\b/.exec(token);
+    if (tag) {
+      if (tag[1]) open.pop();
+      else open.push(tag[2]);
+      html += token;
+    } else {
+      const text = decode(token).slice(0, remaining);
+      html += esc(text);
+      remaining -= text.length;
+    }
+  }
+  html += open.reverse().map(tag => '</' + tag + '>').join('');
+  return { text: excerpt + '…', html: html + '…' };
 }
 
 const IMG_EXTS_F = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif']);

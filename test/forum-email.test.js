@@ -45,7 +45,7 @@ test('admin forum threads and replies post normally without emailing the admin',
   assert.deepEqual(routes.mail, []);
 });
 
-test('member forum email previews display clean text and escape literal HTML', async () => {
+test('member forum emails render color and emphasis in HTML and keep a clean plain-text part', async () => {
   const body = '{color:amber}**What to include**{/color}\n*[Book](/book/5)* & <example>';
   const routes = forumRoutes(false, body);
   await routes.handleForumCreateThread({}, {});
@@ -53,7 +53,14 @@ test('member forum email previews display clean text and escape literal HTML', a
   assert.equal(routes.mail.length, 2);
   for (const [, text, html] of routes.mail) {
     assert.match(text, /What to include\nBook & <example>$/);
-    assert.match(html, /What to include\nBook &amp; &lt;example&gt;$/);
+    assert.match(html, /<span style="color:#fbbf24"><strong>What to include<\/strong><\/span>\n<em>Book<\/em> &amp; &lt;example&gt;$/);
     assert.doesNotMatch(html, /\{\/?color|\*\*|<example>/);
   }
+});
+
+test('truncating a colored email preview closes its formatting tags', () => {
+  const { forumEmailPreview } = require('../server/forum');
+  const preview = forumEmailPreview('{color:amber}**' + '&'.repeat(510) + '**{/color}');
+  assert.equal(preview.text, '&'.repeat(500) + '…');
+  assert.equal(preview.html, '<span style="color:#fbbf24"><strong>' + '&amp;'.repeat(500) + '</strong></span>…');
 });

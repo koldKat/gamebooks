@@ -89,8 +89,8 @@ async function handleForumCreateThread(req, res) {
   const preview = forumEmailPreview(body);
   sendAdminEmail(
     `New forum thread: ${title.trim()}`,
-    `Posted by ${poster?.username || 'user'}:\n\n${preview}`,
-    `<strong>Posted by ${escapeHtml(poster?.username || 'user')}</strong>\n\n${escapeHtml(preview)}`
+    `Posted by ${poster?.username || 'user'}:\n\n${preview.text}`,
+    `<strong>Posted by ${escapeHtml(poster?.username || 'user')}</strong>\n\n${preview.html}`
   );
 }
 
@@ -112,8 +112,8 @@ async function handleForumCreatePost(req, res, threadId) {
   const preview = forumEmailPreview(body);
   sendAdminEmail(
     `New forum reply from ${replier?.username || 'user'}`,
-    `${replier?.username || 'user'} replied in thread #${threadId}:\n\n${preview}`,
-    `<strong>${escapeHtml(replier?.username || 'user')}</strong> replied in thread #${threadId}:\n\n${escapeHtml(preview)}`
+    `${replier?.username || 'user'} replied in thread #${threadId}:\n\n${preview.text}`,
+    `<strong>${escapeHtml(replier?.username || 'user')}</strong> replied in thread #${threadId}:\n\n${preview.html}`
   );
 }
 
