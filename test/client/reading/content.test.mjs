@@ -36,6 +36,20 @@ test('plain text retains legacy rendering without heading or sentence guessing',
   }
 });
 
+test('right-to-left reading matter keeps Arabic direction and left-to-right score cells', () => {
+  const heading = source('H3', [textNode('نتائج المباريات')], { dir: 'rtl' });
+  const score = source('TD', [textNode('21:25')], { dir: 'ltr' });
+  const table = source('TABLE', [source('TR', [score])], { dir: 'rtl' });
+  const { mount, document } = setup([heading, table]);
+  assert.equal(renderReadingMatter(mount, 263, '<h3 dir="rtl">نتائج المباريات</h3>', document), true);
+  assert.equal(mount.children[0].attrs.dir, 'rtl');
+  assert.equal(mount.children[1].attrs.dir, 'rtl');
+  assert.equal(mount.children[1].children[0].children[0].attrs.dir, 'ltr');
+
+  const invalid = setup([source('P', [textNode('نص')], { dir: 'sideways' })]);
+  assert.equal(renderReadingMatter(invalid.mount, 263, '<p dir="sideways">نص</p>', invalid.document), false);
+});
+
 test('native single-file JPEG, PNG, GIF and WebP illustrations remain protected by book ownership', () => {
   for (const extension of ['jpg','png','gif','webp']) {
     const src=`/api/books/414/reading-images/${'a'.repeat(64)}.${extension}`;

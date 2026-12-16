@@ -4,6 +4,7 @@ import { copySourceFlipbook } from './source-flipbook.js';
 
 const ELEMENTS = new Set(['P', 'H2', 'H3', 'H4', 'OL', 'UL', 'LI', 'STRONG', 'EM', 'U', 'S', 'SMALL', 'SUP', 'BR', 'HR', 'FIGURE', 'FIGCAPTION', 'IMG',
   'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD', 'CAPTION', 'A']);
+const DIRECTIONAL_ELEMENTS = new Set(['P', 'H2', 'H3', 'H4', 'OL', 'UL', 'LI', 'A', 'TABLE', 'TH', 'TD', 'CAPTION']);
 
 function proseStyle(tag, input) {
   if (!['P', 'H2', 'H3', 'H4', 'HR'].includes(tag)) throw new Error('Unsupported reading style');
@@ -90,6 +91,10 @@ export function renderReadingMatter(mount, bookId, text, document, { sectionLink
     if (node.tagName === 'FIGURE' && node.getAttribute('class') === 'reading-source-flipbook') return copySourceFlipbook(node, document, bookId);
     const target = document.createElement(node.tagName === 'A' && !sectionLinks ? 'span' : node.tagName.toLowerCase());
     for (const attr of node.attributes) {
+      if (attr.name === 'dir' && DIRECTIONAL_ELEMENTS.has(node.tagName) && /^(ltr|rtl)$/.test(attr.value)) {
+        target.setAttribute('dir', attr.value);
+        continue;
+      }
       if (node.tagName === 'IMG' && ['src', 'alt', 'loading'].includes(attr.name)) continue;
       // Legacy simulator image aliases are inert server metadata, not display attributes.
       if (node.tagName === 'IMG' && attr.name === 'data-reading-image-alias' && imagePath.test(attr.value)) continue;

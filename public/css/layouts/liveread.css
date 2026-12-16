@@ -261,8 +261,8 @@
   text-align: justify;
   hyphens: auto;
   -webkit-hyphens: auto;
-  border-left: 3px solid #38bdf8;
-  padding-left: 0.6rem;
+  border-inline-start: 3px solid #38bdf8;
+  padding-inline-start: 0.6rem;
 }
 .liveread-body p.end {
   font-weight: 700;

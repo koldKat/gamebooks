@@ -643,15 +643,15 @@ table.reading-number-grid {
   line-height: 1.45;
   letter-spacing: 0.04em;
   color: #d1d5db;
-  text-align: left;
+  text-align: start;
 }
 .reading-frontmatter--structured ol {
   margin: 0.5rem 0 1rem;
-  padding-left: 1.5rem;
+  padding-inline-start: 1.5rem;
 }
 .reading-frontmatter--structured li {
   margin-bottom: 0.65rem;
-  padding-left: 0.15rem;
+  padding-inline-start: 0.15rem;
 }
 .reading-frontmatter--structured li::marker {
   color: #9ca3af;
