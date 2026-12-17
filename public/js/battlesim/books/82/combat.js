@@ -28,13 +28,15 @@ function _enemyNameSafe(d) {
  return escapeHtml(_enemyName(d)); }
 
 function _ready(d) {
- return !!d && d.enemy.name.trim() !== '' && d.life > 0 && d.enemy.hp > 0; }
+ return !!d && !d.outcome && d.enemy.name.trim() !== '' && d.life > 0 && d.enemy.hp > 0; }
 
 function _runRound() {
   const { _appendLog, _checkBattleEnd, _data, _enemyNameSafe, _pick12, _playerStrength, _ready, _renderAll, saveState, t } = getContext();
 
   const d = _data();
   if (!d || !_ready(d)) return;
+  const enemyBefore = d.enemy;
+  if (!d.roundsThisBattle) d.battleStartingLife = d.life;
   d.roundsThisBattle++;
 
   const pick = _pick12();
@@ -57,17 +59,35 @@ function _runRound() {
 
   _checkBattleEnd(d);
   saveState();
-  _renderAll();
+  _renderAll(d.enemy === enemyBefore);
 }
 
 function _checkBattleEnd(d) {
-  const { SVG_SKULL, SVG_TROPHY, _appendLog, _enemyNameSafe, _recordOutcome, t } = getContext();
+  const { SVG_SKULL, SVG_TROPHY, _appendLog, _enemyNameSafe, _recordOutcome, escapeHtml, t } = getContext();
 
-  if (d.enemy.hp <= 0) {
+  const encounter = d.encounter;
+  if (d.life <= 0 && encounter && d.enemy.hp <= 0 && d.enemy.next) {
+    d.outcome = 'loss';
+    _appendLog(d, t('battlesim82.log.fallen', { skull: SVG_SKULL }));
+    _recordOutcome(d, 'loss');
+  } else if (d.enemy.hp <= 0 && d.enemy.next) {
+    const enemy = d.enemy.next;
+    _appendLog(d, t('battlesim82.log.next_opponent', { enemy: escapeHtml(enemy.name), strength: enemy.strength }));
+    d.enemy = { ...enemy, hp: enemy.hpMax };
+  } else if (d.enemy.hp <= 0) {
+    d.outcome = 'win';
     _appendLog(d, t('battlesim82.log.defeated', { trophy: SVG_TROPHY, enemy: _enemyNameSafe(d) }));
     _recordOutcome(d, 'win');
   } else if (d.life <= 0) {
+    d.outcome = 'loss';
     _appendLog(d, t('battlesim82.log.fallen', { skull: SVG_SKULL }));
+    _recordOutcome(d, 'loss');
+  } else if (encounter && (
+    (encounter.playerLossLimit && d.battleStartingLife - d.life >= encounter.playerLossLimit) ||
+    (encounter.stopBelow && d.life < encounter.stopBelow)
+  )) {
+    d.outcome = 'stopped';
+    _appendLog(d, t('battlesim82.log.stopped', { life: d.life }));
     _recordOutcome(d, 'loss');
   }
 }
@@ -78,12 +98,15 @@ function _resetBattle() {
   const d = _data();
   if (!d) return;
   d.roundsThisBattle = 0;
+  delete d.outcome;
+  delete d.battleStartingLife;
+  if (d.encounter?.first) d.enemy = { ...d.encounter.first };
   d.enemy.hp = d.enemy.hpMax;
   d.life = d.lifeInitial;
   if (d.log.length) _appendLog(d, t('battlesim82.log.reset_sep'));
   _appendLog(d, t('battlesim82.log.reset', { enemy: _enemyNameSafe(d) }));
   saveState();
-  _renderAll();
+  _renderAll(false);
 }
 
 // END EXTRACTED RULES

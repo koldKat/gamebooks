@@ -2,6 +2,7 @@ import { registerTranslations } from './runtime.js';
 
 const pending = new Map();
 const failures = new Map();
+const EDITION_LANGUAGES = new Map([[4367, 'de'], [4368, 'es'], [4369, 'pt'], [4370, 'fr'], [4371, 'it'], [4372, 'cs'], [4374, 'de']]);
 const BULGARIAN_BOOKS = new Set([8, 32, 481, 486, 491, 570, 644, 648, 654, 658, 661, 663, 665, 671, 672, 700, 706, 710, 718, 722, 723, 724, 728, 731, 732, 734, 735, 757, 768, 769, 773, 783, 797, 807, 808, 809, 810, 812, 817, 832, 833, 838, 856, 857, 860, 873, 891, 895, 896, 903, 904, 906, 3196]);
 
 BULGARIAN_BOOKS.add(413);
@@ -150,7 +151,7 @@ export function loadBattleSimTranslations(bookId) {
   // Browsers cache failed module URLs; a retry needs a fresh URL.
   const attempt = failures.get(id) || 0;
   const suffix = attempt ? `?retry=${attempt}` : '';
-  const language = BULGARIAN_BOOKS.has(id) ? 'bg' : 'en';
+  const language = EDITION_LANGUAGES.get(id) ?? (BULGARIAN_BOOKS.has(id) ? 'bg' : 'en');
   const loading = import(`./${language}/battlesim/battlesim${id}.js${suffix}`).then(module => {
     registerTranslations(module.default);
     failures.delete(id);

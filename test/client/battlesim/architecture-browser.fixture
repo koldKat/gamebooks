@@ -3455,6 +3455,44 @@ for(const id of BOOK_IDS){
     d.life=50;d.enemy.name='';module.render();
     check(status.textContent===t('battlesim82.status.not_ready')&&round.disabled,'Barbarian missing setup status');
   }
+  if([4373,4374].includes(id) && !PRESENTATION_ONLY){
+    const state=app.currentPlaythrough()['sim'+id];
+    const el=key=>document.getElementById('sim'+id+'-'+key);
+    const german=id===4374;
+    const input=el('enemy-pick');
+    input.focus();
+    async function select(name){
+      input.value=name;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      let option;
+      for(let attempts=0; attempts<20 && !option; attempts++){
+        await new Promise(resolve=>setTimeout(resolve,10));
+        option=[...el('enemy-pick-dropdown').children].find(row=>row.textContent.startsWith(name));
+      }
+      check(option,'reviewed edition roster entry '+name);
+      option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
+    }
+    const random=Math.random;
+    try {
+      await select(german?'Erster Angreifer auf dem Markt §72':'First market attacker §72');
+      check(overlay.querySelector('.inv-modal-title').textContent===(german?'Der Barbarengott':'The Barbarian God')&&requestedRosters.has(id),'Edition translation and catalog roster loaded');
+      check(state.enemy.strength===13&&state.enemy.hp===5&&state.enemy.next.strength===6,'paired preset starts with combined Strength');
+      Math.random=()=>.99;
+      for(let i=0;i<3;i++)el('round').click();
+      check(state.enemy.strength===6&&state.enemy.hp===6&&input.value===state.enemy.name&&state.history.length===0,'first foe only reduces combined Strength');
+      const ongoing=JSON.stringify(state);
+      module.render();
+      check(JSON.stringify(state)===ongoing&&!app.currentPlaythrough().sim82,'Edition rerender preserves its separate fight');
+      for(let i=0;i<3;i++)el('round').click();
+      check(state.outcome==='win'&&state.history.length===1,'paired fight completes after the second foe');
+      el('reset').click();
+      check(state.enemy.strength===13&&state.enemy.hp===5&&!state.outcome,'reset restores the paired encounter');
+      await select(german?'Matrose mit Dolch §93':'Sailor with a dagger §93');
+      Math.random=()=>0;
+      for(let i=0;i<5;i++)el('round').click();
+      check(state.outcome==='stopped'&&state.life===40&&el('round').disabled,'printed ten-point threshold stops a nonfatal fight');
+    } finally { Math.random=random; }
+  }
   if(id===829){
     const el=key=>document.getElementById('bsim-'+key),state=()=>app.currentPlaythrough().sim829;
     const {NPC_NAME_RULES,quailEnemyRules}=await import('REPO/public/js/battlesim/books/829/definition.js');
@@ -11148,6 +11186,55 @@ for(const id of BOOK_IDS){
     check(run.sim4271.enemy.companions===0 && run.sim4271.enemy.stage===0,'the second guard takes over unwounded');
     check(run.sim4271.player.stage===1 && !exchanges.length,'the fresh guard immediately counterattacks');
     check(JSON.stringify(run.sim400)===original,'localized fight leaves the source edition state untouched');
+  }
+  const ormEdition = {
+    4368: ['Los luchadores de Orm', 'Tirar dados', 'Has derrotado'],
+    4369: ['Os Lutadores de Orm', 'Lançar os dados', 'Derrotaste'],
+    4370: ['Les Combattants d’Orm', 'Lancer les dés', 'Tu as vaincu'],
+    4371: ['I combattenti di Orm', 'Tira i dadi', 'Hai sconfitto'],
+    4372: ['Bojovníci z Ormu', 'Hoď kostkou', 'Porazil jsi'],
+  }[id];
+  if (ormEdition) {
+    const [title, rollLabel, winText] = ormEdition;
+    const field = key => document.getElementById('sim' + id + '-' + key);
+    check(overlay.querySelector('.inv-modal-title').textContent === title, 'Orm uses the edition title');
+    check(field('round').textContent === rollLabel, 'Orm uses edition controls independently of the app language');
+    const enemyInput = field('enemy-pick');
+    const enemyName = enemyInput.value;
+    enemyInput.value = '';
+    enemyInput.focus();
+    for (let attempt = 0; attempt < 10 && !field('enemy-pick-dropdown').children.length; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    check(requestedRosters.has(id), 'Orm loads its own edition roster');
+    check(field('enemy-pick-dropdown').querySelectorAll('[role="option"]').length === 5, 'Orm shows all five edition presets');
+    enemyInput.blur();
+    enemyInput.value = enemyName;
+    if (!PRESENTATION_ONLY) {
+      const run = app.currentPlaythrough();
+      const sibling = run.sim80 = { history: [], marker: 'original edition' };
+      const sourcePath = JSON.stringify(run.path);
+      const change = (key, value) => {
+        field(key).value = value;
+        field(key).dispatchEvent(new Event('change'));
+      };
+      change('off', 8);
+      change('int', 5);
+      change('enemy-life', 12);
+      change('enemy-lifemax', 12);
+      const random = Math.random;
+      try {
+        const rolls = [.99, 0, .99, .99];
+        Math.random = () => rolls.shift() ?? 0;
+        field('round').click();
+      } finally {
+        Math.random = random;
+      }
+      const fight = run['sim' + id];
+      check(fight.enemy.life === 0 && fight.history.length === 1, 'Orm resolves a custom fight with an opening double strike advantage');
+      check(field('log').textContent.includes(winText), 'Orm renders the outcome in the edition language');
+      check(run.sim80 === sibling && sibling.history.length === 0 && JSON.stringify(run.path) === sourcePath, 'Orm keeps the source edition and story path untouched');
+    }
   }
   const before=JSON.stringify(app.currentPlaythrough());module.render();
   await Promise.resolve();
