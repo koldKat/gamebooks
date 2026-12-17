@@ -1,5 +1,6 @@
-// English translations: simulator 80.
+// Bulgarian reader terminology for the original edition.
 export default {
+    'battlesim80.ui.stats_summary':   'Ж:{life} О:{off} Д:{def} И:{int}',
     'battlesim80.ui.title':           'Симулатор - Бойците на Орм',
     'battlesim80.status.fallen':      'Ти падна в схватката. Нулирай, за да опиташ отново.',
     'battlesim80.status.defeated':    '{enemy} е победен.',

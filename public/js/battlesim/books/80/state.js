@@ -1,13 +1,13 @@
 // Saved-state access and compatibility; UI and persistence callbacks are injected.
-export function createState(getContext) {
+export function createState(getContext, stateKey = 'sim80') {
 // BEGIN EXTRACTED RULES
 function _data() {
   const { currentPlaythrough } = getContext();
 
   const pt = currentPlaythrough();
   if (!pt) return null;
-  if (!pt.sim80) {
-    pt.sim80 = {
+  if (!pt[stateKey]) {
+    pt[stateKey] = {
       offensive: 0, defensive: 0, interactive: 0,
       life: 20, lifeInitial: 20,
       enemy: { name: '', offensive: 0, defensive: 0, interactive: 0, life: 0, lifeMax: 0 },
@@ -16,7 +16,7 @@ function _data() {
       history: [],
     };
   }
-  const d = pt.sim80;
+  const d = pt[stateKey];
   if (d.offensive === undefined) d.offensive = 0;
   if (d.defensive === undefined) d.defensive = 0;
   if (d.interactive === undefined) d.interactive = 0;
