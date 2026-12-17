@@ -393,6 +393,35 @@ test('seasonal XP remains mandatory while retaining the level cap and impersonat
 });
 
 
+test('localized Orm and Barbarian God simulators award win and loss XP once per saved fight', async t => {
+  const f = fixture(t);
+  f.date('2026-11-08T12:00:00Z');
+  const source = fs.readFileSync(require.resolve('../server/db/xp'), 'utf8');
+  const registration = source.slice(source.indexOf('const SIM_HISTORY_KEYS ='), source.indexOf('const RETIRED_SIM_HISTORY_KEYS ='));
+  const start = source.indexOf('    for (const simKey of SIM_HISTORY_KEYS)');
+  const end = source.indexOf('\n  }\n\n  // Award every', start);
+  assert.ok(start > 0 && end > start);
+  vm.runInContext(registration + '\nfunction syncOutcomes(newPt, oldPt) { const userId = 1;\n' + source.slice(start, end) + '\n}', f.context);
+
+  const events = f.db.prepare('SELECT event, ref FROM xp_events WHERE ref LIKE ? ORDER BY event');
+  for (const id of [4366, 4367, 4368, 4369, 4370, 4371, 4372, 4373, 4374, 4375, 4376, 4377, 4378]) {
+    const { definition } = await import('../public/js/battlesim/books/' + id + '/definition.js');
+    const { stateKey } = definition;
+    const before = f.xp();
+    const oldRun = { [stateKey]: { history: [] } };
+    const newRun = { [stateKey]: { history: [{ ts: 1, outcome: 'win' }, { ts: 2, outcome: 'loss' }] } };
+    f.context.syncOutcomes(newRun, oldRun);
+    assert.equal(f.xp() - before, 55, stateKey);
+    f.context.syncOutcomes(newRun, newRun);
+    f.context.syncOutcomes(newRun, oldRun);
+    assert.equal(f.xp() - before, 55, stateKey + ' on resave');
+    assert.deepEqual(events.all(stateKey + ':%'), [
+      { event: 'battlesim_loss', ref: stateKey + ':2' },
+      { event: 'battlesim_win', ref: stateKey + ':1' },
+    ]);
+  }
+});
+
 test('Fatemaster saved outcomes use real seasonal XP awards without rewarding pauses or withdrawals', async t => {
   const {createFatemasterState}=await import('../public/js/battlesim/engines/fatemaster/state.js');
   const source=fs.readFileSync(require.resolve('../server/db/xp'),'utf8');

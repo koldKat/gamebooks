@@ -3455,10 +3455,17 @@ for(const id of BOOK_IDS){
     d.life=50;d.enemy.name='';module.render();
     check(status.textContent===t('battlesim82.status.not_ready')&&round.disabled,'Barbarian missing setup status');
   }
-  if([4373,4374].includes(id) && !PRESENTATION_ONLY){
+  if([4373,4374,4375,4376,4377,4378].includes(id) && !PRESENTATION_ONLY){
     const state=app.currentPlaythrough()['sim'+id];
     const el=key=>document.getElementById('sim'+id+'-'+key);
-    const german=id===4374;
+    const [editionTitle, marketAttacker, sailor] = {
+      4373: ['The Barbarian God', 'First market attacker §72', 'Sailor with a dagger §93'],
+      4374: ['Der Barbarengott', 'Erster Angreifer auf dem Markt §72', 'Matrose mit Dolch §93'],
+      4375: ['El dios bárbaro', 'Primer asaltante del mercado §72', 'Marinero con un puñal §93'],
+      4376: ['O deus bárbaro', 'Primeiro atacante do mercado §72', 'Marinheiro armado de punhal §93'],
+      4377: ['Le Dieu barbare', 'Premier agresseur du marché §72', 'Marin armé d’un poignard §93'],
+      4378: ['Il dio barbaro', 'Primo aggressore del mercato §72', 'Marinaio armato di pugnale §93'],
+    }[id];
     const input=el('enemy-pick');
     input.focus();
     async function select(name){
@@ -3474,8 +3481,11 @@ for(const id of BOOK_IDS){
     }
     const random=Math.random;
     try {
-      await select(german?'Erster Angreifer auf dem Markt §72':'First market attacker §72');
-      check(overlay.querySelector('.inv-modal-title').textContent===(german?'Der Barbarengott':'The Barbarian God')&&requestedRosters.has(id),'Edition translation and catalog roster loaded');
+      await select(marketAttacker);
+      check(overlay.querySelector('.inv-modal-title').textContent===editionTitle&&requestedRosters.has(id),'Edition translation and catalog roster loaded');
+      if(id===4376)check(el('round').textContent==='Tirar um número para esta ronda','Portuguese controls load independently of the app language');
+      if(id===4377)check(el('round').textContent==='Tirer un nombre pour ce tour','French controls load independently of the app language');
+      if(id===4378)check(el('round').textContent==='Estrai un numero per questo turno','Italian controls load independently of the app language');
       check(state.enemy.strength===13&&state.enemy.hp===5&&state.enemy.next.strength===6,'paired preset starts with combined Strength');
       Math.random=()=>.99;
       for(let i=0;i<3;i++)el('round').click();
@@ -3487,7 +3497,7 @@ for(const id of BOOK_IDS){
       check(state.outcome==='win'&&state.history.length===1,'paired fight completes after the second foe');
       el('reset').click();
       check(state.enemy.strength===13&&state.enemy.hp===5&&!state.outcome,'reset restores the paired encounter');
-      await select(german?'Matrose mit Dolch §93':'Sailor with a dagger §93');
+      await select(sailor);
       Math.random=()=>0;
       for(let i=0;i<5;i++)el('round').click();
       check(state.outcome==='stopped'&&state.life===40&&el('round').disabled,'printed ten-point threshold stops a nonfatal fight');
