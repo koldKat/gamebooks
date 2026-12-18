@@ -110,6 +110,7 @@ await a.timeout(150); await b.timeout(150);
 assert.equal(a.count('books'), 1, 'an authenticated connection reconciles library changes missed before it opened');
 assert.equal(b.count('books'), 1, 'the leader relays library reconciliation to followers');
 a.emit('/api/feed/stream', { type: 'library_changed' });
+assert.equal(a.count('profile'), 1, 'a library contribution refreshes personal rewards immediately');
 await a.timeout(150); await b.timeout(150);
 assert.equal(a.count('books'), 2, 'a library mutation refreshes My Books without waiting for polling');
 assert.equal(b.count('books'), 2, 'a library mutation also refreshes follower tabs');

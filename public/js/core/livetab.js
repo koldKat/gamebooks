@@ -425,6 +425,7 @@ export function _connectUserBadgeSSE() {
           }
           if (payload.type === 'library_changed') {
             _refreshVisibleLibrary();
+            _hooks.scheduleRewardProfileRefresh?.(150);
             _broadcastLiveEvent('library_changed');
             return;
           }
