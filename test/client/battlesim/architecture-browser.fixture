@@ -11203,6 +11203,7 @@ for(const id of BOOK_IDS){
     4370: ['Les Combattants d’Orm', 'Lancer les dés', 'Tu as vaincu'],
     4371: ['I combattenti di Orm', 'Tira i dadi', 'Hai sconfitto'],
     4372: ['Bojovníci z Ormu', 'Hoď kostkou', 'Porazil jsi'],
+    4396: ['De vechters van Orm', 'Dobbelsteen werpen', 'Je hebt'],
   }[id];
   if (ormEdition) {
     const [title, rollLabel, winText] = ormEdition;
