@@ -404,7 +404,7 @@ test('localized Orm and Barbarian God simulators award win and loss XP once per 
   vm.runInContext(registration + '\nfunction syncOutcomes(newPt, oldPt) { const userId = 1;\n' + source.slice(start, end) + '\n}', f.context);
 
   const events = f.db.prepare('SELECT event, ref FROM xp_events WHERE ref LIKE ? ORDER BY event');
-  for (const id of [4366, 4367, 4368, 4369, 4370, 4371, 4372, 4373, 4374, 4375, 4376, 4377, 4378, 4396, 4397, 4398, 4399, 4400, 4401, 4402, 4403, 4404, 4406, 4407, 4408]) {
+  for (const id of [4366, 4367, 4368, 4369, 4370, 4371, 4372, 4373, 4374, 4375, 4376, 4377, 4378, 4396, 4397, 4398, 4399, 4400, 4401, 4402, 4403, 4404, 4406, 4407, 4408, 4409, 4410, 4411, 4412, 4413]) {
     const { definition } = await import('../public/js/battlesim/books/' + id + '/definition.js');
     const { stateKey } = definition;
     const before = f.xp();
