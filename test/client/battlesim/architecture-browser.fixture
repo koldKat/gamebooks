@@ -11204,6 +11204,16 @@ for(const id of BOOK_IDS){
     4371: ['I combattenti di Orm', 'Tira i dadi', 'Hai sconfitto'],
     4372: ['Bojovníci z Ormu', 'Hoď kostkou', 'Porazil jsi'],
     4396: ['De vechters van Orm', 'Dobbelsteen werpen', 'Je hebt'],
+    4397: ['奥姆斗士', '掷骰子', '你击败了'],
+    4398: ['Wojownicy Ormu', 'Rzuć kostką', 'Pokonujesz przeciwnika'],
+    4399: ['Бойцы Орма', 'Бросить кубик', 'Ты побеждаешь противника'],
+    4400: ['مقاتلو أورم', 'ارم النرد', 'هزمت خصمك'],
+    4401: ['Mga Mandirigma ng Orm', 'Ihagis ang dais', 'Natalo mo'],
+    4402: ['לוחמי אורם', 'הטל קובייה', 'ניצחת'],
+    4403: ['Luptătorii din Orm', 'Aruncă zarul', 'Ai învins'],
+    4404: ['Orms krigare', 'Slå tärningen', 'Du besegrade'],
+    4406: ['Các chiến binh Orm', 'Gieo xúc xắc', 'Bạn đã đánh bại'],
+    4407: ['Ormi võitlejad', 'Veereta täringut', 'Alistasid'],
   }[id];
   if (ormEdition) {
     const [title, rollLabel, winText] = ormEdition;
