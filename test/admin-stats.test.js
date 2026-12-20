@@ -17,7 +17,7 @@ function fixture(t) {
       bonus_diamond_exchange_purchased INTEGER DEFAULT 0, bonus_undos INTEGER DEFAULT 0,
       bonus_fast_travels INTEGER DEFAULT 0);
     CREATE TABLE books (id INTEGER PRIMARY KEY, parent_book_id INTEGER, is_container INTEGER DEFAULT 0,
-      total_sections INTEGER, pdf_path TEXT, has_battle_sim INTEGER DEFAULT 0, has_live_reading INTEGER DEFAULT 0);
+      total_sections INTEGER, pdf_path TEXT, has_battle_sim INTEGER DEFAULT 0, has_live_reading INTEGER DEFAULT 0, simulator_work_id INTEGER);
     CREATE TABLE user_books (book_id INTEGER, state_data TEXT);
     CREATE TABLE series (id INTEGER);
     CREATE TABLE sessions (token TEXT, expires_at INTEGER, is_impersonation INTEGER DEFAULT 0);
@@ -163,6 +163,21 @@ test('dashboard catalog and currency totals retain child books, rewards, trades 
   assert.equal(s.bronzeAvailable,79);assert.equal(s.silverAvailable,5);
   assert.equal(s.marketDiamonds,7);assert.equal(s.marketDiamondsMined,9);
   assert.equal(db.prepare('SELECT total_changes() n').get().n,changes,'statistics never write data');
+});
+
+test('simulator availability counts distinct works across translated editions', t => {
+  const { db } = fixture(t);
+  const source = fs.readFileSync(require.resolve('../server/db/admin'), 'utf8');
+  const catalog = db.prepare(source.match(/const catalog = db\.prepare\(`([^`]+)`\)/)[1]);
+  db.exec(`UPDATE books SET has_battle_sim=1 WHERE id=1;
+    UPDATE books SET has_battle_sim=1, simulator_work_id=1 WHERE id=3;
+    INSERT INTO books (id,total_sections,has_battle_sim,simulator_work_id) VALUES
+      (4,100,1,1),(5,100,1,NULL),(6,100,0,6);`);
+  assert.equal(catalog.get().battleSims,2);
+  db.exec('DELETE FROM books WHERE id=1');
+  assert.equal(catalog.get().battleSims,2);
+  db.exec('UPDATE books SET has_battle_sim=0 WHERE id IN (3,4)');
+  assert.equal(catalog.get().battleSims,1);
 });
 
 test('empty dashboard aggregates return numeric zeros', t => {

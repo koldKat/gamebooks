@@ -14,7 +14,10 @@ function seasonalXpSeasons(event, date = new Date(), context = null) {
 
 function seasonalXpMultiplier(event, date = new Date(), context = null) {
   // Preview preferences never reach this path. Overlapping bonuses do not multiply.
-  return Math.max(1, ...seasonalXpSeasons(event, date, context).map(season => season.xpMultipliers?.[event] ?? season.xpMultiplier));
+  return Math.max(1, ...seasonalXpSeasons(event, date, context).map(season => Math.max(
+    season.xpMultipliers?.[event] ?? season.xpMultiplier,
+    season.partyXpEvents && isPartyXpContext(context) ? season.partyXpMultiplier ?? season.xpMultiplier : 1
+  )));
 }
 
 module.exports = { seasonalXpMultiplier, seasonalXpSeasons };

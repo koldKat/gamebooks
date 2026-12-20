@@ -117,7 +117,7 @@
   {
     "id": "st-lucia",
     "title": "St. Lucia event active",
-    "description": "5x XP for mapping whole books, anthologies, and series. 2x XP for individual discoveries, individual mappings, and full discoveries.",
+    "description": "5x XP for mapping every section in a book, anthology, or series. 2x XP for each section mapped and for all discoveries.",
     "start": 1210,
     "end": 1216,
     "day": 1213,
@@ -137,20 +137,13 @@
   {
     "id": "christmas",
     "title": "Christmas event active",
-    "description": "5x XP for all wins. 2x XP for new runs, discovering or mapping whole books, heartbeats, and all party activities.",
+    "description": "5x XP for all party activities. 2x XP for all wins, new runs, discovering or mapping whole books, and heartbeats.",
     "start": 1222,
     "end": 1228,
     "day": 1225,
     "xpMultiplier": 2,
-    "xpMultipliers": {
-      "win_run": 5,
-      "first_win": 5,
-      "first_win_ow": 5,
-      "battlesim_win": 5,
-      "won_all_series": 5,
-      "won_all_anthology": 5
-    },
     "partyXpEvents": true,
+    "partyXpMultiplier": 5,
     "xpEvents": [
       "win_run",
       "first_win",

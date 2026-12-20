@@ -740,7 +740,7 @@ function adminGetStats(gameplayExtras) {
     SUM(is_container=0) AS playableBooks,
     SUM(is_container=0 AND has_live_reading=1) AS readingBooks,
     SUM(pdf_path IS NOT NULL AND trim(pdf_path)!='') AS pdfCount,
-    SUM(has_battle_sim=1) AS battleSims FROM books`).get();
+    COUNT(DISTINCT CASE WHEN has_battle_sim=1 THEN COALESCE(simulator_work_id, id) END) AS battleSims FROM books`).get();
   const users = userTotals.users;
   const books = catalog.books || 0, anthologies = catalog.anthologies || 0;
   const seriesCount = db.prepare('SELECT COUNT(*) AS n FROM series').get().n;

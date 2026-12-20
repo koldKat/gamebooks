@@ -309,11 +309,11 @@ test('a fully capped award with no XP gain does not create a participation day',
   assert.equal(f.db.prepare('SELECT COUNT(*) n FROM seasonal_participation_days').get().n, 0);
 });
 
-test('Christmas gives five times XP for wins and doubles other holiday rewards outside parties', t => {
+test('Christmas doubles wins and other holiday rewards outside parties', t => {
   const f=fixture(t);f.date('2026-12-25T12:00:00Z');
   for(const event of [...WIN_XP_EVENTS,'run_depth','discover_all','visit_all','discover_all_series','visit_all_series','discover_all_anthology','visit_all_anthology','idle_heartbeat']) {
     const before=f.xp();assert.equal(f.award(event,event,10),true);
-    assert.equal(f.xp()-before,WIN_XP_EVENTS.includes(event)?50:20,event);
+    assert.equal(f.xp()-before,20,event);
     assert.equal(f.award(event,event,10),false);
   }
   for(const event of ['death_run','visit_node','discover_node','add_note','rate_book']) {
@@ -321,7 +321,7 @@ test('Christmas gives five times XP for wins and doubles other holiday rewards o
   }
 });
 
-test('Christmas doubles all party activities without stacking existing bonuses', t => {
+test('Christmas gives five times XP for all party activities without stacking existing bonuses', t => {
   const f = fixture(t), date = new Date('2026-12-25T12:00:00Z');
   f.date(date);
   f.db.exec(`CREATE TABLE user_books(user_id INTEGER,book_id INTEGER,party_id INTEGER);
@@ -333,7 +333,7 @@ test('Christmas doubles all party activities without stacking existing bonuses',
       assert.equal(f.award(event, 'christmas-party:' + event, 10), true);
       assert.equal(f.award(event, 'christmas-party:' + event, 10), false);
     }, date);
-    assert.equal(f.xp() - before, event === 'win_run' ? 50 : 20, event);
+    assert.equal(f.xp() - before, 50, event);
   }
   for (const book of [20, 30]) {
     assert.equal(withPartyXpContext(f.db, 1, book,
