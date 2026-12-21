@@ -1,4 +1,4 @@
-# Gamebook Tracker
+# Pathmap - Gamebook Tracker
 
 Map your choices. Keep your characters. See where the next run takes you.
 
@@ -17,22 +17,25 @@ The setup instructions below are for running your own installation.
   on an interactive graph with notes, zoom, fast travel, and optional grid controls.
 - **Keep every run:** revisit previous attempts, compare progress, and view shared runs.
   Open World series connect books through portals and cross-book journeys.
-- **Organize your library:** browse covers, search and filter books, arrange stashes,
-  and manage series, anthologies, ratings, and reading progress.
+- **Organize your library:** browse covers, search by title, author, language and age guidance,
+  arrange stashes, and manage series, anthologies, ratings and reading progress.
 - **Bring your character along:** use customizable character sheets, inventory,
   equipment, item templates, and a notebook. Mobile inventory and equipment support
   adding items, arranging them, and transferring gear.
 - **Read and roll:** supported books offer section-by-section reading with linked
-  choices and original artwork. Optional battle simulators handle encounters while
-  you make the story decisions.
+  choices and original artwork. Multilingual editions and fan translations extend the
+  catalog, with links to the original-language source when available. Optional battle
+  simulators handle encounters while you make the story decisions.
 - **Play together:** join shared party runs, follow the live activity feed, visit
   public profiles, and talk in the forums. Library and progress updates sync live
   across connected tabs and devices.
-- **Earn rewards:** gain player and job levels, collect currencies, and buy upgrades.
-  Seasonal events bring animated mouse companions and event-specific XP bonuses.
-- **Make it yours:** adjust the main-page panels, cover wall, graph display,
-  animations, seasonal sprites, and reward floaties. Use the mobile interface or
-  install the app from a supported browser.
+- **Earn rewards:** gain player and job levels, collect gold coins, emeralds, rubies
+  and diamonds, and buy upgrades. Seasonal companions develop their own XP and job
+  progression, with bonuses for the activities they represent. Seasonal events also
+  bring themed artwork and event-specific bonuses.
+- **Make it yours:** adjust the main-page panels, cover wall, graph display and
+  animations, or enable the simplified tracker for a more focused interface. Use the
+  mobile interface or install the app from a supported browser.
 - **Take your data with you:** export an individual book or your whole account.
 
 For controls, shortcuts, and detailed behavior, see the [player guide](docs/user-guide.md).

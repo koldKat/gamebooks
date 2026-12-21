@@ -129,6 +129,7 @@ function getUserPrefs(userId, { withDefaults = true } = {}) {
   if (withDefaults) {
     prefs.coverDisplayLanguageDefaults = defaultCoverLanguages(row?.active_country, row?.last_country);
     prefs.coverDisplayLanguages ??= prefs.coverDisplayLanguageDefaults;
+    prefs.companionView ??= 'grid';
   }
   return prefs;
 }

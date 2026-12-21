@@ -2,12 +2,12 @@
 export function createState(getContext) {
 // BEGIN EXTRACTED RULES
 function _data() {
-  const { TECH_ITEMS, currentPlaythrough } = getContext();
+  const { TECH_ITEMS, currentPlaythrough, stateKey } = getContext();
 
   const pt = currentPlaythrough();
   if (!pt) return null;
-  if (!pt.sim286) {
-    pt.sim286 = {
+  if (!pt[stateKey]) {
+    pt[stateKey] = {
       // Starting life/AE stay zero until rolled; never grant placeholder points.
       player: { life: 0, lifeMax: 0, weaponKey: 'sword', customMinHit: 6, customAeCost: 0, shieldKey: 'none', aeMax: 0, enemyFirst: false, gloveBonus: 5, extraDef: 0 },
       enemy:  { name: '', hp: 20, hpMax: 20, minHit: 6, fixedDamage: 0, extraAttackers: 0 },
@@ -24,7 +24,7 @@ function _data() {
       groupRules: true,
     };
   }
-  const d = pt.sim286;
+  const d = pt[stateKey];
   if (!d.effects) d.effects = { tempShield: false, doubleAttack: false, pendingBonus: 0, enemyStun: 0 };
   if (!d.tech) d.tech = {};
   if (!d.battleStart) d.battleStart = { playerLife: d.player.life, enemyHp: d.enemy.hp };

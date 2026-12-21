@@ -131,6 +131,7 @@ export default {
 
     'liveread.title': 'Read Book',
     'liveread.get_book': 'Get Book',
+    'liveread.original_book': 'Original Book',
     'liveread.play_online': 'Play Online',
     'liveread.play_online_bg': 'Играй онлайн',
     'liveread.external_notice': 'You can play this book using the button above.',

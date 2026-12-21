@@ -222,11 +222,13 @@ export async function renderReader(mount, book, onBack, { startAtOne = false } =
   };
   let entrySection = 1;
   let sourceLink;
+  let sourceOriginalName;
   let externalAccess;
   const locked = await showReadingGate(gateBody, book.id, {
     isCurrent, onUnlock: resume, onCancel: leave, onStartSection: section => { entrySection = section; },
     onAccess: access => {
       sourceLink = access.sourceLink;
+      sourceOriginalName = access.sourceOriginalName;
       if (access.externalOnly) externalAccess = access;
     },
   });
@@ -278,6 +280,7 @@ export async function renderReader(mount, book, onBack, { startAtOne = false } =
     title.href = sourceLink;
     title.target = '_blank';
     title.rel = 'noopener noreferrer';
+    if (sourceOriginalName) title.dataset.tooltip = sourceOriginalName;
   }
   document.getElementById('m-back-btn').addEventListener('click', () => { _closeReadingMenu(); leave(); });
   document.getElementById('m-reading-menu-btn').addEventListener('click', e => _openReadingMenu(e.currentTarget));

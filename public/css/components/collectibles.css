@@ -273,16 +273,25 @@ body.reduce-motion #collectibles-dialog .collectible-item--new > :is(.collectibl
 .collectible-details {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-rows: auto 5px auto auto 5px auto;
   align-items: center;
-  gap: 7px;
+  gap: 2px 7px;
   padding: 3px 8px 3px 4px;
   font-size: 0.72rem;
 }
 .collectible-bars {
-  display: grid;
-  gap: 2px;
+  display: contents;
+}
+.collectible-bars > * {
+  grid-column: 2;
   min-width: 0;
 }
+.collectible-bars > :nth-child(1) { grid-row: 1; }
+.collectible-bars > :nth-child(2) { grid-row: 2; }
+.collectible-bars > :nth-child(3) { grid-row: 3; }
+.collectible-bars > :nth-child(4) { grid-row: 4; }
+.collectible-bars > :nth-child(5) { grid-row: 5; }
+.collectible-bars > :nth-child(6) { grid-row: 6; }
 .collectible-level {
   color: #67e8f9;
   font-weight: 700;
@@ -348,9 +357,14 @@ body.reduce-motion #collectibles-dialog .collectible-item--new > :is(.collectibl
   white-space: nowrap;
 }
 .collectible-actions {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
+  display: contents;
+}
+.collectible-actions .collectible-upgrade-offer {
+  grid-column: 1;
+  grid-row: 2;
+}
+.collectible-actions .collectible-upgrade-offer[data-digging] {
+  grid-row: 5;
 }
 .collectible-actions button {
   border: 1px solid #46505d;

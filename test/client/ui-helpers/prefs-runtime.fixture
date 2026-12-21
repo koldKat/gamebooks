@@ -202,10 +202,10 @@ assert.equal(racing.effects.findLast(e => e[0] === 'expanded')[1][7], '1');
 
 const startup = await harness();
 const displayDefaults = {
-  coverTooltipTitlePct: '100', coverTooltipTitleBold: '0', coverDisplayLanguages: null,
+  coverTooltipTitlePct: '100', coverTooltipTitleBold: '0', coverDisplayLanguages: null, coverDisplayLanguageDefaults: null,
   hideNsfwBooks: '1', feedDayCovers: '1', feedGlassCards: '1', landingCoverSource: 'public',
   disableFloaties: '0', simplifyTracker: '0', seasonalEvents: '1', reduceMotion: '0',
-  companionFilter: 'all', companionView: 'details',
+  companionView: 'grid',
 };
 startup.respond(async () => ({ ok: true, json: async () => ({ stashExpanded: { 3: '0' } }) }));
 await startup.api.syncPrefs({ renderBooks: false });

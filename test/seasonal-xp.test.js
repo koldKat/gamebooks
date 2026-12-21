@@ -165,10 +165,10 @@ test('a boosted seasonal award trains only the matching companion without recycl
   f.date('2026-11-08T12:00:00Z');
   assert.equal(f.award('win_run', 'companion-test', 200), true);
   assert.equal(f.award('win_run', 'companion-test', 200), false);
-  assert.equal(f.xp(), 1212, '1,000 seasonal XP + 200 player boost XP + 12 companion boost XP');
+  assert.equal(f.xp(), 1238, '1,000 seasonal XP + 200 player boost XP + 38 companion boost XP');
   assert.equal(store.snapshot(1).companions[id].xp, 56200);
   assert.equal(store.snapshot(1).companions[id].job.xp, 1, 'only the unique matching action counts despite the seasonal multiplier');
-  assert.deepEqual(store.rewardSnapshot(1), { [id]: { xp: 12, level: 10, heartbeat: false } });
+  assert.deepEqual(store.rewardSnapshot(1), { [id]: { xp: 38, level: 33, heartbeat: false } });
 });
 
 test('companions receive EV for capped matching events and no Heartbeat XP', t => {
@@ -188,11 +188,11 @@ test('companions receive EV for capped matching events and no Heartbeat XP', t =
   assert.equal(f.award('win_run','at-cap',20), false);
   assert.equal(f.award('win_run','at-cap',20), false);
   assert.equal(store.snapshot(1).companions[id].job.xp, 1);
-  assert.equal(store.snapshot(1).companions[id].job.diggingProgress, 0.001);
+  assert.equal(store.snapshot(1).companions[id].job.diggingProgress, 0.01);
   f.context.awardIdleHeartbeatXp(1);
   f.context.awardIdleHeartbeatXp(1);
   assert.equal(store.snapshot(1).companions[id].job.xp, 1);
-  assert.equal(store.snapshot(1).companions[id].job.diggingProgress, 0.001);
+  assert.equal(store.snapshot(1).companions[id].job.diggingProgress, 0.01);
   assert.equal(f.db.prepare('SELECT COUNT(*) FROM xp_events').pluck().get(), 0);
   vm.runInContext('_liveUserCount=()=>1;', f.context);
   assert.equal(f.award('win_run','at-cap',20), true);

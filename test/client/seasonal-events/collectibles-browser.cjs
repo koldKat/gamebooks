@@ -153,8 +153,10 @@ check(!document.querySelector('.collectible-item--new'),'opening and closing cle
 const gridView=document.querySelector('.collectible-views [value="grid"]');
 const detailedView=document.querySelector('.collectible-views [value="details"]');
 check(gridView.getAttribute('aria-label')==='Grid View'&&detailedView.getAttribute('aria-label')==='Detailed View'&&
-      gridView.querySelector('svg')&&detailedView.querySelector('svg')&&detailedView.getAttribute('aria-pressed')==='true',
-      'the full dialog opens in Detailed View with labeled icons');
+      gridView.querySelector('svg')&&detailedView.querySelector('svg')&&gridView.getAttribute('aria-pressed')==='true',
+      'the full dialog opens in Grid View with labeled icons');
+detailedView.click();
+await until(()=>document.querySelector('.collectible-details'));
 gridView.click();
 await until(()=>document.querySelector('.collectible-item--with-bars'));
 check(gridView.getAttribute('aria-pressed')==='true'&&

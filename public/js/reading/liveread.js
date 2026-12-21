@@ -364,7 +364,7 @@ function _returnToCurrent() {
   _close();
 }
 
-function setReadingSourceLink(url, kind, language) {
+function setReadingSourceLink(url, kind, language, originalName) {
   const link = document.getElementById('liveread-source-link');
   if (!link) return;
   const label = document.getElementById('liveread-source-label');
@@ -372,11 +372,12 @@ function setReadingSourceLink(url, kind, language) {
   link.hidden = !url;
   if (url) {
     link.href = url;
-    const name = new URL(url).hostname;
-    label.textContent = kind === 'play' ? externalReaderLabel(language)
-      : t(kind === 'download' ? 'liveread.download_book' : 'liveread.get_book');
+    const name = url.startsWith('/') ? originalName : new URL(url).hostname;
+    label.textContent = kind === 'original' ? t('liveread.original_book')
+      : kind === 'play' ? externalReaderLabel(language)
+        : t(kind === 'download' ? 'liveread.download_book' : 'liveread.get_book');
     host.textContent = name;
-    link.dataset.tooltip = name;
+    link.dataset.tooltip = originalName ? `${originalName}${name !== originalName ? ` · ${name}` : ''}` : name;
   } else {
     link.removeAttribute('href');
     delete link.dataset.tooltip;
@@ -420,7 +421,7 @@ async function _open() {
       isCurrent, onUnlock: () => begin(true), onCancel: _close, onStartSection: section => { entrySection = section; },
       onAccess: access => {
         if (access.externalOnly) externalAccess = access;
-        setReadingSourceLink(access.sourceLink, access.sourceKind, access.sourceLanguage);
+        setReadingSourceLink(access.sourceLink, access.sourceKind, access.sourceLanguage, access.sourceOriginalName);
       },
     });
     if (!isCurrent()) return;

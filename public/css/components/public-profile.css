@@ -801,15 +801,20 @@ a.book-modal-child-row {
   font-size: 1rem;
 }
 
+:is(.feed-series-tag, .feed-anthology-tag, .feed-anthology-pill) {
+  display: inline-block;
+  line-height: 1.25;
+  vertical-align: middle;
+}
+
 .feed-anthology-tag {
   font-size: 0.72rem;
   color: #a78bfa;
   background: rgba(167, 139, 250, 0.1);
   border: 1px solid rgba(167, 139, 250, 0.25);
   border-radius: 4px;
-  padding: 0.05rem 0.35rem;
+  padding: 0 0.35rem;
   white-space: nowrap;
-  vertical-align: middle;
   margin-left: 0.2rem;
   text-decoration: none;
   cursor: pointer;
@@ -818,15 +823,13 @@ a.book-modal-child-row {
   background: rgba(167, 139, 250, 0.2);
 }
 .feed-series-tag {
-  display: inline-block;
   font-size: 0.72rem;
   color: #f5a623;
   background-color: #373633;
   border: 1px solid #554833;
   border-radius: 4px;
-  padding: 0.05rem 0.35rem;
+  padding: 0 0.35rem;
   white-space: nowrap;
-  vertical-align: middle;
   margin-left: 0.2rem;
   text-decoration: none;
   cursor: pointer;
@@ -1244,13 +1247,14 @@ a.feed-series-tag:is(:hover, :focus-visible) {
 }
 .feed-book.feed-anthology-pill,
 .feed-book-btn.feed-anthology-pill {
+  display: inline-block;
   font-size: 0.72rem;
   font-weight: 600;
   color: #a78bfa;
   background: rgba(167, 139, 250, 0.1);
   border: 1px solid rgba(167, 139, 250, 0.25);
   border-radius: 4px;
-  padding: 0.05rem 0.35rem;
+  padding: 0 0.35rem;
   text-decoration: none;
 }
 .feed-book-btn.feed-anthology-pill:hover {

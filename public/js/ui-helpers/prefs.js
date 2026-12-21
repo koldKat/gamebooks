@@ -14,7 +14,7 @@ const accountDisplayDefaults = {
   coverTooltipTitlePct: '100', coverTooltipTitleBold: '0', coverDisplayLanguages: null, coverDisplayLanguageDefaults: null,
   hideNsfwBooks: '1', feedDayCovers: '1', feedGlassCards: '1', landingCoverSource: 'public',
   disableFloaties: '0', simplifyTracker: '0', seasonalEvents: '1', reduceMotion: '0',
-  companionView: 'details',
+  companionView: 'grid',
 };
 
 const booksXpPanels = {

@@ -48,7 +48,6 @@ export default {
     'companions.job_xp':              '{xp} total Job XP',
     'companions.ev_to_next':          '{ev} EV to next Job Level',
     'companions.digging_rate':        '+{value}% EV',
-    'companions.dig_upgrade':         'Digging',
     'companions.xp':                  '{xp} total XP',
     'companions.xp_to_next':          '{xp} XP to next level',
     'companions.xp_contribs':         '+{xp} XP contribs',

@@ -102,7 +102,8 @@ function initializeCompanionProgression(db, xpConfig, {
   const progress = db.prepare('SELECT xp,upgrades,job_xp,dig_upgrades,dig_progress,dig_rubies FROM user_companion_progress WHERE user_id=? AND item_id=?');
   const spend = db.prepare('UPDATE users SET coins_spent=coins_spent+? WHERE id=?');
   const failure = error => ({ error });
-  const levelOf = xp => computeLevel(Math.round(xp * 1e6) / 1e6);
+  const levelOf = xp => computeLevel(Math.round(xp * 1e6) / 1e6 * 10);
+  const companionXpForLevel = level => xpForLevel(level) / 10;
   const ownedProgress = db.prepare(`SELECT COALESCE(p.xp, 0) AS xp, COALESCE(p.job_xp, 0) AS jobXp
     FROM user_collectibles c LEFT JOIN user_companion_progress p USING(user_id,item_id)
     WHERE c.quantity > 0`);
@@ -112,7 +113,7 @@ function initializeCompanionProgression(db, xpConfig, {
     let count = 0;
     for (const { xp, jobXp } of ownedProgress.iterate()) {
       totalLevels += levelOf(xp);
-      totalJobLevels += computeLevel(jobXp);
+      totalJobLevels += levelOf(jobXp);
       count++;
     }
     return {
@@ -123,7 +124,7 @@ function initializeCompanionProgression(db, xpConfig, {
   }
   const upgradeCost = (level, upgrades, unitCost = 1) => upgrades < level ? (upgrades + 1) * unitCost : null;
   db.function('companion_xp_room', { deterministic: true }, (xp, cap) =>
-    Math.max(0, xpForLevel(Math.max(levelOf(xp), cap) + 1) - 1 - xp));
+    Math.max(0, companionXpForLevel(Math.max(levelOf(xp), cap) + 1) - 1 - xp));
 
   const companionRewardTotals = `SELECT item_id,SUM(currency='rubies') AS rubies,SUM(currency='diamonds') AS diamonds FROM (
     SELECT item_id,'rubies' AS currency FROM companion_ruby_rewards WHERE user_id=@userId
@@ -149,7 +150,7 @@ function initializeCompanionProgression(db, xpConfig, {
       if (xpCost === 1) return 1;
       lowest = Math.min(lowest, xpCost ?? Infinity);
       if (assignments.has(row.item_id)) {
-        const jobCost = upgradeCost(computeLevel(row.job_xp), row.dig_upgrades, 10);
+        const jobCost = upgradeCost(levelOf(row.job_xp), row.dig_upgrades, 10);
         lowest = Math.min(lowest, jobCost ?? Infinity);
       }
     }
@@ -160,11 +161,11 @@ function initializeCompanionProgression(db, xpConfig, {
       coinsBalance: coinBalance(account.get(userId)),
       companions: Object.fromEntries(list.all({ userId }).map(row => {
         const level = levelOf(row.xp);
-        const levelStart = xpForLevel(level);
-        const levelEnd = xpForLevel(level + 1);
-        const jobLevel = computeLevel(row.job_xp);
-        const jobStart = xpForLevel(jobLevel);
-        const jobEnd = xpForLevel(jobLevel + 1);
+        const levelStart = companionXpForLevel(level);
+        const levelEnd = companionXpForLevel(level + 1);
+        const jobLevel = levelOf(row.job_xp);
+        const jobStart = companionXpForLevel(jobLevel);
+        const jobEnd = companionXpForLevel(jobLevel + 1);
         return [row.item_id, {
           xp: row.xp, xpContributed: row.xp_contributed, rubiesContributed: row.rubies,
           level, upgrades: row.upgrades,
@@ -192,7 +193,7 @@ function initializeCompanionProgression(db, xpConfig, {
     if (digging && !assignments.has(id)) return failure('digging_cap_reached');
     const current = digging ? state?.dig_upgrades ?? 0 : state?.upgrades ?? 0;
     if (current !== expectedUpgrades) return failure('price_changed');
-    const level = digging ? computeLevel(state?.job_xp ?? 0) : levelOf(state?.xp ?? 0);
+    const level = digging ? levelOf(state?.job_xp ?? 0) : levelOf(state?.xp ?? 0);
     const cost = upgradeCost(level, current, digging ? 10 : 1);
     if (cost === null) return failure(digging ? 'digging_cap_reached' : 'cap_reached');
     if (coinBalance(account.get(userId)) < cost) return failure('insufficient_coins');
@@ -205,15 +206,36 @@ function initializeCompanionProgression(db, xpConfig, {
     ON CONFLICT(user_id,item_id) DO UPDATE SET job_xp=excluded.job_xp,dig_progress=excluded.dig_progress,dig_rubies=excluded.dig_rubies`);
   const recordRuby = db.prepare('INSERT OR IGNORE INTO companion_ruby_rewards(user_id,item_id,kind,milestone) VALUES(?,?,?,?)');
   const wasCreditedAtCap = db.prepare('SELECT 1 FROM capped_companion_job_events WHERE user_id=? AND event=? AND ref=?');
-  let addRubies, recordCapped;
+  const addRubies = db.prepare(`INSERT INTO user_diamonds(user_id,diamonds_earned) VALUES(?,?)
+    ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+excluded.diamonds_earned`);
+  db.exec('CREATE TABLE IF NOT EXISTS companion_progression_migrations(name TEXT PRIMARY KEY)');
+  db.transaction(() => {
+    const marker = db.prepare('INSERT OR IGNORE INTO companion_progression_migrations VALUES(?)');
+    if (!marker.run('tenfold-progression').changes) return;
+    const rows = db.prepare('SELECT user_id,item_id,job_xp,dig_progress,dig_rubies FROM user_companion_progress').all();
+    for (const row of rows) {
+      let earned = 0;
+      for (let level = computeLevel(row.job_xp) + 1; level <= levelOf(row.job_xp); level++) {
+        earned += recordRuby.run(row.user_id, row.item_id, 'job_level', level).changes;
+      }
+      const total = 10 * (row.dig_rubies * 1_000_000 + row.dig_progress);
+      const mined = Math.floor(total / 1_000_000);
+      for (let milestone = row.dig_rubies + 1; milestone <= mined; milestone++) {
+        earned += recordRuby.run(row.user_id, row.item_id, 'digging', milestone).changes;
+      }
+      saveJob.run(row.user_id, row.item_id, row.job_xp, total % 1_000_000, mined);
+      if (earned) addRubies.run(row.user_id, earned);
+    }
+  }).immediate();
+  let recordCapped;
   function recordJobEvent(userId, event, { ref, capped = false } = {}) {
     const id = itemByEvent.get(companionEvent(event));
     if (!id || !owned.get(userId, id)) return false;
     const state = progress.get(userId, id);
     const previousXp = state?.job_xp ?? 0;
-    const previousLevel = computeLevel(previousXp);
+    const previousLevel = levelOf(previousXp);
     const { jobMaxXp } = getPlayerCaps();
-    const maxXp = jobMaxXp === null ? Infinity : Math.max(jobMaxXp, xpForLevel(previousLevel + 1) - 1);
+    const maxXp = jobMaxXp === null ? Infinity : Math.max((jobMaxXp + 1) / 10 - 1, companionXpForLevel(previousLevel + 1) - 1);
     if (previousXp >= maxXp) return false;
     if (capped) {
       // Retain only refs that did not enter the player's normal XP event log.
@@ -223,8 +245,8 @@ function initializeCompanionProgression(db, xpConfig, {
       if (!recordCapped.run({ userId, event, ref }).changes) return false;
     } else if (ref !== undefined && wasCreditedAtCap.get(userId, event, ref)) return false;
     const xp = previousXp + 1;
-    const level = computeLevel(xp);
-    const digUnits = 1000 + level + Math.min(state?.dig_upgrades ?? 0, level);
+    const level = levelOf(xp);
+    const digUnits = 10 * (1000 + level + Math.min(state?.dig_upgrades ?? 0, level));
     const total = (state?.dig_progress ?? 0) + digUnits;
     const mined = Math.floor(total / 1_000_000);
     const minedTotal = (state?.dig_rubies ?? 0) + mined;
@@ -234,8 +256,6 @@ function initializeCompanionProgression(db, xpConfig, {
     if (mined) earned += recordRuby.run(userId, id, 'digging', minedTotal).changes;
     if (earned) {
       // The legacy diamond wallet stores the app's displayed rubies.
-      addRubies ||= db.prepare(`INSERT INTO user_diamonds(user_id,diamonds_earned) VALUES(?,?)
-        ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+excluded.diamonds_earned`);
       addRubies.run(userId, earned);
     }
     return true;
@@ -281,7 +301,7 @@ function initializeCompanionProgression(db, xpConfig, {
       saveBonus.run(keepCarry ? result.carry : null, credited, userId, result.id);
     },
     rewardSnapshot(userId) {
-      return Object.fromEntries(rewardRows.all({ userId, firstLevel: xpForLevel(1) - 1e-6 }).map(row => [row.item_id, {
+      return Object.fromEntries(rewardRows.all({ userId, firstLevel: companionXpForLevel(1) - 1e-6 }).map(row => [row.item_id, {
         xp: row.xp_contributed, heartbeat: false,
         level: levelOf(row.xp),
         ...(row.rubies ? { rubies: row.rubies } : {}),

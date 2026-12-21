@@ -108,7 +108,7 @@ export default {
     'feed.joined_today':     '{n} joined today',
     'feed.actions_today':    '{n} actions today',
     'feed.books_created_today': '{n} books created today',
-    'feed.books_in_series_created_today': 'Books created in {n} series today',
+    'feed.books_in_series_created_today': 'books created in {n} series today',
     'feed.books_in_anthologies_created_today': 'Books created in {n} anthologies today',
     'feed.anthologies_created_today': '{n} anthologies created today',
     'feed.series_created_today': '{n} series created today',

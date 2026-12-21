@@ -548,6 +548,8 @@ Click a currency balance in **My Books** to open its available shop. The dialog 
 
 When the Lucky Coin button lights up, click it to claim the waiting coin.
 
+Companions earn XP and job EV from their assigned activity. Their levels require one tenth of the equivalent player thresholds, starting at 100 XP or 100 EV. Companion job levels award rubies, and their digging progress starts at one ruby per 100 matching events, with faster progress from job levels and upgrades.
+
 **Crystal milestones:** Lucky Coins, ratings, completed runs, shared runs and completed simulator battles award an emerald at 25 and 75, a ruby at 50 and a diamond at 100, repeating every 100. Player and companion XP award emeralds at 250,000 and 750,000 XP, a ruby at 500,000 and a diamond at 1,000,000, repeating every million XP. Event digging also grants an emerald every 500 qualifying EVs and a diamond every 5,000 EVs. Emeralds trade at the current App Lvl in Gold Coins. App-wide digging adds one emerald to shared Black Market stock every 5,000 qualifying EVs.
 
 ---

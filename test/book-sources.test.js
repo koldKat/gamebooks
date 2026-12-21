@@ -22,6 +22,8 @@ test('admin lists all books as soon as they are created and anthology children s
       UPDATE books SET authors = 'Anthology Editor' WHERE id = 10;
       UPDATE books SET authors = 'Story Author, Coauthor' WHERE id = 11;
       INSERT INTO book_anthology_memberships VALUES (11, 30);`);
+    db.exec(`ALTER TABLE books ADD COLUMN is_public INTEGER DEFAULT 1;
+      ALTER TABLE books ADD COLUMN language TEXT DEFAULT 'en'`);
     const sources = createBookSources(db);
     const childOnly = { url: 'https://example.org/story', kind: 'play' };
     db.prepare('INSERT INTO book_sources VALUES (11, ?, ?)').run(childOnly.url, childOnly.kind);
@@ -36,6 +38,11 @@ test('admin lists all books as soon as they are created and anthology children s
     assert.deepEqual(sources.get(12), parent);
     db.prepare('INSERT INTO custom_book_translations VALUES (?)').run(12);
     assert.equal(sources.get(12), undefined);
+    db.prepare('INSERT INTO book_translation_origins VALUES (?, ?)').run(12, 11);
+    assert.deepEqual(sources.get(12), { url: parent.url, kind: 'original', originalName: 'First story', originalLanguage: 'en' });
+    db.prepare('UPDATE books SET is_public = 0 WHERE id = 11').run();
+    assert.equal(sources.get(12), undefined);
+    db.prepare('UPDATE books SET is_public = 1 WHERE id = 11').run();
     assert.deepEqual(sources.get(11), parent);
     assert.equal(sources.list(new Set()).find(row => row.id === 12).url, parent.url);
     const insert = db.prepare('INSERT INTO books (id, name, has_live_reading, parent_book_id) VALUES (?, ?, ?, ?)');
@@ -72,6 +79,7 @@ test('admin lists all books as soon as they are created and anthology children s
 
     assert.deepEqual(sources.save(10, { url: '' }), { url: null, kind: null });
     assert.equal(sources.get(11), undefined);
+    assert.deepEqual(sources.get(12), { url: '/book/11', kind: 'original', originalName: 'First story', originalLanguage: 'en' });
     assert.equal(sources.get(829).kind, 'buy');
     sources.save(829, { url: '' });
     assert.equal(createBookSources(db).get(829), undefined);

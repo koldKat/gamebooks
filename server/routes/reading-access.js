@@ -41,6 +41,10 @@ async function handleReadingAccess(req, res, bookId, purchase = false) {
     if (source) {
       result.sourceLink = source.url;
       result.sourceKind = source.kind;
+      if (source.originalName) {
+        result.sourceOriginalName = source.originalName;
+        result.sourceLanguage = source.originalLanguage;
+      }
     }
   }
   send(res, 200, result);

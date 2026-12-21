@@ -11,6 +11,11 @@ function createBookSources(db) {
     url TEXT NOT NULL,
     kind TEXT NOT NULL CHECK(kind IN ('play', 'download', 'buy'))
   )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS book_translation_origins (
+    translation_book_id INTEGER PRIMARY KEY REFERENCES custom_book_translations(book_id) ON DELETE CASCADE,
+    original_book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    CHECK (translation_book_id <> original_book_id)
+  )`);
   db.transaction(() => {
     const seed = db.prepare('INSERT OR IGNORE INTO admin_settings (key, value) VALUES (?, ?)');
     if (seed.run('book_sources_quail_seed_v1', '1').changes) {
@@ -24,6 +29,14 @@ function createBookSources(db) {
     JOIN book_sources s ON s.book_id = COALESCE(p.id, b.id)
     WHERE b.id = ? AND NOT EXISTS (SELECT 1 FROM custom_book_translations t
       WHERE t.book_id IN (b.id, p.id))`);
+  const originalById = db.prepare(`SELECT original.id, original.name, original.language, original.is_container,
+      s.url
+    FROM book_translation_origins origin
+    JOIN custom_book_translations translation ON translation.book_id = origin.translation_book_id
+    JOIN books original ON original.id = origin.original_book_id AND original.is_public = 1
+    LEFT JOIN books parent ON parent.id = original.parent_book_id AND parent.is_public = 1
+    LEFT JOIN book_sources s ON s.book_id = COALESCE(parent.id, original.id)
+    WHERE origin.translation_book_id = ?`);
   const all = db.prepare(`SELECT b.id, b.name, b.authors, s.url, s.kind, b.has_live_reading AS hasLiveReading, b.is_container AS isContainer,
       COALESCE(p.id, b.id) AS sourceBookId, COALESCE(p.name, b.name) AS sourceBookName
     FROM books b
@@ -96,7 +109,20 @@ function createBookSources(db) {
     return books;
   }
 
-  return { get: bookId => byId.get(bookId), list, save };
+  function get(bookId) {
+    const original = originalById.get(bookId);
+    if (original) {
+      return {
+        url: original.url || `/${original.is_container ? 'anthology' : 'book'}/${original.id}`,
+        kind: 'original',
+        originalName: original.name,
+        originalLanguage: original.language,
+      };
+    }
+    return byId.get(bookId);
+  }
+
+  return { get, list, save };
 }
 
 module.exports = { createBookSources };

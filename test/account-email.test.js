@@ -91,6 +91,9 @@ test('cover languages default from the account country and preserve explicit cho
   assert.deepEqual(languages(foreign), ['en', 'de']);
   assert.deepEqual(languages(local), ['en', 'bg']);
   assert.deepEqual(languages(unknown), ['en']);
+  assert.equal(auth.getUserPrefs(unknown.id).companionView, 'grid');
+  auth.setUserPrefs(unknown.id, { companionView: 'details' });
+  assert.equal(auth.getUserPrefs(unknown.id).companionView, 'details');
   auth.setUserPrefs(foreign.id, { hideCyrillicCovers: '0', feedFilters: { news: false } });
   assert.equal(auth.getUserPrefs(foreign.id, { withDefaults: false }).coverDisplayLanguages, undefined);
   assert.equal(auth.getUserPrefs(foreign.id).hideCyrillicCovers, undefined);

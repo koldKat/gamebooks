@@ -1,5 +1,7 @@
 // English translations: simulator 286.
 export default {
+    'battlesim286.ui.lp_short': 'ТЖ',
+    'battlesim286.ui.au_short': 'АЕ',
     'battlesim286.btn.retreat': 'Оттегляне',
     'battlesim286.log.retreat': 'Оттегляш се. Унищожените сенки остават мъртви; останалите възстановяват 18 Тж. Можеш да се възстановиш преди следващата схватка.',
     'battlesim286.log.shadow_hit': 'Зарове {roll}: унищожаваш сянката от първия удар.',

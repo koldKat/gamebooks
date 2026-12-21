@@ -268,9 +268,9 @@ export async function openStatsModal() {
     sections.push({
       cls: 'crystals', label: t('stats.sec.crystals'),
       rows: [
+        [t('stats.emeralds_mined'), `<span class="stats-emeralds">${fmt(s.emeraldsMined)}</span>`],
         [t('stats.diamonds_mined'), `<span class="stats-diamonds">${fmt(s.diamondsMined)}</span>`],
         [t('stats.rubies_mined'), `<span class="stats-rubies">${fmt(s.rubiesMined)}</span>`],
-        [t('stats.emeralds_mined'), `<span class="stats-emeralds">${fmt(s.emeraldsMined)}</span>`],
       ],
     });
 

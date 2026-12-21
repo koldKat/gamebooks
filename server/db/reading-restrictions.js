@@ -18,8 +18,6 @@ const onlineAuthors = new Set([
 
 // Exact Gamebook.bg matches whose catalog source is missing or belongs to an anthology.
 const verifiedPlaySlugs = new Map([
-  [97, 'ledeno-bezmalvie'],
-  [98, 'okoto-na-boga'],
   [507, 'ringlas-i-kristalnata-vrata'],
   [512, 'ringlas-i-chashata-na-bogovete'],
   [693, 'nebeto-vi-chaka'],

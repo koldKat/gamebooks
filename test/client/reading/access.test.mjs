@@ -164,6 +164,22 @@ test('desktop opens the external notice without starting a run or requesting a s
   assert.deepEqual(s.starts, []);
 });
 
+test('fan translation reader links to the original edition and supports the catalog fallback', async () => {
+  for (const [url, display] of [['https://example.org/original', 'example.org'], ['/book/85', 'Вълчан войвода']]) {
+    const s = desktopSetup();
+    const opened = s.context._open();
+    s.gateOptions.onAccess({ sourceLink: url, sourceKind: 'original', sourceOriginalName: 'Вълчан войвода', sourceLanguage: 'bg' });
+    s.resolve(false);
+    await opened;
+    assert.equal(s.sourceLink.href, url);
+    assert.equal(s.sourceLabel.textContent, 'liveread.original_book');
+    assert.equal(s.sourceHost.textContent, display);
+    assert.ok(s.sourceLink.dataset.tooltip.includes('Вълчан войвода'));
+    s.context._close();
+    assert.equal(s.sourceLink.hidden, true);
+  }
+});
+
 test('desktop render cannot overwrite locked frontmatter; unlock starts at 1 without deleting a run', async () => {
   const s = desktopSetup();
   const opened = s.context._open();

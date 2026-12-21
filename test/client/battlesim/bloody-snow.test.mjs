@@ -5,7 +5,7 @@ import test from 'node:test';
 
 const require = createRequire(import.meta.url);
 const {readRosterDocument} = require('../../helpers/roster-db.cjs');
-const source = await readFile(new URL('../../../public/js/battlesim/books/32/combat.js', import.meta.url), 'utf8');
+const source = await readFile(new URL('../../../public/js/battlesim/engines/bloody-snow/combat.js', import.meta.url), 'utf8');
 const combat = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 const entries = readRosterDocument(32).enemies.filter(row => row.stats.slot === 0).map(row => row.stats.entry);
 const {setup} = entries[0];

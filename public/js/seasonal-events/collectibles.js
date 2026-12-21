@@ -23,7 +23,7 @@ const fresh=new Set(),displayedNew=new Set();
 const cards = new Map();
 const numbers = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 let progress, readOnly, pendingAction, dialogReads, galleryKey, progressRevision=0;
-let collectionView='details';
+let collectionView='grid';
 
 function syncViewToolbar(simplified) {
  let toolbar=dialog?.querySelector('.collectible-toolbar');
@@ -64,7 +64,7 @@ function syncViewToolbar(simplified) {
 }
 
 function applyCollectionView(value) {
- const view=value==='grid'?'grid':'details';
+ const view=value==='details'?'details':'grid';
  if(view===collectionView)return;
  collectionView=view;
  if(!dialog?.open||isTrackerSimplified())return;
@@ -365,7 +365,7 @@ function paintUpgrade(button, price, state, data, id, action, available=true) {
  const digging=action==='upgrade-digging';
  const disabled=readOnly||!available||(pendingAction?.id===id&&pendingAction.action===action)||nextUpgradeCost===null||data.coinsBalance<nextUpgradeCost;
  if(button.disabled!==disabled)button.disabled=disabled;
- setText(button,t(digging?'companions.dig_upgrade':nextUpgradeCost===null?'shop.btn.max':'companions.upgrade'));
+ setText(button,t(nextUpgradeCost===null?'shop.btn.max':'companions.upgrade'));
  const cost=(nextUpgradeCost??(upgrades+1)*(digging?10:1)).toLocaleString('en-US');
  if(price.textContent!==cost){
   price.textContent=cost;

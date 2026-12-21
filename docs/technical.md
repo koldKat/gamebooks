@@ -262,6 +262,10 @@ The Castle of the Goblins editions use a shared Strength-ratio combat engine. Ea
 
 The Glowing Moss editions share an opposed-Strength combat engine and draw from the printed chance table carried in their database roster metadata. Each edition has its own localized controls and saved combat history.
 
+The Labyrinth of Time editions share a panel factory, combat rules and saved-state adapter. Each edition supplies its own state key, translation namespace and database-loaded dream encounters, so switching editions cannot reuse another edition's fight state or roster.
+
+The Bloody Snow editions share a combat engine, roster loader and equipment-aware panel factory. Each edition supplies its own localized roster, translation namespace, and independent run-state key.
+
 The Combat Heroes family keeps ground and aerial rules separate. The aerial roster supplies a firing grid and critical-hit charts for each ship. The panel resolves combat and records damage on the active run while players select their printed picture-views in the reader.
 
 Simulator panels access runs through `battlesim/run-context.js`. Localized editions can instantiate the original panel from their own definition, which supplies the book ID for opponent data, the translation prefix, and the saved-state key. A localized roster can use a stable roster key to link paired opponents within its edition or attach display names to the names used by existing combat rules. Army skirmishes load their casualty table and encounter sizes from the roster and keep troop counts separate from personal combat. The Devil’s Eye editions share the same opposed-total combat engine, with the printed Magic Dozen loaded from roster metadata. Ongoing legacy fights retain their saved resolution rules. With no active run, the run context supplies an isolated display copy and blocks saves and mutating requests. The shared layout disables editing controls while preserving close controls and expandable reports.

@@ -32,6 +32,10 @@ export function readFileSync(file, options) {
     panel = "const stateKey = 'sim267';\nconst readRules = () => ({ENCOUNTER_RULES});\n" +
       panel.slice(panel.indexOf('  const SVG_SKULL'), panel.indexOf('  return { init: initSim267'));
   }
+  if (match[1] === '286') {
+    panel = "const stateKey = 'sim286', locale = 'bg-BG', enemyFallback = 'противникът', book = { id: 286 };\n" +
+      panel.slice(panel.indexOf('  const SVG_SKULL'), panel.indexOf('  return { init: initSim286'));
+  }
   if (match[1] === '534') {
     const body = panel.slice(panel.indexOf('  const tk ='), panel.indexOf('  return { init: initSim534'));
     panel = "const bookId = 534, edition = { i18nPrefix: 'battlesim534' };\nlet customSetup;\n" +

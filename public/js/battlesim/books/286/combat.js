@@ -62,7 +62,9 @@ function _roll1d6() {
  return 1 + Math.floor(Math.random() * 6); }
 
 function _enemyName(d) {
- return d.enemy.name.trim() || 'противникът'; }
+  const { enemyFallback } = getContext();
+  return d.enemy.name.trim() || enemyFallback;
+}
 
 function _enemyNameSafe(d) {
   const { _enemyName, escapeHtml } = getContext();
