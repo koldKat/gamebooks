@@ -37,12 +37,13 @@ vm.runInNewContext(fs.readFileSync('server/routes/collectibles.js','utf8'),{modu
 function send(res,status,data){res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data));}
 const indexHtml=fs.readFileSync('public/index.html','utf8');
 const gift=indexHtml.match(/<button id="collectibles-btn"[\s\S]*?<\/button>/)[0];
-if(!indexHtml.includes(gift+'\n              <button id="display-settings-btn"'))throw Error('Gift belongs beside the app header settings');
+if(!indexHtml.includes(gift+'\n              <button id="notif-btn"'))throw Error('Companions belongs before notifications on desktop');
 const header=indexHtml.slice(indexHtml.indexOf('<div id="app-banner">'),indexHtml.indexOf('<div id="books-tip-bar">'));
 const trackerPanels=[...indexHtml.matchAll(/<template data-tracker-panel="(?!lucky-coin)[^"]+"[\s\S]*?<\/template>/g)].map(match=>match[0]).join('');
 const trackerSetting=indexHtml.match(/<div class="tracker-setting-row">[\s\S]*?<\/div>/)[0];
 const html=`<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/css/layouts/landing.css"><link rel="stylesheet" href="/css/base/reduce-motion.css"><link rel="stylesheet" href="/css/layouts/responsive.css"><link rel="stylesheet" href="/css/seasonal/events.css"><link rel="stylesheet" href="/css/components/collectibles.css"><link rel="stylesheet" href="/css/components/reward-float.css"><link rel="stylesheet" href="/css/components/tooltip.css"><style>body{background:#141d29;color:#ccc;font:14px sans-serif;margin:18px}#landing-wrapper{position:static;display:block}#rubies-display{position:fixed;right:18px;bottom:18px}</style>
-<div id="landing-wrapper">${header}</div><button id="rubies-display"></button><section hidden>${trackerPanels}</section>${trackerSetting}<div id="reward-float-layer" aria-hidden="true"></div>
+<link rel="stylesheet" href="/css/components/shop.css">
+<div id="landing-wrapper">${header}</div><button id="shop-btn" class="shop-btn">Gold Shop</button><button id="rubies-display"></button><section hidden>${trackerPanels}</section>${trackerSetting}<div id="reward-float-layer" aria-hidden="true"></div>
 <script>addEventListener('error',e=>document.body.dataset.failure=e.error?.stack||e.message);addEventListener('unhandledrejection',e=>document.body.dataset.failure=e.reason?.stack||String(e.reason));</script>
 <script type="module">
 const check=(v,s)=>{if(!v)throw Error(s);},delay=ms=>new Promise(r=>setTimeout(r,ms));
@@ -75,7 +76,8 @@ const pulses=()=>companionButton.classList.contains('collectibles-btn--new');
 updateOffer(10,9);
 check(!pulses(),'an unaffordable upgrade stays quiet');
 const bell=document.getElementById('notif-btn');
-const pulseOf=button=>button.getAnimations().find(animation=>animation.animationName==='notif-pulse');
+const pulseOf=button=>button.getAnimations().find(animation=>animation.animationName==='header-alert-pulse');
+const glowShape=button=>pulseOf(button).effect.getKeyframes().map(({boxShadow})=>boxShadow.slice(boxShadow.lastIndexOf(')')+1).trim()).join('|');
 bell.style.removeProperty('display');
 bell.classList.add('notif-btn--active');
 await until(()=>pulseOf(bell)?.startTime===0);
@@ -84,6 +86,26 @@ updateCoinsDisplay(10);
 check(pulses()&&getComputedStyle(companionButton).animationDuration==='4s','an affordable upgrade uses the shared pulse');
 await until(()=>pulseOf(companionButton)?.startTime===0);
 check(pulseOf(companionButton).currentTime===pulseOf(bell).currentTime,'a later companion pulse stays in phase with the bell');
+await delay(180);
+const shop=document.getElementById('shop-btn');
+shop.classList.add('shop-btn--spendable');
+const luckyCoinTemplate=document.querySelector('template[data-tracker-panel="lucky-coin"]');
+luckyCoinTemplate.after(luckyCoinTemplate.content.cloneNode(true));
+const luckyCoin=document.getElementById('bonus-gc-btn');
+luckyCoin.classList.add('bonus-gc-btn--ready');
+const otherPulses=[shop,luckyCoin];
+if(matchMedia('(max-width: 768px)').matches){
+ for(const id of ['mobile-books-btn','mobile-addbook-btn']){
+  otherPulses.push(document.getElementById(id));
+ }
+}
+for(const button of otherPulses){
+ await until(()=>pulseOf(button)?.startTime===0);
+ check(pulseOf(button).currentTime===pulseOf(companionButton).currentTime,button.id+' joins the existing companion pulse');
+ check(glowShape(button)===glowShape(companionButton),button.id+' uses the same glow shape at every keyframe');
+}
+luckyCoin.remove();
+shop.classList.remove('shop-btn--spendable');
 bell.classList.remove('notif-btn--active');
 bell.style.display='none';
 applyTrackerDisplayPreference('1');

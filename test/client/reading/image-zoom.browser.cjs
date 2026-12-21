@@ -6,8 +6,13 @@ const root = process.argv[2];
 if (!root) throw Error('Provide a scratch directory');
 const publicRoot = path.resolve('public');
 const file = path.join(root, 'reading-image-zoom-check.html');
-fs.writeFileSync(file, `<!doctype html><meta charset="utf-8">
-<style>body{margin:0;background:#111827;color:#ddd;font:14px Arial}dialog{margin:0} ${fs.readFileSync(path.join(publicRoot, 'css/components/reading-access.css'), 'utf8')}</style>
+const page = width => width === 390 ? 'mobile/index.html' : 'index.html';
+const stylesheets = entry => [...fs.readFileSync(path.join(publicRoot, entry), 'utf8')
+  .matchAll(/href="(\/css\/[^"]+\.css)"/g)]
+  .map(([, href]) => `<link rel="stylesheet" href="file://${publicRoot}${href}">`)
+  .join('\n');
+const fixture = width => `<!doctype html><meta charset="utf-8">
+${stylesheets(page(width))}
 <div id="source"></div><script type="module">
 import {openReadingImageZoom,bindReadingImageZoom} from 'file://${publicRoot}/js/reading/image-zoom.js';
 const check=(value,label)=>{if(!value)throw Error(label)};
@@ -17,12 +22,19 @@ const image=async(w,h)=>{
 };
 try {
  const results=[];
- for(const [name,w,h,parts] of [['small',240,150,false],['wide',2400,500,false],['tall',500,2400,false],['wrapped',1100,730,'figure'],['assembled',300,200,true],['stacked',375,608,'stack']]){
+ for(const [name,w,h,parts] of [['small',240,150,false],['wide',2400,500,false],['tall',500,2400,false],['wrapped',1100,730,'figure'],['captioned',1100,1030,'caption'],['assembled',300,200,true],['stacked',375,608,'stack']]){
   const source=parts?document.createElement('figure'):await image(w,h);
   if(parts){
-   source.className=parts==='stack'?'reading-art-stack':parts==='figure'?'':'reading-art-parts';source.style.width=w+'px';
-   if(parts==='figure')source.append(await image(w,h));
+   source.className=parts==='stack'?'reading-art-stack':parts===true?'reading-art-parts':'';source.style.width=w+'px';
+   if(parts==='figure'||parts==='caption')source.append(await image(w,h));
    else source.append(await image(parts==='stack'?w:w/2,parts==='stack'?h/2:h),await image(parts==='stack'?w:w/2,parts==='stack'?h/2:h));
+   if(parts==='caption'){
+     source.style.width='480px';
+     source.firstElementChild.style.width='340px';
+     const caption=document.createElement('figcaption');
+     caption.textContent='A caption that needs room to wrap on a narrow phone. '.repeat(3);
+     source.append(caption);
+   }
   }
   document.getElementById('source').append(source);
   bindReadingImageZoom(document.getElementById('source'));
@@ -38,8 +50,17 @@ try {
   check(Math.abs(r.x+r.width/2-document.documentElement.clientWidth/2)<1,'horizontal center '+name);
   check(Math.abs(r.y+r.height/2-document.documentElement.clientHeight/2)<1,'vertical center '+name);
   check(r.width<=innerWidth*.75+1&&r.height<=innerHeight*.85+1,'viewport limits '+name);
-  check(Math.abs(v.height-v.width*h/w)<1+h/w,'image aspect '+name);
-  check(v.width<=w+1&&v.height<=h+1,'small image not enlarged '+name);
+  const caption=dialog.querySelector('figcaption');
+  const captionHeight=caption?.getBoundingClientRect().height||0;
+  check(Math.abs(v.height-captionHeight-v.width*h/w)<1+h/w,'image aspect '+name);
+  check(v.width<=w+1&&v.height-captionHeight<=h+1,'small image not enlarged '+name);
+  if(caption){
+    const captionBottom=caption.getBoundingClientRect().bottom;
+    const style=getComputedStyle(dialog);
+    check(Math.abs(v.bottom-captionBottom)<1,'viewport ends at caption '+name);
+    check(Math.abs(r.bottom-captionBottom-parseFloat(style.paddingBottom)-parseFloat(style.borderBottomWidth))<1,
+      'dialog ends just below caption '+name);
+  }
   check(Math.abs(viewport.scrollWidth-viewport.clientWidth)<=1,'no initial horizontal scroll '+name);
   check(Math.abs(viewport.scrollHeight-viewport.clientHeight)<=1,'no initial vertical scroll '+name);
   check(dialog.querySelector('button').offsetHeight===24,'compact controls '+name);
@@ -69,10 +90,13 @@ try {
  }
  document.body.dataset.test=JSON.stringify({width:innerWidth,cases:results});
 }catch(error){document.body.dataset.failure=error.stack;}
-</script>`);
+</script>`;
 (async () => {
   const results = [];
-  for (const width of [1400, 390]) results.push(await browser({file, root, profile:path.join(root, 'reading-image-zoom-profile'), width, chromium:process.env.CHROMIUM}));
+  for (const width of [1400, 390]) {
+    fs.writeFileSync(file, fixture(width));
+    results.push(await browser({file, root, profile:path.join(root, 'reading-image-zoom-profile'), width, chromium:process.env.CHROMIUM}));
+  }
   fs.writeFileSync(path.join(root, 'reading-image-zoom-verification.json'), JSON.stringify(results,null,2));
   console.log(JSON.stringify(results));
 })().catch(error=>{console.error(error);process.exitCode=1;});

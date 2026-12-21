@@ -1,4 +1,5 @@
-import { booksState, _BOOKS_LS_KEY } from './state.js';
+import { booksState } from './state.js';
+import { writeLibraryCache } from './library-cache.js';
 import { _captureExpandedPrefsFromDom, _syncMovedSeriesPrefs } from './prefs.js';
 import { getToken, apiFetch } from '../core/state.js';
 import { loadCovers, _isLandingBooksViewVisible } from '../covers.js';
@@ -58,7 +59,7 @@ export function _patchCachedBook(bookId, fields) {
   if (idx >= 0) {
     booksState._cachedBooks = [...booksState._cachedBooks];
     booksState._cachedBooks[idx] = { ...booksState._cachedBooks[idx], ...fields };
-    try { localStorage.setItem(_BOOKS_LS_KEY, JSON.stringify(booksState._cachedBooks)); } catch (_) {}
+    void writeLibraryCache(booksState._cachedBooks, booksState._cachedAllSeries, booksState._cachedStashes);
   }
 }
 
@@ -95,7 +96,7 @@ export async function _applySavedBookResponse(response) {
 
 export async function _refreshLibraryUi({ feed = false, covers = false } = {}) {
   const jobs = [_refreshBooksListOnly({ afterMutation: true })];
-  if (feed) jobs.push(booksState._hooks.loadFeed?.());
+  if (feed) jobs.push(booksState._hooks.loadFeed?.({ afterMutation: true }));
   if (covers) jobs.push(loadCovers({ force: true }));
   await Promise.allSettled(jobs);
   booksState._hooks.scheduleRewardProfileRefresh?.(250);

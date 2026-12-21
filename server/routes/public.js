@@ -34,13 +34,18 @@ function servePublicCataloguePage(req, res) {
   const query = new URL(req.url, 'http://localhost').searchParams;
   const pageText = query.get('page') || '1';
   const type = query.get('type') || 'books';
-  if (!/^[1-9]\d*$/.test(pageText) || !Number.isSafeInteger(Number(pageText)) || !['books', 'series'].includes(type)) {
+  const language = query.get('lang') || '';
+  if (!/^[1-9]\d*$/.test(pageText) || !Number.isSafeInteger(Number(pageText)) ||
+      !['books', 'series', 'translations'].includes(type) ||
+      (language && (type === 'series' || !/^[a-z]{2,3}$/.test(language)))) {
     return serveNotFoundPage(req, res);
   }
-  const items = type === 'series' ? db.getAllPublicSeries() : db.getAllPublicBooks();
+  const items = type === 'series' ? db.getAllPublicSeries() : type === 'translations'
+    ? require('../db/custom-book-translations').getPublicTranslationEditions()
+    : db.getAllPublicBooks();
   const collator = new Intl.Collator('en', {numeric: true, sensitivity: 'base'});
   items.sort((a, b) => collator.compare(a.name, b.name) || a.id - b.id);
-  const html = renderCatalogue(items, {type, page: Number(pageText)});
+  const html = renderCatalogue(items, {type, language, page: Number(pageText)});
   if (!html) return serveNotFoundPage(req, res);
   addSecurityHeaders(res);
   res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300'});
@@ -163,6 +168,7 @@ function servePublicFeedPage(req, res) {
 
   // Group entries by day label
   const now       = new Date();
+  const firstDay  = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29);
   const todayStr  = now.toDateString();
   const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
   const yestStr   = yesterday.toDateString();
@@ -176,12 +182,12 @@ function servePublicFeedPage(req, res) {
   const groups = [];
   let lastLabel = null;
   for (const e of entries) {
+    if (e.completedAt < firstDay.getTime()) continue;
+    const body = renderEntryText(e);
+    if (!body) continue;
     const label = dayLabel(e.completedAt);
     if (label !== lastLabel) { groups.push({ label, items: [] }); lastLabel = label; }
-    const body = renderEntryText(e);
-    const cutoff = e.activityCutoff;
-    const requiresDayActivity = cutoff && (e.completedAt < cutoff || dayLabel(cutoff) === label);
-    if (body) groups[groups.length - 1].items.push({ ...e, html: body, requiresDayActivity });
+    groups[groups.length - 1].items.push({ ...e, html: body });
   }
 
   function renderEntryText(e) {
@@ -214,14 +220,13 @@ function servePublicFeedPage(req, res) {
   if (pinned) {
     feedHtml += `<div class="pinned-card"><div class="pinned-legend">Pinned</div><div class="pinned-title">${escape(pinned.title)}</div><div class="pinned-body">${fmtAnnBody(pinned.body)}</div></div>`;
   }
-  const visibleGroups = groups.filter(g => g.items.some(e => !e.requiresDayActivity));
-  if (visibleGroups.length === 0 && !pinned) {
+  if (groups.length === 0 && !pinned) {
     feedHtml += `<p class="empty">No activity in the last 30 days.</p>`;
   }
-  for (const g of visibleGroups) {
+  for (const g of groups) {
     feedHtml += `<div class="day-card"><div class="day-header">${escape(g.label)}</div>`;
     const activities = g.items.filter(e => e.type !== 'announcement');
-    const news = g.items.filter(e => e.type === 'announcement' && (!e.requiresDayActivity || activities.length));
+    const news = g.items.filter(e => e.type === 'announcement');
     news.sort((a, b) => (b.updatedAt || b.completedAt) - (a.updatedAt || a.completedAt));
     const newsFirst = news.concat(activities);
     for (const e of newsFirst) {

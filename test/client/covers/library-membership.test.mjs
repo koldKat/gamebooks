@@ -18,7 +18,8 @@ function setup(filtered, lazy = true) {
     _thumbVisibilityObserver: {unobserve: thumb => unobserved.push(thumb)}};
   runInNewContext(source + '\n_syncCoverLibraryMembership();', {
     coversState: state, requestAnimationFrame: callback => frames.push(callback),
-    _isNotInMyBooks: item => item.id !== 2 && !item.isSeries,
+    _getOwnedCoverBookIds: () => new Set([2]),
+    _isNotInMyBooks: (item, ownedIds) => !ownedIds.has(item.isSeries ? 2 : item.id),
     _visibleCoverItems: () => [items[0], items[3]],
     document: {getElementById: id => ({'covers-grid': {querySelectorAll: () => thumbs},
       'covers-count': count, 'covers-total': total})[id]},

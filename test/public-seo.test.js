@@ -78,8 +78,28 @@ test('catalogue pagination provides distinct canonicals, next/previous links and
   assert.equal(renderCatalogue(items, {page: 3}), null);
 });
 
-test('catalogue route accepts ordinary page numbers and rejects invalid or missing pages', () => {
+test('translation catalog links to public editions by language and preserves the filter in pagination', () => {
+  const items = [{id: 7, name: 'Um Jogo', language: 'pt'}, {id: 8, name: 'Outro Jogo', language: 'pt-br'}, {id: 9, name: 'A Book', language: 'en'}];
+  const html = renderCatalogue(items, {type: 'translations', language: 'pt', pageSize: 1});
+  assert.match(html, /Fan-translated gamebooks in Portuguese/);
+  assert.match(html, /rel="canonical" href="https:\/\/pathmap\.net\/catalogue\?type=translations&amp;lang=pt"/);
+  assert.match(html, /rel="next" href="\/catalogue\?type=translations&amp;lang=pt&amp;page=2"/);
+  assert.match(html, /href="\/book\/7" lang="pt" dir="auto"/);
+  assert.doesNotMatch(html, /href="\/book\/9"/);
+  assert.equal(renderCatalogue(items, {type: 'translations', language: 'bg'}), null);
+});
+
+test('translated book metadata declares the edition language without changing the app language', () => {
+  const html = renderPublicPage(template, {...book, language: 'he'}, 'book');
+  assert.equal(data(html).inLanguage, 'he');
+  assert.match(html, /<html lang="en">/);
+  assert.match(html, /id="pub-modal-title" lang="he" dir="auto"/);
+  assert.match(html, /Hebrew · 100 sections/);
+});
+
+test('catalogue route accepts filters and page numbers and rejects invalid or missing pages', () => {
   const routes = load('server/routes/public.js', {fs, path, '../db': {getAllPublicBooks: () => [{id: 7, name: 'Public book'}]},
+    '../db/custom-book-translations': {getPublicTranslationEditions: () => [{id: 8, name: 'Ein Spielbuch', language: 'de'}]},
     '../paths': {ROOT: path.resolve('public')}, '../request-helpers': {addSecurityHeaders() {}},
     '../html-escape': require('../server/html-escape'), '../public-name': require('../server/public-name'), '../public-seo': require('../server/public-seo'),
     '../not-found': {serveNotFoundPage(req,res) {res.writeHead(404);res.end(require('../server/not-found').renderNotFoundPage('Missing page.'));}}});
@@ -89,7 +109,11 @@ test('catalogue route accepts ordinary page numbers and rejects invalid or missi
     routes.servePublicCataloguePage({url}, res);
     assert.equal(status, 200); assert.match(body, /href="\/book\/7"/);
   }
-  for (const url of ['/catalogue?page=0', '/catalogue?page=2', '/catalogue?page=no', '/catalogue?type=private']) {
+  routes.servePublicCataloguePage({url: '/catalogue?type=translations&lang=de'}, res);
+  assert.equal(status, 200);
+  assert.match(body, /href="\/book\/8" lang="de"/);
+  assert.doesNotMatch(body, /href="\/book\/7"/);
+  for (const url of ['/catalogue?page=0', '/catalogue?page=2', '/catalogue?page=no', '/catalogue?type=private', '/catalogue?lang=de', '/catalogue?type=series&lang=de']) {
     routes.servePublicCataloguePage({url}, res); assert.equal(status, 404);
   }
 });
@@ -97,7 +121,7 @@ test('catalogue route accepts ordinary page numbers and rejects invalid or missi
 test('public metadata, cover crawl permissions and sitemap entries exclude private records', () => {
   const db = new Database(':memory:');
   try {
-    db.exec(`CREATE TABLE books(id INTEGER PRIMARY KEY, name TEXT, description TEXT, authors TEXT, cover_path TEXT, total_sections INTEGER, max_section_number INTEGER, isbn TEXT, issn TEXT, asin TEXT, pages INTEGER, is_container INTEGER DEFAULT 0, parent_book_id INTEGER, is_public INTEGER DEFAULT 0, series_id INTEGER, updated_at INTEGER);
+    db.exec(`CREATE TABLE books(id INTEGER PRIMARY KEY, name TEXT, description TEXT, authors TEXT, cover_path TEXT, total_sections INTEGER, max_section_number INTEGER, isbn TEXT, issn TEXT, asin TEXT, pages INTEGER, is_container INTEGER DEFAULT 0, parent_book_id INTEGER, is_public INTEGER DEFAULT 0, series_id INTEGER, updated_at INTEGER, language TEXT);
       CREATE TABLE series(id INTEGER PRIMARY KEY, name TEXT, is_public INTEGER);
       INSERT INTO series VALUES(3,'Public series',1),(4,'Private series',0);
       INSERT INTO books(id,name,is_public,series_id,cover_path) VALUES(1,'Public',1,3,'public.png'),(2,'Private',0,4,'private.png'),(3,'Public child',1,4,'child.png');
@@ -122,6 +146,7 @@ test('sitemap omits invented modification dates and robots allows only named pub
   helpers.serveSitemap({}, res);
   assert.match(output, /\?>\n<urlset/);
   assert.match(output, /<loc>https:\/\/pathmap.net\/catalogue\?type=series<\/loc>/);
+  assert.match(output, /<loc>https:\/\/pathmap.net\/catalogue\?type=translations<\/loc>/);
   assert.match(output, /<loc>https:\/\/pathmap.net\/book\/7<\/loc><lastmod>2023-11-14<\/lastmod>/);
   assert.match(output, /<loc>https:\/\/pathmap.net\/series\/3<\/loc><\/url>/);
   assert.match(output, /<loc>https:\/\/pathmap.net\/user\/Reader<\/loc><\/url>/);

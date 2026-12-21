@@ -12,6 +12,7 @@ const {
   isAllowedImage, isAllowedAttachmentType, ATTACHMENT_MAX, AVATAR_UPLOAD_MAX, isLocalhost,
 } = require('../request-helpers');
 const { feedPush, userBadgePush, publicCatalogPush } = require('../sse');
+const { normalizeCoverLanguages } = require('../db/cover-language-preference');
 const { MIME } = require('../runtime-state');
 const { prepareCoverThumbnail } = require('../cover-thumbnails');
 const COVER_UPLOAD_MAX = 512 * 1024;
@@ -31,6 +32,7 @@ async function handleGetProfile(req, res) {
     isAuthor:      user.is_author === 1,
     isContributor: user.is_contributor === 1, isModerator: user.is_moderator === 1, isSquire: user.is_squire === 1,
     pdfAccess:     user.pdf_access === 1,
+    canSeeAppXp:   db.canSeeAppXp(userId),
     avatarUrl:     user.avatar_path ? `/avatars/${user.avatar_path}` : null,
     publicProfile: user.public_profile === 1,
     hideFeed:      user.hide_from_feed === 1,
@@ -125,19 +127,26 @@ async function handleSetPrefs(req, res) {
   const body = await readBody(req);
   if (!body || typeof body !== 'object') return send(res, 400, { error: 'Invalid body' });
   // Merge with existing prefs so a partial PATCH doesn't wipe other keys
-  const current = db.getUserPrefs(userId);
+  const current = db.getUserPrefs(userId, { withDefaults: false });
   const next = { ...current, ...body };
+  delete next.hideCyrillicCovers;
+  delete next.coverDisplayLanguageDefaults;
+  if (body.coverDisplayLanguages === null) {
+    delete next.coverDisplayLanguages;
+  } else if (Object.hasOwn(body, 'coverDisplayLanguages')) {
+    const languages = normalizeCoverLanguages(body.coverDisplayLanguages);
+    if (!languages) return send(res, 400, { error: 'Invalid cover languages' });
+    next.coverDisplayLanguages = languages;
+  }
   // Merge preference maps by key so racing snapshots cannot erase other toggles.
-  for (const key of ['bookExpanded', 'seriesExpanded', 'stashExpanded', 'landingCoverPos', 'feedFilters']) {
+  for (const key of ['bookExpanded', 'seriesExpanded', 'stashExpanded', 'landingCoverPos', 'feedFilters', 'coverBrowse']) {
     if (body[key] && typeof body[key] === 'object' && !Array.isArray(body[key])) {
       next[key] = { ...(current[key] && typeof current[key] === 'object' ? current[key] : {}), ...body[key] };
     }
   }
   db.setUserPrefs(userId, next);
   send(res, 200, db.getUserPrefs(userId));
-  // Push to this user's other open tabs/devices so a pref change (e.g. the
-  // feed's cover toggles) doesn't sit stale until their next full page load.
-  userBadgePush(userId);
+  userBadgePush(userId, { type: 'badge_state_changed', prefsChanged: true });
 
   const currentBookIds = new Set((Array.isArray(current.favoriteBookIds) ? current.favoriteBookIds : []).map(Number).filter(Number.isInteger));
   const nextBookIds = new Set((Array.isArray(next.favoriteBookIds) ? next.favoriteBookIds : []).map(Number).filter(Number.isInteger));

@@ -163,6 +163,7 @@ export async function openStatsModal() {
           [t('stats.companions_collected'), fmt(s.companions?.collected)],
           [t('stats.companion_total_levels'), fmt(s.companions?.totalLevels)],
           [t('stats.companion_average_level'), `${fmt(Math.floor(Number(s.companions?.averageLevel || 0)))} - ${escapeHtml(s.companions?.averageTitle || '')}`],
+          [t('stats.companion_average_job_level'), `${fmt(Math.floor(Number(s.companions?.averageJobLevel || 0)))} - ${escapeHtml(s.companions?.averageJobTitle || '')}`],
           [t('stats.companion_bonus_xp'), fmt(s.companions?.bonusXp)],
           [t('stats.companion_bonus_rubies'), fmt(s.companions?.bonusRubies)],
         ],
@@ -183,7 +184,9 @@ export async function openStatsModal() {
           [t('stats.app_level'), `${fmt(s.appLevel)} - ${escapeHtml(s.appTitle)}`],
           [t('stats.app_job_level'), `${fmt(s.appJobLevel)} - ${escapeHtml(s.appJobTitle || '')}`],
           [t('stats.avg_player_level'), `${fmt(Math.floor(Number(s.avgLevel || 0)))} - ${escapeHtml(s.avgTitle)}`],
+          [t('stats.avg_player_job_level'), `${fmt(Math.floor(Number(s.avgJobLevel || 0)))} - ${escapeHtml(s.avgJobTitle || '')}`],
           [t('stats.level_ups'), fmt(s.levelUps)],
+          [t('stats.total_job_levels'), fmt(s.totalJobLevels)],
           [t('stats.xp_event_types'), fmt(s.xpEventTypes)],
           [t('stats.xp_events'), fmt(s.xpEvents)],
         ],
@@ -267,6 +270,7 @@ export async function openStatsModal() {
       rows: [
         [t('stats.diamonds_mined'), `<span class="stats-diamonds">${fmt(s.diamondsMined)}</span>`],
         [t('stats.rubies_mined'), `<span class="stats-rubies">${fmt(s.rubiesMined)}</span>`],
+        [t('stats.emeralds_mined'), `<span class="stats-emeralds">${fmt(s.emeraldsMined)}</span>`],
       ],
     });
 

@@ -1,4 +1,15 @@
-import { state, isValidSecId } from '../core/state.js';
+import { COLORS } from '../core/constants.js';
+import { state, isValidSecId, parseSecId } from '../core/state.js';
+
+export function terminalChoiceOutline(choices) {
+  const parsed = (choices || []).map(parseSecId);
+  const canLose = parsed.includes(-1);
+  const canWin = parsed.includes(0);
+  if (canLose && canWin) return COLORS.bothOutline;
+  if (canLose) return COLORS.deathOutline;
+  if (canWin) return COLORS.victoryOutline;
+  return null;
+}
 
 // Require finite coordinates; NaN/Infinity can corrupt physics across the entire graph.
 export function _hasValidPos(pos) {

@@ -1,9 +1,8 @@
-import { coverThumbnailUrl } from './thumbnail.js';
 import { loadingHtml } from '../ui-helpers/loading.js';
 import { _isMobile, publicEntryLinks, handlePublicEntryClick } from './helpers.js';
 import { _syncCoverLibraryMembership } from './grid.js';
 import { openCoverActivity, openSeriesActivity } from './activity.js';
-import { _seriesRowBadges, publicBookTags } from './badges.js';
+import { _seriesRowBadges, childBookRowDetails, publicBookTags } from './badges.js';
 import { coversState } from './state.js';
 import { apiFetch } from '../core/state.js';
 import { closePublicModal, renderPublicProfile, openPublicRun, _destroyPubNetworks } from '../account/public-profile.js';
@@ -30,7 +29,7 @@ export function renderCoverActivity(bookId, bookName, entries, userRating, bookM
   if (displayCover) {
     const coverBadges = _seriesRowBadges(bookMeta);
     headerHtml += `<div class="book-modal-cover-col">` +
-      `<img class="book-modal-cover" src="${escapeHtml(coverThumbnailUrl(displayCover))}" alt="${escapeHtml(bookName)}">` +
+      `<img class="book-modal-cover" src="${escapeHtml(displayCover)}" alt="${escapeHtml(bookName)}" decoding="async">` +
       (coverBadges ? `<div class="book-modal-cover-badges">${coverBadges}</div>` : '') +
       `</div>`;
   }
@@ -54,7 +53,9 @@ export function renderCoverActivity(bookId, bookName, entries, userRating, bookM
   if (bookMeta?.authors) {
     // Rate authors individually across public books, not as one comma-separated credit.
     const ratingsByName = new Map((bookMeta.authorRatings || []).map(r => [r.name, r]));
-    const authorNames = bookMeta.authors.split(/\s*,\s*/).map(a => a.trim()).filter(Boolean);
+    const authorNames = ratingsByName.size
+      ? [...ratingsByName.keys()]
+      : bookMeta.authors.split(/\s*,\s*/).map(a => a.trim()).filter(Boolean);
     const namesHtml = authorNames.map(name => {
       const r = ratingsByName.get(name);
       const ratingHtml = (r?.voteCount > 0)
@@ -65,8 +66,8 @@ export function renderCoverActivity(bookId, bookName, entries, userRating, bookM
     headerHtml += `<div class="book-modal-authors">${namesHtml}</div>`;
   }
   const metaBits = [];
-  if (bookMeta?.totalSections) metaBits.push(`${bookMeta.totalSections} sections`);
-  if (bookMeta?.pages)         metaBits.push(`${bookMeta.pages} pages`);
+  if (bookMeta?.totalSections) metaBits.push(`${Number(bookMeta.totalSections).toLocaleString('en-US')} sections`);
+  if (bookMeta?.pages) metaBits.push(`${Number(bookMeta.pages).toLocaleString('en-US')} pages`);
   if (metaBits.length) headerHtml += `<div class="book-modal-sections">${metaBits.join(' · ')}</div>`;
   const ids = [];
   if (bookMeta?.isbn) ids.push(`ISBN ${escapeHtml(bookMeta.isbn)}`);
@@ -74,7 +75,9 @@ export function renderCoverActivity(bookId, bookName, entries, userRating, bookM
   if (bookMeta?.issn) ids.push(`ISSN ${escapeHtml(bookMeta.issn)}`);
   if (ids.length) headerHtml += `<div class="book-modal-ids">${ids.join(' · ')}</div>`;
   if (displayDescription) {
-    headerHtml += `<div class="book-modal-description">${escapeHtml(displayDescription)}</div>`;
+    const descriptionLanguage = bookMeta.description ? bookMeta.language : null;
+    const direction = /^(ar|fa|he|ur)(?:-|$)/i.test(descriptionLanguage || '') ? 'rtl' : 'auto';
+    headerHtml += `<div class="book-modal-description" dir="${direction}">${escapeHtml(displayDescription)}</div>`;
   }
   const avgRating  = bookMeta?.avgRating ?? null;
   const voteCount  = bookMeta?.voteCount ?? 0;
@@ -111,8 +114,7 @@ export function renderCoverActivity(bookId, bookName, entries, userRating, bookM
     headerHtml += bookMeta.children.map(c =>
       `<button class="book-modal-child-row" data-book-id="${c.id}" data-book-name="${escapeHtml(c.name)}">
         <span class="child-row-name">${escapeHtml(c.name)}</span>
-        <span class="child-row-badges">${publicBookTags(c)}${_seriesRowBadges(c)}</span>
-        ${c.total_sections ? `<span class="child-row-sections">${c.total_sections} sections</span>` : ''}
+        ${childBookRowDetails(c, c.total_sections, 'sections')}
         <span class="child-row-arrow">›</span>
       </button>`
     ).join('');
@@ -217,14 +219,15 @@ export function renderCoverActivity(bookId, bookName, entries, userRating, bookM
           initialPdfSize:       bookMeta?.pdfSize        || null,
           initialPages:         bookMeta?.pages          ? String(bookMeta.pages) : '',
           initialAuthors:       bookMeta?.authors        || '',
+          initialLanguage: bookMeta?.language,
           initialDescription:   bookMeta?.description    || '',
           initialIsPublic:      bookMeta?.isPublic       ?? true,
           initialSeriesName:    bookMeta?.seriesName     || '',
           initialSeriesNumber:  bookMeta?.seriesNumber   || '',
-          onSave: async (name, isbn, issn, asin, pages, authors, description, isPublic, seriesName, seriesNum) => {
+          onSave: async (name, isbn, issn, asin, pages, authors, description, isPublic, seriesName, seriesNum, language) => {
             const res = await apiFetch(`/api/books/${bookId}`, {
               method: 'PATCH',
-              body: JSON.stringify({ name, total_sections: 0, isbn: isbn || null, issn: issn || null, asin: asin || null, pages: pages || null, authors: authors || null, description: description || null, is_public: isPublic, series_name: seriesName || null, series_number: seriesNum || null, is_container: 1 }),
+              body: JSON.stringify({ name, total_sections: 0, isbn: isbn || null, issn: issn || null, asin: asin || null, pages: pages || null, authors: authors || null, description: description || null, language, is_public: isPublic, series_name: seriesName || null, series_number: seriesNum || null, is_container: 1 }),
             });
             if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t('err.save'));
             await coversState._hooks.applySavedBookResponse?.(res);
@@ -246,6 +249,7 @@ export function renderCoverActivity(bookId, bookName, entries, userRating, bookM
         initialPdfSize:       bookMeta?.pdfSize        || null,
         initialPages:         bookMeta?.pages          ? String(bookMeta.pages) : '',
         initialAuthors:       bookMeta?.authors        || '',
+        initialLanguage: bookMeta?.language,
         initialDescription:   bookMeta?.description    || '',
         initialIsPublic:      bookMeta?.isPublic       ?? true,
         // Edit only the book's direct series membership, not the anthology-inherited display context.
@@ -255,10 +259,10 @@ export function renderCoverActivity(bookId, bookName, entries, userRating, bookM
         initialParentBookId:  bookMeta?.parentId       || null,
         initialBookOrder:     bookMeta?.bookOrder      ?? null,
         minSections: 1,
-        onSave: async (name, sections, isbn, issn, asin, pages, authors, description, discoverableSections, isPublic, seriesName, seriesNumber, isContainer, parentId, bookOrder, maxSectionNumber) => {
+        onSave: async (name, sections, isbn, issn, asin, pages, authors, description, discoverableSections, isPublic, seriesName, seriesNumber, isContainer, parentId, bookOrder, maxSectionNumber, language) => {
           const res = await apiFetch(`/api/books/${bookId}`, {
             method: 'PATCH',
-            body: JSON.stringify({ name, total_sections: sections, max_section_number: maxSectionNumber, isbn: isbn || null, issn: issn || null, asin: asin || null, pages: pages || null, authors: authors || null, description: description || null, discoverable_sections: discoverableSections ?? null, is_public: isPublic, series_name: seriesName || null, series_number: seriesNumber || null, is_container: !!isContainer, parent_book_id: parentId || null, book_order: bookOrder ?? null }),
+            body: JSON.stringify({ name, total_sections: sections, max_section_number: maxSectionNumber, isbn: isbn || null, issn: issn || null, asin: asin || null, pages: pages || null, authors: authors || null, description: description || null, language, discoverable_sections: discoverableSections ?? null, is_public: isPublic, series_name: seriesName || null, series_number: seriesNumber || null, is_container: !!isContainer, parent_book_id: parentId || null, book_order: bookOrder ?? null }),
           });
           if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t('err.save'));
           await coversState._hooks.applySavedBookResponse?.(res);
@@ -270,18 +274,15 @@ export function renderCoverActivity(bookId, bookName, entries, userRating, bookM
 
   const openOwnedBtn = body.querySelector('.open-owned-book-btn');
   if (openOwnedBtn) {
-    openOwnedBtn.addEventListener('click', async (e) => {
+    openOwnedBtn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
       // Use /mobile rather than the desktop play view.
       const targetBookId = +openOwnedBtn.dataset.bookId;
       // Pass the book ID so the mobile reader opens this book.
       if (_isMobile()) { window.location.href = `/mobile?book=${encodeURIComponent(targetBookId)}`; return; }
-      openOwnedBtn.disabled = true;
-      openOwnedBtn.textContent = t('covers.opening');
-      coversState._hooks.lockView?.('book', 1500);
-      await coversState._hooks.navigateToBook?.(targetBookId);
       closePublicModal();
+      void coversState._hooks.navigateToBook?.(targetBookId);
     });
   }
 

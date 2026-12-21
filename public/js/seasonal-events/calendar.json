@@ -144,7 +144,10 @@
     "xpMultiplier": 2,
     "partyXpEvents": true,
     "partyXpMultiplier": 5,
+    "xpMultipliers": { "create_party": 5, "join_party": 5 },
     "xpEvents": [
+      "create_party",
+      "join_party",
       "win_run",
       "first_win",
       "first_win_ow",

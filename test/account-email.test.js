@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const Database = require('better-sqlite3');
 const identity = require('../server/db/email-identity');
-const coverPrefs = require('../server/db/cyrillic-cover-preference');
+const coverPrefs = require('../server/db/cover-language-preference');
 
 function fixture(t) {
   const db = new Database(':memory:');
@@ -20,9 +20,10 @@ function fixture(t) {
   const context = vm.createContext({module: {exports: {}}, Buffer, process,
     require(name) {
       if (name === './connection') return {db};
+      if (name === '../tester-accounts') return require('../server/tester-accounts');
       if (name === './bookkeeping') return {};
       if (name === './email-identity') return identity;
-      if (name === './cyrillic-cover-preference') return coverPrefs;
+      if (name === './cover-language-preference') return coverPrefs;
       return require(name);
     }});
   vm.runInContext(fs.readFileSync(require.resolve('../server/db/auth'), 'utf8'), context);
@@ -81,29 +82,33 @@ test('index migration is idempotent and preserves account records', t => {
   assert.deepEqual(db.prepare('SELECT * FROM users').all(), before);
 });
 
-test('country defaults and one-time backfill preserve other preferences and later account choices', async t => {
+test('cover languages default from the account country and preserve explicit choices', async t => {
   const { db, auth } = fixture(t);
   const foreign = await auth.createUser('Visitor', 'test password', null, { country: 'DE' });
   const local = await auth.createUser('Local', 'test password', null, { country: 'bg' });
   const unknown = await auth.createUser('Unknown', 'test password', null);
-  assert.equal(auth.getUserPrefs(foreign.id).hideCyrillicCovers, '1');
-  assert.equal(auth.getUserPrefs(local.id).hideCyrillicCovers, '0');
-  assert.equal(auth.getUserPrefs(unknown.id).hideCyrillicCovers, undefined);
-
-  db.prepare('UPDATE users SET active_country = ?, last_country = ? WHERE id = ?')
-    .run('DE', 'BG', foreign.id);
-  db.prepare('UPDATE users SET last_country = ? WHERE id = ?').run('BG', local.id);
-  db.prepare('INSERT INTO admin_settings (key, value) VALUES (?, ?)').run('hide_cyrillic_covers_country_backfill', '1');
+  const languages = user => Array.from(auth.getUserPrefs(user.id).coverDisplayLanguages);
+  assert.deepEqual(languages(foreign), ['en', 'de']);
+  assert.deepEqual(languages(local), ['en', 'bg']);
+  assert.deepEqual(languages(unknown), ['en']);
   auth.setUserPrefs(foreign.id, { hideCyrillicCovers: '0', feedFilters: { news: false } });
-  assert.equal(coverPrefs.backfillCyrillicCoverPreference(db), 1);
-  assert.equal(auth.getUserPrefs(foreign.id).hideCyrillicCovers, '1');
+  assert.equal(auth.getUserPrefs(foreign.id, { withDefaults: false }).coverDisplayLanguages, undefined);
+  assert.equal(auth.getUserPrefs(foreign.id).hideCyrillicCovers, undefined);
   assert.equal(auth.getUserPrefs(foreign.id).feedFilters.news, false);
-  assert.equal(auth.getUserPrefs(local.id).hideCyrillicCovers, '0');
-  assert.equal(auth.getUserPrefs(unknown.id).hideCyrillicCovers, undefined);
-
-  db.prepare('UPDATE users SET last_country = ? WHERE id = ?').run('GB', unknown.id);
-  assert.equal(auth.getUserPrefs(unknown.id).hideCyrillicCovers, '1');
-  auth.setUserPrefs(foreign.id, { hideCyrillicCovers: '0' });
-  assert.equal(coverPrefs.backfillCyrillicCoverPreference(db), 0);
-  assert.equal(auth.getUserPrefs(foreign.id).hideCyrillicCovers, '0');
+  db.prepare('UPDATE users SET active_country = ?, last_country = ? WHERE id = ?')
+    .run('ZZ', 'PH', foreign.id);
+  assert.deepEqual(languages(foreign), ['en', 'fil']);
+  auth.setUserPrefs(foreign.id, { coverDisplayLanguages: ['fr', 'fr', 'invalid'] });
+  assert.deepEqual(languages(foreign), ['fr']);
+  assert.deepEqual(Array.from(auth.getUserPrefs(foreign.id).coverDisplayLanguageDefaults), ['en', 'fil']);
+  assert.equal(auth.getUserPrefs(foreign.id, { withDefaults: false }).coverDisplayLanguageDefaults, undefined);
+  auth.setUserPrefs(foreign.id, { coverDisplayLanguages: [] });
+  assert.deepEqual(languages(foreign), []);
+  coverPrefs.backfillCoverLanguages(db);
+  assert.deepEqual(languages(foreign), [], 'an explicit empty selection is retained');
+  assert.deepEqual(Array.from(auth.getUserPrefs(local.id, { withDefaults: false }).coverDisplayLanguages), ['bg', 'en']);
+  auth.setUserPrefs(local.id, { coverDisplayLanguages: ['fr'], feedFilters: { news: false } });
+  coverPrefs.backfillCoverLanguages(db);
+  assert.equal(auth.getUserPrefs(local.id).feedFilters.news, false);
+  assert.deepEqual(languages(local), ['fr']);
 });

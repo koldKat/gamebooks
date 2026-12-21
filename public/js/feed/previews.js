@@ -3,6 +3,9 @@ import { escapeHtml } from '../core/util.js';
 import { t } from '../i18n.js';
 
 let _previewLoadCleanup = null;
+let _previewSize = null;
+let _previewFrame = null;
+let _previewPoint = null;
 function _clearPreviewLoad() {
   _previewLoadCleanup?.();
   _previewLoadCleanup = null;
@@ -11,7 +14,11 @@ function _clearPreviewLoad() {
 // Hides the hover image preview (avatar/cover, wired up per-render further
 // down) - shared by the normal mouseleave path and the click guard below.
 export function _hideFeedPreview() {
+  if (_previewFrame !== null) cancelAnimationFrame(_previewFrame);
+  _previewFrame = null;
+  _previewPoint = null;
   _clearPreviewLoad();
+  _previewSize = null;
   const preview = document.getElementById('feed-img-preview');
   if (!preview) return;
   preview.style.display = 'none';
@@ -25,31 +32,20 @@ export function _hideFeedPreview() {
   }
   if (previewFooter) previewFooter.style.display = 'none';
   if (previewLevel) { previewLevel.textContent = ''; previewLevel.style.display = 'none'; }
-  const bar = document.getElementById('feed-img-bar');
-  if (bar) {
-    bar._loadTimer = clearTimeout(bar._loadTimer);
-    bar.style.transition = 'none';
-    bar.style.width = '0';
-    bar.style.opacity = '0';
-  }
 }
 // Dismiss on click because opening an overlay may not trigger mouseleave.
 // Register once, not per feed render.
 document.addEventListener('click', _hideFeedPreview);
 
-function _positionFeedPreview(ev) {
-  const preview = document.getElementById('feed-img-preview');
-  const footer = document.getElementById('feed-img-preview-footer');
+function _positionFeedPreview(preview, ev) {
+  if (!_previewSize) return;
+  const { width, height } = _previewSize;
   const offset = 14;
   let x = ev.clientX + offset;
   let y = ev.clientY + offset;
-  const footerVisible = preview.classList.contains('feed-img-preview--avatar') && footer && footer.style.display !== 'none';
-  const previewWidth = Math.max(preview.offsetWidth, footerVisible ? footer.offsetWidth : 0);
-  const previewHeight = preview.offsetHeight + (footerVisible ? footer.offsetHeight + 6 : 0);
-  if (x + previewWidth  > window.innerWidth)  x = ev.clientX - previewWidth  - offset;
-  if (y + previewHeight > window.innerHeight) y = ev.clientY - previewHeight - offset;
-  preview.style.left = x + 'px';
-  preview.style.top  = y + 'px';
+  if (x + width > window.innerWidth) x = ev.clientX - width - offset;
+  if (y + height > window.innerHeight) y = ev.clientY - height - offset;
+  preview.style.transform = `translate(${x}px, ${y}px)`;
 }
 
 function _feedHoverThumbWidth() {
@@ -69,11 +65,11 @@ export function bindFeedPreviews(el) {
     const url = item.dataset.avatar || (isCover ? coverThumbnailUrl(item.dataset.cover) : null);
     const userLevel = item.dataset.userLevel || '';
     const userTitle = item.dataset.userTitle || '';
-    item.addEventListener('mouseenter', ev => {
+    const showPreview = ev => {
       _clearPreviewLoad();
-      if (!url && !userLevel && !userTitle) return;
       const thumbWidth = _feedHoverThumbWidth();
       if (url) {
+        previewImg.decoding = 'async';
         previewImg.src = url;
         previewImg.style.display = 'block';
         previewImg.style.width  = `${thumbWidth}px`;
@@ -92,43 +88,53 @@ export function bindFeedPreviews(el) {
         previewLevel.style.display = 'none';
       }
       preview.style.display = 'block';
-      _positionFeedPreview(ev);
+      const footerVisible = previewFooter.style.display === 'block';
+      _previewSize = {
+        width: Math.max(preview.offsetWidth, footerVisible ? previewFooter.offsetWidth : 0),
+        height: preview.offsetHeight + (footerVisible ? previewFooter.offsetHeight + 6 : 0),
+      };
+      _positionFeedPreview(preview, ev);
 
-      const bar = document.getElementById('feed-img-bar');
-      bar._loadTimer = clearTimeout(bar._loadTimer);
-      if (!url) {
-        bar.style.transition = 'none';
-        bar.style.width = '0';
-        bar.style.opacity = '0';
-      } else if (previewImg.complete && previewImg.naturalWidth) {
-        bar.style.transition = 'none';
-        bar.style.width = '0';
-        bar.style.opacity = '0';
-      } else {
-        bar.style.transition = 'none';
-        bar.style.width = '0';
-        bar.style.opacity = '1';
-        void bar.offsetWidth;
-        bar.style.transition = 'width 1.5s cubic-bezier(0.1,0.4,0.5,1)';
-        bar.style.width = '80%';
+      if (url && !previewImg.complete) {
+        const bar = document.getElementById('feed-img-bar');
+        const progress = bar.animate([
+          { transform: 'scaleX(0)', opacity: 1 },
+          { transform: 'scaleX(0.8)', opacity: 1 },
+        ], {
+          duration: 1500, easing: 'cubic-bezier(0.1,0.4,0.5,1)', fill: 'forwards',
+        });
         const finish = () => {
           _clearPreviewLoad();
-          bar.style.transition = 'width 0.1s ease';
-          bar.style.width = '100%';
-          bar._loadTimer = setTimeout(() => {
-            bar.style.transition = 'opacity 0.3s ease';
-            bar.style.opacity = '0';
-          }, 120);
+          const completion = bar.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300 });
+          _previewLoadCleanup = () => completion.cancel();
         };
         previewImg.addEventListener('load',  finish, { once: true });
         previewImg.addEventListener('error', finish, { once: true });
         _previewLoadCleanup = () => {
+          progress.cancel();
           previewImg.removeEventListener('load', finish);
           previewImg.removeEventListener('error', finish);
         };
       }
+    };
+    item.addEventListener('mouseenter', ev => {
+      if (!url && !userLevel && !userTitle) return;
+      if (_previewFrame !== null) cancelAnimationFrame(_previewFrame);
+      _previewPoint = ev;
+      // Let the link paint its hover state before measuring or loading a preview.
+      _previewFrame = requestAnimationFrame(() => {
+        _previewFrame = requestAnimationFrame(() => {
+          _previewFrame = null;
+          const point = _previewPoint;
+          _previewPoint = null;
+          if (item.isConnected) showPreview(point);
+        });
+      });
     });
-    item.addEventListener('mousemove', _positionFeedPreview);
+    item.addEventListener('mousemove', ev => {
+      if (_previewFrame !== null) _previewPoint = ev;
+      _positionFeedPreview(preview, ev);
+    });
     item.addEventListener('mouseleave', _hideFeedPreview);
   });
 }

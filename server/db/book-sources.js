@@ -22,7 +22,8 @@ function createBookSources(db) {
   const byId = db.prepare(`SELECT s.url, s.kind FROM books b
     LEFT JOIN books p ON p.id = b.parent_book_id
     JOIN book_sources s ON s.book_id = COALESCE(p.id, b.id)
-    WHERE b.id = ?`);
+    WHERE b.id = ? AND NOT EXISTS (SELECT 1 FROM custom_book_translations t
+      WHERE t.book_id IN (b.id, p.id))`);
   const all = db.prepare(`SELECT b.id, b.name, b.authors, s.url, s.kind, b.has_live_reading AS hasLiveReading, b.is_container AS isContainer,
       COALESCE(p.id, b.id) AS sourceBookId, COALESCE(p.name, b.name) AS sourceBookName
     FROM books b

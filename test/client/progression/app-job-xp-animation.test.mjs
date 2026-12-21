@@ -7,11 +7,12 @@ function setup() {
   const elements=new Map(),frames=new Map();let now=0,id=0;
   for(const key of ['app-xp-summary','app-xp-level','app-xp-title','app-xp-hb-rate','app-xp-bar-fill','app-xp-text','app-xp-boost',
     'app-job-xp-summary','app-job-xp-fill','app-job-xp-level','app-job-xp-title','app-job-xp-label','app-job-xp-next-ruby','app-job-xp-ruby-cost','app-job-xp-bar',
-    'books-app-xp-panel','books-app-mini-level-fill','books-app-mini-job','books-app-mini-job-fill'])elements.set(key,{style:{},hidden:true,attributes:{},setAttribute(k,v){this.attributes[k]=v;},removeAttribute(k){delete this.attributes[k];}});
+    'books-app-xp-panel','books-app-mini-level-fill','books-app-mini-job','books-app-mini-job-fill'])
+    elements.set(key,{style:{},hidden:true,attributes:{},setAttribute(k,v){this.attributes[k]=v;},removeAttribute(k){delete this.attributes[k];}});
   const context=vm.createContext({document:{getElementById:id=>elements.get(id)},t:(key,p)=>p?.n==null?key:`${key} ${p.n}`,
     performance:{now:()=>now},waitForCameraIdle:()=>false,requestAnimationFrame:fn=>{frames.set(++id,fn);return id;}});
   const source=fs.readFileSync('public/js/progression/app-xp.js','utf8');
-  vm.runInContext(source.slice(source.indexOf('function _hbRateText'),source.indexOf('// Average levels')),context);
+  vm.runInContext(source.slice(source.indexOf('function _hbRateText'),source.indexOf('let _appXpFetchPromise')),context);
   return {elements,frames,render:context._render,pending:()=>vm.runInContext('_animQueue.length',context),
     step:ms=>{now+=ms;const pending=[...frames.values()];frames.clear();for(const fn of pending)fn(now);}};
 }

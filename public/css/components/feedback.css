@@ -368,20 +368,37 @@
   background: rgba(124, 58, 237, 0.08);
 }
 .inbox-item-meta {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
+  gap: 0.4rem;
+  align-items: baseline;
   font-size: 0.75rem;
   margin-bottom: 0.2rem;
 }
-.inbox-item-date {
+.inbox-item-dates,
+.inbox-conv-date {
+  display: inline-flex;
+  gap: 0.15rem 0.7rem;
+  white-space: nowrap;
   color: #9ca3af;
+}
+.inbox-item-dates {
+  align-items: center;
+}
+.inbox-item-dates > span {
+  inline-size: 18ch;
+  text-align: center;
 }
 .inbox-item-count {
   color: #6b7280;
+  text-align: right;
 }
 .inbox-item-from {
   color: #f5a623;
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .inbox-item-preview {
   color: #9ca3af;
@@ -403,8 +420,13 @@
 }
 .inbox-conv-date {
   font-size: 0.8rem;
-  line-height: 1;
-  color: #9ca3af;
+  line-height: 1.2;
+  flex-wrap: wrap;
+}
+@media (max-width: 520px) {
+  .inbox-item-dates {
+    flex-direction: column;
+  }
 }
 #inbox-messages {
   flex: 1;
@@ -655,3 +677,5 @@
   margin-top: 0;
   min-width: 0;
 }
+
+.stats-emeralds {color:#86efac;}

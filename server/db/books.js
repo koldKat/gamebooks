@@ -3,6 +3,7 @@
 // Book, library, stash, series, run, enemy, and rating persistence.
 
 const { db, _foldForSearch, _naturalCompare, _naturalCompareByName, _getPdfSize } = require('./connection');
+const { createAuthorRatings } = require('./author-ratings');
 const {
   awardXp, awardCoins, reportGemReward, _discoveredSet, _mappedSet, _checkGroupMilestone,
 } = require('./xp');
@@ -10,6 +11,7 @@ const { awardRatingVote } = require('./vote-gems');
 const { getPublicAdaptationSeriesIds } = require('./reader-adaptations');
 const { leaveParty } = require('./parties');
 const { uncountedReadingSections, supplementalSectionSql, restoreCompletedEndingMappings } = require('./reading-section-counts');
+const { getAuthorRatings: _getAuthorRatings, linkAuthors } = createAuthorRatings(db);
 
 // Live reading is account-unrestricted; retain one gate for any future access policy.
 function _canLiveRead(_userId) {
@@ -49,7 +51,8 @@ function getBooks(userId, hasPdfAccess = false) {
   const rows = db.prepare(`
     SELECT b.id, b.name, b.total_sections, b.max_section_number, b.discoverable_sections,
            b.isbn, b.issn, b.asin, b.cover_path, b.pdf_path, b.created_at, b.created_by, b.is_public, b.is_nsfw,
-           b.pages, b.authors, b.description, age.age AS age_rating,
+           b.pages, b.authors, b.description, b.language,
+           CASE WHEN rank_review.book_id IS NOT NULL THEN COALESCE(rank_review.age, 'nr') ELSE age.age END AS age_rating,
            EXISTS(SELECT 1 FROM custom_book_translations t WHERE t.book_id = b.id) AS is_fan_translation,
            EXISTS(SELECT 1 FROM book_reader_adaptations a WHERE a.book_id = b.id) AS is_adaptation,
            b.series_id, b.series_number, b.is_container, b.parent_book_id, b.book_order, b.has_battle_sim, b.has_live_reading,
@@ -63,6 +66,8 @@ function getBooks(userId, hasPdfAccess = false) {
     LEFT JOIN book_reading_entries e ON e.book_id = b.id
     LEFT JOIN book_age_ratings age ON age.book_id = b.id AND b.is_container = 0
       AND EXISTS (SELECT 1 FROM book_sections imported WHERE imported.book_id = b.id)
+    LEFT JOIN book_unimported_rating_reviews rank_review ON rank_review.book_id = b.id AND b.is_container = 0
+      AND NOT EXISTS (SELECT 1 FROM book_sections imported WHERE imported.book_id = b.id)
     WHERE ub.user_id = ?
     ORDER BY ub.created_at ASC
   `).all(userId);
@@ -841,7 +846,7 @@ function normalizeSeriesNumber(value) {
   return String(value ?? '').trim().replace(/^(\d+)\.0+$/, '$1') || null;
 }
 
-function createBook(userId, name, totalSections, isbn, issn, asin, pages, authors, description, seriesId, seriesNumber, isContainer, parentBookId, bookOrder, isPublic = false, maxSectionNumber = null, isNsfw = false) {
+function createBook(userId, name, totalSections, isbn, issn, asin, pages, authors, description, seriesId, seriesNumber, isContainer, parentBookId, bookOrder, isPublic = false, maxSectionNumber = null, isNsfw = false, language = null) {
   maxSectionNumber = isContainer ? null : (maxSectionNumber ?? totalSections);
   const savedSeriesNumber = normalizeSeriesNumber(seriesNumber);
   const initialState = JSON.stringify({
@@ -856,9 +861,9 @@ function createBook(userId, name, totalSections, isbn, issn, asin, pages, author
   const bookResult = db.prepare(
     `INSERT INTO books (
       name, total_sections, max_section_number, isbn, issn, asin, pages, authors, description, created_by,
-      series_id, series_number, is_container, parent_book_id, book_order, is_public, published_at, is_nsfw
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN strftime('%s','now') ELSE NULL END, ?)`
-  ).run(name, totalSections, maxSectionNumber, isbn || null, issn || null, asin || null, pages || null, normalizeAuthors(authors), description || null, userId, seriesId || null, savedSeriesNumber, isContainer ? 1 : 0, parentBookId || null, bookOrder ?? null, isPublic ? 1 : 0, isPublic ? 1 : 0, isNsfw ? 1 : 0);
+      series_id, series_number, is_container, parent_book_id, book_order, is_public, published_at, is_nsfw, language
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN strftime('%s','now') ELSE NULL END, ?, ?)`
+  ).run(name, totalSections, maxSectionNumber, isbn || null, issn || null, asin || null, pages || null, normalizeAuthors(authors), description || null, userId, seriesId || null, savedSeriesNumber, isContainer ? 1 : 0, parentBookId || null, bookOrder ?? null, isPublic ? 1 : 0, isPublic ? 1 : 0, isNsfw ? 1 : 0, language);
   const bookId = bookResult.lastInsertRowid;
   db.prepare(
     'INSERT INTO user_books (user_id, book_id, state_data) VALUES (?, ?, ?)'
@@ -875,6 +880,7 @@ function createBook(userId, name, totalSections, isbn, issn, asin, pages, author
     pages: pages || null,
     authors: authors || null,
     description: description || null,
+    language,
     is_public: isPublic ? 1 : 0,
   };
 }
@@ -959,7 +965,7 @@ function getActiveBookInSeries(userId, seriesId) {
 
 function getBookById(bookId) {
   const book = db.prepare(`
-    SELECT id, name, total_sections, max_section_number, created_by, is_public, is_container, parent_book_id, cover_path, pdf_path
+    SELECT id, name, total_sections, max_section_number, created_by, is_public, is_container, parent_book_id, cover_path, pdf_path, language
     FROM books
     WHERE id = ?
   `).get(bookId) ?? null;
@@ -1041,7 +1047,7 @@ function resetBookProgress(userId, bookId) {
   return tx() ? stateObj : null;
 }
 
-function updateBook(userId, bookId, name, totalSections, isbn, issn, asin, pages, authors, description, discoverableSections, isPublic, isAdmin = false, seriesId, seriesNumber, isContainer, parentBookId, bookOrder, maxSectionNumber) {
+function updateBook(userId, bookId, name, totalSections, isbn, issn, asin, pages, authors, description, discoverableSections, isPublic, isAdmin = false, seriesId, seriesNumber, isContainer, parentBookId, bookOrder, maxSectionNumber, language) {
   // Verify user tracks this book (or is admin)
   let ub = db.prepare('SELECT state_data FROM user_books WHERE book_id = ? AND user_id = ?').get(bookId, userId);
   if (!ub && isAdmin) {
@@ -1071,12 +1077,13 @@ function updateBook(userId, bookId, name, totalSections, isbn, issn, asin, pages
         description = ?, discoverable_sections = ?, is_public = ?,
         published_at = CASE WHEN ? THEN strftime('%s','now') ELSE published_at END,
         series_id = ?, series_number = ?, is_container = ?, parent_book_id = ?, book_order = ?,
+        language = CASE WHEN ? THEN ? ELSE language END,
         updated_at = strftime('%s','now')
     WHERE id = ?
   `).run(name, totalSections, maxSectionNumber, isbn || null, issn || null, asin || null, pages || null,
          normalizeAuthors(authors), description || null, discoverableSections ?? null, isPublic ? 1 : 0, firstPublish ? 1 : 0,
          seriesId ?? null, normalizeSeriesNumber(seriesNumber), isContainer ? 1 : 0, parentBookId ?? null, bookOrder ?? null,
-         bookId);
+         language !== undefined ? 1 : 0, language ?? null, bookId);
   db.prepare(`
     UPDATE user_books SET state_data = ?, updated_at = strftime('%s','now')
     WHERE book_id = ? AND user_id = ?
@@ -1246,29 +1253,6 @@ function _getAggregateRating(bookId) {
   return { avgRating: row?.avg_rating ?? null, voteCount: row?.vote_count || 0 };
 }
 
-// Average individual ratings across public books crediting the exact author name, not book averages.
-function _getAuthorRatings(authorsField) {
-  const names = (authorsField || '').split(/\s*,\s*/).map(a => a.trim()).filter(Boolean);
-  if (!names.length) return [];
-  const ratedBooks = db.prepare(
-    `SELECT b.authors, SUM(ub.rating) AS rating_sum, COUNT(ub.rating) AS vote_count
-     FROM books b JOIN user_books ub ON ub.book_id = b.id
-     WHERE b.is_public = 1 AND b.authors IS NOT NULL AND ub.rating IS NOT NULL
-     GROUP BY b.id`
-  ).all();
-  const totals = new Map(names.map(name => [name, { sum: 0, count: 0 }]));
-  for (const book of ratedBooks) {
-    for (const name of new Set(book.authors.split(/\s*,\s*/).map(a => a.trim()))) {
-      const total = totals.get(name);
-      if (total) { total.sum += book.rating_sum; total.count += book.vote_count; }
-    }
-  }
-  return names.map(name => {
-    const total = totals.get(name);
-    return { name, avgRating: total.count ? total.sum / total.count : null, voteCount: total.count };
-  });
-}
-
 const _RUN_EVENTS = `('win_run','death_run','battle_run')`;
 
 // Returns true if user has completed at least one run of any kind for a standalone book.
@@ -1391,6 +1375,6 @@ module.exports = {
   removeSeriesEntryOnly, removeSeriesFromLibrary, createSeries, getPublicSeriesInfo,
   normalizeAuthors, createBook, getBookState, getActiveBookInSeries, getBookById, saveBookState, resetBookProgress,
   updateBook, getNotebook, setNotebook, deleteBook, addBookToLibrary,
-  _getUserBookId, _getAggregateRating, _getAuthorRatings, canUserRateBook, canUserRateSeries,
+  _getUserBookId, _getAggregateRating, _getAuthorRatings, linkAuthors, canUserRateBook, canUserRateSeries,
   getBookRating, setBookRating, _getAggregateSeriesRating, getSeriesRating, setSeriesRating,
 };

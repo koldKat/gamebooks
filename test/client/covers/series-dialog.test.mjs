@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 const source = readFileSync(new URL('../../../public/js/covers/series-dialog.js', import.meta.url), 'utf8')
   .replace(/^import .*;\n/gm, '').replace('export function ', 'function ');
+const rowDetails = readFileSync(new URL('../../../public/js/covers/badges.js', import.meta.url), 'utf8')
+  .match(/^export function childBookRowDetails[\s\S]*?^}/m)[0].replace('export ', '');
 function render({ moderator = true, admin = false, isPublic = true, loggedIn = true, isOwner = false, books = [], nsfwBooks = [], nsfwSeries = false } = {}) {
   let click, args;
   const refreshes = [];
@@ -17,7 +19,7 @@ function render({ moderator = true, admin = false, isPublic = true, loggedIn = t
     }, querySelectorAll: () => [],
   };
   const title = {};
-  runInNewContext(source + '\nrenderSeriesActivity(data);', {
+  runInNewContext(rowDetails + '\n' + source + '\nrenderSeriesActivity(data);', {
     data: { id: 12, name: 'Series', description: 'Blurb', isPublic, isOwner, isOpenWorld: true, books },
     document: { getElementById: id => id === 'pub-modal-body' ? body : id === 'pub-modal-title' ? title : { style: {} } },
     getToken: () => loggedIn ? 'token' : null, escapeHtml: String, t: key => key, publicEntryLinks: () => '',
@@ -33,10 +35,19 @@ test('mixed public series label only flagged members, and flagged series label t
   const books = [{ id: 1, name: 'Flagged', hasLiveReading: true }, { id: 2, name: 'Unflagged' }];
   const mixed = render({ books, nsfwBooks: [1] });
   assert.doesNotMatch(mixed.title.innerHTML, /pub-nsfw-tag/);
-  assert.match(mixed.body.html, /Flagged<\/span>\s*<span class="child-row-badges"><span class="pub-nsfw-tag">NSFW<\/span><span class="reading-badge">/);
+  assert.match(mixed.body.html, /Flagged<\/span>\s*<span class="child-row-badges"><span class="pub-nsfw-tag">NSFW<\/span><span class="child-row-media"><span class="reading-badge">/);
   assert.equal(mixed.body.html.match(/pub-nsfw-tag/g).length, 1);
   assert.match(render({ books, nsfwBooks: [1, 2], nsfwSeries: true }).title.innerHTML, /pub-nsfw-tag/);
 });
+test('public series dialog uses original covers for books and anthologies', () => {
+  const { body } = render({ books: [
+    { id: 1, name: 'Book', coverUrl: '/covers/book.jpg' },
+    { id: 2, name: 'Anthology', coverUrl: '/covers/anthology.jpg', isContainer: true, children: [] },
+  ] });
+  assert.match(body.html, /class="book-modal-cover" src="\/covers\/book\.jpg"/);
+  assert.match(body.html, /class="book-modal-cover" src="\/covers\/anthology\.jpg"/);
+});
+
 test('series show role labels only when editing another owner\'s series', () => {
   for (const role of ['admin', 'moderator']) {
     const options = { moderator: false, [role]: true };

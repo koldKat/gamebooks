@@ -3,10 +3,11 @@ import { escapeHtml } from '../core/util.js';
 import { publicName } from '../core/public-name.js';
 import { t } from '../i18n.js';
 import { _makeEntryHtml } from './entries.js';
-import { nsfwTag } from './formatting.js';
 import { renderFeedTime } from './timestamps.js';
 
-export function createDayRenderer() {
+const groupChevron = '<span class="feed-group-chevron" aria-hidden="true"></span>';
+
+export function createDayRenderer({ asRows = false, expandedGroups = null } = {}) {
   const COLLAPSE_THRESHOLD = 6;
 
   function entryUserKey(e) {
@@ -46,14 +47,20 @@ export function createDayRenderer() {
 
   function renderDayItems(items, dayKey) {
     const thisDayIndex = dayKey ?? dayIndex++;
-    const groupId = key => 'feed-collapse-' + encodeURIComponent(thisDayIndex + ':' + key);
+    const groupKey = key => `${thisDayIndex}:${key}`.replaceAll('\0', '\uFFFD');
+    const groupId = key => 'feed-collapse-' + encodeURIComponent(`${thisDayIndex}:${key}`);
+    function renderGroupBody(key, renderChildren) {
+      const children = !expandedGroups || expandedGroups.has(groupKey(key)) ? renderChildren() : '';
+      return `<div class="feed-group-body" id="${groupId(key)}" hidden>${children}</div>`;
+    }
     // Keep one-time book, series, and anthology achievements outside ordinary action groups.
-    const skipTypes = new Set(['level_up', 'job_level_up', 'user_joined', 'book_rated', 'series_rated', 'book_created', 'series_created', 'all_visited', 'all_discovered', 'first_win', 'first_loss', 'first_battle_death', 'visit_all_series', 'discover_all_series', 'visit_all_anthology', 'discover_all_anthology']);
-    const userCounts = new Map();
+    const skipTypes = new Set(['announcement', 'level_up', 'job_level_up', 'user_joined', 'book_rated', 'series_rated', 'book_created', 'series_created', 'all_visited', 'all_discovered', 'first_win', 'first_loss', 'first_battle_death', 'visit_all_series', 'discover_all_series', 'visit_all_anthology', 'discover_all_anthology']);
+    const itemsByUser = new Map();
     for (const e of items) {
       if (skipTypes.has(e.type)) continue;
       const k = entryUserKey(e);
-      userCounts.set(k, (userCounts.get(k) || 0) + 1);
+      if (!itemsByUser.has(k)) itemsByUser.set(k, []);
+      itemsByUser.get(k).push(e);
     }
 
     const joinItems = items.filter(e => e.type === 'user_joined');
@@ -107,7 +114,9 @@ export function createDayRenderer() {
 
     const creationKind = e => {
       if (e.type === 'series_created') return 'series';
-      if (looseBatchHeads.get(e)?.type === 'series_books_created') return 'books_in_series';
+      const containerType = looseBatchHeads.get(e)?.type;
+      if (containerType === 'series_books_created') return 'books_in_series';
+      if (containerType === 'anthology_books_created') return 'books_in_anthologies';
       if (e.type === 'book_created' && e.parentBookId == null && e.seriesId == null) {
         return e.isContainer ? 'anthologies' : 'books';
       }
@@ -119,30 +128,44 @@ export function createDayRenderer() {
       const kind = creationKind(e);
       if (!kind) continue;
       const key = JSON.stringify([e.username, kind]);
-      if (!creationGroups.has(key)) creationGroups.set(key, { key, kind, items: [], count: 0 });
-      const group = creationGroups.get(key);
-      group.items.push(e);
-      group.count += kind === 'books_in_series' ? looseBatchChildren.get(e).length : 1;
+      if (!creationGroups.has(key)) creationGroups.set(key, { key, kind, items: [] });
+      creationGroups.get(key).items.push(e);
     }
     const creationGroupFor = new Map();
     for (const group of creationGroups.values()) {
-      if (group.count < COLLAPSE_THRESHOLD || group.items.length < 2) continue;
+      if (group.items.length < COLLAPSE_THRESHOLD) continue;
       for (const e of group.items) {
         creationGroupFor.set(e, group);
       }
     }
 
     // A visible container takes the position of its newest same-day descendant.
-    // Keep event dates and expansion keys intact; only the display order changes.
-    const activityTime = e => new Date(e.type === 'announcement' ? e.updatedAt || e.completedAt : e.completedAt).getTime() || 0;
-    const batchTime = e => (batchChildrenByContainer.get(e) || []).reduce((latest, child) =>
-      Math.max(latest, batchTime(child)), activityTime(e));
-    const catalogTime = e => (looseBatchChildren.get(e) || []).reduce((latest, child) =>
-      Math.max(latest, batchTime(child)), batchTime(e));
+    // Use that time for both sorting and the group header without changing child dates or keys.
+    const activityTime = e => new Date(e.type === 'announcement' ? e.createdAt ?? e.completedAt : e.completedAt).getTime() || 0;
+    const latestTime = (entries, getTime = activityTime) =>
+      entries.reduce((latest, entry) => Math.max(latest, getTime(entry)), 0);
+    const batchTimes = new Map();
+    function batchTime(e) {
+      if (!batchTimes.has(e)) {
+        const latest = (batchChildrenByContainer.get(e) || []).reduce((time, child) =>
+          Math.max(time, batchTime(child)), activityTime(e));
+        batchTimes.set(e, latest);
+      }
+      return batchTimes.get(e);
+    }
+    const catalogTimes = new Map();
+    function catalogTime(e) {
+      if (!catalogTimes.has(e)) {
+        const latest = (looseBatchChildren.get(e) || []).reduce((time, child) =>
+          Math.max(time, batchTime(child)), batchTime(e));
+        catalogTimes.set(e, latest);
+      }
+      return catalogTimes.get(e);
+    }
     const creationTimes = new Map();
     for (const group of creationGroups.values()) {
       group.items.sort((a, b) => catalogTime(b) - catalogTime(a));
-      creationTimes.set(group, group.items.reduce((latest, e) => Math.max(latest, catalogTime(e)), 0));
+      creationTimes.set(group, latestTime(group.items, catalogTime));
     }
     const displayTime = e => creationGroupFor.has(e) ? creationTimes.get(creationGroupFor.get(e)) : catalogTime(e);
     const announcementPriority = e => Number(e.type === 'announcement');
@@ -164,16 +187,16 @@ export function createDayRenderer() {
         ? (children.length === 1 ? 'feed.anthology_in_batch' : 'feed.anthologies_in_batch')
         : children.some(child => child.isContainer) ? 'feed.items_in_batch'
           : (children.length === 1 ? 'feed.book_in_batch' : 'feed.books_in_batch');
-      const toggle = ` <button class="feed-group-toggle feed-group-toggle--inline" data-target="${id}" data-group-key="${escapeHtml(thisDayIndex + ':' + batchKey)}" aria-expanded="false"><span class="feed-group-chevron">▶</span><span class="feed-group-count">${t(countKey, { n: children.length })}</span></button>`;
-      const row = _makeEntryHtml({ ...entry, isNsfw: children.every(child => child.isNsfw) }, toggle,
-        loose ? catalogTime(e) : entry.completedAt);
-      const childHtml = children.map(child => renderCatalogEntry(child, true)).join('');
-      return `<div class="feed-catalog-group${seriesClass}">${row}<div class="feed-group-body" id="${id}" hidden>${childHtml}</div></div>`;
+      const toggle = ` <button class="feed-group-toggle feed-group-toggle--inline" data-target="${id}" data-group-key="${escapeHtml(groupKey(batchKey))}" aria-expanded="false">${groupChevron}<span class="feed-group-count">${t(countKey, { n: children.length })}</span></button>`;
+      const row = _makeEntryHtml(entry, toggle,
+        loose ? catalogTime(e) : batchTime(e));
+      const body = renderGroupBody(batchKey, () => children.map(child => renderCatalogEntry(child, true)).join(''));
+      return `<div class="feed-catalog-group${seriesClass}">${row}${body}</div>`;
     }
 
     const rendered = new Set();
     const renderedCreations = new Set();
-    let out = '';
+    const rows = [];
     for (const e of orderedItems) {
       const creationGroup = creationGroupFor.get(e);
       if (creationGroup) {
@@ -182,58 +205,60 @@ export function createDayRenderer() {
         const key = 'creations:' + creationGroup.key;
         const id = groupId(key);
         const seriesClass = (creationGroup.kind === 'series' || creationGroup.kind === 'books_in_series') ? ' feed-created--series' : '';
-        out += `<div class="feed-user-group feed-user-group--created${seriesClass}">`;
-        out += `<button class="feed-group-toggle" data-target="${id}" data-group-key="${escapeHtml(thisDayIndex + ':' + key)}" aria-expanded="false">`;
-        out += `<span class="feed-group-chevron">▶</span>${renderGroupLabel(e, e.username)}<span class="feed-group-count">${t('feed.' + creationGroup.kind + '_created_today', { n: creationGroup.count })}</span>`;
-        out += nsfwTag(creationGroup.items.every(item => (looseBatchHeads.get(item) || item).isNsfw));
+        let out = `<div class="feed-user-group feed-user-group--created${seriesClass}">`;
+        out += `<button class="feed-group-toggle" data-target="${id}" data-group-key="${escapeHtml(groupKey(key))}" aria-expanded="false">`;
+        out += `${renderGroupLabel(e, e.username)}${groupChevron}<span class="feed-group-count">${t('feed.' + creationGroup.kind + '_created_today', { n: creationGroup.items.length })}</span>`;
         out += renderFeedTime(creationTimes.get(creationGroup), { insideButton: true });
         out += '</button>';
-        out += `<div class="feed-group-body" id="${id}" hidden>${creationGroup.items.map(item => renderCatalogEntry(item)).join('')}</div></div>`;
+        out += renderGroupBody(key, () => creationGroup.items.map(item => renderCatalogEntry(item)).join('')) + '</div>';
+        rows.push(out);
         continue;
       }
       if (skipTypes.has(e.type) && e.type !== 'user_joined') {
         // Ratings and other one-time events stay outside ordinary action groups.
-        out += renderCatalogEntry(e);
+        rows.push(renderCatalogEntry(e));
         continue;
       }
       if (e.type === 'user_joined') {
         if (collapseJoins) {
           if (joinGroupRendered) continue;
           joinGroupRendered = true;
-          const id = groupId('__joins');
-          const children = joinItems.map(item => _makeEntryHtml(item)).join('');
-          out += `<div class="feed-user-group feed-user-group--joins">`;
-          out += `<button class="feed-group-toggle" data-target="${id}" data-group-key="${escapeHtml(thisDayIndex + ':__joins')}" aria-expanded="false">`;
-          out += `<span class="feed-group-chevron">▶</span><span class="feed-group-name">${t('feed.new_adventurers')}</span><span class="feed-group-count">${t('feed.joined_today', { n: joinItems.length })}</span>`;
-          out += `${renderFeedTime(e.completedAt, { insideButton: true })}</button>`;
-          out += `<div class="feed-group-body" id="${id}" hidden>${children}</div>`;
+          const key = '__joins';
+          const id = groupId(key);
+          let out = `<div class="feed-user-group feed-user-group--joins">`;
+          out += `<button class="feed-group-toggle" data-target="${id}" data-group-key="${escapeHtml(groupKey(key))}" aria-expanded="false">`;
+          out += `<span class="feed-group-name">${t('feed.new_adventurers')}</span>${groupChevron}<span class="feed-group-count">${t('feed.joined_today', { n: joinItems.length })}</span>`;
+          out += `${renderFeedTime(latestTime(joinItems), { insideButton: true })}</button>`;
+          out += renderGroupBody(key, () => joinItems.map(item => _makeEntryHtml(item)).join(''));
           out += `</div>`;
+          rows.push(out);
           continue;
         }
-        out += _makeEntryHtml(e);
+        rows.push(_makeEntryHtml(e));
         continue;
       }
       const k = entryUserKey(e);
-      if (userCounts.get(k) >= COLLAPSE_THRESHOLD) {
+      const userItems = itemsByUser.get(k);
+      if (userItems?.length >= COLLAPSE_THRESHOLD) {
         if (rendered.has(k)) continue;
         rendered.add(k);
-        const userItems = items.filter(x => !skipTypes.has(x.type) && entryUserKey(x) === k);
-        const id = groupId('user:' + k);
-        const children = userItems.map(item => _makeEntryHtml(item)).join('');
+        const key = 'user:' + k;
+        const id = groupId(key);
         const isPartyGroup = !!(e.usernames && e.usernames.length > 1);
         const label = renderGroupLabel(e, k);
         const partyTag = isPartyGroup ? ' <span class="feed-party-badge">party</span>' : '';
-        out += `<div class="feed-user-group${isPartyGroup ? ' feed-user-group--party' : ''}">`;
-        out += `<button class="feed-group-toggle" data-target="${id}" data-group-key="${escapeHtml(thisDayIndex + ':user:' + k)}" aria-expanded="false">`;
-        out += `<span class="feed-group-chevron">▶</span>${label}<span class="feed-group-count">${t('feed.actions_today', { n: userItems.length })}</span>${partyTag}${nsfwTag(userItems.every(item => item.isNsfw))}`;
-        out += `${renderFeedTime(e.completedAt, { insideButton: true })}</button>`;
-        out += `<div class="feed-group-body" id="${id}" hidden>${children}</div>`;
+        let out = `<div class="feed-user-group${isPartyGroup ? ' feed-user-group--party' : ''}">`;
+        out += `<button class="feed-group-toggle" data-target="${id}" data-group-key="${escapeHtml(groupKey(key))}" aria-expanded="false">`;
+        out += `${label}${groupChevron}<span class="feed-group-count">${t('feed.actions_today', { n: userItems.length })}</span>${partyTag}`;
+        out += `${renderFeedTime(latestTime(userItems), { insideButton: true })}</button>`;
+        out += renderGroupBody(key, () => userItems.map(item => _makeEntryHtml(item)).join(''));
         out += `</div>`;
+        rows.push(out);
         continue;
       }
-      out += _makeEntryHtml(e);
+      rows.push(_makeEntryHtml(e));
     }
-    return out;
+    return asRows ? rows.filter(Boolean) : rows.join('');
   }
 
   return renderDayItems;

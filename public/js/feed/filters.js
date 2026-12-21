@@ -28,6 +28,6 @@ export function feedHeaderHtml(canFilter, disabled) {
 
 export function bindFeedFilters(root, toggle) {
   root.querySelectorAll('[data-feed-filter]').forEach(button => {
-    button.addEventListener('click', () => toggle(button.dataset.feedFilter));
+    button.addEventListener('click', () => toggle(button.dataset.feedFilter, button));
   });
 }

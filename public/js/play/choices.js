@@ -1,6 +1,6 @@
 // choices.js - Internal play-screen module; use ../play.js externally.
 
-import { state, saveState, isTerminal, parseSecId, isValidSecId, allDiscoveredSections } from '../core/state.js';
+import { state, saveState, isTerminal, parseSecId, isValidSecId, allDiscoveredSections, hasVisitedSection } from '../core/state.js';
 import { t } from '../i18n.js';
 import { naturalCompare } from '../core/sort.js';
 import { showAlert } from '../ui-helpers/confirm.js';
@@ -9,7 +9,9 @@ import { confirmAlphanumericSwitch } from './dialogs.js';
 
 // Exported so liveread.js can reveal-on-arrival choices from imported
 // book_sections data using the same dedup/orphan-cleanup path as manual entry.
-export function commitChoices(sec, choices) {
+export function commitChoices(sec, choices, editing = false) {
+  // Existing choices and manually placed nodes can predate an actual visit.
+  const planned = editing && !hasVisitedSection(sec);
   const deduped = [...new Set(choices.map(parseSecId).filter(n => n !== null))].sort((a, b) => {
     const av = isValidSecId(a), bv = isValidSecId(b);
     if (av && bv) {
@@ -29,9 +31,11 @@ export function commitChoices(sec, choices) {
   const existingShape   = state.graph[sec]?.shape;
   const existingPortals = state.graph[sec]?.portals;
   const existingShowNote = state.graph[sec]?.showNote;
+  const manuallyPlaced = state.graph[sec]?.manual;
   const manualNavigation = state.graph[sec]?.manualNavigation;
   const oldChoices = state.graph[sec]?.choices || [];
   state.graph[sec] = { choices: deduped };
+  if (planned) Object.assign(state.graph[sec], { discovered: true, planned: true });
   if (existingNote)     state.graph[sec].note     = existingNote;
   if (existingPri)      state.graph[sec].priority = existingPri;
   if (existingBattle)   state.graph[sec].battle   = existingBattle;
@@ -39,6 +43,7 @@ export function commitChoices(sec, choices) {
   if (existingShape)    state.graph[sec].shape    = existingShape;
   if (existingPortals)  state.graph[sec].portals  = existingPortals;
   if (existingShowNote) state.graph[sec].showNote  = existingShowNote;
+  if (manuallyPlaced)   state.graph[sec].manual    = true;
   if (manualNavigation) state.graph[sec].manualNavigation = true;
 
   _cleanupOrphanedTargets(sec, oldChoices, deduped);
@@ -71,7 +76,7 @@ function _cleanupOrphanedTargets(sec, oldChoices, newChoices) {
     });
 
     const node = state.graph[target];
-    const hasMetadata = node && (node.note || node.priority || node.battle || node.color || node.shape || node.portals || node.showNote || node.manual);
+    const hasMetadata = node && (node.note || node.priority || node.battle || node.color || node.shape || node.portals || node.showNote || node.manual || node.planned);
     if (node && !hasMetadata) {
       delete state.graph[target];
     }
@@ -81,7 +86,7 @@ function _cleanupOrphanedTargets(sec, oldChoices, newChoices) {
 // Only editing opts into clearing choices; empty first-time input remains a no-op.
 export function handleRecordChoices(sec, raw, allowEmpty = false) {
   if (raw === '') {
-    if (allowEmpty) commitChoices(sec, []);
+    if (allowEmpty) commitChoices(sec, [], true);
     return;
   }
   if (!raw) return;
@@ -95,7 +100,7 @@ export function handleRecordChoices(sec, raw, allowEmpty = false) {
 
   if (hasAlpha && !state.alphanumericSections) {
     const example = parsed.find(n => typeof n === 'string');
-    confirmAlphanumericSwitch(example, () => commitChoices(sec, parsed));
+    confirmAlphanumericSwitch(example, () => commitChoices(sec, parsed, allowEmpty));
     return;
   }
 
@@ -113,5 +118,5 @@ export function handleRecordChoices(sec, raw, allowEmpty = false) {
     }
   }
 
-  commitChoices(sec, choices);
+  commitChoices(sec, choices, allowEmpty);
 }

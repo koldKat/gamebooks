@@ -2,7 +2,7 @@ import { feedHooks as _hooks } from './state.js';
 import { escapeHtml } from '../core/util.js';
 import { publicName } from '../core/public-name.js';
 import { t } from '../i18n.js';
-import { _runTooltip, _runN, _firstResultRunLabel, _seriesTag, formatAnnBody, nsfwTag } from './formatting.js';
+import { _runTooltip, _runN, _firstResultRunLabel, _seriesTag, formatAnnBody } from './formatting.js';
 import { bookContentTags } from '../content/book-labels.js';
 import { renderFeedTime } from './timestamps.js';
 
@@ -51,18 +51,16 @@ export function renderEntry(e) {
     translated: e.isFanTranslation,
     nsfwClass: 'feed-nsfw-tag',
   });
-  let hasBookLabel = false;
   const bookBtn = (id, name) => {
-    hasBookLabel = true;
     const collectionTag = anthologyTag();
     const seriesTag = e.seriesName && e.seriesId
       ? (e.seriesIsPublic
           ? ` <a href="/series/${e.seriesId}" class="feed-series-tag" data-series-id="${e.seriesId}" data-series-name="${escapeHtml(e.seriesName)}">${escapeHtml(e.seriesName)}${e.seriesNumber ? ' #' + escapeHtml(e.seriesNumber) : ''}</a>`
           : ` <span class="feed-series-tag" style="cursor:default">${escapeHtml(e.seriesName)}${e.seriesNumber ? ' #' + escapeHtml(e.seriesNumber) : ''}</span>`)
       : '';
-    const tags = contentTags + collectionTag + seriesTag;
     // Use the anthology title itself as the colored pill.
-    const isAnthology = e.isContainer || e.type.endsWith('_anthology');
+    const isAnthology = e.isContainer || e.is_container || e.type.endsWith('_anthology');
+    const tags = (isAnthology ? '' : contentTags) + collectionTag + seriesTag;
     const pillClass = isAnthology ? ' feed-anthology-pill' : '';
     if (!e.bookIsPublic) return `<span class="feed-book${pillClass}">${escapeHtml(name)}</span>${tags}`;
     const effectiveCover = e.coverUrl || e.parentCoverUrl || null;
@@ -147,14 +145,14 @@ export function renderEntry(e) {
   } else if (e.type === 'all_discovered') {
     html = t('feed.tmpl.all_discovered', { user: userEl, book: bookBtn(e.bookId, e.bookName) });
   } else if (e.type === 'first_win') {
-    const verb = t('feed.verb.emerged_victorious');
+    const verb = t('feed.verb.won');
     const wonEl = (e.runIsPublic && e.runIndex != null)
       ? `<button class="feed-verb won feed-verb-pub" data-book-id="${e.bookId}" data-user-id="${e.userId}" data-run-index="${e.runIndex}" data-tooltip="${escapeHtml(_runTooltip(e))}">${verb}</button>`
       : `<span class="feed-verb won">${verb}</span>`;
     const runLabel = _firstResultRunLabel(e);
     html = t('feed.tmpl.first_result', { user: userEl, verb: wonEl, book: bookBtn(e.bookId, e.bookName), run: runLabel, first_time: t('feed.first_time') });
   } else if (e.type === 'first_loss') {
-    const verb = t('feed.verb.took_a_loss');
+    const verb = t('feed.verb.lost');
     const verbEl   = (e.runIsPublic && e.runIndex != null)
       ? `<button class="feed-verb lost feed-verb-pub" data-book-id="${e.bookId}" data-user-id="${e.userId}" data-run-index="${e.runIndex}" data-tooltip="${escapeHtml(_runTooltip(e))}">${verb}</button>`
       : `<span class="feed-verb lost">${verb}</span>`;
@@ -187,9 +185,8 @@ export function renderEntry(e) {
     html = t('feed.tmpl.rated_series', { user: userEl, series: _seriesTag(e), stars: _hooks.starsHtml?.(e.rating) ?? '' });
     extraClass = 'feed-entry--rated';
   } else if (e.type === 'announcement') {
-    html = `<fieldset class="feed-announcement"><legend class="feed-ann-title"><span class="feed-ann-heading"><span class="feed-ann-name">${escapeHtml(e.title)}${nsfwTag(e.isNsfw)}</span>${renderFeedTime(e.updatedAt || e.completedAt)}</span></legend><div class="feed-ann-body">${formatAnnBody(e.body, e.bookCovers)}</div></fieldset>`;
+    html = `<fieldset class="feed-announcement"><legend class="feed-ann-title"><span class="feed-ann-heading"><span class="feed-ann-name">${escapeHtml(e.title)}</span>${renderFeedTime(e.createdAt ?? e.completedAt)}</span></legend><div class="feed-ann-body">${formatAnnBody(e.body, e.bookCovers)}</div></fieldset>`;
   }
   if (isParty && html && e.type !== 'party_formed') html += ` <span class="feed-party-badge">${t('feed.party_badge')}</span>`;
-  if (html && !hasBookLabel && e.type !== 'announcement') html += contentTags;
   return { html, isParty, extraClass };
 }

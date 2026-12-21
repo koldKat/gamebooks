@@ -4,6 +4,26 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {rewardFloaterTypeEnabled} from '../../../public/js/progression/floater-policy.js';
 
+test('only a successful companion diamond claim queues feedback in the shared personal lane', async () => {
+ const noop=()=>{}, chips=[], replies=[true,false];
+ let refreshes=0;
+ const context=vm.createContext({
+  getToken:()=> 'token', isTrackerSimplified:()=>false,
+  document:{addEventListener:noop,querySelectorAll:()=>[]}, window:{addEventListener:noop},
+  cursorDesigns:{}, RUBY_SVG:'diamond',
+  apiFetch:async path=>({ok:true,json:async()=>path.endsWith('/claim') ? {awarded:replies.shift()} : {rubiesBalance:1}}),
+  enqueueRewardFloater:(...args)=>chips.push(args),
+  updateRubiesDisplay:balance=>{assert.equal(balance,1);refreshes++;},
+ });
+ const source=fs.readFileSync('public/js/seasonal-events/collectibles.js','utf8');
+ vm.runInContext(source.replace(/^import .*;\n/gm,'').replace(/^export /gm,''),context);
+ await context.claim('pumpkin','token');
+ await context.claim('pumpkin','token');
+ assert.equal(refreshes,1);
+ assert.equal(chips.length,1);
+ assert.deepEqual(chips[0],['personal','rubies','diamond<span>+1</span>']);
+});
+
 test('survival floaties isolate heartbeat XP from simultaneous awards and stop outside Friday the 13th',()=>{
  const chips=[],timers=[];let theme='survival';
  const noop=()=>{};
@@ -102,7 +122,7 @@ test('personal currency and level rewards show feedback after the initial baseli
  const context=vm.createContext({rewardFloaterTypeEnabled,window:{addEventListener:noop},waitForCameraIdle:()=>false,floatiesEnabled:()=>true,getUsername:()=> 'player',getToken:()=> 'token',
   updateShopSnapshot:noop,updateCoinsDisplay:noop,updateHeartbeatCoinsDisplay:noop,renderBooksXpSummary:noop,saveRewardCache:noop,
   _broadcastLiveEvent:noop,_scheduleLiveUiRefresh:noop,RUBY_SVG:'ruby',DIAMOND_SVG:'diamond',escapeHtml:s=>s,
-  clearRewardCache:noop,closeBlackMarket:noop,updateRubiesDisplay:noop,updateDiamondsDisplay:noop,
+  clearRewardCache:noop,closeBlackMarket:noop,updateRubiesDisplay:noop,updateDiamondsDisplay:noop,updateEmeraldsDisplay:noop,
   setTimeout(){throw Error('Currency-only reward scheduled a floatie timer');}});
  vm.runInContext(fs.readFileSync('public/js/progression/rewards.js','utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,''),context);
  context._spawnRewardFloater=(kind,html)=>floaters.push({kind,html});

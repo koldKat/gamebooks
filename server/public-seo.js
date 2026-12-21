@@ -8,7 +8,10 @@ const SITE = 'https://pathmap.net';
 const bookPath = book => `/${book.isContainer ? 'anthology' : 'book'}/${book.id}`;
 const json = value => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 const links = books => '<ul class="public-book-links">' + books.map(book => `<li><a href="${bookPath(book)}">${esc(book.name)}</a></li>`).join('') + '</ul>';
-const navigation = '<nav class="public-catalogue-nav" aria-label="Public catalogue"><a href="/catalogue">Browse gamebooks</a><a href="/catalogue?type=series">Browse series</a><a href="/">Open app</a></nav>';
+const navigation = '<nav class="public-catalogue-nav" aria-label="Public catalog"><a href="/catalogue">Browse gamebooks</a><a href="/catalogue?type=series">Browse series</a><a href="/catalogue?type=translations">Fan translations</a><a href="/">Open app</a></nav>';
+const languageNames = new Intl.DisplayNames('en', {type: 'language', fallback: 'none'});
+const titleLanguage = language => /^[a-z]{2,3}(?:-[a-z]{2})?$/i.test(language || '') ? language : '';
+const catalogLanguage = language => titleLanguage(language).toLowerCase().split('-')[0];
 
 function pageDescription(meta, kind) {
   const text = meta.description || (kind === 'series'
@@ -21,6 +24,7 @@ function pageDescription(meta, kind) {
 
 function structuredData(meta, kind, url) {
   const data = {'@context': 'https://schema.org', '@type': kind === 'series' ? 'BookSeries' : 'Book', name: meta.name, url};
+  if (titleLanguage(meta.language)) data.inLanguage = meta.language;
   if (meta.description) data.description = meta.description;
   if (meta.coverUrl) data.image = SITE + coverThumbnailUrl(meta.coverUrl);
   if (meta.authors) data.author = meta.authors.split(/[,;]+/).map(name => name.trim()).filter(Boolean).map(name => ({'@type': 'Person', name}));
@@ -34,12 +38,18 @@ function structuredData(meta, kind, url) {
 
 function summary(meta, kind) {
   const related = kind === 'series' ? meta.books : meta.children;
-  const facts = [meta.totalSections ? `${meta.totalSections} sections` : '', meta.pages ? `${meta.pages} pages` : '', meta.isbn ? `ISBN ${meta.isbn}` : ''].filter(Boolean);
+  const language = catalogLanguage(meta.language);
+  const facts = [
+    language && language !== 'und' ? languageNames.of(language) : '',
+    meta.totalSections ? `${meta.totalSections.toLocaleString('en-US')} sections` : '',
+    meta.pages ? `${meta.pages.toLocaleString('en-US')} pages` : '',
+    meta.isbn ? `ISBN ${meta.isbn}` : '',
+  ].filter(Boolean);
   return `<article class="public-book-summary">${navigation}<div class="book-modal-header">` +
     (meta.coverUrl ? `<img class="book-modal-cover" src="${esc(coverThumbnailUrl(meta.coverUrl))}" alt="${esc(meta.name)} cover">` : '') +
     `<div class="book-modal-meta">${meta.authors ? `<p>${esc(meta.authors)}</p>` : ''}` +
     (facts.length ? `<p>${esc(facts.join(' · '))}</p>` : '') +
-    (meta.description ? `<div class="book-modal-description">${esc(meta.description)}</div>` : `<p>${esc(pageDescription(meta, kind))}</p>`) +
+    (meta.description ? `<div class="book-modal-description" dir="auto">${esc(meta.description)}</div>` : `<p>${esc(pageDescription(meta, kind))}</p>`) +
     (meta.seriesId ? `<p>Series: <a href="/series/${meta.seriesId}">${esc(meta.seriesName)}</a></p>` : '') +
     (meta.parentId ? `<p>Anthology: <a href="/anthology/${meta.parentId}">${esc(meta.parentName)}</a></p>` : '') + '</div></div>' +
     (related?.length ? `<h2>${kind === 'series' ? 'Books in this series' : 'Stories in this anthology'}</h2>${links(related)}` : '') + '</article>';
@@ -75,19 +85,69 @@ function renderPublicPage(html, meta, kind) {
     .replace('</head>', () => head + '\n</head>')
     .replace('id="app-startup"', 'id="app-startup" hidden')
     .replace('id="public-modal-overlay" class="pub-overlay"', 'id="public-modal-overlay" class="pub-overlay active"')
-    .replace('<h1 id="pub-modal-title"></h1>', () => `<h1 id="pub-modal-title">${esc(meta.name)}</h1>`)
+    .replace('<h1 id="pub-modal-title"></h1>', () => {
+      const language = titleLanguage(meta.language);
+      return `<h1 id="pub-modal-title"${language ? ` lang="${esc(language)}" dir="auto"` : ''}>${esc(meta.name)}</h1>`;
+    })
     .replace('<button id="pub-back-btn"', '<button style="display:none" id="pub-back-btn"')
     .replace(/<div id="pub-modal-body" class="pub-modal-body">[\s\S]*?<\/div>/, () => `<div id="pub-modal-body" class="pub-modal-body" data-server-entry="${kind === 'series' ? 'series' : 'book'}:${meta.id}">${summary(meta, kind)}</div>`);
 }
 
-function renderCatalogue(items, {type = 'books', page = 1, pageSize = 60} = {}) {
-  const pages = Math.max(1, Math.ceil(items.length / pageSize));
+function renderCatalogue(items, {type = 'books', language = '', page = 1, pageSize = 60} = {}) {
+  const headings = {books: 'Gamebook catalog', series: 'Gamebook series', translations: 'Fan-translated gamebooks'};
+  const nouns = {books: 'public gamebooks and anthologies', series: 'public gamebook series', translations: 'fan-translated gamebook editions'};
+  const languages = new Map();
+  for (const item of items) {
+    const code = catalogLanguage(item.language);
+    if (code && code !== 'und' && !languages.has(code)) {
+      const name = languageNames.of(code);
+      if (name) languages.set(code, name);
+    }
+  }
+  if (language && !languages.has(language)) return null;
+  const matching = language ? items.filter(item => catalogLanguage(item.language) === language) : items;
+  const pages = Math.max(1, Math.ceil(matching.length / pageSize));
   if (page > pages) return null;
-  const pageUrl = number => '/catalogue' + (type === 'series' || number > 1 ? '?' + [type === 'series' ? 'type=series' : '', number > 1 ? `page=${number}` : ''].filter(Boolean).join('&') : '');
-  const title = `${type === 'series' ? 'Gamebook series' : 'Gamebook catalogue'}${page > 1 ? ` - Page ${page}` : ''} - Gamebook Tracker`;
-  const description = `Browse ${items.length} public ${type === 'series' ? 'gamebook series' : 'gamebooks and anthologies'} on Gamebook Tracker. Find your next adventure${page > 1 ? ` on page ${page}` : ''}.`;
-  const selected = items.slice((page - 1) * pageSize, page * pageSize);
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${esc(SITE + pageUrl(page))}"><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/css/pages/catalogue.css"></head><body class="public-catalogue"><header>${navigation}<h1>${type === 'series' ? 'Gamebook series' : 'Gamebook catalogue'}</h1><p>${esc(description)}</p></header><main><ul class="public-book-links">${selected.map(item => `<li><a href="${type === 'series' ? '/series/' + item.id : bookPath(item)}">${esc(item.name)}</a>${item.authors ? `<span>${esc(item.authors)}</span>` : ''}</li>`).join('')}</ul><nav class="public-catalogue-nav" aria-label="Catalogue pages">${page > 1 ? `<a rel="prev" href="${esc(pageUrl(page - 1))}">Previous</a>` : ''}<span>Page ${page} of ${pages}</span>${page < pages ? `<a rel="next" href="${esc(pageUrl(page + 1))}">Next</a>` : ''}</nav></main></body></html>`;
+  const pageUrl = (number, code = language) => {
+    const params = new URLSearchParams();
+    if (type !== 'books') params.set('type', type);
+    if (code) params.set('lang', code);
+    if (number > 1) params.set('page', number);
+    return '/catalogue' + (params.size ? '?' + params : '');
+  };
+  const heading = headings[type] + (language ? ` in ${languages.get(language)}` : '');
+  const title = `${heading}${page > 1 ? ` - Page ${page}` : ''} - Gamebook Tracker`;
+  const description = `Browse ${matching.length.toLocaleString('en-US')} ${nouns[type]}${language ? ` in ${languages.get(language)}` : ''} on Gamebook Tracker${page > 1 ? ` (page ${page})` : ''}.`;
+  const languageLinks = type !== 'series' && languages.size
+    ? `<nav id="languages" class="public-catalogue-languages" aria-label="Edition languages"><a href="${esc(pageUrl(1, ''))}"${!language ? ' aria-current="true"' : ''}>All languages</a>${[...languages].sort((a, b) => a[1].localeCompare(b[1], 'en')).map(([code, name]) =>
+      `<a href="${esc(pageUrl(1, code))}"${code === language ? ' aria-current="true"' : ''}>${esc(name)}</a>`).join('')}</nav>`
+    : '';
+  const bookLinks = matching.slice((page - 1) * pageSize, page * pageSize).map(item => {
+    const code = titleLanguage(item.language);
+    const details = [item.authors, languages.get(catalogLanguage(code))].filter(Boolean).join(' · ');
+    return `<li><a href="${type === 'series' ? '/series/' + item.id : bookPath(item)}"${code ? ` lang="${esc(code)}" dir="auto"` : ''}>${esc(item.name)}</a>${details ? `<span dir="auto">${esc(details)}</span>` : ''}</li>`;
+  }).join('');
+  const pagination = pages > 1 ? `<nav class="public-catalogue-nav" aria-label="Catalog pages">
+    ${page > 1 ? `<a rel="prev" href="${esc(pageUrl(page - 1))}">Previous</a>` : ''}
+    <span>Page ${page} of ${pages}</span>
+    ${page < pages ? `<a rel="next" href="${esc(pageUrl(page + 1))}">Next</a>` : ''}
+  </nav>` : '';
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>${esc(title)}</title>
+  <meta name="description" content="${esc(description)}">
+  <link rel="canonical" href="${esc(SITE + pageUrl(page))}">
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/css/pages/catalogue.css">
+</head>
+<body class="public-catalogue">
+  <header>${navigation}<h1>${esc(heading)}</h1><p>${esc(description)}</p>${languageLinks}</header>
+  <main><ul class="public-book-links">${bookLinks}</ul>${pagination}</main>
+</body>
+</html>`;
 }
 
 module.exports = {renderPublicPage, renderCatalogue};

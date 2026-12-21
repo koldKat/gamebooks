@@ -59,6 +59,8 @@ function render() {
   const body = overlay.querySelector('.m-items-body');
   body.replaceChildren();
   if (context.mode === 'equipment') {
+    const layout = document.createElement('div');
+    layout.className = 'm-equipment-layout';
     const equipment = document.createElement('div');
     equipment.className = 'm-equipment-body';
     equipment.innerHTML = DUMMY_SVG;
@@ -68,11 +70,12 @@ function render() {
       card.style.top = `${slot.y}%`;
       equipment.appendChild(card);
     }
-    body.appendChild(equipment);
+    layout.appendChild(equipment);
     const items = document.createElement('div');
     items.className = 'm-equipment-items';
     for (const slot of ITEM_SLOTS) items.appendChild(equipmentCard(slot));
-    body.appendChild(items);
+    layout.appendChild(items);
+    body.appendChild(layout);
   } else {
     const grid = document.createElement('div');
     grid.className = 'm-items-slots';

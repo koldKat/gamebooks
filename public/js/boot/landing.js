@@ -19,6 +19,7 @@ import { _ensureLiveTabControllerStarted, _connectUserBadgeSSE, _disconnectUserB
 import { refreshAppXp } from '../progression/app-xp.js';
 import { loadCovers, _showCachedCoversPanel, _updateLandingBgDragUi, resetGuestCoversPrefs } from '../covers.js';
 import { renderBooksList, getCachedBooks, getCachedAllSeries, getCachedStashes, setBooksDataFresh, setBooksRevealedAt, setCurrentUserId, setActiveSeriesRuns } from '../books.js';
+import { readLibraryCache } from '../books/library-cache.js';
 import { applyFeedFilterPrefs, loadFeed, refreshFeedFilters } from '../feed.js';
 import { _scheduleLiveUiRefresh, resetNotifBadgesForLogout } from '../community/notif.js';
 import { _resetRewardSnapshotState, _positionRewardLayer, _processRewardSnapshot, _restoreRewardSnapshot } from '../progression/rewards.js';
@@ -26,7 +27,7 @@ import { cancelBgMove } from '../play/bg.js';
 import { resolveIsAdmin, registerAuthor, registerContributor, registerModerator, registerSquire, resolveIsModerator } from '../account/user.js';
 import { _cancelForumReveal, setDiceRollerVisible, setGuideVisible, _isMobile, _revealLanding } from './helpers.js';
 import { _pushNav, _isViewLocked } from './navigation.js';
-import { APP_XP_EXTRA_USER_ID } from './state.js';
+import { setTutorialPreviewVisible } from './video.js';
 
 export function showLogin() {
   setSeasonPreviewUser(null);
@@ -53,12 +54,11 @@ export function showLogin() {
   if (_isMobile()) document.body.classList.add('mobile-auth');
   document.body.classList.remove('guest-browsing');
   document.body.classList.add('promo-active');
-  const _pvi = document.getElementById('login-promo-video-iframe');
-  if (_pvi && !_pvi.src) _pvi.src = _pvi.dataset.src;
   history.replaceState({ view: 'login' }, '', location.pathname + location.search);
   document.getElementById('landing-wrapper').style.display = 'flex';
   document.getElementById('main-screen').style.display     = 'none';
   document.getElementById('login-screen').style.display    = 'flex';
+  setTutorialPreviewVisible(true);
   document.getElementById('books-screen').style.display    = 'none';
   document.getElementById('feed-toggle').style.display     = _isMobile() ? 'none' : '';
   document.getElementById('right-toggle').classList.add('visible');
@@ -102,7 +102,7 @@ export async function loadSessionProfile(sessionToken = getToken()) {
     if (profile.id) { bootState._currentUserId = profile.id; setCurrentUserId(bootState._currentUserId); }
     bootState._isAdmin = resolveIsAdmin(profile);
     _processRewardSnapshot(profile);
-    bootState._canSeeAppXp = bootState._isAdmin || profile.id === APP_XP_EXTRA_USER_ID;
+    bootState._canSeeAppXp = profile.canSeeAppXp === true;
     bootState._hasPdfAccess = !!profile.pdfAccess;
     refreshAppXp({ immediate: true });
     _connectAppXpSSE();
@@ -148,8 +148,7 @@ export async function showBooks() {
   document.body.classList.remove('mobile-auth');
   document.body.classList.remove('guest-browsing');
   document.body.classList.remove('promo-active');
-  const _pvi = document.getElementById('login-promo-video-iframe');
-  if (_pvi) _pvi.src = '';
+  setTutorialPreviewVisible(false);
   document.getElementById('landing-wrapper').style.display = 'flex';
   document.getElementById('main-screen').style.display     = 'none';
   document.getElementById('legend').style.display          = 'none';
@@ -191,17 +190,15 @@ export async function showBooks() {
     // Re-render with current prefs maps so the screen shows correct collapsed state immediately
     renderBooksList(getCachedBooks(), getCachedAllSeries(), getCachedStashes());
   } else {
-    // No in-memory cache - fall back to localStorage so the list isn't blank
-    try {
-      const cb = JSON.parse(localStorage.getItem('books_list_v1')  || 'null');
-      const cs = JSON.parse(localStorage.getItem('series_list_v1') || 'null');
-      const ct = JSON.parse(localStorage.getItem('stashes_list_v1') || 'null');
-      if (Array.isArray(cb) && Array.isArray(cs) && Array.isArray(ct)) {
-        setBooksDataFresh(false);
-        renderBooksList(cb, cs, ct);
-      }
-      else if (cb) { localStorage.removeItem('books_list_v1'); localStorage.removeItem('series_list_v1'); localStorage.removeItem('stashes_list_v1'); }
-    } catch (_) {}
+    // Let the disk cache and server refresh race without letting a late
+    // snapshot overwrite the live list or interrupt a book the player opened.
+    void readLibraryCache(sessionToken).then(snapshot => {
+      if (!snapshot || getToken() !== sessionToken || getCachedBooks() || history.state?.view !== 'books') return;
+      setBooksDataFresh(false);
+      renderBooksList(snapshot.books, snapshot.series, snapshot.stashes);
+      restoreLibraryScroll();
+      window.appStartup?.ready();
+    });
   }
 
   // Cached content is usable immediately; initial routing still waits for refresh.

@@ -13,5 +13,5 @@ test('equipment preserves stack transfers, slot rendering, metadata, templates, 
   const { cases, exports, digest } = JSON.parse(result.stdout);
   assert.equal(cases, 16); assert.equal(exports, 4);
   // The snapshot includes the equipment markup, including its mannequin artwork.
-  assert.equal(digest, 'd304e78d51057326cb07aef57fef77d967a4bd54f26011ba0cef5aafce3a492b');
+  assert.equal(digest, '643a3132f7f593f4fd74ebf4608188aa64f1e465ac773cb408fdab7790a5c9a5');
 });

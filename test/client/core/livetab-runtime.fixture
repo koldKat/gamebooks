@@ -71,7 +71,10 @@ async function tab() {
     refreshPublicCatalogIfVisible: () => calls.push(['catalog']), refreshBooksListOnly: () => calls.push(['books']),
     sendHeartbeat: () => calls.push(['heartbeat']), refreshAppXp: () => calls.push(['app-xp-refresh']),
     scheduleRewardProfileRefresh: delay => calls.push(['profile', delay]),
-    scheduleLiveUiRefresh: (flags, delay) => calls.push(['badges', JSON.parse(JSON.stringify(flags)), delay]),
+    scheduleLiveUiRefresh: (flags, delay) => calls.push([
+      flags.prefs && Object.keys(flags).length === 1 ? 'prefs' : 'badges',
+      JSON.parse(JSON.stringify(flags)), delay,
+    ]),
     processRewardSnapshot: (payload, options) => calls.push(['reward', payload, options.broadcast]),
     onAppXpEvent: payload => calls.push(['app-xp-event', payload]),
   });
@@ -147,6 +150,15 @@ a.emit('/api/feed/stream', {type:'badge_state_changed'});
 assert.equal(a.calls.find(c => c[0] === 'badges')[2], 120);
 assert.equal(b.calls.find(c => c[0] === 'badges')[2], 80);
 assert.deepEqual(b.calls.find(c => c[0] === 'badges')[1], { inbox: true, notif: true, forum: true, reward: true, party: true, prefs: true });
+const beforePrefs = [a.count('prefs'), b.count('prefs'), a.count('badges'), b.count('badges')];
+a.emit('/api/feed/stream', { type: 'badge_state_changed', prefsChanged: true });
+assert.deepEqual([a.count('prefs'), b.count('prefs'), a.count('badges'), b.count('badges')],
+  [beforePrefs[0] + 1, beforePrefs[1] + 1, beforePrefs[2], beforePrefs[3]],
+  'account filter changes refresh preferences on the active tab and its followers');
+b.document.visibilityState = 'hidden';
+a.emit('/api/feed/stream', { type: 'badge_state_changed', prefsChanged: true });
+assert.equal(b.count('prefs'), beforePrefs[1] + 1, 'hidden tabs defer preference updates');
+b.document.visibilityState = 'visible';
 a.emit('/api/feed/stream', {type:'badge_state_changed',companions:true});
 const rewardRequestsBefore = a.count('profile');
 a.emit('/api/feed/stream', { type: 'badge_state_changed', partyRewards: true });
@@ -211,6 +223,17 @@ await b.timeout(150);
 assert.equal(b.count('books'), booksBeforeHandoff + 1, 'leadership handoff catches up even before any new SSE message');
 const c=await tab();c.api._ensureLiveTabControllerStarted();
 assert.equal(c.active().length,0,'a newly opened follower owns no streams');
+const partyBefore = [b.count('feed'), c.count('feed'), b.count('books'), c.count('books')];
+b.emit('/api/feed/stream', { type: 'feed_changed' });
+b.emit('/api/feed/stream', { type: 'feed_changed', entity: 'party' });
+b.emit('/api/feed/stream', { type: 'feed_changed' });
+b.emit('/api/feed/stream', { type: 'library_changed' });
+await b.timeout(80); await c.timeout(80);
+assert.equal(b.count('feed'), partyBefore[0]+1, 'party changes bring forward a pending feed refresh');
+assert.equal(c.count('feed'), partyBefore[1]+1, 'follower tabs get the fast party refresh');
+await b.timeout(150); await c.timeout(150);
+assert.equal(b.count('books'), partyBefore[2]+1, 'party membership refreshes the visible library');
+assert.equal(c.count('books'), partyBefore[3]+1, 'the library change reaches other tabs');
 const rewardsBefore = b.count('app-xp-event'), badgesBefore = b.count('badges');
 const followerStreamsBefore = a.streams.length;
 b.state.version = 'v4';

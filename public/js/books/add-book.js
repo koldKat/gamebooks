@@ -2,6 +2,7 @@
 
 import { apiFetch } from '../core/state.js';
 import { resetNsfwToggle, readNsfwToggle } from '../content/nsfw-toggle.js';
+import { setupEditionLanguageSelect } from './language-select.js';
 import { t } from '../i18n.js';
 import { publicName } from '../core/public-name.js';
 import { getCachedAllSeries, _refreshLibraryUi, setInvalidateAutocompleteCaches } from '../books.js';
@@ -51,6 +52,7 @@ export function openAddBook() {
   _cbCover = null; _cbPdf = null;
   ['cb-name','cb-max-section','cb-sections','cb-pages','cb-isbn','cb-asin','cb-issn','cb-authors','cb-series','cb-series-num','cb-order'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   document.getElementById('cb-description').value = '';
+  setupEditionLanguageSelect('cb-language');
   document.getElementById('cb-public').checked = true;
   resetNsfwToggle('cb', _hooks);
   document.getElementById('cb-error').textContent = '';
@@ -89,6 +91,7 @@ export function openAddComp() {
   _ccCover = null; _ccPdf = null;
   ['cc-name','cc-isbn','cc-asin','cc-issn','cc-pages','cc-authors','cc-series','cc-series-num'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   document.getElementById('cc-description').value = '';
+  setupEditionLanguageSelect('cc-language');
   document.getElementById('cc-public').checked = true;
   resetNsfwToggle('cc', _hooks);
   document.getElementById('cc-error').textContent = '';
@@ -195,6 +198,7 @@ export function initAddBook(mousedownOnOverlayRef) {
       document.getElementById('cb-pages').value       = b.pages || '';
       document.getElementById('cb-authors').value     = b.authors || '';
       document.getElementById('cb-description').value = b.description || '';
+      setupEditionLanguageSelect('cb-language', b.language);
       document.getElementById('cb-isbn').value        = b.isbn || '';
       document.getElementById('cb-asin').value        = b.asin || '';
       const seriesSel = document.getElementById('cb-series');
@@ -213,6 +217,7 @@ export function initAddBook(mousedownOnOverlayRef) {
       document.getElementById('cc-pages').value       = b.pages || '';
       document.getElementById('cc-authors').value     = b.authors || '';
       document.getElementById('cc-description').value = b.description || '';
+      setupEditionLanguageSelect('cc-language', b.language);
       document.getElementById('cc-isbn').value        = b.isbn || '';
       document.getElementById('cc-asin').value        = b.asin || '';
       _setModalCover('cc-cover-img', 'cc-cover-placeholder', b.coverUrl);
@@ -298,6 +303,8 @@ export function initAddBook(mousedownOnOverlayRef) {
     const pages       = hasParent ? null : (parseInt(document.getElementById('cb-pages').value, 10) || null);
     const authors     = document.getElementById('cb-authors').value.trim() || null;
     const description = document.getElementById('cb-description').value.trim() || null;
+    const language = document.getElementById('cb-language').value;
+    if (!language) { errEl.textContent = t('books.language_required'); return; }
     const isPublic    = document.getElementById('cb-public').checked;
     const seriesName  = document.getElementById('cb-series').value || null;
     const seriesNum   = document.getElementById('cb-series-num').value.trim() || null;
@@ -308,7 +315,7 @@ export function initAddBook(mousedownOnOverlayRef) {
     if (_cbPdf) _setModalUploadProgress('cb', 0);
     pauseCoversAutoRefresh();
     try {
-      const res  = await apiFetch('/api/books', { method: 'POST', body: JSON.stringify({ name, total_sections: sections, max_section_number: maxSectionNumber, isbn: isbn || null, issn: issn || null, asin: asin || null, pages, authors, description, is_public: isPublic, is_nsfw: readNsfwToggle('cb'), series_name: seriesName, series_number: seriesNum, parent_book_id: parentId, book_order: bookOrder }) });
+      const res  = await apiFetch('/api/books', { method: 'POST', body: JSON.stringify({ name, total_sections: sections, max_section_number: maxSectionNumber, isbn: isbn || null, issn: issn || null, asin: asin || null, pages, authors, description, language, is_public: isPublic, is_nsfw: readNsfwToggle('cb'), series_name: seriesName, series_number: seriesNum, parent_book_id: parentId, book_order: bookOrder }) });
       if (!res.ok) throw new Error();
       const book = await res.json();
       if (_cbCover) {
@@ -387,6 +394,8 @@ export function initAddBook(mousedownOnOverlayRef) {
     const pages       = parseInt(document.getElementById('cc-pages').value, 10) || null;
     const authors     = document.getElementById('cc-authors').value.trim() || null;
     const description = document.getElementById('cc-description').value.trim() || null;
+    const language = document.getElementById('cc-language').value;
+    if (!language) { errEl.textContent = t('books.language_required'); return; }
     const isPublic    = document.getElementById('cc-public').checked;
     const seriesName  = document.getElementById('cc-series').value || null;
     const seriesNum   = document.getElementById('cc-series-num').value.trim() || null;
@@ -395,7 +404,7 @@ export function initAddBook(mousedownOnOverlayRef) {
     if (_ccPdf) _setModalUploadProgress('cc', 0);
     pauseCoversAutoRefresh();
     try {
-      const res  = await apiFetch('/api/books', { method: 'POST', body: JSON.stringify({ name, total_sections: 0, isbn: isbn || null, issn: issn || null, asin: asin || null, pages, authors, description, is_public: isPublic, is_nsfw: readNsfwToggle('cc'), series_name: seriesName, series_number: seriesNum, is_container: 1 }) });
+      const res  = await apiFetch('/api/books', { method: 'POST', body: JSON.stringify({ name, total_sections: 0, isbn: isbn || null, issn: issn || null, asin: asin || null, pages, authors, description, language, is_public: isPublic, is_nsfw: readNsfwToggle('cc'), series_name: seriesName, series_number: seriesNum, is_container: 1 }) });
       if (!res.ok) throw new Error();
       const book = await res.json();
       if (_ccCover) {

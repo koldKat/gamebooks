@@ -9,7 +9,8 @@ const scrypt = util.promisify(crypto.scrypt);
 const { db } = require('./connection');
 const { tryBookkeepingWrite } = require('./bookkeeping');
 const { normalizeEmail, emailTaken, isDuplicateEmail } = require('./email-identity');
-const { cyrillicCoverDefault } = require('./cyrillic-cover-preference');
+const { defaultCoverLanguages, normalizeCoverLanguages } = require('./cover-language-preference');
+const { isTesterAccount } = require('../tester-accounts');
 
 // ── Auth helpers ──────────────────────────────────────────────────────────────
 
@@ -46,11 +47,8 @@ function isUserAdmin(userId) {
   return !!db.prepare('SELECT is_admin FROM users WHERE id = ?').get(userId)?.is_admin;
 }
 
-// User ID 17 may see app XP without admin privileges.
-// Keep the client permission mirror aligned; never match editable usernames.
-const APP_XP_EXTRA_USER_ID = 17;
 function canSeeAppXp(userId) {
-  return isUserAdmin(userId) || userId === APP_XP_EXTRA_USER_ID;
+  return isUserAdmin(userId) || isTesterAccount(userId);
 }
 
 function getAdminUsername() {
@@ -118,14 +116,19 @@ function updateAvatar(userId, avatarPath) {
   db.prepare('UPDATE users SET avatar_path = ? WHERE id = ?').run(avatarPath, userId);
 }
 
-function getUserPrefs(userId) {
+function getUserPrefs(userId, { withDefaults = true } = {}) {
   const row = db.prepare('SELECT ui_prefs, active_country, last_country FROM users WHERE id = ?').get(userId);
   let prefs;
   try { prefs = JSON.parse(row?.ui_prefs || 'null'); } catch {}
   if (!prefs || typeof prefs !== 'object' || Array.isArray(prefs)) prefs = {};
-  if (!Object.hasOwn(prefs, 'hideCyrillicCovers') && (row?.active_country || row?.last_country)) {
-    const value = cyrillicCoverDefault(row.active_country, row.last_country);
-    if (value !== undefined) prefs.hideCyrillicCovers = value;
+  delete prefs.hideCyrillicCovers;
+  delete prefs.coverDisplayLanguageDefaults;
+  const languages = normalizeCoverLanguages(prefs.coverDisplayLanguages);
+  if (languages) prefs.coverDisplayLanguages = languages;
+  else delete prefs.coverDisplayLanguages;
+  if (withDefaults) {
+    prefs.coverDisplayLanguageDefaults = defaultCoverLanguages(row?.active_country, row?.last_country);
+    prefs.coverDisplayLanguages ??= prefs.coverDisplayLanguageDefaults;
   }
   return prefs;
 }
@@ -140,12 +143,12 @@ async function createUser(username, password, email, { country } = {}) {
   const { hash, salt } = await hashPassword(password);
   const tmplIds = db.prepare(`SELECT id FROM join_templates WHERE active = 1`).all().map(r => r.id);
   const tmplId  = tmplIds.length ? tmplIds[Math.floor(Math.random() * tmplIds.length)] : null;
-  const coverDefault = cyrillicCoverDefault(country);
-  const prefs = coverDefault === undefined ? null : JSON.stringify({ hideCyrillicCovers: coverDefault });
+  const countryCode = String(country ?? '').toUpperCase();
+  const detectedCountry = /^[A-Z]{2}$/.test(countryCode) && !['XX', 'ZZ'].includes(countryCode) ? countryCode : null;
   try {
     const result = db.prepare(
-      'INSERT INTO users (username, password_hash, salt, email, join_template_id, ui_prefs) VALUES (?, ?, ?, ?, ?, ?)'
-    ).run(username, hash, salt, emailVal, tmplId, prefs);
+      'INSERT INTO users (username, password_hash, salt, email, join_template_id, last_country) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(username, hash, salt, emailVal, tmplId, detectedCountry);
     return { id: result.lastInsertRowid, username };
   } catch (e) {
     if (isDuplicateEmail(e)) throw new Error('That email address is already in use by another account.');

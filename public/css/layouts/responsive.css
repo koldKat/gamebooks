@@ -152,7 +152,8 @@
   #mobile-books-btn {
     border-color: #2563eb !important;
     color: #93c5fd !important;
-    animation: mobile-books-pulse 4s ease-in-out infinite;
+    --header-alert-glow: rgba(59, 130, 246, 0.35);
+    animation: header-alert-pulse 4s ease-in-out infinite;
   }
   #mobile-books-btn:hover {
     border-color: #3b82f6 !important;
@@ -161,31 +162,13 @@
   #mobile-addbook-btn {
     border-color: #d97706 !important;
     color: #fcd34d !important;
-    animation: mobile-addbook-pulse 4s ease-in-out infinite;
+    --header-alert-glow: rgba(245, 158, 11, 0.35);
+    animation: header-alert-pulse 4s ease-in-out infinite;
   }
   #mobile-addbook-btn:hover {
     border-color: #f59e0b !important;
     color: #fde68a !important;
   }
-  @keyframes mobile-books-pulse {
-    0%,
-    100% {
-      box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
-    }
-    50% {
-      box-shadow: 0 0 0 5px rgba(59, 130, 246, 0.35);
-    }
-  }
-  @keyframes mobile-addbook-pulse {
-    0%,
-    100% {
-      box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
-    }
-    50% {
-      box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.35);
-    }
-  }
-
   #login-screen {
     width: min(100%, 44rem);
     margin: 0 auto;
@@ -257,17 +240,23 @@
   #app-banner-tools {
     display: contents;
   }
+  body {
+    --mobile-community-bottom: calc(10px + env(safe-area-inset-bottom));
+    --mobile-community-padding: 3px;
+    --mobile-community-border: 1px;
+    --mobile-community-control-size: 36px;
+  }
   #app-banner-community {
     position: fixed;
     z-index: 20;
     right: calc(10px + env(safe-area-inset-right));
-    bottom: calc(10px + env(safe-area-inset-bottom));
+    bottom: var(--mobile-community-bottom);
     display: flex;
     width: max-content;
     max-width: calc(100vw - 76px - env(safe-area-inset-left) - env(safe-area-inset-right));
     gap: 3px;
-    padding: 3px;
-    border: 1px solid #374151;
+    padding: var(--mobile-community-padding);
+    border: var(--mobile-community-border) solid #374151;
     border-radius: 7px;
     background: #111827f2;
     box-shadow: 0 6px 20px #0008;
@@ -304,7 +293,10 @@
   #app-banner-btns .profile-button-username {
     display: none;
   }
-  body.mobile-books-open .books-header #mobile-books-profile-btn {
+  .books-header {
+    --books-header-row-height: 27px;
+  }
+  body.mobile-books-open:not(.books-searching) .books-header #mobile-books-profile-btn {
     display: inline-flex;
   }
   #mobile-books-profile-avatar {
@@ -342,7 +334,8 @@
     }
   }
   #app-banner-community > :is(button, a) {
-    width: 36px;
+    width: var(--mobile-community-control-size);
+    height: var(--mobile-community-control-size);
     flex-shrink: 0;
   }
   #app-banner-tools :is(button, a):focus-visible {
@@ -350,15 +343,18 @@
     outline-offset: 2px;
   }
   #app-banner-tools .bell-icon,
-  #app-banner-tools .cog-icon {
+  #app-banner-tools .cog-icon,
+  #app-banner-tools .stats-icon {
     width: 18px;
     height: 18px;
+  }
+  #app-banner-tools .stats-icon {
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20V10h4v10m2 0V4h4v16m2 0v-7h4v7M3 20h18'/%3E%3C/svg%3E");
   }
   #app-banner-tools
     :is(
       #app-banner-guide-btn,
       #app-banner-catalogue-btn,
-      #stats-btn,
       #forum-btn,
       #feedback-btn,
       #inbox-btn
@@ -372,9 +368,6 @@
   }
   #app-banner-guide-btn {
     --banner-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5c-3-2-7-2-9-1v15c2-1 6-1 9 1 3-2 7-2 9-1V4c-2-1-6-1-9 1Zm0 0v15'/%3E%3C/svg%3E");
-  }
-  #stats-btn {
-    --banner-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20V10h4v10m2 0V4h4v16m2 0v-7h4v7M3 20h18'/%3E%3C/svg%3E");
   }
   #app-banner-catalogue-btn {
     --banner-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4h5v16H3zM10 4h5v16h-5zM17 5l4-1 2 15-4 1zM3 8h5m2 0h5'/%3E%3C/svg%3E");
@@ -411,6 +404,10 @@
   body:not(.mobile-books-open):not(.mobile-addbook-open):not(.mobile-auth) #center-scroll-top {
     left: calc(12px + env(safe-area-inset-left)) !important;
     right: auto;
+    bottom: calc(var(--mobile-community-bottom) + var(--mobile-community-padding) + var(--mobile-community-border));
+    width: var(--mobile-community-control-size);
+    height: var(--mobile-community-control-size);
+    box-sizing: border-box;
     transform: none !important;
   }
 
@@ -462,9 +459,10 @@
 
   /* Center settings on mobile instead of using the desktop side-panel offset. */
   #cover-tooltip-settings {
+    --settings-flag-columns: 9;
     left: 50% !important;
     transform: translateX(-50%);
-    width: min(94vw, 300px) !important;
+    width: min(94vw, var(--settings-width));
   }
 
   /* Stats modal */

@@ -11,6 +11,7 @@ function fixture(exchange) {
     if(name==='../db')return{getUserXpInfo:()=>profile};
     if(name==='../db/ruby-exchange')return{exchangeRubies:(...args)=>{calls.push(args);return exchange(...args);}};
     if(name==='../db/diamond-exchange')return{};
+    if(name==='../db/emerald-exchange')return{};
     if(name==='../sse')return{userBadgePush:()=>{badges++;}};
     if(name==='../request-helpers')return{
       authenticate:async()=>17,readBody:async()=>({amount:1,requestId:'ruby-request-0001',expectedRate:88,direction:'buy'}),

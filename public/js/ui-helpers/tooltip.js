@@ -17,13 +17,20 @@ export function initTooltip() {
   let lastDismissAt = -1;
   let tapTarget = null;
   let focusTarget = null;
+  let hoverTarget = null;
+  let hoverWidth = 0;
+  let hoverHeight = 0;
+  function hideHover() {
+    hoverTarget = null;
+    tip.style.display = 'none';
+  }
   function dismiss() {
     lastDismissAt = Date.now();
     tapTarget?.setAttribute('aria-expanded', 'false');
     tapTarget = null;
     focusTarget = null;
     tip.classList.remove('tip-interactive');
-    tip.style.display = 'none';
+    hideHover();
   }
   dismissCurrent = dismiss;
   function show(el) {
@@ -34,6 +41,7 @@ export function initTooltip() {
     else tip.textContent = el.dataset.tooltip;
     tip.classList.toggle('tip-wrap', !!el.dataset.tooltipWrap);
     tip.classList.toggle('tip-wrap-wide', el.dataset.tooltipWrap === 'wide');
+    tip.classList.toggle('tip-age-rating', el.matches('.book-age-tag[data-age]'));
     tip.style.display = 'block';
   }
   function anchorTo(el) {
@@ -42,29 +50,37 @@ export function initTooltip() {
     const below = rect.bottom + 8;
     const y = below + tip.offsetHeight <= window.innerHeight - 8 ? below
       : Math.max(8, rect.top - tip.offsetHeight - 8);
-    tip.style.left = `${x}px`;
-    tip.style.top = `${y}px`;
+    tip.style.transform = `translate(${x}px, ${y}px)`;
+  }
+  function measureHover() {
+    hoverWidth = tip.offsetWidth;
+    hoverHeight = tip.offsetHeight;
+  }
+  function moveHover(e) {
+    const x = Math.min(e.clientX + 14, window.innerWidth - hoverWidth - 8);
+    const y = Math.min(e.clientY + 18, window.innerHeight - hoverHeight - 8);
+    tip.style.transform = `translate(${x}px, ${y}px)`;
   }
   document.addEventListener('mouseover', e => {
     if (tapTarget || focusTarget) return;
     const el = e.target.closest('[data-tooltip]');
+    if (el === hoverTarget) return;
     // Require pointer movement after dismissal so synthetic mouseovers cannot reopen the tooltip.
-    if (el && lastMoveAt <= lastDismissAt) { tip.style.display = 'none'; return; }
-    tip.style.display = el ? 'block' : 'none';
-    if (el) show(el);
+    if (!el || lastMoveAt <= lastDismissAt) { hideHover(); return; }
+    hoverTarget = el;
+    show(el);
+    measureHover();
+    moveHover(e);
   });
   document.addEventListener('mousemove', e => {
     lastMoveAt = Date.now();
-    if (!tapTarget && !focusTarget && tip.style.display === 'block') {
-      const tw = tip.offsetWidth;
-      const th = tip.offsetHeight;
-      const x = Math.min(e.clientX + 14, window.innerWidth  - tw - 8);
-      const y = Math.min(e.clientY + 18, window.innerHeight - th - 8);
-      tip.style.left = `${x}px`;
-      tip.style.top  = `${y}px`;
-    }
+    if (!tapTarget && !focusTarget && hoverTarget) moveHover(e);
   });
-  document.addEventListener('mouseleave', () => { if (!tapTarget && !focusTarget) tip.style.display = 'none'; });
+  window.addEventListener('resize', () => {
+    if (tapTarget || focusTarget) anchorTo(tapTarget || focusTarget);
+    else if (hoverTarget) measureHover();
+  });
+  document.addEventListener('mouseleave', () => { if (!tapTarget && !focusTarget && hoverTarget) hideHover(); });
   document.addEventListener('focusin', e => {
     if (tapTarget || !e.target.matches?.(':focus-visible')) return;
     const selector = '[data-tooltip-focus][data-tooltip]';

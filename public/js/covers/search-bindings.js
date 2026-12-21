@@ -1,9 +1,9 @@
 import { _effectiveCoversKindMode, _sortCoverItems, _visibleCoverItems } from './filters.js';
-import { _startLazy, _refreshCoversDisplay } from './grid.js';
+import { _startLazy, _refreshCoversDisplay, _trimCoversToFit } from './grid.js';
 import { coverBrowseDefaults, coversState } from './state.js';
 import { getToken, getUsername } from '../core/state.js';
-import { foldForSearch, matchesSearch } from '../core/sort.js';
-import { hasNsfwLabel, hideNsfwBooks, isHiddenNsfwBook } from '../content/nsfw.js';
+import { bookRatingTags } from '../content/book-labels.js';
+import { coverLanguageFlag, availableCoverLanguages, coverLanguageCodes, matchesCoverSearch, parseCoverSearch } from './search-filters.js';
 import { t } from '../i18n.js';
 
 export function _initCoverSearch() {
@@ -13,91 +13,145 @@ export function _initCoverSearch() {
   const coversSearchEl  = document.getElementById('covers-search');
   const coversClearBtn  = document.getElementById('covers-search-clear');
   const coversSearchIcon = document.getElementById('covers-search-icon');
-  let aliasTimer;
-  let aliasRequest;
+  const languageToggle = document.getElementById('covers-language-toggle');
+  const languageOptions = document.getElementById('covers-language-options');
+  const ratingToggle = document.getElementById('covers-rating-toggle');
+  const ratingOptions = document.getElementById('covers-rating-options');
+  const ratingChoices = [...bookRatingTags, 'nsfw'];
+  const facets = [
+    { toggle: languageToggle, options: languageOptions, selector: '[data-cover-language]', attribute: 'coverLanguage', field: '_coverLanguages', choices: coverLanguageCodes, allValue: null },
+    { toggle: ratingToggle, options: ratingOptions, selector: '[data-cover-rating]', attribute: 'coverRating', field: '_coverRatings', choices: ratingChoices, allValue: null },
+  ];
+  const languageFacet = facets[0];
+  const allLanguagesButton = languageOptions.querySelector('[data-cover-language="all"]');
+  let publicLanguages;
+  function syncLanguageOptions() {
+    const available = availableCoverLanguages(coversState._allBooks);
+    if (!publicLanguages || publicLanguages.size !== available.size ||
+        [...available].some(code => !publicLanguages.has(code))) {
+      publicLanguages = available;
+      const locale = document.documentElement.lang || 'en';
+      const languageNames = new Intl.DisplayNames(locale, { type: 'language' });
+      const collator = new Intl.Collator(locale);
+      const choices = [...available]
+        .map(code => ({ code, name: languageNames.of(code) }))
+        .sort((a, b) => collator.compare(a.name, b.name));
+      const buttons = choices.map(({ code, name }) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'covers-filter-chip covers-language-flag';
+        button.dataset.coverLanguage = code;
+        button.dataset.tooltip = name;
+        button.dataset.tooltipFocus = '';
+        button.setAttribute('aria-label', name);
+        const flag = document.createElement('img');
+        flag.src = `https://flagcdn.com/w20/${coverLanguageFlag(code)}.png`;
+        flag.alt = code.toUpperCase();
+        flag.loading = 'lazy';
+        button.append(flag);
+        return button;
+      });
+      languageOptions.replaceChildren(allLanguagesButton, ...buttons);
+    }
+    syncFacetButtons(languageFacet);
+  }
+  window.addEventListener('covers-catalog-updated', syncLanguageOptions);
+  for (const choice of ratingChoices) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'covers-rating-tag';
+    button.dataset.coverRating = choice;
+    button.dataset.tooltipFocus = '';
+    button.dataset.tooltipWrap = 'true';
+    if (choice === 'nsfw') {
+      button.classList.add('pub-nsfw-tag');
+      button.dataset.i18n = 'feed.nsfw';
+      button.dataset.i18nTooltip = 'feed.nsfw_tooltip';
+      button.textContent = t('feed.nsfw');
+    } else {
+      button.classList.add('book-age-tag');
+      button.dataset.age = choice === 'nr' ? choice : choice.slice(0, -1);
+      button.dataset.i18nTooltip = `books.age_guidance.${button.dataset.age}`;
+      button.textContent = choice === 'nr' ? 'NR' : choice;
+    }
+    button.dataset.tooltip = t(button.dataset.i18nTooltip);
+    ratingOptions.append(button);
+  }
+
+  function syncFacetButtons(facet) {
+    const active = coversState[facet.field] ?? [];
+    for (const button of facet.options.querySelectorAll(facet.selector)) {
+      const choice = button.dataset[facet.attribute];
+      button.setAttribute('aria-pressed', String(choice === 'all' ? !active.length : active.includes(choice)));
+    }
+  }
+
+  function openFacet(active) {
+    for (const facet of facets) {
+      const open = facet === active;
+      facet.options.hidden = !open;
+      facet.toggle.setAttribute('aria-expanded', String(open));
+    }
+  }
+
+  for (const facet of facets) {
+    facet.toggle.addEventListener('click', () => {
+      openFacet(facet.options.hidden ? facet : null);
+      if (coversState._coversSortMode === 'random' && !coversPanel2.classList.contains('covers-searching')) _trimCoversToFit();
+    });
+    facet.options.addEventListener('click', e => {
+      const choice = e.target.closest(facet.selector)?.dataset[facet.attribute];
+      if (!choice) return;
+      const active = coversState[facet.field] ?? [];
+      const selected = new Set(facet === languageFacet && publicLanguages
+        ? active.filter(code => publicLanguages.has(code))
+        : active);
+      if (choice === 'all') selected.clear();
+      else if (!selected.delete(choice)) selected.add(choice);
+      const availableCount = facet === languageFacet ? publicLanguages?.size : facet.choices.length;
+      coversState[facet.field] = !selected.size || selected.size === availableCount ? facet.allValue : [...selected];
+      syncFacetButtons(facet);
+      saveBrowsePreferences(facet.field);
+      refreshBrowseResults();
+    });
+  }
   document.getElementById('covers-search-form').addEventListener('submit', e => e.preventDefault());
 
-  function cancelAliasLookup() {
-    clearTimeout(aliasTimer);
-    aliasRequest?.abort();
-  }
-
-  function _closeCoversSearch() {
-    cancelAliasLookup();
+  function _resetCoversSearch({ close = false, refresh = false } = {}) {
+    const wasSearching = coversPanel2.classList.contains('covers-searching');
     coversSearchEl.value = '';
-    coversClearBtn.style.display = 'none';
-    coversPanel2.classList.remove('covers-searching');
-    coversHeader.classList.remove('covers-search-open');
-    _refreshCoversDisplay();
-  }
-
-  function _clearCoversSearch() {
-    cancelAliasLookup();
-    coversSearchEl.value = '';
+    if (close) coversHeader.classList.remove('covers-search-open');
     coversClearBtn.style.display = coversHeader.classList.contains('covers-search-open') ? 'block' : 'none';
     coversPanel2.classList.remove('covers-searching');
-    _refreshCoversDisplay();
+    if (wasSearching || refresh) _refreshCoversDisplay();
   }
 
   coversSearchIcon.addEventListener('click', () => {
     coversHeader.classList.add('covers-search-open');
     coversClearBtn.style.display = 'block';
-    coversSearchEl.focus();
+    coversSearchEl.focus({ preventScroll: true });
   });
 
   coversSearchEl.addEventListener('input', e => {
-    cancelAliasLookup();
-    const q = foldForSearch(e.target.value.trim());
-    if (!q) { _clearCoversSearch(); return; }
+    const search = parseCoverSearch(e.target.value);
+    if (!search.query) { _resetCoversSearch(); return; }
     coversClearBtn.style.display = 'block';
-    const isAnthologySearch = q === 'anthology' || q === 'anthologies';
-    const isSeriesSearch = q === 'series';
-    const terms = q.split(/\s+/);
-    const isNsfwSearch = terms.includes('nsfw');
-    const searchTerms = isNsfwSearch ? terms.filter(term => term !== 'nsfw') : [q];
     coversPanel2.classList.add('covers-searching');
-    if (isNsfwSearch && hideNsfwBooks()) {
-      _startLazy([], t(getToken() ? 'covers.nsfw_hidden' : 'covers.nsfw_sign_in'));
-      return;
-    }
-    const results = _visibleCoverItems({ includeNonReadableOnMobile: isNsfwSearch })
-      .filter(b => {
-        if (isAnthologySearch) return b.isContainer;
-        if (isSeriesSearch) return b.isSeries;
-        if (isNsfwSearch && !hasNsfwLabel(b)) return false;
-        const fields = [b.name, ...(b.childNames || []), b.authors, b.seriesName];
-        return searchTerms.every(term => fields.some(value => matchesSearch(value, term)));
-      });
-    _startLazy(_sortCoverItems(results), isNsfwSearch ? t('covers.nsfw_no_matches') : '');
-    if (!isAnthologySearch && !isSeriesSearch && !isNsfwSearch && /^[a-z0-9]+$/.test(q)) {
-      const controller = new AbortController();
-      aliasRequest = controller;
-      aliasTimer = setTimeout(async () => {
-        try {
-          const response = await fetch(`/api/public/cover-search-alias?q=${encodeURIComponent(q)}`, {
-            signal: controller.signal,
-          });
-          if (!response.ok) return;
-          const ids = await response.json();
-          if (!Array.isArray(ids) || controller.signal.aborted) return;
-          const allowed = new Set(ids);
-          // A named collection is an explicit request to see those covers.
-          const translations = coversState._allBooks.filter(book =>
-            allowed.has(book.id) && book.coverUrl && !isHiddenNsfwBook(book));
-          _startLazy(_sortCoverItems(translations));
-        } catch (_) {
-          // Ordinary title search still works if alias resolution is unavailable.
-        }
-      }, 200);
-    }
+    const nsfw = search.nsfw || coversState._coverRatings?.includes('nsfw');
+    const results = _visibleCoverItems({
+      includeNonReadableOnMobile: search.nsfw || search.ages.has('nr'),
+      searchLanguages: search.languages,
+      explicitNsfwSearch: search.nsfw,
+    }).filter(book => matchesCoverSearch(book, search));
+    _startLazy(_sortCoverItems(results), nsfw ? t('covers.nsfw_no_matches') : '');
   });
 
   coversSearchEl.addEventListener('keydown', e => {
-    if (e.key === 'Escape') _closeCoversSearch();
+    if (e.key === 'Escape') _resetCoversSearch({ close: true });
   });
 
   coversClearBtn.addEventListener('click', () => {
-    _closeCoversSearch();
+    _resetCoversSearch({ close: true });
   });
 
   // Sort and kind dropdowns
@@ -117,11 +171,17 @@ export function _initCoverSearch() {
   };
   const accountStorageKey = () => getToken() && getUsername() ? `cover-browse:${getUsername()}` : null;
 
-  function saveBrowsePreferences() {
+  let hasSavedBrowsePrefs = false;
+  function saveBrowsePreferences(field) {
     const key = accountStorageKey();
     if (!key) return;
     const values = Object.fromEntries(Object.keys(coverBrowseDefaults).map(field => [field, coversState[field]]));
+    values.ratingFilterVersion = 2;
     try { localStorage.setItem(key, JSON.stringify(values)); } catch {}
+    // Carry device-local choices across on the first edit for an older account.
+    const coverBrowse = hasSavedBrowsePrefs ? { [field]: values[field] } : values;
+    coversState._hooks.savePrefs?.({ coverBrowse });
+    hasSavedBrowsePrefs = true;
   }
 
   function _syncCoversKindUi() {
@@ -152,15 +212,47 @@ export function _initCoverSearch() {
   }
 
   let browseAccount;
+  function applyBrowseValues(values) {
+    Object.assign(coversState, coverBrowseDefaults);
+    if (Object.hasOwn(_sortLabels, values._coversSortMode)) coversState._coversSortMode = values._coversSortMode;
+    if (Object.hasOwn(_kindLabels, values._coversKindMode)) coversState._coversKindMode = values._coversKindMode;
+    for (const facet of facets) {
+      const savedChoices = values[facet.field];
+      if (savedChoices === null && facet.allValue === null) {
+        coversState[facet.field] = null;
+      } else if (Array.isArray(savedChoices)) {
+        const codes = facet === languageFacet ? savedChoices.map(code => code === 'pt-br' ? 'pt' : code) : savedChoices;
+        const selected = facet.choices.filter(choice => codes.includes(choice));
+        if (facet.field === '_coverRatings' && !values.ratingFilterVersion &&
+            bookRatingTags.every(choice => choice === 'nr' || selected.includes(choice)) && !selected.includes('nr')) {
+          selected.push('nr');
+        }
+        // Older Ratings preferences used an empty array for the initial selection.
+        if (selected.length) coversState[facet.field] = selected.length === facet.choices.length ? facet.allValue : selected;
+      }
+    }
+    for (const field of Object.values(chips)) coversState[field] = values[field] === true;
+  }
+
+  function syncBrowseControls() {
+    _syncCoversSortUi();
+    _syncCoversKindUi();
+    for (const facet of facets) syncFacetButtons(facet);
+    for (const [id, field] of Object.entries(chips)) {
+      document.getElementById(id)?.setAttribute('aria-pressed', String(coversState[field]));
+    }
+  }
+
   function restoreBrowsePreferences({ initial = false } = {}) {
     const key = accountStorageKey();
     if (!initial && key === browseAccount) return;
     browseAccount = key;
-    Object.assign(coversState, coverBrowseDefaults);
+    hasSavedBrowsePrefs = false;
+    let values = {};
     if (key) {
       try {
         const saved = JSON.parse(localStorage.getItem(key) || 'null');
-        const values = saved ?? (initial ? {
+        values = saved ?? (initial ? {
           _coversSortMode: localStorage.getItem('covers-sort'),
           _coversKindMode: localStorage.getItem('covers-kind'),
           _coversBattleSimOnly: localStorage.getItem('covers-battlesim-only') === '1',
@@ -168,22 +260,16 @@ export function _initCoverSearch() {
           _coversOpenWorldOnly: localStorage.getItem('covers-openworld-only') === '1',
           _coversNotMineOnly: localStorage.getItem('covers-notmine-only') === '1',
         } : {});
-        if (Object.hasOwn(_sortLabels, values._coversSortMode)) coversState._coversSortMode = values._coversSortMode;
-        if (Object.hasOwn(_kindLabels, values._coversKindMode)) coversState._coversKindMode = values._coversKindMode;
-        for (const field of Object.values(chips)) coversState[field] = values[field] === true;
-        if (initial && !saved) saveBrowsePreferences();
       } catch {}
     }
-    _syncCoversSortUi();
-    _syncCoversKindUi();
-    for (const [id, field] of Object.entries(chips)) {
-      const chip = document.getElementById(id);
-      if (chip) chip.setAttribute('aria-pressed', String(coversState[field]));
-    }
+    applyBrowseValues(values);
+    syncBrowseControls();
+    openFacet(null);
+    if (publicLanguages || coversState._allBooks.length) syncLanguageOptions();
     const notMine = document.getElementById('covers-filter-notmine');
     if (notMine) notMine.style.display = getToken() ? '' : 'none';
     _closeCoversMenus();
-    _closeCoversSearch();
+    _resetCoversSearch({ close: true, refresh: true });
   }
 
   restoreBrowsePreferences({ initial: true });
@@ -192,6 +278,19 @@ export function _initCoverSearch() {
     localStorage.removeItem(legacy);
   }
   window.addEventListener('username-change', () => restoreBrowsePreferences());
+  window.addEventListener('cover-browse-prefs', event => {
+    const key = accountStorageKey(), values = event.detail;
+    if (!key || !values || typeof values !== 'object' || Array.isArray(values)) return;
+    if (key !== browseAccount) restoreBrowsePreferences();
+    hasSavedBrowsePrefs = true;
+    const fields = Object.keys(coverBrowseDefaults);
+    const before = JSON.stringify(fields.map(field => coversState[field]));
+    applyBrowseValues(values);
+    try { localStorage.setItem(key, JSON.stringify(values)); } catch {}
+    if (before === JSON.stringify(fields.map(field => coversState[field]))) return;
+    syncBrowseControls();
+    refreshBrowseResults();
+  });
   window.addEventListener('auth-token-change', () => {
     if (!getToken()) restoreBrowsePreferences();
   });
@@ -220,7 +319,7 @@ export function _initCoverSearch() {
     coversSortEl.blur();
     coversState._coversSortMode = li.dataset.value;
     _syncCoversSortUi();
-    saveBrowsePreferences();
+    saveBrowsePreferences('_coversSortMode');
     refreshBrowseResults();
   });
   coversKindEl.addEventListener('click', e => {
@@ -244,7 +343,7 @@ export function _initCoverSearch() {
     coversKindEl.blur();
     coversState._coversKindMode = li.dataset.value;
     _syncCoversKindUi();
-    saveBrowsePreferences();
+    saveBrowsePreferences('_coversKindMode');
     refreshBrowseResults();
   });
   document.addEventListener('click', _closeCoversMenus);
@@ -255,7 +354,7 @@ export function _initCoverSearch() {
     el.addEventListener('click', () => {
       coversState[field] = !coversState[field];
       el.setAttribute('aria-pressed', String(coversState[field]));
-      saveBrowsePreferences();
+      saveBrowsePreferences(field);
       refreshBrowseResults();
     });
   }

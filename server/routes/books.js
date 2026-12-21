@@ -5,6 +5,7 @@
 const db = require('../db');
 const { patchBookPositions } = require('../db/book-positions');
 const { reconcileRunEndings } = require('../db/run-endings');
+const { reconcilePlannedSections } = require('../db/reading-section-counts');
 const {
   authenticate, authenticateOptional, send, readBody, getClientIp, tokenFromReq, isLocalhost, isRequestImpersonating,
 } = require('../request-helpers');
@@ -20,6 +21,7 @@ const { SSE_PING_MS } = require('../request-helpers');
 const { maintainStream } = require('../sse-transport');
 const { buildFullExportZip, buildBookExportZip, safeFilename } = require('../export');
 const { visibleReadingBook } = require('../reading-availability');
+const { validEditionLanguage } = require('../db/cover-language-preference');
 
 // ── Book handlers ─────────────────────────────────────────────────────────────
 
@@ -356,7 +358,8 @@ async function handleCreateBook(req, res) {
   const userId = await authenticate(req, res);
   if (userId === null) return;
   const { name, total_sections, max_section_number, isbn, issn, asin, pages, authors, description,
-          series_name, series_number, is_container, parent_book_id, book_order, is_public, is_nsfw } = await readBody(req);
+          series_name, series_number, is_container, parent_book_id, book_order, is_public, is_nsfw, language } = await readBody(req);
+  if (!validEditionLanguage(language)) return send(res, 400, { error: 'Invalid edition language' });
   if (is_nsfw != null && typeof is_nsfw !== 'boolean') return send(res, 400, { error: 'is_nsfw must be a boolean' });
   if (is_nsfw === true && !db.isUserAdmin(userId) && !db.isUserModerator(userId)) return send(res, 403, { error: 'Admin or Lorekeeper access required' });
   const isContainer = !!is_container;
@@ -368,7 +371,7 @@ async function handleCreateBook(req, res) {
   const seriesId = series_name ? db.getOrCreateSeries(series_name, userId, true) : null;
   const book = db.createBook(userId, name.trim(), isContainer ? 0 : (total_sections || 0),
     isbn || null, issn || null, asin || null, pages || null, authors || null, description || null,
-    seriesId, series_number || null, isContainer, parent_book_id || null, book_order ?? null, isPublic, isContainer ? null : (max_section_number ?? total_sections), is_nsfw === true);
+    seriesId, series_number || null, isContainer, parent_book_id || null, book_order ?? null, isPublic, isContainer ? null : (max_section_number ?? total_sections), is_nsfw === true, language);
   send(res, 200, book);
   db.awardXp(userId, 'add_book',        book.id);
   if (isbn)        db.awardXp(userId, 'add_isbn',        book.id);
@@ -398,7 +401,8 @@ async function handleUpdateBook(req, res, bookId) {
     if (userId === null) return;
   }
   const { name, total_sections, max_section_number, isbn, issn, asin, pages, authors, description, discoverable_sections, is_public,
-          series_name, series_number, is_container, parent_book_id, book_order } = await readBody(req);
+          series_name, series_number, is_container, parent_book_id, book_order, language } = await readBody(req);
+  if (!validEditionLanguage(language)) return send(res, 400, { error: 'Invalid edition language' });
   const isContainer = !!is_container;
   if (!name?.trim() || (!isContainer && !(total_sections >= (fromLocalhost ? 1 : 5))))
     return send(res, 400, { error: 'name and total_sections (minimum 5) required' });
@@ -448,7 +452,7 @@ async function handleUpdateBook(req, res, bookId) {
   if (!db.updateBook(userId, bookId, name.trim(), resolvedIsContainer ? 0 : (total_sections || 0),
       isbn || null, issn || null, asin || null, pages || null, authors || null, description || null,
       discoverable_sections ?? null, is_public === true, isAdmin || isModerator,
-      seriesId, resolvedSeriesNumber, resolvedIsContainer, resolvedParentBookId, resolvedBookOrder, resolvedMax))
+      seriesId, resolvedSeriesNumber, resolvedIsContainer, resolvedParentBookId, resolvedBookOrder, resolvedMax, language))
     return send(res, 404, { error: 'Not found' });
   db._pruneRedundantAnthologyMembership(bookId, resolvedParentBookId);
   // Return only the saved metadata; clients keep their existing progress and
@@ -577,7 +581,7 @@ async function handleSetBookRating(req, res, bookId) {
   send(res, 200, { rating: rating ?? null, xpAwarded: result.xpAwarded, avgRating: result.avgRating, voteCount: result.voteCount });
   // Push every rating change: feed entries display current ratings, even without a new XP award.
   feedPush({ type: 'feed_changed', entity: 'book', action: 'rated', id: bookId });
-  if (result.gems?.diamondDelta > 0 || result.gems?.rubyDelta > 0) userBadgePush(userId);
+  if (result.gems?.diamondDelta > 0 || result.gems?.rubyDelta > 0 || result.gems?.emeraldDelta > 0) userBadgePush(userId);
 }
 
 async function handleGetSeriesRating(req, res, seriesId) {
@@ -601,7 +605,7 @@ async function handleSetSeriesRating(req, res, seriesId) {
   // Same reasoning as handleSetBookRating above - the feed reads the live rating,
   // so push on every change, not just the first.
   feedPush({ type: 'feed_changed', entity: 'series', action: 'rated', id: seriesId });
-  if (result.gems?.diamondDelta > 0 || result.gems?.rubyDelta > 0) userBadgePush(userId);
+  if (result.gems?.diamondDelta > 0 || result.gems?.rubyDelta > 0 || result.gems?.emeraldDelta > 0) userBadgePush(userId);
 }
 
 async function handleSetBookBgPref(req, res, bookId) {
@@ -726,6 +730,7 @@ async function handleSaveState(req, res, bookId) {
   if (oldState && db.getPartyForBook(userId, bookId)) {
     stateObj.positions = { ...(stateObj.positions || {}), ...(oldState.positions || {}) };
   }
+  const correctedPlans = reconcilePlannedSections(oldState, stateObj);
   const correctedRuns = reconcileRunEndings(oldState, stateObj);
   if (!db.saveBookState(userId, bookId, stateObj, { skipTimestamp: impersonating })) return send(res, 404, { error: 'Not found' });
   send(res, 200, { ok: true });
@@ -758,7 +763,7 @@ async function handleSaveState(req, res, bookId) {
   }
   // Impersonated saves must not award the player's XP.
   if (oldState && !impersonating) db.processStateXp(userId, bookId, oldState, stateObj, stateObj.totalSections || 0);
-  bookStreamPush(userId, bookId, correctedRuns.size ? null : req.headers['x-book-client'],
+  bookStreamPush(userId, bookId, correctedRuns.size || correctedPlans ? null : req.headers['x-book-client'],
     { type: 'state_updated', by: userId, bookId });
   // Fan out to party members and award them the same XP milestones
   const party = db.getPartyForBook(userId, bookId);
@@ -868,7 +873,8 @@ async function handleCreateParty(req, res, bookId) {
       usernames.some(username => typeof username !== 'string' || !username.trim())) {
     return send(res, 400, { error: 'usernames required' });
   }
-  if (db.createParty(bookId, userId, { validateOnly: true }).error === 'not_tracking') {
+  const membership = db.createParty(bookId, userId, { validateOnly: true });
+  if (membership.error === 'not_tracking') {
     return send(res, 404, { error: 'Book not in your library' });
   }
 
@@ -895,6 +901,10 @@ async function handleCreateParty(req, res, bookId) {
     else userBadgePush(id);
   }
   send(res, 200, { ok: true, partyId: result.partyId, errors });
+  if (!membership.partyId) {
+    userBadgePush(userId, { type: 'library_changed' });
+    feedPush({ type: 'feed_changed', entity: 'party' });
+  }
 }
 
 async function handleInviteToParty(req, res, bookId) {
@@ -908,7 +918,9 @@ async function handleInviteToParty(req, res, bookId) {
   if (!profile) return send(res, 404, { error: 'user_not_found' });
   const result = db.inviteToParty(party.partyId, userId, profile.id);
   if (result.error === 'already_tracking') return send(res, 409, { error: 'Player already tracking this book independently' });
-  if (result.error === 'already_invited')  return send(res, 409, { error: 'already_invited' });
+  if (result.error === 'already_invited' || result.error === 'already_member') {
+    return send(res, 409, { error: result.error });
+  }
   if (result.error) return send(res, 400, { error: result.error });
   send(res, 200, { ok: true });
   userBadgePush(profile.id);
@@ -924,8 +936,12 @@ async function handleAcceptPartyInvite(req, res, inviteId) {
   if (result.error === 'already_tracking') return send(res, 409, { error: 'You already track this book' });
   if (result.error) return send(res, 400, { error: result.error });
   send(res, 200, { ok: true });
-  for (const uid of (result.notifyUserIds || [userId])) userBadgePush(uid);
+  for (const uid of (result.notifyUserIds || [userId])) {
+    userBadgePush(uid, { type: 'library_changed' });
+    userBadgePush(uid);
+  }
   if (result.partyId) ssePush(result.partyId, userId, { type: 'party_changed' });
+  feedPush({ type: 'feed_changed', entity: 'party' });
 }
 
 async function handleDeclinePartyInvite(req, res, inviteId) {
@@ -944,6 +960,9 @@ async function handleLeaveParty(req, res, bookId) {
   if (result.error) return send(res, 404, { error: 'Not in a party for this book' });
   send(res, 200, { ok: true });
   if (result.partyId) ssePush(result.partyId, userId, { type: 'party_changed' });
+  for (const uid of result.notifyUserIds) userBadgePush(uid, { type: 'library_changed' });
+  for (const uid of result.cancelledInviteeIds) userBadgePush(uid);
+  feedPush({ type: 'feed_changed', entity: 'party' });
 }
 
 async function handleGetParty(req, res, bookId) {

@@ -1,7 +1,4 @@
 // State shared by screen navigation and event bindings. No DOM side effects.
-// Mirrors the server's narrow app-XP visibility exception, not admin access.
-export const APP_XP_EXTRA_USER_ID = 17;
-
 export const bootState = {
   _isAdmin: false,
   _canSeeAppXp: false,

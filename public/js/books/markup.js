@@ -110,13 +110,15 @@ export function _bookItemHtml(b, isChild, containerExpanded, childCount, aggrSta
     ` data-cover="${escapeHtml(b.cover_path ? `/covers/${b.cover_path}` : '')}" data-pdf="${escapeHtml(b.pdf_path || '')}"` +
     ` data-pdf-size="${escapeHtml(String(b.pdf_size ?? ''))}"` +
     (effectiveContainerId && !b.cover_path ? (() => { const p = booksState._cachedBooks?.find(x => x.id === effectiveContainerId); return p?.cover_path ? ` data-parent-cover="${escapeHtml(`/covers/${p.cover_path}`)}"` : ''; })() : '') +
-    ` data-pages="${escapeHtml(String(b.pages || ''))}" data-authors="${escapeHtml(b.authors || '')}" data-description="${escapeHtml(b.description || '')}"` +
+    ` data-pages="${escapeHtml(String(b.pages || ''))}" data-authors="${escapeHtml(b.authors || '')}" data-language="${escapeHtml(b.language || '')}" data-description="${escapeHtml(b.description || '')}"` +
     ` data-discoverable="${b.discoverable_sections ?? ''}" data-public="${b.is_public ? '1' : '0'}"` +
     ` data-series="${escapeHtml(b.series_name || '')}" data-series-num="${escapeHtml(b.series_number || '')}"` +
     ` data-is-container="${b.is_container ? '1' : '0'}" data-parent-id="${b.parent_book_id ?? ''}" data-book-order="${b.book_order ?? ''}"`;
+  const pageCount = b.pages ? ` · <span class="book-isbn">${Number(b.pages).toLocaleString('en-US')} pages</span>` : '';
+  const sections = t('books.sections', { n: Number(b.is_container ? effectiveSections : b.total_sections).toLocaleString('en-US') });
   const subtitle = b.is_container
-    ? `<span class="book-sections">${childCount === 1 ? '1 book' : `${childCount} books`}${effectiveSections > 0 ? ` · ${effectiveSections} sections` : ''}${b.pages ? ` · <span class="book-isbn">${escapeHtml(String(b.pages))} pages</span>` : ''}</span>`
-    : `<span class="book-sections">${t('books.sections', { n: b.total_sections })}${b.pages ? ` · <span class="book-isbn">${escapeHtml(String(b.pages))} pages</span>` : ''}</span>`;
+    ? `<span class="book-sections">${childCount === 1 ? '1 book' : `${Number(childCount).toLocaleString('en-US')} books`}${effectiveSections > 0 ? ` · ${sections}` : ''}${pageCount}</span>`
+    : `<span class="book-sections">${sections}${pageCount}</span>`;
   const activeHere = !b.is_container && booksState._activeSeriesRuns.find(ar => ar.last_book_id === b.id);
   const activeBadge = activeHere
     ? `<span class="book-active-run-badge" data-tooltip="${escapeHtml(`Series run ${activeHere.run_index + 1} active here${activeHere.last_section ? ` at ${activeHere.last_section}` : ''}`)}">▶ Run ${activeHere.run_index + 1}</span>`

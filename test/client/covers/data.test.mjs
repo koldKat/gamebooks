@@ -5,7 +5,7 @@ test('catalog refresh preserves pause, queued-request, auth, and fingerprint beh
   const saved = Object.fromEntries(['window', 'localStorage', 'document', 'fetch', 'setInterval', 'clearInterval'].map(key => [key, globalThis[key]]));
   let token = 'token';
   globalThis.localStorage = { getItem: key => key === 'gamebook_auth_token' ? token : null };
-  globalThis.window = { innerWidth: 1280, matchMedia: () => ({ matches: false }) };
+  globalThis.window = { dispatchEvent() {}, innerWidth: 1280, matchMedia: () => ({ matches: false }) };
   const classes = new Set();
   const panel = { style: {}, classList: { add: name => classes.add(name), remove: name => classes.delete(name), contains: name => classes.has(name) }, removeEventListener() {} };
   const wrapper = { style: { display: 'none' } }, grid = { innerHTML: '' };
@@ -16,8 +16,8 @@ test('catalog refresh preserves pause, queued-request, auth, and fingerprint beh
   const calls = [];
   globalThis.fetch = (url, options) => new Promise(resolve => calls.push({ url, options, resolve }));
   const emptyLabels = { bookIds: [], seriesIds: [], coverUrls: [] };
-  const respond = (call, payload = [], status = 200, hideCyrillic = '1') => {
-    const headers = call.url.endsWith('/covers') ? { 'X-Hide-Cyrillic-Covers': hideCyrillic } : {};
+  const respond = (call, payload = [], status = 200, defaultLanguages = 'en') => {
+    const headers = call.url.endsWith('/covers') ? { 'X-Default-Cover-Languages': defaultLanguages } : {};
     call.resolve(new Response(JSON.stringify(call.url.endsWith('/nsfw') ? emptyLabels : payload), { status, headers }));
   };
   try {
@@ -59,12 +59,12 @@ test('catalog refresh preserves pause, queued-request, auth, and fingerprint beh
     await new Promise(resolve => setImmediate(resolve));
     const { coversState } = await import('../../../public/js/covers/state.js');
     coversState._coversKindMode = 'favorites';
-    const refresh = async (books, covers = [], status = 200, hideCyrillic = '1') => {
+    const refresh = async (books, covers = [], status = 200, defaultLanguages = 'en') => {
       const start = calls.length;
       const pending = loadCovers();
       for (const call of calls.slice(start)) {
         const payload = call.url.endsWith('/books') ? books : call.url.endsWith('/covers') ? covers : [];
-        respond(call, payload, status, hideCyrillic);
+        respond(call, payload, status, defaultLanguages);
       }
       await pending;
     };
@@ -115,15 +115,15 @@ test('catalog refresh preserves pause, queued-request, auth, and fingerprint beh
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(coversState._allBooks[0].name, 'Current account response');
     assert.equal(coversState._allBooks[0].pdfPath, undefined);
-    const { hideCyrillicCovers } = await import('../../../public/js/covers/filters.js');
-    coversState._hideCyrillicCovers = false;
-    assert.equal(hideCyrillicCovers(), false, 'saved account setting takes precedence');
+    const { selectedCoverLanguages } = await import('../../../public/js/covers/filters.js');
+    coversState._coverDisplayLanguages = ['en', 'de'];
+    assert.deepEqual(selectedCoverLanguages(), ['en', 'de'], 'saved account setting takes precedence');
     token = null;
-    assert.equal(hideCyrillicCovers(), true, 'guest uses the detected public default');
-    await refresh(coversState._allBooks, [], 200, '0');
-    assert.equal(hideCyrillicCovers(), false, 'a Bulgarian response enables Cyrillic artwork even when catalog data is unchanged');
+    assert.deepEqual(selectedCoverLanguages(), ['en'], 'guest uses the detected public default');
+    await refresh(coversState._allBooks, [], 200, 'en,bg');
+    assert.deepEqual(selectedCoverLanguages(), ['en', 'bg'], 'a Bulgarian response enables Cyrillic artwork even when catalog data is unchanged');
     await refresh(coversState._allBooks);
-    assert.equal(hideCyrillicCovers(), true, 'moving outside Bulgaria updates the guest filter');
+    assert.deepEqual(selectedCoverLanguages(), ['en'], 'moving outside Bulgaria updates the guest filter');
   } finally {
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete globalThis[key];

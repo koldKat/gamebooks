@@ -5,7 +5,7 @@ export function createCursorCompanion({name,svg,actions,face=false,random=Math.r
   node.setAttribute('aria-hidden','true');node.innerHTML='<svg viewBox="0 0 48 48" focusable="false">'+svg+'</svg>';(host||document.body).append(node);
   if(staticIcon)return Object.assign(()=>node.remove(),{node});
   const motion=matchMedia('(prefers-reduced-motion: reduce)'),timers=new Set(),pending=new Set(preview?actions.map(a=>a.name):[]);
-  let frame,point,currentAction;
+  let frame,point,currentAction,cursorSize;
   const animate=()=>!motion.matches;
   function after(callback,ms){const id=setTimeout(()=>{timers.delete(id);callback();},ms);timers.add(id);return id;}
   function clear(){for(const id of timers)clearTimeout(id);timers.clear();node.classList.remove('is-blinking',...actions.map(a=>a.name));currentAction=null;node.style.setProperty('--companion-look-x','0px');node.style.setProperty('--companion-look-y','0px');}
@@ -17,13 +17,16 @@ export function createCursorCompanion({name,svg,actions,face=false,random=Math.r
   function blink(){after(()=>{if(node.hidden||!animate())return;node.classList.add('is-blinking');after(()=>node.classList.remove('is-blinking'),150);blink();},3200+random()*4200);}
   function look(){after(()=>{if(node.hidden||!animate())return;node.style.setProperty('--companion-look-x',(random()*4-2).toFixed(1)+'px');node.style.setProperty('--companion-look-y',(random()*2-1).toFixed(1)+'px');look();},1700+random()*2600);}
   function start(){clear();if(!node.hidden&&animate()){actions.forEach(action);if(face){blink();look();}}}
-  function hide(){node.hidden=true;cancelAnimationFrame(frame);frame=null;clear();}
+  function hide(){node.hidden=true;cancelAnimationFrame(frame);frame=null;cursorSize=null;clear();}
   function move(event){
     if(event.pointerType!=='mouse'||document.hidden||document.pointerLockElement)return hide();
     point={x:event.clientX,y:event.clientY};if(frame!=null)return;
     frame=requestAnimationFrame(()=>{frame=null;
-      const style=getComputedStyle(node);
-      const {x,y}=cursorPosition(point,parseFloat(style.width)||32,parseFloat(style.height)||32,innerWidth,innerHeight);
+      if(!cursorSize){
+        const style=getComputedStyle(node);
+        cursorSize={width:parseFloat(style.width)||32,height:parseFloat(style.height)||32};
+      }
+      const {x,y}=cursorPosition(point,cursorSize.width,cursorSize.height,innerWidth,innerHeight);
       node.style.transform='translate3d('+x+'px,'+y+'px,0)';
       if(node.hidden){node.hidden=false;start();}
     });

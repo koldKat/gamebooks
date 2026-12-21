@@ -1,0 +1,35 @@
+localStorage.setItem('gamebook_lang','LANGUAGE');
+const app=await import('REPO/public/js/core/state.js');
+const desktop=await import('REPO/public/js/battlesim/loader.js');
+const mobile=await import('REPO/public/mobile/js/battlesim-dispatch.js');
+const seeds=ROSTER_SEEDS;
+const [bookId]=BOOK_IDS,key=`sim${bookId}`;
+const check=(condition,label)=>{if(!condition)throw Error(label);};
+window.fetch=async url=>new Response(JSON.stringify(seeds[String(url).match(/\/api\/books\/(\d+)\/enemies$/)?.[1]]??{}),{headers:{'Content-Type':'application/json'}});
+const run={startedAt:1,path:[1],inventory:[{name:'Kept',qty:1}],equipment:{weapon:'Original'}};
+app.setCurrentBookId(bookId);app.state.playthroughs=[run];app.state.activePtIndex=0;
+if('MODE'==='mobile')await mobile.openSimForBook(bookId);else await desktop.showBattleSimForBook(bookId);
+const module=await import(`REPO/public/js/battlesim/battlesim${bookId}.js`);
+const source=await import(`REPO/public/js/battlesim/books/${bookId}/definition.js`);
+if('MODE'!=='mobile')document.getElementById(`${key}-btn`).click();
+const overlay=document.getElementById(`${key}-overlay`),left=overlay.querySelector('.bsim-col-left');
+const field=name=>left.querySelector(`[data-field="${name}"]`),button=name=>left.querySelector(`[data-action="${name}"]`);
+const select=(name,value)=>{const input=field(name);input.value=value;input.dispatchEvent(new Event('change',{bubbles:true}));};
+const original=JSON.stringify([run.path,run.inventory,run.equipment]);
+check(source.encounters.length===66,'complete source roster');
+select('encounter','239-1');check(left.querySelectorAll('.bsim-opponent-row').length===4,'first wave has four enemies');
+select('encounter','239-2');check(left.querySelectorAll('.bsim-opponent-row').length===4,'second wave separate');
+select('encounter','27-1');field('str').value=10;button('start').click();
+check(run[key].fight.opponent.section===27&&run[key].fight.enemies.length===1,'source encounter opens');
+check(field('hp').disabled&&field('encounter').disabled,'combat locks setup');
+const savedRandom=Math.random;try{Math.random=()=>.999;select('action','attack');button('roll').click();}finally{Math.random=savedRandom;}
+check(run[key].fight.status==='win'&&run[key].fight.destination===45&&run[key].history.length===1,'natural 20 wins and records once');
+const saved=JSON.stringify(run[key]);module.render();check(JSON.stringify(run[key])===saved,'render preserves run');
+button('reset').click();select('encounter','');field('str').value=10;button('start').click();
+try{Math.random=()=>.999;select('action','attack');button('roll').click();}finally{Math.random=savedRandom;}
+check(run[key].fight.status==='win'&&run[key].history.length===2,'custom fight without preset');
+const final=JSON.stringify(run[key]);app.setCurrentBookId(9999);button('roll').click();check(JSON.stringify(run[key])===final,'foreign book cannot mutate run');
+check(JSON.stringify([run.path,run.inventory,run.equipment])===original,'story inventory and path preserved');
+check(!overlay.querySelector('.bsim-col-right input'),'results column has no setup inputs');
+check(!overlay.textContent.includes(`battlesim${bookId}.`),'edition language loaded');
+document.body.dataset.test=JSON.stringify({mode:'MODE',language:'LANGUAGE',width:innerWidth,sourceEncounters:66,sourceCombat:true,customCombat:true,historyOnce:true,isolation:true,productionWrites:0});

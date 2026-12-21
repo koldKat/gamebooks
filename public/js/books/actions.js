@@ -165,14 +165,15 @@ export function _wireRenderedContent(list) {
           initialPdfSize:      btn.dataset.pdfSize ? +btn.dataset.pdfSize : null,
           initialPages:        btn.dataset.pages || '',
           initialAuthors:      btn.dataset.authors || '',
+          initialLanguage: btn.dataset.language,
           initialDescription:  btn.dataset.description || '',
           initialSeriesName:   btn.dataset.series || '',
           initialSeriesNumber: btn.dataset.seriesNum || '',
           initialIsPublic:     btn.dataset.public === '1',
-          onSave: async (name, isbn, issn, asin, pages, authors, description, isPublic, seriesName, seriesNum) => {
+          onSave: async (name, isbn, issn, asin, pages, authors, description, isPublic, seriesName, seriesNum, language) => {
             const res = await apiFetch(`/api/books/${bid}`, {
               method: 'PATCH',
-              body:   JSON.stringify({ name, total_sections: 0, isbn: isbn || null, issn: issn || null, asin: asin || null, pages: pages || null, authors: authors || null, description: description || null, is_public: isPublic, series_name: seriesName || null, series_number: seriesNum || null, is_container: 1 }),
+              body:   JSON.stringify({ name, total_sections: 0, isbn: isbn || null, issn: issn || null, asin: asin || null, pages: pages || null, authors: authors || null, description: description || null, language, is_public: isPublic, series_name: seriesName || null, series_number: seriesNum || null, is_container: 1 }),
             });
             if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t('err.save'));
             await _applySavedBookResponse(res);
@@ -211,6 +212,7 @@ export function _wireRenderedContent(list) {
         initialPdfSize:             btn.dataset.pdfSize ? +btn.dataset.pdfSize : null,
         initialPages:               btn.dataset.pages || '',
         initialAuthors:             btn.dataset.authors || '',
+        initialLanguage: btn.dataset.language,
         initialDescription:         btn.dataset.description || '',
         initialDiscoverableSections: btn.dataset.discoverable ? +btn.dataset.discoverable : null,
         showDiscoverableSections:   hitWall,
@@ -221,11 +223,11 @@ export function _wireRenderedContent(list) {
         initialSeriesNumber:        btn.dataset.seriesNum || '',
         initialParentBookId:        btn.dataset.parentId ? +btn.dataset.parentId : null,
         initialBookOrder:           btn.dataset.bookOrder ? +btn.dataset.bookOrder : null,
-        onSave: async (name, sections, isbn, issn, asin, pages, authors, description, discoverableSections, isPublic, seriesName, seriesNumber, _isContainer, parentId, bookOrder, maxSectionNumber) => {
+        onSave: async (name, sections, isbn, issn, asin, pages, authors, description, discoverableSections, isPublic, seriesName, seriesNumber, _isContainer, parentId, bookOrder, maxSectionNumber, language) => {
           try {
             const res = await apiFetch(`/api/books/${bid}`, {
               method: 'PATCH',
-              body:   JSON.stringify({ name, total_sections: sections, max_section_number: maxSectionNumber, isbn: isbn || null, issn: issn || null, asin: asin || null, pages: pages || null, authors: authors || null, description: description || null, discoverable_sections: discoverableSections ?? null, is_public: isPublic, series_name: seriesName || null, series_number: seriesNumber || null, is_container: 0, parent_book_id: parentId || null, book_order: bookOrder ?? null }),
+              body:   JSON.stringify({ name, total_sections: sections, max_section_number: maxSectionNumber, isbn: isbn || null, issn: issn || null, asin: asin || null, pages: pages || null, authors: authors || null, description: description || null, language, discoverable_sections: discoverableSections ?? null, is_public: isPublic, series_name: seriesName || null, series_number: seriesNumber || null, is_container: 0, parent_book_id: parentId || null, book_order: bookOrder ?? null }),
             });
             if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t('err.save'));
             await _applySavedBookResponse(res);

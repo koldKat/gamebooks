@@ -135,6 +135,54 @@ for(const id of BOOK_IDS){
     check(/[А-Яа-я]/.test(title),'Bulgarian book has Bulgarian simulator title '+id+':'+title);
     check(!/\b(?:Character|Encounter|Programs|Save|Full Moon|Alpha versus Omega)\b/.test(overlay.textContent),'no English UI in Bulgarian simulator '+id);
   }
+  if ([4496, 4498, 4499, 4502, 4503, 4505, 4507, 4508, 4510, 4513, 4515, 4516, 4519, 4521, 4522, 4524, 4527].includes(id) && !PRESENTATION_ONLY) {
+    const expected = id === 4496
+      ? {language:'de', title:'Der Krieg der Schatten', modes:'Nahkampf|Feuergefecht|Fahrzeugkampf|Standardgefechte', company:'Vulkan'}
+      : id === 4498
+      ? {language:'es', title:'La guerra de las sombras', modes:'Cuerpo a cuerpo|Tiroteo|Combate con vehículos|Operaciones militares estándar', company:'Vulcano'}
+      : id === 4499
+      ? {language:'pt', title:'A guerra das sombras', modes:'Combate corpo a corpo|Tiroteio|Combate com veículos|Operações militares padrão', company:'Vulcano'}
+      : id === 4502
+      ? {language:'fr', title:'La guerre des ombres', modes:'Combat au corps à corps|Fusillade|Combat avec véhicules|Opérations militaires standard', company:'Vulcain'}
+      : id === 4503
+      ? {language:'it', title:'La guerra delle ombre', modes:'Combattimento corpo a corpo|Scontro a fuoco|Combattimento con veicoli|Operazioni militari standard', company:'Vulcano'}
+      : id === 4505
+      ? {language:'cs', title:'Válka stínů', modes:'Boj zblízka|Přestřelka|Souboj s vozidly|Standardní bojové operace', company:'Vulkán'}
+      : id === 4507
+      ? {language:'nl', title:'De oorlog van de schaduwen', modes:'Man-tegen-mangevecht|Vuurgevecht|Voertuiggevecht|Standaardgevechtsoperaties', company:'Vulkaan'}
+      : id === 4508
+      ? {language:'zh', title:'暗影之战', modes:'徒手对决|枪战|车辆对决|标准战斗行动', company:'火山'}
+      : id === 4510
+      ? {language:'pl', title:'Wojna cieni', modes:'Walka wręcz|Strzelanina|Pojedynek pojazdów|Standardowe działania bojowe', company:'Wulkan'}
+      : id === 4513
+      ? {language:'ru', title:'Война теней', modes:'Рукопашный поединок|Перестрелка|Поединок на транспорте|Стандартные боевые действия', company:'Вулкан'}
+      : id === 4515
+      ? {language:'ar', title:'حرب الظلال', modes:'نزال بالأيدي|اشتباك بالأسلحة النارية|نزال بالمركبات|العمليات القتالية القياسية', company:'فولكان'}
+      : id === 4516
+      ? {language:'fil', title:'Digmaan ng mga Anino', modes:'Tunggaliang walang sandata|Palitan ng putok|Tunggalian gamit ang sasakyan|Karaniwang Operasyong Pandigma', company:'Vulkan'}
+      : id === 4519
+      ? {language:'he', title:'מלחמת הצללים', modes:'קרב מגע|חילופי אש|קרב כלי רכב|פעולות לחימה תקניות', company:'וולקן'}
+      : id === 4521
+      ? {language:'ro', title:'Războiul umbrelor', modes:'Luptă corp la corp|Schimb de focuri|Luptă cu vehicule|Operațiuni de luptă standard', company:'Vulcan'}
+      : id === 4522
+      ? {language:'sv', title:'Skuggornas krig', modes:'Närstrid|Eldstrid|Fordonsstrid|Standardstridsoperationer', company:'Vulkan'}
+      : id === 4524
+      ? {language:'vi', title:'Cuộc chiến của những cái bóng', modes:'Cận chiến|Đấu súng|Giao đấu bằng phương tiện|Tác chiến tiêu chuẩn', company:'Vulcan'}
+      : {language:'et', title:'Varjude sõda', modes:'Lähivõitlus|Tulistamisvõitlus|Sõidukivõitlus|Standardne lahingutegevus', company:'Vulcan'};
+    check(module.definition.language === expected.language && overlay.querySelector('.inv-modal-title').textContent.includes(expected.title), 'Orm edition loads localized title');
+    const mode = overlay.querySelector('[data-field="mode"]');
+    check([...mode.options].map(option => option.textContent).join('|') === expected.modes, 'Orm localized combat modes');
+    const opponent = overlay.querySelector('.bsim-enemy-ac input');
+    opponent.dispatchEvent(new Event('focus'));
+    const suggestions = document.getElementById(opponent.getAttribute('aria-controls'));
+    check(suggestions.querySelectorAll('[role="option"]').length === 36 && requestedRosters.has(id), 'Orm edition loads every installed opponent');
+    opponent.value = expected.company;
+    opponent.dispatchEvent(new Event('input'));
+    const preset = suggestions.querySelector('[role="option"]');
+    check(preset?.textContent.startsWith(expected.company), 'Orm localized corporation name');
+    preset.dispatchEvent(new Event('pointerdown', {bubbles:true,cancelable:true}));
+    check(mode.value === 'army' && overlay.querySelector('[data-stat="hp"]').value === '85' && overlay.querySelector('[data-stat="infantry"]').value === '8000', 'Orm preset uses printed army values');
+  }
   if (id === 32 && !PRESENTATION_ONLY) {
     const field = key => overlay.querySelector('[data-field="' + key + '"]');
     const action = key => overlay.querySelector('[data-action="' + key + '"]');
@@ -854,6 +902,26 @@ for(const id of BOOK_IDS){
         !(id === 280 ? run.sim4247 : run.sim280),
         'The simulator preserves prior wins and leaves story progress and other books alone');
     } finally { Math.random = random; }
+  }
+  if ([108,4461].includes(id) && !PRESENTATION_ONLY) {
+    const run=app.currentPlaythrough(), key='sim'+id, d=run[key];
+    const field=suffix=>document.getElementById(key+'-'+suffix);
+    const set=(suffix,value)=>{const input=field(suffix);input.value=String(value);input.dispatchEvent(new Event('change',{bubbles:true}));};
+    const roll=()=>field('round').click();
+    check(d.life===30 && d.enemy.life===0, 'Icy Pirates original life and custom opponent');
+    check(overlay.querySelector('.inv-modal-title').textContent.includes(id===108?'Ледените пирати':'The Icy Pirates'),'Icy Pirates edition-specific title');
+    const random=Math.random;Math.random=()=>0.4;
+    try {
+      set('skill-mech',3);set('enemy-weapon',1);set('enemy-skill',2);set('enemy-life',12);set('enemy-lifemax',12);
+      roll();check(d.life===27&&d.enemy.life===3,'Icy Pirates: sword versus dagger adjusts weaker weapon');
+      set('life',18);set('skill-rk',4);set('weapon','rk');set('enemy-weapon',2);set('enemy-skill',2);set('enemy-life',12);
+      roll();check(d.life===13&&d.enemy.life===7,'Icy Pirates: unarmed versus sword and injury penalty');
+      set('life',4);set('skill-mech',4);set('weapon','mech');set('enemy-skill',2);set('enemy-life',7);
+      roll();check(d.life===0&&d.enemy.life===0&&d.history.at(-1)?.outcome==='loss','Icy Pirates: zero player life is death even if enemy dies');
+      field('reset').click();check(d.life===30&&d.enemy.life===12&&d.history.length===1,'Icy Pirates reset keeps fight history');
+      check(run.path.length===1 && !run[id===108?'sim4461':'sim108'],'Icy Pirates preserves story progress and other edition state');
+      check(d.log.some(line=>line.includes(id===108?'Рунд':'Round')),'Icy Pirates edition-specific combat logs');
+    } finally { Math.random=random; }
   }
   if (AUDIT_LEGACY_ROSTERS && rosterSeeds[id]?.length && ([186,200,201,205].includes(id) ||
       !rosterSeeds[id].some(row => row.stats?.roster || row.stats?.schemaVersion === 1 && row.stats?.dataset))) {
@@ -3455,7 +3523,7 @@ for(const id of BOOK_IDS){
     d.life=50;d.enemy.name='';module.render();
     check(status.textContent===t('battlesim82.status.not_ready')&&round.disabled,'Barbarian missing setup status');
   }
-  if([4373,4374,4375,4376,4377,4378].includes(id) && !PRESENTATION_ONLY){
+  if([4373,4374,4375,4376,4377,4378,4433,4434].includes(id) && !PRESENTATION_ONLY){
     const state=app.currentPlaythrough()['sim'+id];
     const el=key=>document.getElementById('sim'+id+'-'+key);
     const [editionTitle, marketAttacker, sailor] = {
@@ -3465,6 +3533,8 @@ for(const id of BOOK_IDS){
       4376: ['O deus bárbaro', 'Primeiro atacante do mercado §72', 'Marinheiro armado de punhal §93'],
       4377: ['Le Dieu barbare', 'Premier agresseur du marché §72', 'Marin armé d’un poignard §93'],
       4378: ['Il dio barbaro', 'Primo aggressore del mercato §72', 'Marinaio armato di pugnale §93'],
+      4433: ['Barbarernas gud', 'Förste angriparen på marknaden §72', 'Sjöman med kniv §93'],
+      4434: ['Vị thần của người man rợ', 'Kẻ tấn công thứ nhất ở quảng trường §72', 'Thủy thủ cầm dao găm §93'],
     }[id];
     const input=el('enemy-pick');
     input.focus();
@@ -3486,6 +3556,8 @@ for(const id of BOOK_IDS){
       if(id===4376)check(el('round').textContent==='Tirar um número para esta ronda','Portuguese controls load independently of the app language');
       if(id===4377)check(el('round').textContent==='Tirer un nombre pour ce tour','French controls load independently of the app language');
       if(id===4378)check(el('round').textContent==='Estrai un numero per questo turno','Italian controls load independently of the app language');
+      if(id===4433)check(el('round').textContent==='Spela runda','Swedish controls load independently of the app language');
+      if(id===4434)check(el('round').textContent==='Đánh một lượt','Vietnamese controls load independently of the app language');
       check(state.enemy.strength===13&&state.enemy.hp===5&&state.enemy.next.strength===6,'paired preset starts with combined Strength');
       Math.random=()=>.99;
       for(let i=0;i<3;i++)el('round').click();
@@ -5800,39 +5872,39 @@ for(const id of BOOK_IDS){
       check(game.enemy.endurance===0&&game.player.endurance===15&&game.history.length===1&&el('attack').disabled&&el('defend').disabled,'Kingdom of the Weird victory prevents retaliation and records once');
     }finally{Math.random=random;}
   }
-  if(id===130){
-    const el=key=>document.getElementById('sim130-'+key);
+  if(id===130||id===4518){
+    const el=key=>document.getElementById('sim'+id+'-'+key);
     const saved={strength:8,strengthInitial:16,life:17,lifeInitial:42,rolled:true,enemy:{name:'Saved rival',strength:9,life:5,lifeMax:12,extension:{kept:true}},roundsThisBattle:7,log:[],history:[],extension:{preserved:true}};
-    app.currentPlaythrough().sim130=structuredClone(saved);module.render();module.render();
-    check(JSON.stringify(app.currentPlaythrough().sim130)===JSON.stringify(saved),'Glowing Moss saved fight renders without healing or rerolling');
-    const random=Math.random;let values=[11/12,0];Math.random=()=>values.shift();
+    app.currentPlaythrough()['sim'+id]=structuredClone(saved);module.render();module.render();
+    check(JSON.stringify(app.currentPlaythrough()['sim'+id])===JSON.stringify(saved),'Glowing Moss saved fight renders without healing or rerolling');
+    const random=Math.random;let values=[23/60,4/60];Math.random=()=>values.shift();
     try{
-      el('round').click();let game=app.currentPlaythrough().sim130;
+      el('round').click();let game=app.currentPlaythrough()['sim'+id];
       check(game.roundsThisBattle===8&&game.enemy.life===3&&game.life===17&&game.enemy.extension.kept&&game.extension.preserved,'Glowing Moss saved attack costs two enemy life and preserves extensions');
-      values=[0,11/12];el('round').click();game=app.currentPlaythrough().sim130;
+      values=[4/60,23/60];el('round').click();game=app.currentPlaythrough()['sim'+id];
       check(game.roundsThisBattle===9&&game.life===15&&game.enemy.life===3,'Glowing Moss enemy hit costs two current life');
-      values=[1/12,0];el('round').click();game=app.currentPlaythrough().sim130;
+      values=[3/60,8/60];el('round').click();game=app.currentPlaythrough()['sim'+id];
       check(game.roundsThisBattle===10&&game.life===15&&game.enemy.life===3,'Glowing Moss tied totals leave both life scores unchanged');
-      game.enemy.life=2;values=[11/12,0];el('round').click();game=app.currentPlaythrough().sim130;module.render();module.render();
+      game.enemy.life=2;values=[23/60,4/60];el('round').click();game=app.currentPlaythrough()['sim'+id];module.render();module.render();
       check(game.enemy.life===0&&game.history.length===1&&el('round').disabled,'Glowing Moss victory records once and stops further rounds');
     }finally{Math.random=random;}
   }
-  if(id===122){
-    const el=key=>document.getElementById('sim122-'+key);
+  if(id===122||id===4506){
+    const el=key=>document.getElementById('sim'+id+'-'+key);
     const saved={battleCode:20,battleCodeInitial:30,endurance:17,enduranceInitial:32,system:2,enemy:{name:'Saved rival',battleQualities:20,endurance:15,enduranceMax:25,threshold:9,extension:{kept:true}},roundsThisBattle:4,log:[],history:[],extension:{preserved:true}};
-    app.currentPlaythrough().sim122=structuredClone(saved);module.render();module.render();
-    check(JSON.stringify(app.currentPlaythrough().sim122)===JSON.stringify(saved),'Curse of the Sword saved mode and current scores render unchanged');
+    app.currentPlaythrough()['sim'+id]=structuredClone(saved);module.render();module.render();
+    check(JSON.stringify(app.currentPlaythrough()['sim'+id])===JSON.stringify(saved),'Curse of the Sword saved mode and current scores render unchanged');
     const random=Math.random;let values=[0.99,0.99,0,0];Math.random=()=>values.shift();
     try{
-      el('round').click();let game=app.currentPlaythrough().sim122;
+      el('round').click();let game=app.currentPlaythrough()['sim'+id];
       check(game.roundsThisBattle===5&&game.enemy.endurance===5&&game.endurance===17&&game.battleCode===20&&game.enemy.threshold===9&&game.enemy.extension.kept&&game.extension.preserved,'Curse of the Sword system two damages endurance and preserves code and threshold');
       el('system').value='3';el('system').dispatchEvent(new Event('change',{bubbles:true}));
-      values=[0,0,0.99,0.99];el('round').click();game=app.currentPlaythrough().sim122;
+      values=[0,0,0.99,0.99];el('round').click();game=app.currentPlaythrough()['sim'+id];
       check(game.battleCode===10&&game.endurance===17&&game.enemy.endurance===5&&game.roundsThisBattle===6,'Curse of the Sword saved fight switches to code damage without resetting endurance');
-      values=[0,0,0.99,0.99];el('round').click();game=app.currentPlaythrough().sim122;module.render();module.render();
+      values=[0,0,0.99,0.99];el('round').click();game=app.currentPlaythrough()['sim'+id];module.render();module.render();
       check(game.battleCode===0&&game.history.length===1&&game.history[0].outcome==='loss'&&el('round').disabled,'Curse of the Sword exhausted code records one loss and blocks rounds');
-      app.currentPlaythrough().sim122=structuredClone(saved);app.currentPlaythrough().sim122.enemy.endurance=5;module.render();
-      values=[0.99,0.99,0,0];el('round').click();game=app.currentPlaythrough().sim122;
+      app.currentPlaythrough()['sim'+id]=structuredClone(saved);app.currentPlaythrough()['sim'+id].enemy.endurance=5;module.render();
+      values=[0.99,0.99,0,0];el('round').click();game=app.currentPlaythrough()['sim'+id];
       check(game.enemy.endurance===0&&game.history.length===1&&game.history[0].outcome==='win'&&el('round').disabled,'Curse of the Sword endurance victory records once');
     }finally{Math.random=random;}
   }
@@ -5850,7 +5922,7 @@ for(const id of BOOK_IDS){
       check(game.enemy.endurance===0&&game.endurance===12&&game.history.length===1&&el('round').disabled,'Flight from the Dark zero pick uses final table row and records one victory');
     }finally{Math.random=random;}
   }
-  if(id===115||id===123){
+  if(id===115||id===123||id===4509){
     const stateKey='sim'+id,el=key=>document.getElementById(stateKey+'-'+key);
     const saved={strength:9,strengthInitial:12,life:17,lifeInitial:32,enemy:{name:'Saved rival',strength:9,life:15,lifeMax:20,extension:{kept:true}},roundsThisBattle:4,log:[],history:[],extension:{preserved:true}};
     app.currentPlaythrough()[stateKey]=structuredClone(saved);module.render();module.render();
@@ -5865,6 +5937,14 @@ for(const id of BOOK_IDS){
       check(game.life===6&&game.enemy.life===4&&game.roundsThisBattle===7,'Ties leave both current life scores unchanged '+id);
       values=[11/12,0];el('round').click();game=app.currentPlaythrough()[stateKey];module.render();module.render();
       check(game.enemy.life===0&&game.history.length===1&&el('round').disabled,'Victory clamps remaining life and records once '+id);
+      if(id===123||id===4509){
+        delete app.currentPlaythrough()[stateKey];module.render();game=app.currentPlaythrough()[stateKey];
+        check(game.strength===10&&game.life===30&&game.lifeInitial===30,'Damned Land starts with printed attributes '+id);
+        await module.loadData();
+        game.enemy={name:'Table rival',strength:10,life:20,lifeMax:20};module.render();
+        values=[23.5/60,4.5/60];el('round').click();game=app.currentPlaythrough()[stateKey];
+        check(game.enemy.life===10&&game.life===30&&game.magicDozenVersion===2,'Damned Land uses the printed sixty-cell table, whose largest difference is ten '+id);
+      }
     }finally{Math.random=random;}
   }
   if(id===114){
@@ -5883,6 +5963,25 @@ for(const id of BOOK_IDS){
       module.render();module.render();
       check(game.enemy.life===0&&game.history.length===1&&el('round').disabled,'Fiery Desert victory stops further rounds and records one outcome');
     }finally{Math.random=random;}
+  }
+  if(id===4469){
+    const el=key=>document.getElementById('sim4469-'+key);
+    const game={strength:14,strengthInitial:14,life:25,lifeInitial:25,rolled:true,fastBoots:false,enemy:{name:'Custom opponent',strength:8,life:12,lifeMax:12},roundsThisBattle:0,log:[],history:[]};
+    app.currentPlaythrough().sim4469=game;module.render();
+    check(overlay.textContent.includes('Desert of Fire')&&!overlay.textContent.includes('battlesim4469.'),'English Desert of Fire translations');
+    const originalRandom=Math.random;let values=[];Math.random=()=>values.shift();
+    try{
+      game.modifiers={gauntlet:true,elixir:true,'gold-mail':true};values=[0,11/12];el('round').click();
+      check(game.life===24&&game.enemy.life===12,'Golden mail absorbs one point');
+      values=[11/12,0];el('round').click();check(game.enemy.life===10,'Strength modifiers preserve ordinary two-point wound');
+      game.modifiers={unarmed:true};game.combatDamage={player:0,enemy:2};values=[11/12,0];el('round').click();
+      check(game.enemy.life===9&&game.combatOutcome==='win'&&game.history.length===1&&el('round').disabled,'Unarmed encounter stops at third lost point');
+      el('reset').click();game.modifiers={'first-hit':true};game.strength=1;values=[0,11/12];el('round').click();
+      check(game.life===23&&game.combatOutcome==='loss'&&game.history.length===2,'First hit interrupts combat without ending player life');
+      el('reset').click();game.strength=14;game.modifiers={};game.enemy={name:'Three Robbers',strength:8,life:4,lifeMax:4};game.group={members:[{name:'First',strength:8,life:2,lifeMax:2},{name:'Second',strength:7,life:2,lifeMax:2},{name:'Third',strength:6,life:0,lifeMax:0}],target:0,victoryCount:2};
+      module.render();values=[11/12,0,11/12,0];el('round').click();
+      check(game.group.members[0].life===0&&game.group.members[1].life===2&&game.combatOutcome==='win'&&game.history.length===3,'Group combat strikes only selected robber and finishes after two defeated');
+    }finally{Math.random=originalRandom;}
   }
   if(id===906){
     const el=key=>document.getElementById('sim906-'+key);
@@ -11256,6 +11355,99 @@ for(const id of BOOK_IDS){
       check(field('log').textContent.includes(winText), 'Orm renders the outcome in the edition language');
       check(run.sim80 === sibling && sibling.history.length === 0 && JSON.stringify(run.path) === sourcePath, 'Orm keeps the source edition and story path untouched');
     }
+  }
+  if ([83, 4432, 4437, 4439, 4442, 4444, 4446, 4448, 4450, 4452, 4454, 4457, 4459, 4462, 4465, 4467, 4470, 4472, 4494].includes(id) && !PRESENTATION_ONLY) {
+    const run = app.currentPlaythrough(), key = 'sim' + id;
+    const siblingKey = id === 83 ? 'sim4432' : 'sim83';
+    const sibling = { history: [{ enemy: 'Earlier fight', outcome: 'win', ts: 42 }] };
+    run[siblingKey] = sibling;
+    const path = JSON.stringify(run.path);
+    const field = name => overlay.querySelector('#' + key + '-' + name);
+    const change = (name, value) => { field(name).value = String(value); field(name).dispatchEvent(new Event('change', {bubbles: true})); };
+    check(requestedRosters.has(id), 'Pontiac loads its edition roster');
+    check(id === 83 ? /Войната/.test(overlay.textContent) : id === 4437 ? /Pontiacs Krieg/.test(overlay.textContent) && /Ausdauer/.test(overlay.textContent) : id === 4439 ? /La guerra de Pontiac/.test(overlay.textContent) && /Resistencia/.test(overlay.textContent) : id === 4442 ? /A guerra de Pontiac/.test(overlay.textContent) && /Resistência/.test(overlay.textContent) : id === 4444 ? /La guerre de Pontiac/.test(overlay.textContent) && /Endurance/.test(overlay.textContent) : id === 4446 ? /La guerra di Pontiac/.test(overlay.textContent) && /Resistenza/.test(overlay.textContent) : id === 4448 ? /Pontiacova válka/.test(overlay.textContent) && /Vytrvalost/.test(overlay.textContent) : id === 4450 ? /De oorlog van Pontiac/.test(overlay.textContent) && /Uithoudingsvermogen/.test(overlay.textContent) : id === 4452 ? /庞蒂亚克战争/.test(overlay.textContent) && /耐力/.test(overlay.textContent) : id === 4454 ? /Wojna Pontiaka/.test(overlay.textContent) && /Wytrzymałość/.test(overlay.textContent) : id === 4457 ? /Война Понтиака/.test(overlay.textContent) && /Выносливость/.test(overlay.textContent) : id === 4459 ? /حرب بونتياك/.test(overlay.textContent) && /التحمل/.test(overlay.textContent) : id === 4462 ? /Ang Digmaan ni Pontiac/.test(overlay.textContent) && /Tibay/.test(overlay.textContent) : id === 4465 ? /מלחמת פונטיאק/.test(overlay.textContent) && /סיבולת/.test(overlay.textContent) : id === 4467 ? /Războiul lui Pontiac/.test(overlay.textContent) && /Rezistență/.test(overlay.textContent) : id === 4470 ? /Pontiacs krig/.test(overlay.textContent) && /Uthållighet/.test(overlay.textContent) : id === 4472 ? /Cuộc chiến của Pontiac/.test(overlay.textContent) && /Sức bền/.test(overlay.textContent) : id === 4494 ? /Pontiaci sõda/.test(overlay.textContent) && /Vastupidavus/.test(overlay.textContent) : /Pontiac/.test(overlay.textContent) && !/[А-Яа-я]/.test(overlay.textContent), 'Pontiac edition language overrides app language');
+    change('strength', 5); change('weapon', 3); change('endurance', 10); change('endurancemax', 10);
+    change('enemy-attack', 8); change('enemy-defense', 8); change('enemy-endurance', 10); change('enemy-endurancemax', 10);
+    field('enemy-pick').value = 'Custom opponent'; field('enemy-pick').dispatchEvent(new Event('input', {bubbles: true}));
+    const random = Math.random;
+    try { Math.random = () => .45; field('round').click(); } finally { Math.random = random; }
+    check(run[key].enemy.endurance === 6 && run[key].endurance === 10, 'Pontiac custom opponent and equal totals favour player on both turns');
+    check([...left.querySelectorAll('input')].every(input => input.disabled), 'Pontiac locks setup during a fight');
+    check(run[siblingKey] === sibling && sibling.history.length === 1 && JSON.stringify(run.path) === path, 'Pontiac keeps sibling edition and story state intact');
+    field('reset').click();
+    check(run[key].roundsThisBattle === 0 && [...left.querySelectorAll('input')].every(input => !input.disabled), 'Pontiac reset unlocks setup');
+    check(run[siblingKey] === sibling, 'Pontiac reset preserves sibling save');
+  }
+  if ([86, 4440].includes(id) && !PRESENTATION_ONLY) {
+    const run = app.currentPlaythrough(), key = 'sim' + id;
+    const siblingKey = id === 86 ? 'sim4440' : 'sim86';
+    const sibling = {history: [{enemy: 'Earlier fight', outcome: 'win', ts: 42}]};
+    run[siblingKey] = sibling;
+    const path = JSON.stringify(run.path);
+    const field = name => overlay.querySelector('#' + key + '-' + name);
+    const change = (name, value) => { field(name).value = String(value); field(name).dispatchEvent(new Event('change', {bubbles: true})); };
+    const rolls = values => {
+      const random = Math.random;
+      try { Math.random = () => values.shift() ?? 0; field('round').click(); } finally { Math.random = random; }
+    };
+    check(id === 86 ? /Гората на демона/.test(overlay.textContent) : /The Daemon’s Forest/.test(overlay.textContent), 'Daemon Forest edition language');
+    field('enemy-pick').dispatchEvent(new FocusEvent('focus'));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    check(requestedRosters.has(id), 'Daemon Forest loads its actual edition roster');
+    change('strength', 12); change('life', 20); change('enemy-strength', 12); change('enemy-life', 4);
+    check(!field('round').disabled, 'Daemon Forest accepts custom stats without roll or roster selection');
+    rolls([.45,.45]);
+    check(run[key].enemy.life === 4 && run[key].life === 20, 'equal blows leave both combatants unharmed');
+    check(field('strength').disabled && field('enemy-pick').disabled, 'combat locks setup');
+    rolls([.99,0]); rolls([0,.99]); rolls([.99,0]);
+    check(run[key].enemy.life === 0 && run[key].life === 18 && run[key].history.length === 1, 'printed two-point damage and one recorded win');
+    field('reset').click();
+    check(run[key].life === 20 && run[key].enemy.life === 4 && !field('strength').disabled, 'reset restores combat stats and unlocks setup');
+    let random = Math.random;
+    try {
+      let values = [.45,0]; Math.random = () => values.shift() ?? 0;
+      field('tentacles-start').click();
+      check(run[key].tentacles.remaining === 5 && run[key].life === 18 && field('round').disabled, 'tentacles deduct two life and continue at 3–9');
+      values = [0,.45]; field('tentacles-round').click();
+    } finally { Math.random = random; }
+    check(run[key].tentacles.outcome === 'escaped' && run[key].life === 16 && field('tentacles-status').textContent.includes('309'), 'tentacles resolve the exact printed result');
+    check(run[key].history.length === 1 && run[siblingKey] === sibling && JSON.stringify(run.path) === path, 'tentacle resolution preserves story and sibling state');
+    const {resolveTentacleExchange} = await import('REPO/public/js/battlesim/engines/daemon-forest/combat.js');
+    check(resolveTentacleExchange(0,20,3,1).outcome === 'partial' && resolveTentacleExchange(0,20,12,1).outcome === 'overwhelmed' && resolveTentacleExchange(0,2,1,1).outcome === 'fallen', 'printed partial, overwhelmed and death thresholds');
+  }
+  if ([92, 4449].includes(id) && !PRESENTATION_ONLY) {
+    const run = app.currentPlaythrough(), key = 'sim' + id;
+    const siblingKey = id === 92 ? 'sim4449' : 'sim92';
+    const sibling = {history: [{enemy: 'Earlier fight', outcome: 'win', ts: 42}]};
+    run[siblingKey] = sibling;
+    const path = JSON.stringify(run.path);
+    const field = name => overlay.querySelector('#' + key + '-' + name);
+    const change = (name, value) => { field(name).value = String(value); field(name).dispatchEvent(new Event('change', {bubbles: true})); };
+    check(id === 92 ? /Замъкът на таласъмите/.test(overlay.textContent) : /Castle of the Goblins/.test(overlay.textContent), 'Castle edition language');
+    field('enemy-pick').dispatchEvent(new FocusEvent('focus'));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    check(requestedRosters.has(id), 'Castle loads its own roster');
+    const random = Math.random;
+    try {
+      Math.random = () => 0;
+      field('roll').click();
+      check(run[key].strength === 11 && run[key].life === 21, 'printed initial rolls');
+      field('reset').click();
+      change('strength', 12); change('strengthmax', 12); change('life', 20); change('lifemax', 20);
+      change('enemy-strength', 14); change('enemy-life', 15);
+      check(!field('round').disabled, 'Castle accepts an unnamed custom opponent');
+      field('round').click();
+      check(run[key].enemy.life === 7 && run[key].life === 16, 'printed attack level minus one');
+      check(field('strength').disabled && field('enemy-pick').disabled, 'Castle locks combat setup');
+      field('round').click();
+      check(run[key].enemy.life === 0 && run[key].life === 12 && run[key].history.length === 1, 'printed damage and a single win');
+      field('reset').click();
+      check(run[key].enemy.life === 15 && run[key].life === 20 && !field('strength').disabled, 'Castle reset restores stats and unlocks setup');
+      change('strength', 1); change('enemy-strength', 20);
+      field('round').click();
+      check(run[key].life === 0 && run[key].history.at(-1).outcome === 'loss', 'printed fatal attack threshold');
+    } finally { Math.random = random; }
+    check(run[siblingKey] === sibling && JSON.stringify(run.path) === path, 'Castle preserves edition and story state');
   }
   const before=JSON.stringify(app.currentPlaythrough());module.render();
   await Promise.resolve();

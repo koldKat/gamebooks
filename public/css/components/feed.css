@@ -64,6 +64,10 @@
 .feed-filter-btn:hover {
   border-color: #9ca3af;
 }
+.feed-more-days {
+  display: block;
+  margin: 0.75rem auto;
+}
 .feed-filter-btn:focus-visible {
   outline: 2px solid #f5a623;
   outline-offset: 2px;
@@ -71,6 +75,8 @@
 
 .feed-day-card {
   position: relative;
+  /* Keep small hover repaints inside their own cover-backed card. */
+  contain: paint;
   background-color: #1f2937;
   border: 1px solid #374151;
   border-radius: 8px;
@@ -110,6 +116,7 @@ body.no-feed-day-covers:not(.no-feed-glass-cards) .feed-day-card::after {
 .feed-day-cover-stack {
   position: absolute;
   inset: 0;
+  pointer-events: none;
 }
 .feed-day-cover-stack::after {
   content: '';
@@ -259,7 +266,7 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
 }
 
 .feed-user {
-  font-weight: 600;
+  font-weight: 400;
   color: #f5a623;
 }
 .feed-book {
@@ -485,15 +492,21 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
   padding: 0 0 0 0.3rem;
   font-size: 0.75rem;
   line-height: inherit;
-  vertical-align: middle;
+  vertical-align: baseline;
 }
 .feed-group-toggle:hover {
   color: #d1d5db;
 }
 .feed-group-chevron {
-  font-size: 0.65rem;
-  color: #6b7280;
-  transition: color 0.15s;
+  flex: none;
+  inline-size: 0.55rem;
+  block-size: 0.55rem;
+  background-color: #6b7280;
+  clip-path: polygon(15% 0, 85% 50%, 15% 100%);
+}
+.feed-group-toggle[aria-expanded="true"] > .feed-group-chevron {
+  /* The broad edge carries more visual weight than the point. */
+  clip-path: polygon(0 27%, 100% 27%, 50% 96%);
 }
 .feed-group-body {
   border-left: 2px solid #374151;
@@ -506,7 +519,7 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
 }
 .feed-user-group--created > .feed-group-body {
   border-left: 0;
-  padding-left: 0;
+  padding-left: 0.25rem;
   margin-left: 0;
 }
 .feed-user-group--party > .feed-group-body {
@@ -693,7 +706,7 @@ body.right-collapsed #landing-right {
   padding: 0 4px;
   border: 1px solid #86434b;
   border-radius: 3px;
-  background: #6e29332e;
+  background: #48242c;
   color: #eb929b;
   font-size: 0.65rem;
   font-weight: 700;
@@ -726,8 +739,30 @@ body.right-collapsed #landing-right {
   color: #f1a4ad;
 }
 
+.book-age-tag[data-age="nr"] {
+  border-color: #687281;
+  background: #333a46;
+  color: #d3dae4;
+}
+
 .book-adaptation-tag {
   border-color: #426d86;
   background: #25476055;
   color: #a1d2e8;
+}
+
+.feed-catalog-group > .feed-entry > .feed-entry-content :is(
+  .feed-series-tag,
+  .feed-anthology-tag,
+  .book-ft-tag,
+  .book-age-tag,
+  .book-adaptation-tag,
+  .feed-nsfw-tag,
+  .feed-group-toggle--inline
+) {
+  vertical-align: middle;
+}
+
+.feed-catalog-group > .feed-entry > .feed-entry-content :is(.feed-series-tag, .feed-anthology-tag) {
+  display: inline-block;
 }

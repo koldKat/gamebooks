@@ -46,6 +46,8 @@ function _subscribeLive(channel, options) {
         if (!token || getToken() !== token) return;
         _refreshVisibleLibrary();
         _broadcastLiveEvent('library_changed');
+        _applyFollowerLiveEvent('prefs_changed');
+        _broadcastLiveEvent('prefs_changed');
       },
       onReconnect: () => {
         for (const sub of _liveSubscriptions.values()) if (sub.enabled()) sub.onReconnect?.();
@@ -57,7 +59,7 @@ function _subscribeLive(channel, options) {
           : payload.type === 'badge_state_changed' || payload.type === 'library_changed' ? 'badges'
           : !payload.type ? 'xp' : 'feed';
         const sub = _liveSubscriptions.get(channel);
-        if (sub?.enabled()) sub.onMessage?.(event);
+        if (sub?.enabled() && (channel !== 'badges' || token === getToken())) sub.onMessage?.(event);
       },
     });
   }
@@ -264,6 +266,22 @@ function _refreshVisibleLibrary() {
   }, 150);
 }
 
+function _queueLiveFeedRefresh(payload) {
+  _feedDirty = true;
+  if (!_hooks.isLandingVisible?.() || document.visibilityState !== 'visible') return;
+  const partyChanged = payload?.entity === 'party';
+  if (_feedSseDebounce && !partyChanged) return;
+  clearTimeout(_feedSseDebounce);
+  _feedSseDebounce = setTimeout(() => {
+    _feedSseDebounce = null;
+    if (!_hooks.isLandingVisible?.() || document.visibilityState !== 'visible') return;
+    _feedDirty = false;
+    _hooks.loadFeed?.({ afterMutation: partyChanged });
+    _syncFeedVersionBaseline();
+    _refreshAppXpStaggered();
+  }, partyChanged ? 80 : 1500);
+}
+
 function _applyFollowerLiveEvent(type, payload = null) {
   if (type === 'library_changed') {
     _refreshVisibleLibrary();
@@ -278,11 +296,7 @@ function _applyFollowerLiveEvent(type, payload = null) {
     return;
   }
   if (type === 'feed_changed') {
-    _feedDirty = true;
-    if (_hooks.isLandingVisible?.() && document.visibilityState === 'visible') {
-      clearTimeout(_feedSseDebounce);
-      _feedSseDebounce = setTimeout(() => { _feedDirty = false; _hooks.loadFeed?.(); _syncFeedVersionBaseline(); _refreshAppXpStaggered(); }, 1500);
-    }
+    _queueLiveFeedRefresh(payload);
     return;
   }
   if (type === 'covers_changed') {
@@ -298,6 +312,12 @@ function _applyFollowerLiveEvent(type, payload = null) {
     if (document.visibilityState === 'visible' && getToken()) {
       _userBadgeDirty = false;
       _hooks.scheduleLiveUiRefresh?.({ inbox: true, notif: true, forum: true, reward: true, party: true, prefs: true }, 80);
+    }
+    return;
+  }
+  if (type === 'prefs_changed') {
+    if (getToken() && document.visibilityState === 'visible') {
+      _hooks.scheduleLiveUiRefresh?.({ prefs: true }, 80);
     }
     return;
   }
@@ -384,12 +404,8 @@ function _connectFeedSSE() {
           _broadcastLiveEvent('config_changed', { version: payload.version });
           return;
         }
-        _feedDirty = true;
-        if (_hooks.isLandingVisible?.()) {
-          clearTimeout(_feedSseDebounce);
-          _feedSseDebounce = setTimeout(() => { _feedDirty = false; _hooks.loadFeed?.(); _syncFeedVersionBaseline(); _refreshAppXpStaggered(); }, 1500);
-        }
-        _broadcastLiveEvent('feed_changed');
+        _queueLiveFeedRefresh(payload);
+        _broadcastLiveEvent('feed_changed', payload.entity === 'party' ? { entity: 'party' } : null);
       },
     });
   } catch (_) {}
@@ -412,6 +428,11 @@ export function _connectUserBadgeSSE() {
       if (event?.data) {
         try {
           const payload = JSON.parse(event.data);
+          if (payload.prefsChanged) {
+            _applyFollowerLiveEvent('prefs_changed');
+            _broadcastLiveEvent('prefs_changed');
+            return;
+          }
           if (payload.companionJobChanged) {
             window.dispatchEvent(new Event('companion-xp-changed'));
             _broadcastLiveEvent('companion_job_changed');
@@ -498,7 +519,10 @@ export function _ensureLiveTabControllerStarted() {
     if (_libraryDirty) _refreshVisibleLibrary();
     // Catch up feed and reward state after a frozen/throttled tab becomes visible.
     _refreshFeedIfChanged();
-    if (getToken()) _hooks.scheduleRewardProfileRefresh?.(150);
+    if (getToken()) {
+      _hooks.scheduleRewardProfileRefresh?.(150);
+      _applyFollowerLiveEvent('prefs_changed');
+    }
     if (_feedDirty && _hooks.isLandingVisible?.())          { _feedDirty = false; _hooks.loadFeed?.(); _syncFeedVersionBaseline(); }
     if (_publicCatalogDirty && _hooks.isLandingVisible?.()) { _publicCatalogDirty = false; _hooks.loadCovers?.({ force: true }); }
     if (_userBadgeDirty && getToken()) {

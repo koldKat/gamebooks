@@ -57,7 +57,16 @@ function isPdfFile(filename) {
   return readFileHeader(filename, 4).toString('ascii') === '%PDF';
 }
 
-function serveFile(req, res, filename, { headers, gzip = false, etagCache, onNotFound }) {
+function parseByteRange(value, size) {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(value ?? '');
+  if (!match || (!match[1] && !match[2])) return undefined;
+  const [, first, last] = match;
+  const start = first ? Number(first) : Math.max(0, size - Number(last));
+  const end = first && last ? Math.min(Number(last), size - 1) : size - 1;
+  return start <= end ? { start, end } : null;
+}
+
+function serveFile(req, res, filename, { headers, gzip = false, etagCache, onNotFound, byteRanges = false }) {
   fs.stat(filename, (error, stat) => {
     if (res.destroyed) return;
     if (error || !stat.isFile()) {
@@ -71,19 +80,27 @@ function serveFile(req, res, filename, { headers, gzip = false, etagCache, onNot
       if (etagCache.size > 1024) etagCache.delete(etagCache.keys().next().value);
     }
     const responseHeaders = { ...headers, ETag: etag };
+    if (byteRanges) responseHeaders['Accept-Ranges'] = 'bytes';
     if (gzip) responseHeaders.Vary = 'Accept-Encoding';
     if ((req.headers['if-none-match'] || '').split(/\s*,\s*/).some(tag => tag === '*' || tag.replace(/^W\//, '') === etag.replace(/^W\//, ''))) {
       res.writeHead(304, responseHeaders);
       return res.end();
     }
-    const compress = gzip && stat.size > 1024 && acceptsGzip(req.headers['accept-encoding']);
+    const range = byteRanges && req.method === 'GET' && !req.headers['if-range']
+      ? parseByteRange(req.headers.range, stat.size) : undefined;
+    if (range === null) {
+      res.writeHead(416, { ...responseHeaders, 'Content-Range': `bytes */${stat.size}`, 'Content-Length': 0 });
+      return res.end();
+    }
+    const compress = !range && gzip && stat.size > 1024 && acceptsGzip(req.headers['accept-encoding']);
     if (compress) responseHeaders['Content-Encoding'] = 'gzip';
-    else responseHeaders['Content-Length'] = stat.size;
+    else responseHeaders['Content-Length'] = range ? range.end - range.start + 1 : stat.size;
+    if (range) responseHeaders['Content-Range'] = `bytes ${range.start}-${range.end}/${stat.size}`;
     if (req.method === 'HEAD') {
       res.writeHead(200, responseHeaders);
       return res.end();
     }
-    const input = fs.createReadStream(filename);
+    const input = fs.createReadStream(filename, range);
     const closed = () => input.destroy();
     res.once('close', closed);
     input.once('error', () => {
@@ -95,7 +112,7 @@ function serveFile(req, res, filename, { headers, gzip = false, etagCache, onNot
     });
     input.once('open', () => {
       if (res.destroyed) return input.destroy();
-      res.writeHead(200, responseHeaders);
+      res.writeHead(range ? 206 : 200, responseHeaders);
       pipeline(input, ...(compress ? [createGzip()] : []), res, () => res.removeListener('close', closed));
     });
   });

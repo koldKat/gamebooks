@@ -33,7 +33,7 @@ test('reading modules preserve their location, public exports and dependency tar
     .map(path => fileURLToPath(new URL(path, dir))));
 });
 
-test('mobile keeps existing dependencies and imports only the shared reading module', async () => {
+test('mobile uses shared reader modules without importing the desktop reader', async () => {
   const sharedUrl = new URL('reading/liveread-shared.js', dir);
   const shared = readFileSync(sharedUrl, 'utf8');
   assert.doesNotMatch(shared, /^import\s|\bimport\s*\(/m);
@@ -45,7 +45,7 @@ test('mobile keeps existing dependencies and imports only the shared reading mod
     .map(match => new URL(match[1], mobileUrl));
   const desktopImports = imports.filter(url => url.href.startsWith(dir.href));
   assert.deepEqual(desktopImports.map(url => url.href),
-    ['core/state.js', 'graph.js', 'core/section-labels.js', 'ui-helpers/confirm.js', 'i18n.js', 'reading/liveread-shared.js', 'reading/access.js', 'reading/content.js', 'reading/map-entry.js', 'reading/previous-entry.js', 'reading/source-flipbook.js', 'reading/source-sheet.js'].map(path => new URL(path, dir).href));
+    ['core/state.js', 'graph.js', 'core/section-labels.js', 'ui-helpers/confirm.js', 'core/graph-library.js', 'progression/floaties.js', 'i18n.js', 'reading/liveread-shared.js', 'reading/access.js', 'reading/content.js', 'reading/map-entry.js', 'reading/previous-entry.js', 'reading/source-flipbook.js', 'reading/source-sheet.js'].map(path => new URL(path, dir).href));
   const module = await import(sharedUrl);
   assert.equal(module.terminalHeadingKey(true), 'liveread.victory_heading');
   assert.equal(module.terminalHeadingKey(false), 'liveread.death_heading');

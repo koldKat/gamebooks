@@ -162,7 +162,7 @@ Supported body markup:
 
 ## Gold pool and gifts
 
-Each ruby or diamond generated for a player or the app adds one gold coin to the admin pool, including recorded historical generation. Buying, selling and transferring crystals do not add another coin.
+Each emerald, ruby or diamond generated for a player or the app adds one gold coin to the admin pool, including recorded historical generation. Buying, selling and transferring crystals do not add another coin.
 
 **GC Earned** is the pool's lifetime supply generated from platform activity. **GC Available** is the amount currently available after gifts and event payouts. Replacing an attachment does not add another contribution; removing it removes that file's contribution.
 

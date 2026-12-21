@@ -5,6 +5,10 @@ export default {
     'modal.book.max_section_hint': 'Optional, for numbering with gaps. Leave blank to use total sections.',
     'err.max_section': 'Highest section number must be a whole number of at least {min}.',
 
+    'books.edition_language': 'Edition language',
+    'books.language_unspecified': 'Unspecified',
+    'books.language_required': 'Choose the edition language.',
+
     'books.title':        'My Books',
     'books.untitled':     'Untitled Book',
     'books.empty':        'No books yet. Create one below.',

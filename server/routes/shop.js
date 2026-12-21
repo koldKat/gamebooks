@@ -4,6 +4,7 @@
 
 const db = require('../db');
 const { exchangeRubies } = require('../db/ruby-exchange');
+const { exchangeEmeralds } = require('../db/emerald-exchange');
 const { exchangeDiamonds } = require('../db/diamond-exchange');
 const { userBadgePush } = require('../sse');
 const { authenticate, send, readBody } = require('../request-helpers');
@@ -103,4 +104,34 @@ async function handleRubyExchange(req, res) {
   userBadgePush(userId);
 }
 
-module.exports = { handleShopPurchase, handleClaimBonusGc, handleDiamondExchange, handleRubyExchange };
+async function handleEmeraldExchange(req, res) {
+  const userId = await authenticate(req, res);
+  if (userId === null) return;
+  const { amount, requestId, expectedRate, direction } = await readBody(req);
+  let result;
+  try {
+    result = exchangeEmeralds(userId, amount, requestId, expectedRate, direction);
+  } catch (error) {
+    if (!/^SQLITE_BUSY(?:_|$)/.test(error.code || '')) throw error;
+    res.setHeader('Retry-After', '2');
+    return send(res, 503, { error: 'The exchange is busy. Please try again in a moment.' });
+  }
+  if (result.error) {
+    const messages = {
+      unavailable: 'Not available', invalid_amount: 'Enter a whole number of emeralds.',
+      invalid_request: 'Invalid exchange request.', not_found: 'Not found',
+      insufficient_emeralds: 'Not enough emeralds. Your balance has been refreshed.',
+      insufficient_coins: 'Not enough gold coins. Your balance has been refreshed.',
+      insufficient_stock: 'Not enough emeralds available to buy. The available stock has been refreshed.',
+      rate_changed: 'Your exchange rate changed. Check the updated amount and try again.',
+    };
+    return send(res, result.error === 'unavailable' ? 403 : 400, {
+      error: messages[result.error],
+      ...(['rate_changed','insufficient_emeralds','insufficient_coins','insufficient_stock'].includes(result.error) ? { profile: db.getUserXpInfo(userId) } : {}),
+    });
+  }
+  send(res, 200, { ...result, ...db.getUserXpInfo(userId) });
+  userBadgePush(userId);
+}
+
+module.exports = { handleShopPurchase, handleClaimBonusGc, handleDiamondExchange, handleRubyExchange, handleEmeraldExchange };

@@ -102,12 +102,11 @@
   justify-content: center;
   cursor: default;
 }
-/* Scale both slot axes from container height to preserve shape when flexbox squeezes the body.
-   14.453cqh corresponds to 74px at the normal 512px body height. */
+/* Keep the slot proportions and leave room for five slots across the wrist row. */
 #eq-body .eq-slot {
-  height: 14.453cqh;
-  aspect-ratio: 60 / 74;
-  width: auto;
+  box-sizing: border-box;
+  height: min(14.453cqh, 23cqw);
+  width: min(11.719cqh, 18.65cqw);
 }
 .eq-slot--editable {
   cursor: pointer;

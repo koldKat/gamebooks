@@ -1,8 +1,9 @@
-// Aggregate app XP and average player level.
+// Aggregate app XP and job XP.
 // Other-player reward floaters remain admin-only.
 
 import { apiFetch, getToken } from '../core/state.js';
 import { COIN_SVG } from './shop.js';
+import { EMERALD_SVG } from './emeralds.js';
 import { RUBY_SVG } from './rubies.js';
 import { DIAMOND_SVG } from './diamonds.js';
 import { escapeHtml } from '../core/util.js';
@@ -186,26 +187,6 @@ function _render(data) {
   wrap.hidden = false;
 }
 
-// Average levels snap rather than tween; the value is not derived from XP.
-function _renderAvgLevel(data) {
-  const wrap = document.getElementById('avg-lvl-summary');
-  if (!wrap) return;
-  if (!data) { wrap.hidden = true; return; }
-  const { users = 0, avgLevel = 0, avgLevelTitle = '', avgLevelFraction = 0,
-          sumLevels = 0, levelsNeededForNextAvg = 0, minLevel = 0, maxLevel = 0 } = data;
-  document.getElementById('avg-lvl-level').textContent = t('appxp.player_level', { n: avgLevel });
-  document.getElementById('avg-lvl-title').textContent  = avgLevelTitle || '';
-  document.getElementById('avg-lvl-users').textContent  = t('appxp.users', { n: users.toLocaleString(), s: users === 1 ? '' : 's' });
-  const pct = Math.max(0, Math.min(100, avgLevelFraction * 100));
-  document.getElementById('avg-lvl-bar-fill').style.width = `${pct}%`;
-  const mini = document.getElementById('books-app-mini-average-fill');
-  if (mini) mini.style.width = `${pct}%`;
-  document.getElementById('avg-lvl-text').innerHTML =
-    `<span class="lvl-val">${t('appxp.total_levels', { n: sumLevels.toLocaleString() })}</span> · ${t('appxp.more_to_lvl', { n: levelsNeededForNextAvg.toLocaleString(), lvl: avgLevel + 1 })}`;
-  document.getElementById('avg-lvl-range').textContent = t('appxp.range', { min: minLevel, max: maxLevel });
-  wrap.hidden = false;
-}
-
 let _appXpFetchPromise = null;
 let _appXpDebounceTimer = null;
 let _appXpPendingResolvers = [];
@@ -216,12 +197,10 @@ export function refreshAppXp({ immediate = false } = {}) {
   if (isTrackerSimplified()) return Promise.resolve();
   const sessionToken = getToken();
   const wrap    = document.getElementById('app-xp-summary');
-  const avgWrap = document.getElementById('avg-lvl-summary');
   if (!getToken() || !_hooks.getCanSeeAppXp?.()) {
     const panel = document.getElementById('books-app-xp-panel');
     if (panel) panel.hidden = true;
     if (wrap) wrap.hidden = true;
-    if (avgWrap) avgWrap.hidden = true;
     const jobWrap = document.getElementById('app-job-xp-summary');
     if (jobWrap) jobWrap.hidden = true;
     resetXpAnimation();
@@ -238,11 +217,9 @@ export function refreshAppXp({ immediate = false } = {}) {
       _appXpFetchPromise = (async () => {
         try {
           const res = await apiFetch('/api/app-xp');
-          if (!res.ok) { _render(null); _renderAvgLevel(null); return; }
-          const data = await res.json();
+          const data = res.ok ? await res.json() : null;
           if (isTrackerSimplified() || getToken() !== sessionToken || !_hooks.getCanSeeAppXp?.()) return;
           _render(data);
-          _renderAvgLevel(data);
         } catch {}
         finally {
           _appXpFetchPromise = null;
@@ -335,19 +312,21 @@ export function handleAppXpEvent(payload) {
   const coinDelta  = Math.max(0, Math.round(Number(payload.coinDelta) || 0));
   const diamondDelta = Math.max(0, Math.round(Number(payload.diamondDelta) || 0));
   const rubyDelta = Math.max(0, Math.round(Number(payload.rubyDelta) || 0));
-  if (xpDelta <= 0 && coinDelta <= 0 && diamondDelta <= 0 && rubyDelta <= 0) return;
+  const emeraldDelta = Math.max(0, Math.round(Number(payload.emeraldDelta) || 0));
+  if (xpDelta <= 0 && coinDelta <= 0 && diamondDelta <= 0 && rubyDelta <= 0 && emeraldDelta <= 0) return;
 
-  const accum = _appRewardAccum.get(rawUsername) || { xp: 0, coins: 0, diamonds: 0, rubies: 0 };
+  const accum = _appRewardAccum.get(rawUsername) || { xp: 0, coins: 0, diamonds: 0, rubies: 0, emeralds:0 };
   accum.xp    += xpDelta;
   accum.coins += coinDelta;
   accum.diamonds += diamondDelta;
   accum.rubies += rubyDelta;
+  accum.emeralds += emeraldDelta;
   _appRewardAccum.set(rawUsername, accum);
 
   if (_appRewardFlushTimers.has(rawUsername)) return;
   _appRewardFlushTimers.set(rawUsername, setTimeout(() => {
     _appRewardFlushTimers.delete(rawUsername);
-    const { xp, coins, diamonds, rubies } = _appRewardAccum.get(rawUsername) || { xp: 0, coins: 0, diamonds: 0, rubies: 0 };
+    const { xp, coins, diamonds, rubies, emeralds } = _appRewardAccum.get(rawUsername) || { xp: 0, coins: 0, diamonds: 0, rubies: 0, emeralds:0 };
     _appRewardAccum.delete(rawUsername);
     // Recheck visibility and permissions when the delayed floater spawns.
     if (!floatiesEnabled() || !_hooks.getIsAdmin?.() || !(_isBooksScreenVisible() || _isMainScreenVisible())) return;
@@ -363,5 +342,6 @@ export function handleAppXpEvent(payload) {
     if (diamonds > 0) {
       _spawnAppRewardFloater('diamonds', `${DIAMOND_SVG}<span>+${diamonds.toLocaleString()}</span><span class="app-reward-float-user">${username}</span>`);
     }
+    if (emeralds > 0) _spawnAppRewardFloater('emeralds', `${EMERALD_SVG}<span>+${emeralds.toLocaleString()}</span><span class="app-reward-float-user">${username}</span>`);
   }, 750));
 }

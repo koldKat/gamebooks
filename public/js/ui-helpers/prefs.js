@@ -11,7 +11,7 @@ export function setPrefsHooks(h) { _hooks = h || {}; }
 
 // Full account loads must not inherit another account's browser display values.
 const accountDisplayDefaults = {
-  coverTooltipTitlePct: '100', coverTooltipTitleBold: '0', hideCyrillicCovers: '0',
+  coverTooltipTitlePct: '100', coverTooltipTitleBold: '0', coverDisplayLanguages: null, coverDisplayLanguageDefaults: null,
   hideNsfwBooks: '1', feedDayCovers: '1', feedGlassCards: '1', landingCoverSource: 'public',
   disableFloaties: '0', simplifyTracker: '0', seasonalEvents: '1', reduceMotion: '0',
   companionView: 'details',
@@ -56,7 +56,9 @@ let _prefOwner = null;
 let _landingPanelRestoreState = null;
 let _playPanelRestoreState    = null;
 let _feedScrollBeforeCollapse  = null;
-const prefMapKeys = ['feedFilters', 'bookExpanded', 'seriesExpanded', 'stashExpanded'];
+const prefMapKeys = ['feedFilters', 'coverBrowse', 'bookExpanded', 'seriesExpanded', 'stashExpanded'];
+let prefReadSequence = 0;
+let lastAppliedPrefRead = 0;
 
 function mergePrefs(base, patch) {
   const next = { ...base, ...patch };
@@ -65,7 +67,7 @@ function mergePrefs(base, patch) {
 }
 
 export function savePrefs(patch) {
-  if (!getToken()) return;
+  if (!getToken()) return Promise.resolve(false);
   if (_prefOwner !== getUsername()) {
     _pendingPrefWrites = new Set();
     _prefOwner = getUsername();
@@ -77,15 +79,15 @@ export function savePrefs(patch) {
   try {
     const key = `ui_prefs_v1:${getUsername()}`;
     const cached = JSON.parse(localStorage.getItem(key) || '{}');
-    const next = { ...cached, ...patch };
-    for (const key of prefMapKeys) if (patch[key]) next[key] = { ...cached[key], ...patch[key] };
+    const next = mergePrefs(cached, patch);
     localStorage.setItem(key, JSON.stringify(next));
   } catch {}
-  apiFetch('/api/prefs', { method: 'PATCH', body: JSON.stringify(patch) }).then(r => {
+  return apiFetch('/api/prefs', { method: 'PATCH', body: JSON.stringify(patch) }).then(r => {
     // Only unacknowledged writes override remote state. Keeping saved values
     // here made the next change from another device appear to be ignored.
     if (r.ok) pending.delete(patch);
-  }).catch(() => {});
+    return r.ok;
+  }).catch(() => false);
 }
 
 export function applyPrefs(p, { renderBooks = true } = {}) {
@@ -97,6 +99,9 @@ export function applyPrefs(p, { renderBooks = true } = {}) {
   for (const key of Object.keys(booksXpPanels)) applyBooksXpCollapsed(key, p[key] === '1');
   _hooks.applyFeedFilterPrefs?.(p.feedFilters);
   setCoversPrefsState(p);
+  if ('coverBrowse' in p) {
+    window.dispatchEvent(new CustomEvent('cover-browse-prefs', { detail: p.coverBrowse }));
+  }
   setExpandedPrefs(p.bookExpanded, p.seriesExpanded, p.stashExpanded);
   const boolKeys = {
     'covers-collapsed':  { cls: 'covers-collapsed',  btn: 'covers-toggle',  collapsed: '›', expanded: '‹' },
@@ -195,12 +200,14 @@ export async function syncPrefs(options) {
     _prefOwner = username;
   }
   const sync = { token: sessionToken, patches: [..._pendingPrefWrites] };
+  const sequence = ++prefReadSequence;
   _activePrefSyncs.add(sync);
   try {
     const r = await apiFetch('/api/prefs');
     if (!r.ok) return;
     const serverPrefs = await r.json();
-    if (getToken() !== sessionToken) return;
+    if (getToken() !== sessionToken || sequence < lastAppliedPrefRead) return;
+    lastAppliedPrefRead = sequence;
     // Protect clicks made during this GET, even if their PATCH already finished.
     const prefs = sync.patches.reduce(mergePrefs, { ...accountDisplayDefaults, ...serverPrefs });
     applyPrefs(prefs, options);

@@ -18,14 +18,15 @@ test('PDF badges respect book access for initial cards and in-place updates', ()
     const book = { id:42,name:'Book',total_sections:100,visited:0,pdf_path:'pdfs/42.pdf' };
     const context = { booksState:{_cachedBooks:[book],_activeSeriesRuns:[],_hooks:{
       getIsAdmin:()=>isAdmin,getHasPdfAccess:()=>hasAccess}},
-      _isMobile:()=>false,escapeHtml:String,t:key=>key,
+      _isMobile:()=>false,escapeHtml:String,t:(key, args)=>args ? `${args.n} sections` : key,publicBookTags:()=>'',
       _patchCachedBook:(_id,patch)=>Object.assign(book,patch),
       document:{querySelectorAll:()=>[card]} };
     runInNewContext(markup,context);
     const html=context._bookItemHtml(book,false,false,0,null,isAdmin);
-    assert.equal(html.includes('book-pdf-badge'),isAdmin||hasAccess);
+    assert.equal(html.includes('book-pdf-badge'),hasAccess);
+    assert.match(context._bookItemHtml({ ...book, total_sections: 1201, pages: 1562 },false,false,0,null,isAdmin), /1,201 sections · .*1,562 pages/);
     context._syncPdfBadgeOnCards(42,'pdfs/new.pdf',123);
-    assert.equal(inserted.length,isAdmin||hasAccess?1:0);
+    assert.equal(inserted.length,hasAccess?1:0);
     assert.equal(book.pdf_path,'pdfs/new.pdf');
     assert.equal(attributes.get('data-pdf'),'pdfs/new.pdf');
     context._syncPdfBadgeOnCards(42,null);

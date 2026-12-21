@@ -1,6 +1,7 @@
 // markup.js - Internal play-screen module; use ../play.js externally.
 
 import { state, viewingPt, viewingPtIndex, isTerminal, currentPlaythrough, currentSection, currentBookId } from '../core/state.js';
+import { COLORS } from '../core/constants.js';
 import { sectionLabel } from '../core/section-labels.js';
 import { network, computeOutcomes } from '../graph.js';
 import { nodeColor } from '../graph/appearance.js';
@@ -96,13 +97,14 @@ export function renderPanelMarkup(pt, sec) {
       const outcomes = computeOutcomes();
       html += sortedChoices.map(c => {
         const outcome = c === -1 ? 'death' : c === 0 ? 'win' : outcomes[c];
-        const extra = outcome === 'death' ? 'death-btn' : outcome === 'win' ? 'win-btn' : 'choice-node-color';
+        let extra = outcome === 'death' ? 'death-btn' : outcome === 'win' ? 'win-btn' : 'choice-node-color';
         let style = '';
         if (extra === 'choice-node-color') {
           const { background, border } = nodeColor(c);
           // Node fills include custom colors, so choose readable text for each fill.
           const fill = /^#[\da-f]{6}$/i.test(background) ? background : '#606060';
           const outline = /^#[\da-f]{6}$/i.test(border) ? border : '#404040';
+          if (outline === COLORS.deathOutline.border) extra += ' choice-danger-outline';
           const channels = fill.slice(1).match(/../g).map(hex => parseInt(hex, 16) / 255)
             .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
           const luminance = channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;

@@ -107,7 +107,8 @@ function appXpPush(payload) {
   }
 }
 
-db.setAppXpHook(({ userId, xpDelta, coinDelta, diamondDelta, rubyDelta, jobXpDelta, companionJobChanged }) => {
+db.setAppXpHook(({ userId, xpDelta, coinDelta, diamondDelta, rubyDelta, emeraldDelta, jobXpDelta, companionJobChanged }) => {
+  if (emeraldDelta > 0) userBadgePush(userId);
   if (companionJobChanged) {
     userBadgePush(userId, { type: 'badge_state_changed', companionJobChanged: true });
     return;
@@ -120,7 +121,7 @@ db.setAppXpHook(({ userId, xpDelta, coinDelta, diamondDelta, rubyDelta, jobXpDel
   }
   const user = db.getUserById(userId);
   if (!user) return;
-  appXpPush({ username: user.display_name || user.username, xpDelta, coinDelta, diamondDelta, rubyDelta });
+  appXpPush({ username: user.display_name || user.username, xpDelta, coinDelta, diamondDelta, rubyDelta, emeraldDelta });
 });
 
 function userBadgeRegister(userId, res) {

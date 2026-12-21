@@ -1,41 +1,38 @@
 import { escapeHtml } from '../core/util.js';
 import { t } from '../i18n.js';
-import { formatAnnBody } from './formatting.js';
+import { formatAnnBody, formatFeedDay } from './formatting.js';
 import { createDayRenderer } from './groups.js';
 
-export function renderFeedContents(entries, pinned, feedHeaderHtml, emptyMessage = t('feed.empty')) {
-  const renderDayItems = createDayRenderer();
+export function renderFeedContents(entries, pinned, feedHeaderHtml, emptyMessage = t('feed.empty'),
+    { dayLimit = Infinity, expandedGroups = null } = {}) {
+  const renderDayItems = createDayRenderer({ asRows: true, expandedGroups });
   const now       = new Date();
+  const firstDay  = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29);
   const todayStr  = now.toDateString();
   const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
   const yestStr   = yesterday.toDateString();
 
-  function dayLabel(ts) {
-    const d = new Date(ts);
-    const s = d.toDateString();
-    if (s === todayStr)  return t('feed.day_today');
-    if (s === yestStr)   return t('feed.day_yesterday');
-    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  }
-
-  const activityDays = new Set(entries.filter(e => e.type !== 'announcement')
-    .map(e => new Date(e.completedAt).toDateString()));
-
-  // Group by day label (already sorted desc).
-  const groups = [];
-  let lastLabel = null;
+  // Build one group and format one heading per calendar day.
+  const days = new Map();
   for (const e of entries) {
-    const key = new Date(e.completedAt).toDateString();
-    const cutoff = e.activityCutoff;
-    const atWindowEdge = cutoff && (e.completedAt < cutoff || new Date(cutoff).toDateString() === key);
-    if (atWindowEdge && !activityDays.has(key)) continue;
-    const label = dayLabel(e.completedAt);
-    if (label !== lastLabel) { groups.push({ label, key, items: [] }); lastLabel = label; }
-    groups[groups.length - 1].items.push(e);
+    const date = new Date(e.completedAt);
+    if (date < firstDay) continue;
+    const key = date.toDateString();
+    let day = days.get(key);
+    if (!day) {
+      day = { key, date, items: [] };
+      days.set(key, day);
+    }
+    day.items.push(e);
   }
-  // Keep the original local-calendar day, then order edits within that day.
-  const activityTime = entry => entry.type === 'announcement' ? entry.updatedAt || entry.completedAt : entry.completedAt;
-  for (const group of groups) group.items.sort((a, b) => activityTime(b) - activityTime(a));
+  const groups = [];
+  for (const day of days.values()) {
+    const { key, date, items } = day;
+    const label = key === todayStr ? t('feed.day_today')
+      : key === yestStr ? t('feed.day_yesterday')
+        : formatFeedDay(date);
+    groups.push({ key, label, items });
+  }
 
   // Aggregate shared anthology artwork so each distinct cover appears once per cycle.
   function _dayCovers(items) {
@@ -63,9 +60,12 @@ export function renderFeedContents(entries, pinned, feedHeaderHtml, emptyMessage
   blocks.push({ key: 'header', html: feedHeaderHtml });
   html += feedHeaderHtml;
   const _lastDayCoverLists = [];
-  for (const g of groups) {
+  for (const g of groups.slice(0, dayLimit)) {
+    g.items.sort((a, b) => b.completedAt - a.completedAt);
     const start = html.length;
     const covers = _dayCovers(g.items);
+    const header = `<div class="feed-day-header">${g.label}</div>`;
+    const rows = [header, ...renderDayItems(g.items, g.key)];
     let attr = '';
     let stackHtml = '';
     let cardCls = 'feed-day-card';
@@ -77,15 +77,18 @@ export function renderFeedContents(entries, pinned, feedHeaderHtml, emptyMessage
       // Use the glass-card treatment when no eligible day cover exists.
       cardCls += ' feed-day-card--glass';
     }
-    html += `<div class="${cardCls}"${attr}>${stackHtml}<div class="feed-day-content"><div class="feed-day-header">${g.label}</div>`;
-    html += renderDayItems(g.items, g.key);
-    html += `</div></div>`;
-    blocks.push({ key: 'day:' + g.key, html: html.slice(start), covers });
+    html += `<div class="${cardCls}"${attr}>${stackHtml}<div class="feed-day-content">${rows.join('')}</div></div>`;
+    blocks.push({ key: 'day:' + g.key, html: html.slice(start), covers, rows, cardCls, dayIndex: covers.length ? _lastDayCoverLists.length - 1 : null });
   }
   if (!groups.length && !pinned) {
     const empty = `<p class="feed-empty">${escapeHtml(emptyMessage)}</p>`;
     html += empty;
     blocks.push({ key: 'empty', html: empty });
+  }
+  if (groups.length > dayLimit) {
+    const more = `<button type="button" class="feed-filter-btn feed-more-days">${t('feed.more_days')}</button>`;
+    html += more;
+    blocks.push({ key: 'more-days', html: more });
   }
   return { html, blocks, dayCoverLists: _lastDayCoverLists };
 }

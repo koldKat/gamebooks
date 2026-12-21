@@ -13,11 +13,13 @@ export const SLOTS = [
   { key: 'cloak',     label: () => t('eq.slot.cloak'),    x: 10, y: 18 },
   { key: 'ring1',     label: () => t('eq.slot.ring'),     x: 10, y: 36 },
   { key: 'ring3',     label: () => t('eq.slot.ring'),     x: 10, y: 54 },
-  { key: 'primary',   label: () => t('eq.slot.weapon'),   x: 10, y: 72 },
+  { key: 'primary',   label: () => t('eq.slot.weapon'),  x: 10, y: 74 },
+  { key: 'rightWrist', label: () => t('eq.slot.right_wrist'), x: 30, y: 74 },
   { key: 'hands',     label: () => t('eq.slot.hands'),    x: 90, y: 18 },
   { key: 'ring2',     label: () => t('eq.slot.ring'),     x: 90, y: 36 },
   { key: 'ring4',     label: () => t('eq.slot.ring'),     x: 90, y: 54 },
-  { key: 'secondary', label: () => t('eq.slot.offhand'), x: 90, y: 72 },
+  { key: 'leftWrist', label: () => t('eq.slot.left_wrist'), x: 70, y: 74 },
+  { key: 'secondary', label: () => t('eq.slot.offhand'), x: 90, y: 74 },
   { key: 'back',      label: () => t('eq.slot.back'),     x: 90, y: 90 },
 ];
 

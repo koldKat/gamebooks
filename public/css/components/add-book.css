@@ -24,7 +24,6 @@
   position: relative;
   overflow: hidden;
   user-select: none;
-  transition: background 0.1s;
 }
 /* Keep .is-hover across DOM mutations; Chromium may briefly drop :hover on expand/collapse. */
 .series-header-row:hover,

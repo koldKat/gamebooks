@@ -395,7 +395,7 @@ function renderUserRow(tbody, u) {
     appendCell(tr, badge(u.session_count, u.session_count > 0 ? 'badge-green' : 'badge-grey'));
 
     const locTd = tr.insertCell();
-    const locEl = mkGeoCell(u.active_country, u.active_city);
+    const locEl = mkGeoCell(u.active_country || u.last_country, u.active_country ? u.active_city : u.last_city);
     if (locEl) locTd.appendChild(locEl); else locTd.textContent = '-';
     locTd.style.fontSize = '0.85rem';
 
@@ -725,7 +725,7 @@ export async function loadUserDetail(userId, edit = false) {
     locMeta.appendChild(el('div', 'label', 'Location'));
     const locVal = document.createElement('div');
     locVal.className = 'value';
-    const locEl = mkGeoCell(user.active_country, user.active_city);
+    const locEl = mkGeoCell(user.active_country || user.last_country, user.active_country ? user.active_city : user.last_city);
     if (locEl) { locVal.style.fontSize = '0.9rem'; locVal.appendChild(locEl); }
     else locVal.textContent = '-';
     locMeta.appendChild(locVal);
@@ -783,6 +783,7 @@ export async function loadUserDetail(userId, edit = false) {
     for (const [currency, title, prefix, rewards] of [
       ['rubies', 'Diamonds', 'ruby', user.diamondWalletRewards || []],
       ['diamonds', 'Rubies', 'diamond', user.diamondRewards || []],
+      ['emeralds', 'Emeralds', 'emerald', user.emeraldRewards || []],
     ]) {
       const panel = el('details', `user-trade-history user-trade-history--${currency}`);
       panel.dataset.currency = title.toLowerCase();
@@ -790,7 +791,7 @@ export async function loadUserDetail(userId, edit = false) {
       panel.appendChild(el('summary', '', title));
       const column = el('div', 'user-currency-column');
       panel.appendChild(column);
-      column.appendChild(currencyTable(['Balance', 'Earned', 'Sold', 'Bought', `GC per ${prefix === 'diamond' ? 'ruby' : 'diamond'}`], [
+      column.appendChild(currencyTable(['Balance', 'Earned', 'Sold', 'Bought', `GC per ${prefix === 'diamond' ? 'ruby' : prefix === 'ruby' ? 'diamond' : 'emerald'}`], [
         ['Balance', 'Earned', 'Exchanged', 'Bought', 'ExchangeRate'].map(key =>
           Number(user[`${key === 'ExchangeRate' ? prefix : currency}${key}`] || 0).toLocaleString()),
       ]));
@@ -910,6 +911,7 @@ export async function loadUserDetail(userId, edit = false) {
     for (const [currency, label, items] of [
       ['rubies', 'Diamond trades', user.rubyTrades || []],
       ['diamonds', 'Ruby trades', user.diamondTrades || []],
+      ['emeralds', 'Emerald trades', user.emeraldTrades || []],
     ]) {
       const history = el('details', `user-trade-history user-trade-history--${currency}`);
       history.appendChild(el('summary', '', label));
@@ -917,8 +919,8 @@ export async function loadUserDetail(userId, edit = false) {
         history.appendChild(el('div', 'user-trade-limit', 'Latest 20 trades'));
         const table = el('table', 'data-table');
         const head = el('thead', ''), heading = el('tr', '');
-        const singular = currency === 'rubies' ? 'diamond' : 'ruby';
-        for (const text of ['Trade', currency === 'rubies' ? 'Diamonds' : 'Rubies', `GC per ${singular}`, 'GC', 'Date']) {
+        const singular = currency === 'rubies' ? 'diamond' : currency === 'diamonds' ? 'ruby' : 'emerald';
+        for (const text of ['Trade', currency === 'rubies' ? 'Diamonds' : currency === 'diamonds' ? 'Rubies' : 'Emeralds', `GC per ${singular}`, 'GC', 'Date']) {
           heading.appendChild(el('th', '', text));
         }
         head.appendChild(heading); table.appendChild(head);

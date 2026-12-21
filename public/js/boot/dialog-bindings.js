@@ -7,8 +7,11 @@ import { closeEditBookModal, _closeEditStash, _closeAddStash } from '../edit-boo
 import { closePublicModal } from '../account/public-profile.js';
 import { _toggleCoverTooltipSettings } from '../covers.js';
 import { _closeNotifDropdown, _openNotifDropdown, isNotifDropdownOpen } from '../community/notif.js';
+import { initBannerTools } from './banner-tools.js';
 
 export function initDialogBindings(openForumModal) {
+  initBannerTools();
+
   document.addEventListener('click', e => {
     if (isNotifDropdownOpen() && !e.target.closest('#notif-dropdown') && !e.target.closest('#notif-btn'))
       _closeNotifDropdown();

@@ -5,13 +5,14 @@
 const fs   = require('fs');
 const path = require('path');
 const db   = require('./db');
+const { db: connection } = require('./db/connection');
 const { ROOT } = require('./paths');
 const { addSecurityHeaders, authenticate, send } = require('./request-helpers');
 const { getEtagCache, MIME } = require('./runtime-state');
 const { serveFile } = require('./file-transfer');
 const { serveCoverThumbnail } = require('./cover-thumbnails');
 const { coverThumbnailUrl } = require('../public/js/covers/thumbnail.js');
-const { legacyBookDownload } = require('./book-files');
+const { legacyBookDownload, canDownloadBookPdf } = require('./book-files');
 const { escapeHtml } = require('./html-escape');
 const { serveNotFoundPage, isDocumentNavigation } = require('./not-found');
 
@@ -28,13 +29,15 @@ async function serveStatic(req, res) {
   }
   filePath = legacyBookDownload(urlPath) || filePath;
   const bookDirectory = path.join(ROOT, 'books') + path.sep;
+  const ext = path.extname(filePath).toLowerCase();
   if (filePath.startsWith(bookDirectory)) {
     const userId = await authenticate(req, res);
     if (userId === null) return;
     const user = db.getUserById(userId);
     if (user?.pdf_access !== 1) return send(res, 403, { error: 'Access denied' });
+    if (ext === '.pdf' && !canDownloadBookPdf(connection, filePath.slice(bookDirectory.length), userId))
+      return send(res, 404, { error: 'Not found' });
   }
-  const ext = path.extname(filePath).toLowerCase();
   const mime = MIME[ext] || 'application/octet-stream';
   const cacheControl = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif', '.svg', '.ico'].includes(ext)
     ? 'public, max-age=31536000, immutable' : 'no-cache';
@@ -50,6 +53,7 @@ async function serveStatic(req, res) {
   const isPage = !urlPath.startsWith('/api/') &&
     (isDocumentNavigation(req) || ext === '.html' || (!ext && !/^\/(?:covers|avatars|images|books|attachments|css|js|fonts)\//.test(urlPath)));
   serveFile(req, res, filePath, { headers, gzip: gzipExts.has(ext), etagCache: getEtagCache(),
+    byteRanges: urlPath.startsWith('/videos/') && ext === '.mp4',
     onNotFound: isPage ? serveNotFoundPage : undefined });
 }
 
@@ -80,6 +84,7 @@ function serveSitemap(req, res) {
   add('/guide.html', modified('guide.html'));
   add('/catalogue');
   add('/catalogue?type=series');
+  add('/catalogue?type=translations');
   add('/feed');
   add('/forum');
   for (const profile of db.getPublicProfilesForSitemap()) add('/user/' + encodeURIComponent(profile.username));

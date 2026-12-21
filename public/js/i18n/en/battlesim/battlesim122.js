@@ -32,4 +32,7 @@ export default {
     'battlesim122.ui.enemy_threshold': 'Праг по Първа система (само за справка)',
     'battlesim122.btn.round':         'Рунд',
     'battlesim122.btn.reset':         'Нулирай',
+    'battlesim122.ui.dice': 'Зарове',
+    'battlesim122.ui.one_die': 'Един зар',
+    'battlesim122.ui.two_dice': 'Два зара',
 };

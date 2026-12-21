@@ -17,25 +17,31 @@ test('shared catalog filters and background preferences retain their behavior', 
     const { _visibleCoverItems, _sortCoverItems, _sortedAllBooks, _setCoverFavoritesFromPrefs } = await import('../../../public/js/covers/filters.js');
     const { _landingCoverPool, _effectiveLandingCoverSource, _persistLandingCoverPos } = await import('../../../public/js/covers/background.js');
     const prefs = [];
+    let libraryReads = 0;
+    let ownedBooks = [
+      { id: 1, name: 'Owned', language: 'en', cover_path: 'owned.jpg', is_public: 1 },
+      { id: 2, name: 'Duplicate cover', language: 'en', cover_path: 'owned.jpg', is_public: 1 },
+      { id: 3, name: 'No cover', language: 'en', is_public: 1 },
+      { id: 8, name: 'Книга', language: 'bg', cover_path: 'cyrillic.jpg', is_public: 1 },
+    ];
     coversState._hooks = {
-      getCachedBooks: () => [
-        { id: 1, name: 'Owned', cover_path: 'owned.jpg' },
-        { id: 2, name: 'Duplicate cover', cover_path: 'owned.jpg' },
-        { id: 3, name: 'No cover' },
-        { id: 8, name: 'Книга', cover_path: 'cyrillic.jpg' },
-      ],
+      getCachedBooks: () => {
+        libraryReads++;
+        return ownedBooks;
+      },
       savePrefs: p => prefs.push(p),
     };
     coversState._allBooks = [
-      { id: 1, name: 'Book 10', coverUrl: '/covers/1.jpg', hasLiveReading: true, totalSections: 20 },
-      { id: 4, name: 'Book 2', coverUrl: '/covers/4.jpg', hasLiveReading: false, totalSections: 40 },
-      { id: 5, name: 'Мега', coverUrl: '/covers/5.jpg', isContainer: true, hasLiveReading: true },
-      { id: 6, name: 'Coverless book', hasLiveReading: true, totalSections: 100 },
-      { id: 7, name: 'Coverless anthology', coverUrl: '  ', isContainer: true },
+      { id: 1, name: 'Book 10', language: 'en', coverUrl: '/covers/1.jpg', hasLiveReading: true, totalSections: 20 },
+      { id: 4, name: 'Book 2', language: 'en', coverUrl: '/covers/4.jpg', hasLiveReading: false, totalSections: 40 },
+      { id: 5, name: 'Мега', language: 'bg', coverUrl: '/covers/5.jpg', isContainer: true, hasLiveReading: true },
+      { id: 6, name: 'Coverless book', language: 'en', hasLiveReading: true, totalSections: 100 },
+      { id: 7, name: 'Coverless anthology', language: 'en', coverUrl: '  ', isContainer: true },
     ];
     coversState._allSeriesCovers = [{
-      id: 'series_10', entityId: 10, name: 'Series', isSeries: true, bookIds: [1, 4], hasLiveReading: true,
+      id: 'series_10', entityId: 10, name: 'Series', language: 'en', isSeries: true, bookIds: [1, 4], hasLiveReading: true,
     }];
+    coversState._coverDisplayLanguages = ['en', 'bg'];
     coversState._coversSortMode = 'alpha';
     assert.deepEqual(_sortedAllBooks().map(b => b.id), [4, 1, 'series_10', 5]);
     for (const mode of ['all', 'books', 'anthologies', 'favorites']) {
@@ -61,19 +67,33 @@ test('shared catalog filters and background preferences retain their behavior', 
     coversState._allBooks[3].coverUrl = '/covers/6.jpg';
     assert.ok(_visibleCoverItems().some(b => b.id === 6), 'adding a cover makes the book visible');
     delete coversState._allBooks[3].coverUrl;
-    coversState._hideCyrillicCovers = true;
+    coversState._coverDisplayLanguages = ['en'];
     assert.ok(!_visibleCoverItems().some(b => b.id === 5));
+    assert.deepEqual(_visibleCoverItems({ searchLanguages: new Set(['bg']) }).map(b => b.id), [5],
+      'an explicit language search can override display languages');
+    coversState._coverLanguages = ['bg'];
+    assert.deepEqual(_visibleCoverItems().map(b => b.id), [5],
+      'the Covers language filter can override display languages');
+    coversState._coverLanguages = null;
+    assert.deepEqual(_visibleCoverItems().map(b => b.id), [1, 4, 'series_10'],
+      'All in the Covers language filter restores the display languages from Settings');
+    coversState._coverLanguages = [];
     coversState._coversKindMode = 'favorites';
     _setCoverFavoritesFromPrefs({ favoriteBookIds: ['4', 'invalid'], favoriteSeriesIds: ['10'] });
     assert.deepEqual(_visibleCoverItems().map(b => b.id), [4, 'series_10']);
     coversState._coversKindMode = 'all';
     coversState._coversNotMineOnly = true;
     assert.deepEqual(_visibleCoverItems().map(b => b.id), [4]);
+    assert.equal(libraryReads, 1, 'one library read for the whole catalog pass');
+    const previousLibrary = ownedBooks;
+    ownedBooks = [];
+    assert.deepEqual(_visibleCoverItems().map(b => b.id), [1, 4, 'series_10']);
+    ownedBooks = previousLibrary;
     coversState._coversNotMineOnly = false;
     coversState._coversLiveReadingOnly = true;
-    coversState._hideCyrillicCovers = false;
+    coversState._coverDisplayLanguages = ['en', 'bg'];
     assert.deepEqual(_visibleCoverItems().map(b => b.id), [1, 5], 'Book available excludes series and includes readable anthologies');
-    coversState._hideCyrillicCovers = true;
+    coversState._coverDisplayLanguages = ['en'];
     coversState._coversLiveReadingOnly = false;
     window.innerWidth = 500;
     assert.deepEqual(_visibleCoverItems().map(b => b.id), [1], 'mobile Add Book excludes series with a reader');
@@ -83,27 +103,44 @@ test('shared catalog filters and background preferences retain their behavior', 
     coversState._coversLiveReadingOnly = false;
     window.innerWidth = 1280;
     coversState._landingCoverSource = 'mine';
+    ownedBooks.push({ id: 11, name: 'Private book', language: 'en', cover_path: 'private.jpg', is_public: 0 });
     assert.equal(_effectiveLandingCoverSource(), 'mine');
     assert.deepEqual(_landingCoverPool().map(b => b.coverUrl), ['/covers/owned.jpg']);
-    coversState._hideCyrillicCovers = false;
+    coversState._coverDisplayLanguages = ['en', 'bg'];
     assert.deepEqual(_landingCoverPool().map(b => b.coverUrl), ['/covers/owned.jpg', '/covers/cyrillic.jpg']);
-    coversState._hideCyrillicCovers = true;
+    coversState._coverDisplayLanguages = ['en'];
     coversState._landingBgCurrentKey = 'owned_1';
     coversState._landingBgPosY = 27.34;
-    _persistLandingCoverPos();
+    await _persistLandingCoverPos();
     assert.deepEqual(prefs.at(-1), { landingCoverPos: { owned_1: 27.3 } });
     storage.delete('gamebook_auth_token');
-    coversState._allCovers = [{ id: 9, name: 'Public', coverUrl: '/covers/public.jpg' }, { id: 10, name: 'Книга', coverUrl: '/covers/cyrillic.jpg' }];
+    coversState._allCovers = [{ id: 9, name: 'Public', language: 'en', coverUrl: '/covers/public.jpg' }, { id: 10, name: 'Книга', language: 'bg', coverUrl: '/covers/cyrillic.jpg' }];
     assert.equal(_effectiveLandingCoverSource(), 'public');
     assert.deepEqual(_landingCoverPool().map(b => b.coverUrl), ['/covers/public.jpg']);
-    coversState._hideCyrillicCovers = false;
+    coversState._coverDisplayLanguages = ['en', 'bg'];
     assert.deepEqual(_landingCoverPool().map(b => b.coverUrl), ['/covers/public.jpg'], 'guest visibility ignores account preferences');
-    coversState._hideGuestCyrillicCovers = false;
+    coversState._detectedCoverLanguages = ['en', 'bg'];
     assert.deepEqual(_landingCoverPool(), coversState._allCovers);
     window.innerWidth = 500;
     assert.deepEqual(_visibleCoverItems().map(b => b.id), [1, 4, 5, 'series_10'],
       'the mobile guest catalog includes books and series without a reader');
-    _persistLandingCoverPos();
+    window.innerWidth = 1280;
+    const polish = { id: 8, name: 'Koniec corridy', language: 'pl', coverUrl: '/covers/polish.jpg' };
+    const english = { id: 9, name: 'The End of the Bullfight', language: 'en', coverUrl: '/covers/english.jpg' };
+    coversState._allSeriesCovers.push({ id: 'series_11', entityId: 11, name: 'NBA - Demony z Tormento',
+      isSeries: true, coverCandidates: [polish] });
+    assert.ok(!_visibleCoverItems().some(b => b.id === 'series_11'),
+      'hiding every candidate cover must not leave a blank series card');
+    coversState._detectedCoverLanguages = ['en', 'pl'];
+    assert.deepEqual(_visibleCoverItems().find(b => b.id === 'series_11').coverSources, ['/covers/polish.jpg']);
+    coversState._detectedCoverLanguages = ['en'];
+    coversState._allSeriesCovers.at(-1).coverCandidates.push(english);
+    assert.deepEqual(_visibleCoverItems().find(b => b.id === 'series_11').coverSources, ['/covers/english.jpg'],
+      'series with eligible covers keep the correct selection');
+    coversState._coverLanguages = null;
+    assert.deepEqual(_visibleCoverItems().find(b => b.id === 'series_11').coverSources, ['/covers/english.jpg'],
+      'All respects the guest language preference when choosing series artwork');
+    await _persistLandingCoverPos();
     assert.equal(prefs.length, 1, 'logged-out position changes are not saved to an account');
   } finally {
     for (const [key, value] of Object.entries(saved)) {

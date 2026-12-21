@@ -17,9 +17,10 @@ import {FEED_FILTERS,filterFeedEntries,feedHeaderHtml,bindFeedFilters} from 'fil
 import {t} from 'file://${repo}/public/js/i18n.js';
 const check=(ok,label)=>{if(!ok)throw Error(label);};
 let token='admin',admin=false,moderator=false,requests=0;
+const savedPrefs=[];
 const getToken=()=>token;
-const _hooks={getIsAdmin:()=>admin,getIsModerator:()=>moderator};
-const replaceDayCoverLists=()=>{},_applyDayCoverFlows=()=>{},_hideFeedPreview=()=>{};
+const _hooks={getIsAdmin:()=>admin,getIsModerator:()=>moderator,savePrefs:patch=>savedPrefs.push(patch)};
+const replaceDayCoverLists=()=>{},scheduleDayCoverFrame=()=>{},_hideFeedPreview=()=>{};
 const bindFeedInteractions=()=>{},bindFeedPreviews=()=>{};
 const base={username:'Player',bookId:1,bookName:'Book',completedAt:Date.now()};
 const payload={entries:[{...base,type:'book_created'},{...base,type:'run_started'},{...base,type:'level_up',level:2}],pinned:{title:'News',body:'Pinned announcement'}};
@@ -81,6 +82,37 @@ try{
   check(document.documentElement.scrollWidth<=innerWidth,'container heading fits viewport');
   expanded.clear();
  }
+ for(const anthology of [false,true]){
+  const member=(container,index)=>({
+   ...recent,bookId:100+container*10+index,bookName:'Volume '+container+'-'+index,
+   ...(anthology
+    ? {seriesId:null,seriesName:null,parentBookId:20+container,parentBookName:'Anthology '+container,parentBookIsPublic:true}
+    : {seriesId:20+container,seriesName:'Series '+container})
+  });
+  const twoContainers=[...Array.from({length:4},(_,i)=>member(1,i)),...Array.from({length:2},(_,i)=>member(2,i))];
+  host.innerHTML=renderFeedContents(twoContainers,null,'').html;
+  bindCreationInteractions(host,expanded);
+  check(!host.querySelector('.feed-user-group--created'),'four books plus two books in two existing containers do not form a daily group');
+  const toggles=[...host.querySelectorAll('.feed-catalog-group .feed-group-toggle')];
+  check(toggles.length===2,'each existing container has its own toggle');
+  const bodies=toggles.map(toggle=>document.getElementById(toggle.dataset.target));
+  check(bodies.every(body=>body.hidden),'both container rows start folded');
+  toggles[0].click();
+  check(!bodies[0].hidden&&bodies[1].hidden,'expanding a container leaves the other folded');
+  toggles[1].click();
+  check(bodies.map(body=>body.querySelectorAll('.feed-book-btn').length).sort().join(',')==='2,4','each container reveals only its own books');
+  const sixContainers=[...twoContainers,...Array.from({length:4},(_,i)=>member(i+3,0))];
+  expanded.clear();
+  host.innerHTML=renderFeedContents(sixContainers,null,'').html;
+  bindCreationInteractions(host,expanded);
+  const outer=host.querySelector('.feed-user-group--created > .feed-group-toggle');
+  check(outer?.querySelector('.feed-group-count').textContent===t(anthology?'feed.books_in_anthologies_created_today':'feed.books_in_series_created_today',{n:6}),'six distinct containers form a daily group counting containers');
+  const body=document.getElementById(outer.dataset.target);
+  check(body.hidden,'the daily group starts folded');
+  outer.click();
+  check(!body.hidden&&body.querySelectorAll('.feed-catalog-group .feed-group-toggle').length===6,'daily expansion retains six individual container toggles');
+  expanded.clear();
+ }
  host.innerHTML='';
  await loadFeed();
  check(document.querySelectorAll('[data-feed-filter]').length===7,'ordinary players have filters');
@@ -97,19 +129,23 @@ try{
  check(buttons().length===7,'seven admin controls');
  check(buttons().every(b=>b.getAttribute('aria-pressed')==='true'),'all initially selected');
  const count=requests;
- document.querySelector('[data-feed-filter="catalog"]').click();
+ const catalogFilter=document.querySelector('[data-feed-filter="catalog"]');
+ catalogFilter.click();
  check(requests===count,'filtering performs no fetch');
  check(document.querySelector('[data-feed-filter="catalog"]').getAttribute('aria-pressed')==='false','catalog disabled');
  check(document.activeElement.dataset.feedFilter==='catalog','focus retained after header update');
+ check(document.querySelector('[data-feed-filter="catalog"]')===catalogFilter,'filter keeps its original control');
  check(document.querySelectorAll('.feed-entry').length===2,'only runs and milestone remain');
+ const survivingTimes=[...host.querySelectorAll('.feed-entry > time')];
+ check(survivingTimes[0]===times[1]&&survivingTimes[1]===times[2],'filter keeps unchanged activities and their tooltips in place');
  await loadFeed();
  check(document.querySelector('[data-feed-filter="catalog"]').getAttribute('aria-pressed')==='false','SSE refresh preserves selection');
  for(const key of FEED_FILTERS.filter(key=>key!=='catalog'))document.querySelector('[data-feed-filter="'+key+'"]').click();
- check(!document.querySelector('.feed-day-card'),'all categories off hides ordinary activity');
- check(document.querySelector('.feed-pinned-card'),'pinned announcement remains visible with all categories off');
- check(!document.querySelector('.feed-empty'),'visible pinned announcement prevents empty state');
- for(const key of FEED_FILTERS)document.querySelector('[data-feed-filter="'+key+'"]').click();
- check(document.querySelectorAll('.feed-entry').length===3,'all categories restored');
+ check(buttons().every(b=>b.getAttribute('aria-pressed')==='true'),'turning off the last category selects all');
+ check(document.querySelectorAll('.feed-entry').length===3,'all activity restored');
+ check(document.querySelector('.feed-pinned-card'),'the pinned announcement remains visible');
+ check(Object.keys(savedPrefs.at(-1).feedFilters).length===FEED_FILTERS.length &&
+   FEED_FILTERS.every(key=>savedPrefs.at(-1).feedFilters[key]===true),'the full reset is saved');
  const header=document.getElementById('feed-header'),heading=header.querySelector('.feed-header-label'),group=header.querySelector('.feed-filters');
  check((getComputedStyle(heading).display==='none')===(innerWidth<=768),'activity heading hidden only on mobile');
  check(getComputedStyle(group).display!=='none','mobile retains feed filters');

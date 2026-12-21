@@ -1,4 +1,4 @@
-import { _sortedByName, _shuffle, _hasCyrillic } from './helpers.js';
+import { _sortedByName, _shuffle } from './helpers.js';
 import { combinedReadingBadge } from './badges.js';
 
 export function _buildSeriesCoverEntries(seriesList = [], booksList = []) {
@@ -15,9 +15,6 @@ export function _buildSeriesCoverEntries(seriesList = [], booksList = []) {
       const withCovers = seriesBooks.filter(b => b.coverUrl);
       const shuffled = _shuffle(withCovers);
       const coverBooks = shuffled.slice(0, 4);
-      const nonCyrillicCoverSources = coverBooks.some(book => _hasCyrillic(book.name))
-        ? shuffled.filter(book => !_hasCyrillic(book.name)).slice(0, 4).map(book => book.coverUrl)
-        : null;
       const readers = seriesBooks.filter(book => book.hasLiveReading);
       return {
         id: `series_${series.id}`,
@@ -37,7 +34,7 @@ export function _buildSeriesCoverEntries(seriesList = [], booksList = []) {
         childNames: seriesBooks.map(b => b.name),
         bookIds: seriesBooks.map(b => b.id),
         coverSources: coverBooks.map(b => b.coverUrl).filter(Boolean),
-        nonCyrillicCoverSources,
+        coverCandidates: shuffled,
         bookCount: series.book_count ?? seriesBooks.length,
         totalSections: series.total_sections ?? seriesBooks.reduce((s, b) => s + (b.totalSections || 0), 0),
         libraryCount: series.library_count ?? 0,

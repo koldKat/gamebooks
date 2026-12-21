@@ -72,6 +72,7 @@ function applyStats(d) {
     's-ruby-stock': d.marketRubies, 's-rubies-generated': d.marketRubiesGenerated, 's-ruby-rate': d.rubyRate,
     's-lucky-rubies': d.luckyRubiesEarned,
     's-market-diamonds-mined': d.marketDiamondsMined,
+    's-emeralds-earned':d.emeraldsEarned,'s-emeralds-avail':d.emeraldsAvailable,'s-emeralds-sold':d.emeraldsSold,'s-emeralds-bought':d.emeraldsBought,'s-emerald-stock':d.marketEmeralds,'s-emerald-rate':d.emeraldRate,'s-emeralds-mined':d.marketEmeraldsMined,
   };
   for (const [id, value] of Object.entries(extraMetrics)) document.getElementById(id).textContent = value == null ? '-' : fmtN(value);
   document.getElementById('s-battle-win-rate').textContent = fmtN(d.battleWinRate) + '%';

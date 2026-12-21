@@ -10,9 +10,10 @@ function moduleSource(name) {
 }
 
 test('day cover ranking combines anthology children sharing the same artwork', () => {
-  const context = { escapeHtml: String, t: String, createDayRenderer: () => () => '', formatAnnBody: String, isHiddenNsfwCover: () => false };
+  const context = { escapeHtml: String, t: String, createDayRenderer: () => () => [], formatAnnBody: String, formatFeedDay: String, isHiddenNsfwCover: () => false };
   runInNewContext(moduleSource('render') + '\nthis.render = renderFeedContents;', context);
-  const entry = (bookId, coverUrl, bookIsPublic = true) => ({ bookId, coverUrl, bookIsPublic, completedAt: 1700000000000 });
+  const completedAt = Date.now();
+  const entry = (bookId, coverUrl, bookIsPublic = true) => ({ bookId, coverUrl, bookIsPublic, completedAt });
   const result = context.render([
     entry(1, 'book-a'), entry(1, 'book-a'), entry(2, 'anthology'),
     entry(3, 'anthology'), entry(4, 'anthology'), entry(5, 'book-b'), entry(6, 'private', false),

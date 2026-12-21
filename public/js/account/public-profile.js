@@ -2,7 +2,7 @@ import { loadingHtml } from '../ui-helpers/loading.js';
 import { ensureGraphLibrary } from '../core/graph-library.js';
 // Public profiles, runs, and series journeys.
 
-import { isValidSecId, parseSecId } from '../core/state.js';
+import { isValidSecId, parseSecId, isMappedGraphNode } from '../core/state.js';
 import { escapeHtml } from '../core/util.js';
 import { publicName } from '../core/public-name.js';
 import { t } from '../i18n.js';
@@ -372,9 +372,7 @@ function _buildPubSegNetwork(container, graph, positions, path, result, allVisit
   const addId = value => { const id = parseSecId(value); if (isValidSecId(id)) allIds.add(id); };
   Object.entries(graph).forEach(([id, node]) => {
     // Match the tracker’s mapped-node rules; destination hints alone are not mapped.
-    if (node && (!node.discovered
-      || (node.choices || []).some(choice => isValidSecId(parseSecId(choice)))
-      || node.portals?.length > 0)) addId(id);
+    if (isMappedGraphNode(node)) addId(id);
   });
   // Other runs, including the active run, must not reveal unmapped sections here.
 

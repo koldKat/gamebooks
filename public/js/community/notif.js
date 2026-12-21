@@ -1,3 +1,4 @@
+import { EMERALD_SVG } from '../progression/emeralds.js';
 // notif.js - Notification badge, inbox badge, forum badge, notification dropdown
 
 import { getToken, apiFetch } from '../core/state.js';
@@ -160,6 +161,7 @@ export function _openNotifDropdown(btn, data) {
           shop_refund:         'Shop purchase refunded',
           diamond_exchange:    'Ruby exchange',
           ruby_exchange:       'Diamond exchange',
+          emerald_exchange:    'Emerald exchange',
           runs_milestone:      'Completed runs milestone',
         };
         if (n.payload.reason === 'coin_mint_bonus') {
@@ -174,6 +176,10 @@ export function _openNotifDropdown(btn, data) {
         iconClass = 'icon-coin';
         iconChar = '◉';
         text = `Ruby rate update: ${escapeHtml(String(n.payload.refund))} GC upgrade refund, ${escapeHtml(String(n.payload.correction))} GC past-sale adjustment (${n.payload.amount >= 0 ? '+' : ''}${escapeHtml(String(n.payload.amount))} GC)`;
+      } else if (n.type === 'emerald_gain') {
+        iconClass = 'icon-emerald'; iconChar = EMERALD_SVG;
+        const amount = n.payload.amount;
+        text = `Earned <strong>${escapeHtml(String(amount))} Emerald${amount === 1 ? '' : 's'}</strong>`;
       } else if (n.type === 'diamond_gain' || n.type === 'ruby_gain') {
         const ruby = n.type === 'ruby_gain';
         const amount = n.payload.amount;

@@ -1,16 +1,18 @@
 import { apiFetch, getToken } from '../core/state.js';
 import { COIN_SVG } from '../ui-helpers/coin-icon.js';
 import { DIAMOND_SVG } from './diamonds.js';
+import { EMERALD_SVG } from './emeralds.js';
 import { RUBY_SVG } from './rubies.js';
 import { showConfirm } from '../ui-helpers/confirm.js';
 import { loadingHtml } from '../ui-helpers/loading.js';
 
 const currencies = {
-  diamond: { plural: 'diamonds', label: 'Rubies', icon: DIAMOND_SVG, balance: 'diamondsBalance', sold: 'diamondsExchanged', bought: 'diamondsBought' },
   ruby: { plural: 'rubies', label: 'Diamonds', icon: RUBY_SVG, balance: 'rubiesBalance', sold: 'rubiesExchanged', bought: 'rubiesBought' },
+  diamond: { plural: 'diamonds', label: 'Rubies', icon: DIAMOND_SVG, balance: 'diamondsBalance', sold: 'diamondsExchanged', bought: 'diamondsBought' },
+  emerald: { plural: 'emeralds', label: 'Emeralds', icon: EMERALD_SVG, balance: 'emeraldsBalance', sold: 'emeraldsExchanged', bought: 'emeraldsBought' },
 };
 const directions = ['sell', 'buy'];
-let _profile = null, _generation = 0, _confirmation = 0, _busy = false, _hooks = {}, _currency = 'diamond', _closeConfirmation = null;
+let _profile = null, _generation = 0, _confirmation = 0, _busy = false, _hooks = {}, _currency = 'ruby', _closeConfirmation = null;
 let _snapshot = null, _snapshotToken = null, _snapshotRevision = 0;
 
 export function updateBlackMarketSnapshot(data) {
@@ -92,7 +94,7 @@ function selectCurrency(currency) {
   closeConfirmation(); _generation++; _currency = currency;
   resetAmounts(); message(''); render();
 }
-export async function openBlackMarket(currency = 'diamond') {
+export async function openBlackMarket(currency = 'ruby') {
   const token = getToken();
   if (!token || _busy || !currencies[currency]) return;
   const generation = ++_generation;
@@ -135,7 +137,7 @@ function submit(event, direction) {
   const currency = _currency, c = current(), quantity = amount(direction), token = getToken(), generation = _generation;
   const rate = rateFor(currency, direction), gold = quantity * rate;
   if (!quantity || quantity > maximumFor(direction) || !rate || !Number.isSafeInteger(gold)) return;
-  const unit = quantity === 1 ? (currency === 'diamond' ? 'ruby' : 'diamond') : c.label.toLowerCase();
+  const unit = quantity === 1 ? (currency === 'diamond' ? 'ruby' : currency === 'ruby' ? 'diamond' : 'emerald') : c.label.toLowerCase();
   closeConfirmation();
   const confirmation = _confirmation;
   _closeConfirmation = showConfirm(direction === 'buy'
@@ -170,7 +172,7 @@ async function performExchange(quantity, rate, token, generation, direction, cur
     }
     _profile = data; _pending.delete(key);
     field(direction, 'amount').value = maximumFor(direction) > 0 ? '1' : '';
-    const unit = data.exchanged === 1 ? (currency === 'diamond' ? 'ruby' : 'diamond') : currencies[currency].label.toLowerCase();
+    const unit = data.exchanged === 1 ? (currency === 'diamond' ? 'ruby' : currency === 'ruby' ? 'diamond' : 'emerald') : currencies[currency].label.toLowerCase();
     message(data.direction === 'buy'
       ? `Bought ${data.exchanged.toLocaleString()} ${unit} for ${data.goldSpent.toLocaleString()} GC.`
       : `Sold ${data.exchanged.toLocaleString()} ${unit} for ${data.goldReceived.toLocaleString()} GC.`);
@@ -186,13 +188,15 @@ export function initBlackMarket(hooks = {}) {
   document.addEventListener('click', event => {
     if (event.target.closest?.('#diamonds-display')) return openDiamondExchangeShop();
     if (event.target.closest?.('#rubies-display')) return openRubyExchangeShop();
+    if (event.target.closest?.('#emeralds-display')) return openBlackMarket('emerald');
   });
   for (const currency of Object.keys(currencies)) {
     const tab = el(currency + '-tab');
     tab?.addEventListener('click', () => selectCurrency(currency));
     tab?.addEventListener('keydown', event => {
       if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || _busy || !_profile) return;
-      const target = event.key === 'Home' ? 'diamond' : event.key === 'End' ? 'ruby' : currency === 'diamond' ? 'ruby' : 'diamond';
+      const tabs = Object.keys(currencies);
+      const target = event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs.at(-1) : tabs[(tabs.indexOf(currency) + (event.key === 'ArrowLeft' ? -1 : 1) + tabs.length) % tabs.length];
       if (el(target + '-tab').hidden || el(target + '-tab').disabled) return;
       event.preventDefault(); selectCurrency(target); el(target + '-tab').focus();
     });

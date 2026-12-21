@@ -25,4 +25,5 @@ export default {
     'battlesim123.ui.enemy_life_max': 'Максимален вражески Живот',
     'battlesim123.btn.round':         'Рунд',
     'battlesim123.btn.reset':         'Нулирай',
+    'battlesim123.ui.enemy': 'врагът',
 };

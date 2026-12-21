@@ -2,10 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { coverThumbnailUrl } from '../../../public/js/covers/thumbnail.js';
 
 const source = readFileSync(new URL('../../../public/js/covers/book-dialog.js', import.meta.url), 'utf8')
   .replace(/^import .*;\n/gm, '').replace('export function ', 'function ');
+const rowDetails = readFileSync(new URL('../../../public/js/covers/badges.js', import.meta.url), 'utf8')
+  .match(/^export function childBookRowDetails[\s\S]*?^}/m)[0].replace('export ', '');
 
 function dialog({ loggedIn = false, owned = false, mobile = true, admin = false, moderator = false, ok = true, meta = {}, entries = [], nsfw = [] } = {}) {
   let editOptions;
@@ -31,7 +32,6 @@ function dialog({ loggedIn = false, owned = false, mobile = true, admin = false,
   const window = { location: {} };
   const title = {};
   const context = {
-    coverThumbnailUrl,
     document: {
       body: { classList: { remove: (...names) => names.forEach(name => panels.delete(name)) } },
       getElementById: id => id === 'pub-modal-body' ? body : id === 'pub-modal-title' ? title : { style: {}, classList: { remove() {} } },
@@ -63,18 +63,44 @@ function dialog({ loggedIn = false, owned = false, mobile = true, admin = false,
       return { ok, json: async () => ({ error: "Save rejected" }) };
     },
   };
-  runInNewContext(source + '\nrenderCoverActivity(42, "Book", entries, null, bookMeta, loggedIn, owned);', {
+  runInNewContext(rowDetails + '\n' + source + '\nrenderCoverActivity(42, "Book", entries, null, bookMeta, loggedIn, owned);', {
     ...context, bookMeta: { isPublic: true, ...meta }, loggedIn, owned, entries,
   });
   return { body, title, buttons, events, requests, panels, window, get editOptions() { return editOptions; } };
 }
 
+test('right-to-left book and anthology descriptions keep their direction after a Latin prefix', () => {
+  for (const language of ['ar', 'he']) {
+    for (const isContainer of [false, true]) {
+      const description = language === 'ar' ? 'NBA: وصف الكتاب' : 'NBA: תיאור הספר';
+      const { body } = dialog({ meta: { isContainer, language, description } });
+      assert.match(body.html, /book-modal-description" dir="rtl">NBA:/);
+    }
+  }
+  const child = dialog({ meta: { language: 'en', parentDescription: 'وصف المجموعة' } });
+  assert.match(child.body.html, /book-modal-description" dir="auto">وصف المجموعة/);
+});
+
+test('public descriptions justify the paragraph and align its last line to the reading direction', () => {
+  const css = readFileSync(new URL('../../../public/css/components/public-profile.css', import.meta.url), 'utf8');
+  const descriptionStyle = css.match(/\.book-modal-description\s*\{([^}]+)\}/)?.[1] ?? '';
+  assert.match(descriptionStyle, /text-align:\s*justify\s*;/);
+  assert.match(descriptionStyle, /text-align-last:\s*start\s*;/);
+});
+
 test('public dialogs label the book and individual anthology children', () => {
   assert.match(dialog({ nsfw: [42] }).title.innerHTML, /pub-nsfw-tag/);
   const anthology = dialog({ nsfw: [1], meta: { isContainer: true, children: [{ id: 1, name: 'Flagged', hasLiveReading: true }, { id: 2, name: 'Unflagged' }] } });
   assert.doesNotMatch(anthology.title.innerHTML, /pub-nsfw-tag/);
-  assert.match(anthology.body.html, /Flagged<\/span>\s*<span class="child-row-badges"><span class="pub-nsfw-tag">NSFW<\/span><span class="reading-badge">/);
+  assert.match(anthology.body.html, /Flagged<\/span>\s*<span class="child-row-badges"><span class="pub-nsfw-tag">NSFW<\/span><span class="child-row-media"><span class="reading-badge">/);
   assert.equal(anthology.body.html.match(/pub-nsfw-tag/g).length, 1);
+});
+
+test('public book details and anthology sections group thousands', () => {
+  const { body } = dialog({ meta: { totalSections: 1201, pages: 1562 } });
+  assert.match(body.html, /1,201 sections · 1,562 pages/);
+  const anthology = dialog({ meta: { isContainer: true, children: [{ id: 2, name: 'Large book', total_sections: 9999 }] } });
+  assert.match(anthology.body.html, /class="child-row-sections">9,999 sections/);
 });
 
 test('anthology dialogs show child books without duplicate run cards or empty-activity notices', () => {
@@ -143,15 +169,15 @@ test('private metadata does not offer guests a library action', () => {
 test('anthology child inherits missing display metadata without copying it into edit fields', async () => {
   const d = dialog({loggedIn: true, admin: true, meta: {parentId: 7, parentName: 'Anthology',
     parentCoverUrl: '/covers/anthology.jpg', parentDescription: 'Anthology description'}});
-  assert.match(d.body.html, /src="\/cover-thumbs\/anthology.jpg"/);
-  assert.match(d.body.html, /book-modal-description">Anthology description/);
+  assert.match(d.body.html, /src="\/covers\/anthology\.jpg"/);
+  assert.match(d.body.html, /book-modal-description" dir="auto">Anthology description/);
   await d.buttons.get('.catalog-admin-edit-btn').click();
   assert.equal(d.editOptions.initialDescription, '');
   assert.equal(d.editOptions.initialCoverUrl, null);
   const own = dialog({meta: {coverUrl: '/covers/own.jpg', description: 'Own description',
     parentCoverUrl: '/covers/anthology.jpg', parentDescription: 'Anthology description'}});
-  assert.match(own.body.html, /src="\/cover-thumbs\/own.jpg"/);
-  assert.match(own.body.html, /book-modal-description">Own description/);
+  assert.match(own.body.html, /src="\/covers\/own\.jpg"/);
+  assert.match(own.body.html, /book-modal-description" dir="auto">Own description/);
   assert.doesNotMatch(own.body.html, /anthology.jpg|Anthology description/);
 });
 

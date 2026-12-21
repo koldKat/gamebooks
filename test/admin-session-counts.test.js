@@ -41,3 +41,24 @@ test('player list and detail count only unexpired player logins, preserving all 
   assert.equal(clear(2),0,'impersonation tokens are not exposed by the clear response');
   assert.equal(db.prepare('SELECT COUNT(*) n FROM sessions WHERE user_id=2').get().n,0);
 });
+
+test('failed or partial geolocation preserves the last known location', t => {
+  const db = new Database(':memory:');
+  t.after(() => db.close());
+  db.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY, last_country TEXT, last_city TEXT,
+    active_country TEXT, active_city TEXT, active_loc_at INTEGER);
+    INSERT INTO users VALUES(1, 'US', 'Austin', 'US', 'Austin', 0);`);
+  const source = fs.readFileSync('server/db/admin.js', 'utf8');
+  const geoSource = source.slice(source.indexOf('function updateUserGeo('), source.indexOf('function adminLockUser('));
+  const { updateUserGeo, updateUserActiveGeo } = vm.runInNewContext(
+    geoSource + '\n({ updateUserGeo, updateUserActiveGeo })', { db });
+  const location = () => db.prepare('SELECT last_country, last_city, active_country, active_city FROM users').get();
+  updateUserGeo(1, null, null);
+  updateUserActiveGeo(1, null, null);
+  updateUserGeo(1, 'US', null);
+  updateUserActiveGeo(1, 'US', null);
+  assert.deepEqual(location(), { last_country: 'US', last_city: 'Austin', active_country: 'US', active_city: 'Austin' });
+  updateUserGeo(1, 'BG', null);
+  updateUserActiveGeo(1, 'BG', null);
+  assert.deepEqual(location(), { last_country: 'BG', last_city: null, active_country: 'BG', active_city: null });
+});

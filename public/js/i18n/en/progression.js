@@ -55,6 +55,7 @@ export default {
     'companions.ruby_contribs':       '+{rubies} ruby contribs',
     'companions.boost':               '+{value}% XP',
     'companions.no_boost':            'No XP bonus assigned',
+    'companions.event_training':      'This companion trains when you earn XP from this action.',
     'companions.upgrade':             'Upgrade',
     'companions.upgrade_price':       'Next upgrade costs {price} gold',
     'companions.level_floater':       '{name} reached lvl {level}!',
@@ -150,12 +151,7 @@ export default {
 
     'appxp.hb_rate':    '+{rate} heartbeat XP/min',
     'appxp.level':      'App Lvl {n}',
-    'appxp.player_level': 'Player Lvl {n}',
     'appxp.next_ruby':  '{n} EV to next ruby',
     'appxp.average_ruby_cost': 'Avg {n} EV / ruby',
     'appxp.job_level':  'App Job Lvl {n}',
-    'appxp.users':      '{n} player{s}',
-    'appxp.total_levels': '{n} total levels',
-    'appxp.more_to_lvl':  '{n} more to Lvl {lvl}',
-    'appxp.range':        'range: Lvl {min}-{max}',
 };

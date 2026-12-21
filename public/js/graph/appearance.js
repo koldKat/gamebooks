@@ -1,9 +1,9 @@
 import { COLORS } from '../core/constants.js';
-import { state, viewingPt, currentPlaythrough, currentBookId, isTerminal, parseSecId } from '../core/state.js';
+import { state, viewingPt, currentPlaythrough, currentBookId, isTerminal, parseSecId, isSectionMapped } from '../core/state.js';
 import { sectionLabel } from '../core/section-labels.js';
 import { t } from '../i18n.js';
 import { graphRuntime } from './runtime.js';
-import { _effectiveStartSec } from './helpers.js';
+import { _effectiveStartSec, terminalChoiceOutline } from './helpers.js';
 
 // ── Node appearance ─────────────────────────────────────────────────────────
 
@@ -28,10 +28,12 @@ export function nodeColor(secId) {
   const finalNode = (displayPt && displayPt.completed && path.length)
     ? path[path.length - 1] : null;
 
-  // These states are always shown as-is, no battle border override
+  const hint = terminalChoiceOutline(state.graph[secId]?.choices);
+  const borderFor = base => _withHighlight(hint ? { ...base, border: hint.border } : base);
+
   const startSec = _effectiveStartSec(displayPt);
-  if (secId === startSec) return _withHighlight(COLORS.start);
-  if (secId === cur) return _withHighlight(COLORS.current);
+  if (secId === startSec) return borderFor(COLORS.start);
+  if (secId === cur) return borderFor(COLORS.current);
   if (secId === finalNode) {
     if (displayPt.result === 'success') return _withHighlight(COLORS.victory);
     if (displayPt.result === 'battle')  return _withHighlight(COLORS.battleDeath);
@@ -55,22 +57,16 @@ export function nodeColor(secId) {
     else if (hasEndVictory) base = COLORS.victory;
   }
   if (!base) {
-    const choices    = (state.graph[secId]?.choices || []).map(parseSecId);
-    const hasDeath   = choices.includes(-1);
-    const hasVictory = choices.includes(0);
-    if (hasDeath && hasVictory) base = COLORS.bothOutline;
-    else if (hasDeath)          base = COLORS.deathOutline;
-    else if (hasVictory)        base = COLORS.victoryOutline;
     // Portal-only nodes count as mapped even without choices.
-    else if (state.graph[secId] && (!state.graph[secId].discovered || state.graph[secId].portals?.length > 0)) base = COLORS.mapped;
-    else                                                            base = COLORS.discovered;
+    base = hint || (isSectionMapped(secId) ? COLORS.mapped : COLORS.discovered);
   }
 
   // Custom color overrides base fill (not special states - those returned early above)
   const customColor = state.graph[secId]?.color;
   if (customColor) base = { background: customColor, border: _darkenHex(customColor) };
 
-  // Battle flag: keep fill from base rules, override only the border
+  // Keep the ending hint visible even on a visited or battle-marked section.
+  if (hint) return borderFor(base);
   if (state.graph[secId]?.battle) {
     return _withHighlight({ background: base.background, border: COLORS.battleOutline.border });
   }

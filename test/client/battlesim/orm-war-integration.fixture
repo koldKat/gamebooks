@@ -1,0 +1,53 @@
+// Exercise the shared Orm engine through the installed edition and real loaders.
+localStorage.setItem('gamebook_lang','LANGUAGE');
+const app=await import('REPO/public/js/core/state.js');
+const desktop=await import('REPO/public/js/battlesim/loader.js');
+const mobile=await import('REPO/public/mobile/js/battlesim-dispatch.js');
+const seeds=ROSTER_SEEDS,check=(value,label)=>{if(!value)throw Error(label);};
+window.fetch=async url => new Response(JSON.stringify(seeds[String(url).match(/\/api\/books\/(\d+)\/enemies$/)?.[1]]??{}),{headers:{'Content-Type':'application/json'}});
+console.warn=(message,error)=>{if(error instanceof Error)throw error;};
+const results=[];
+for(const id of BOOK_IDS){
+  const key='sim'+id,run={startedAt:1,path:[1],inventory:[{name:'Kept',qty:2}],sim80:{unchanged:true}};
+  app.setCurrentBookId(id);app.state.playthroughs=[run];app.state.activePtIndex=0;
+  if('MODE'==='mobile')await mobile.openSimForBook(id);else await desktop.showBattleSimForBook(id);
+  const module=await import('REPO/public/js/battlesim/battlesim'+id+'.js');
+  const trigger=document.getElementById(key+'-btn');if('MODE'!=='mobile')trigger.click();
+  const overlay=document.getElementById(key+'-overlay'),left=overlay.querySelector('.bsim-col-left');
+  const field=k=>left.querySelector('[data-field="'+k+'"]');
+  const opponent=k=>left.querySelector('[data-stat="'+k+'"]');
+  const action=k=>left.querySelector('[data-action="'+k+'"]');
+  const data=()=>run[key];
+  const chooseMode=value=>{field('mode').value=value;field('mode').dispatchEvent(new Event('change',{bubbles:true}));};
+  const preserved=JSON.stringify([run.path,run.inventory,run.sim80]);
+  // Custom combat must work without choosing an opponent.
+  chooseMode('melee');field('hp').value=10;field('stat').value=8;
+  opponent('hp').value=1;opponent('stat').value=1;
+  action('start').click();check(data().fight.mode==='melee','custom starts');
+  check(field('hp').disabled&&left.querySelector('input[role="combobox"]').disabled,'active setup locked');
+  const pre=JSON.stringify(data());module.render();check(JSON.stringify(data())===pre,'render preserves run');
+  const stale=action('round');stale.click();check(data().fight.status==='win'&&data().history.length===1,'custom win saved');
+  const post=JSON.stringify(data());stale.click();check(JSON.stringify(data())===post,'stale round cannot double-credit');
+  action('reset').click();check(!data().fight&&Number(field('hp').value)===10&&Number(opponent('hp').value)===1,'reset restores initial combat values');
+  // Actual database-backed roster must be searchable and fill stats.
+  const name=left.querySelector('input[role="combobox"]');name.value=id===84?'Каин':'Cain';
+  name.dispatchEvent(new FocusEvent('focus'));
+  const item=left.querySelector('.bsim-enemy-ac [role="option"]');check(item,'source opponent available');
+  item.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));
+  check(Number(opponent('hp').value)===12&&Number(opponent('stat').value)===5,'printed Cain stats');
+  chooseMode('army');
+  field('hp').value=20;field('infantry').value=5000;field('shadowCount').value=2;
+  opponent('hp').value=10;opponent('infantry').value=45000;opponent('shadowCount').value=1;
+  action('start').click();action('round').click();
+  check(data().fight.status==='win'&&data().fight.player.hp===20&&data().fight.events.length===1,'army first strike prevents defeated counterattack');
+  check(data().history.length===2,'second encounter recorded once');
+  action('reset').click();check(field('mode').value==='army','army reset retains mode');
+  chooseMode('vehicle');field('hp').value=10;field('stat').value=5;field('power').value=10;
+  opponent('hp').value=1;opponent('stat').value=0;opponent('power').value=0;
+  action('start').click();action('round').click();check(data().fight.status==='win','vehicle Power used');
+  check(JSON.stringify([run.path,run.inventory,run.sim80])===preserved,'story and unrelated state preserved');
+  check(!overlay.querySelector('.bsim-col-right input'),'results have no setup');
+  check(!(overlay.textContent.match(/battlesim\d+\.[\w.]+/g)||[]).length,'edition translations load');
+  results.push({id,custom:true,sourcePreset:true,army:true,vehicle:true,history:3});
+}
+document.body.dataset.test=JSON.stringify({mode:'MODE',language:'LANGUAGE',width:innerWidth,results,productionWrites:0});

@@ -12,6 +12,25 @@ let _currentThreadId = null;
 let _pendingAttIds   = [];
 let _attSession      = 0;
 
+const inboxDateFormat = new Intl.DateTimeFormat('en-US', {
+  day: '2-digit', month: 'short', year: 'numeric',
+});
+
+function formatInboxDate(date) {
+  const { day, month, year } = Object.fromEntries(
+    inboxDateFormat.formatToParts(date).map(({ type, value }) => [type, value]),
+  );
+  return `${day}-${month.toLowerCase()}-${year}`;
+}
+
+function renderThreadDates(thread) {
+  const updatedAt = thread.messages?.at(-1)?.created_at ?? thread.created_at;
+  const created = formatInboxDate(new Date(thread.created_at * 1000));
+  const updated = formatInboxDate(new Date(updatedAt * 1000));
+  return `<span>${escapeHtml(t('inbox.thread_created', { date: created }))}</span>
+          <span>${escapeHtml(t('inbox.thread_updated', { date: updated }))}</span>`;
+}
+
 function _formatMsgBody(str) {
   return escapeHtml(str)
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
@@ -41,13 +60,12 @@ function _renderInboxList() {
     const preview = lastMsg
       ? escapeHtml(lastMsg.body.substring(0, 80) + (lastMsg.body.length > 80 ? '…' : ''))
       : '';
-    const date    = new Date(th.created_at * 1000).toLocaleDateString();
     const cnt     = msgs.length;
-    const fromLabel = th.username && th.username !== getUsername() ? `<span class="inbox-item-from">${escapeHtml(th.username)}</span>` : '';
+    const username = th.username && th.username !== getUsername() ? th.username : '';
     return `<div class="inbox-item${unread ? ' inbox-item--unread' : ''}" data-id="${th.id}">
       <div class="inbox-item-meta">
-        ${fromLabel}
-        <span class="inbox-item-date">${date}</span>
+        <span class="inbox-item-from">${escapeHtml(username)}</span>
+        <span class="inbox-item-dates">${renderThreadDates(th)}</span>
         <span class="inbox-item-count">${escapeHtml(t(cnt === 1 ? 'inbox.message_one' : 'inbox.message_many', { n: cnt }))}</span>
       </div>
       <div class="inbox-item-preview">${preview}</div>
@@ -59,14 +77,17 @@ function _renderInboxList() {
 }
 
 function _renderConversation(thread) {
-  document.getElementById('inbox-conv-date').textContent =
-    new Date(thread.created_at * 1000).toLocaleDateString();
+  document.getElementById('inbox-conv-date').innerHTML = renderThreadDates(thread);
   const msgs = document.getElementById('inbox-messages');
-  msgs.innerHTML = (thread.messages || []).map(m => `
+  msgs.innerHTML = (thread.messages || []).map(m => {
+    const date = new Date(m.created_at * 1000);
+    const time = date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    return `
     <div class="inbox-msg inbox-msg--${m.sender}">
       <div class="inbox-msg-body">${_formatMsgBody(m.body)}${_renderAttachments(m.attachments)}</div>
-      <div class="inbox-msg-time">${new Date(m.created_at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
-    </div>`).join('');
+      <div class="inbox-msg-time">${formatInboxDate(date)} ${time}</div>
+    </div>`;
+  }).join('');
   requestAnimationFrame(() => { msgs.scrollTop = msgs.scrollHeight; });
 }
 

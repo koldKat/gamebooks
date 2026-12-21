@@ -315,6 +315,9 @@ body {
 .stat-section--diamonds {
   --stat-accent: #fb7185;
 }
+.stat-section--emeralds {
+  --stat-accent: #4ade80;
+}
 .stat-metric {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -389,7 +392,7 @@ body {
 }
 @media (min-width: 1400px) {
   .dashboard-stats {
-    grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(0, 1.35fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.45rem;
   }
   .stat-section {
@@ -397,6 +400,11 @@ body {
   }
   .stat-metric {
     gap: 0.35rem;
+  }
+}
+@media (min-width: 2100px) {
+  .dashboard-stats {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 }
 @media (max-width: 959px) {

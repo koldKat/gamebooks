@@ -1,9 +1,12 @@
 import { escapeHtml } from '../core/util.js';
 import { t } from '../i18n.js';
-import { nsfwTag as contentNsfwTag } from '../content/book-labels.js';
 
-export function nsfwTag(flagged) {
-  return contentNsfwTag(flagged, 'feed-nsfw-tag');
+const feedDayFormat = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric', month: 'long', year: 'numeric',
+});
+
+export function formatFeedDay(date) {
+  return Number.isNaN(date.getTime()) ? 'Invalid Date' : feedDayFormat.format(date);
 }
 
 // Build lightweight run-preview tooltips; create the graph only on click.
@@ -11,7 +14,7 @@ export function _runTooltip(e) {
   const parts = [];
   if (e.pathLength) parts.push(t('pub.run_tooltip_sections', { n: e.pathLength, s: e.pathLength === 1 ? '' : 's' }));
   if (e.lastSection != null) parts.push(t('pub.run_tooltip_last', { n: e.lastSection }));
-  if (e.completedAt) parts.push(new Date(e.completedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }));
+  if (e.completedAt) parts.push(formatFeedDay(new Date(e.completedAt)));
   return parts.join(' · ');
 }
 

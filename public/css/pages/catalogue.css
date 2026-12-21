@@ -21,6 +21,28 @@
   margin: 0 0 16px;
   font-size: 0.85rem;
 }
+.public-catalogue-languages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.public-catalogue-languages a {
+  padding: 3px 9px;
+  border: 1px solid #49566b;
+  border-radius: 6px;
+  color: #b7d8e6;
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+.public-catalogue-languages a:hover,
+.public-catalogue-languages a:focus-visible {
+  border-color: #b7d8e6;
+}
+.public-catalogue-languages a[aria-current] {
+  background: #294354;
+  color: #f0f8fc;
+}
 .public-book-summary h2 {
   font-size: 1rem;
 }

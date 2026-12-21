@@ -11,6 +11,7 @@ test('admin lists all books as soon as they are created and anthology children s
     db.exec(`PRAGMA foreign_keys=ON;
       CREATE TABLE admin_settings (key TEXT PRIMARY KEY, value TEXT);
       CREATE TABLE books (id INTEGER PRIMARY KEY, name TEXT, has_live_reading INTEGER, parent_book_id INTEGER, is_container INTEGER DEFAULT 0, authors TEXT);
+      CREATE TABLE custom_book_translations (book_id INTEGER PRIMARY KEY);
       CREATE TABLE book_anthology_memberships (book_id INTEGER, anthology_id INTEGER);
       INSERT INTO books (id, name, has_live_reading, parent_book_id)
       VALUES (10, 'Anthology', 0, NULL), (11, 'First story', 1, 10),
@@ -33,6 +34,10 @@ test('admin lists all books as soon as they are created and anthology children s
     assert.deepEqual(sources.save(10, childOnly, { onlyNew: true }), { error: 'source_exists' });
     assert.deepEqual(sources.get(11), parent);
     assert.deepEqual(sources.get(12), parent);
+    db.prepare('INSERT INTO custom_book_translations VALUES (?)').run(12);
+    assert.equal(sources.get(12), undefined);
+    assert.deepEqual(sources.get(11), parent);
+    assert.equal(sources.list(new Set()).find(row => row.id === 12).url, parent.url);
     const insert = db.prepare('INSERT INTO books (id, name, has_live_reading, parent_book_id) VALUES (?, ?, ?, ?)');
     insert.run(22, 'New book', 0, null);
     insert.run(13, 'New anthology child', 0, 10);

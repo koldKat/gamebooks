@@ -1,11 +1,12 @@
 'use strict';
 
 // Wallet credits include exchange proceeds. Earnings exclude transfers and refunds.
-const excludedCredits = "'diamond_exchange','ruby_exchange','gem_sale_adjustment','companion_sale','shop_refund'";
-const marketPurchases = `
+const excludedCredits = "'diamond_exchange','ruby_exchange','emerald_exchange','gem_sale_adjustment','companion_sale','shop_refund'";
+const marketPurchases = db => `
   SELECT user_id,gold_coins AS cost FROM diamond_exchanges WHERE direction='buy'
   UNION ALL SELECT user_id,gold_coins FROM ruby_exchanges WHERE direction='buy'
   UNION ALL SELECT buyer_id,price FROM companion_listings WHERE status='sold'
+  ${db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='emerald_exchanges'").get() ? "UNION ALL SELECT user_id,gold_coins FROM emerald_exchanges WHERE direction='buy'" : ""}
 `;
 
 function nonEarningGold(db, userId) {
@@ -21,12 +22,12 @@ function nonEarningGoldByUser(db) {
 }
 
 function marketSpend(db) {
-  return db.prepare(`SELECT COALESCE(SUM(cost),0) AS total FROM (${marketPurchases})`).get().total;
+  return db.prepare(`SELECT COALESCE(SUM(cost),0) AS total FROM (${marketPurchases(db)})`).get().total;
 }
 
 function marketSpendByUser(db) {
   return new Map(db.prepare(`SELECT user_id,SUM(cost) AS total
-    FROM (${marketPurchases}) GROUP BY user_id`).all().map(row => [row.user_id,row.total]));
+    FROM (${marketPurchases(db)}) GROUP BY user_id`).all().map(row => [row.user_id,row.total]));
 }
 
 function initializeGoldShopSpending(db) {
@@ -38,7 +39,7 @@ function initializeGoldShopSpending(db) {
     const migration = 'gold_shop_spending_backfilled';
     if (db.prepare('SELECT 1 FROM admin_settings WHERE key=?').get(migration)) return;
     db.exec(`WITH other_purchases AS (
-      ${marketPurchases}
+      ${marketPurchases(db)}
       UNION ALL SELECT user_id,cost_gc FROM reading_unlocks WHERE cost_gc>0
       UNION ALL SELECT user_id,SUM(upgrades*(upgrades+1)/2+5*dig_upgrades*(dig_upgrades+1)) FROM user_companion_progress
         WHERE upgrades>0 OR dig_upgrades>0 GROUP BY user_id

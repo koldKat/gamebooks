@@ -12,7 +12,7 @@ function setup() {
     return nodes.get(id);
   };
   const context=createContext({document:{getElementById:get,addEventListener(event,fn){documentHandlers[event]=fn;}},getToken:()=>token,
-    COIN_SVG:'<svg class="coin-icon"></svg>',DIAMOND_SVG:'<svg class="diamond-icon"></svg>',RUBY_SVG:'<svg class="ruby-icon"></svg>',
+    COIN_SVG:'<svg class="coin-icon"></svg>',EMERALD_SVG:'<svg class="emerald-icon"></svg>',DIAMOND_SVG:'<svg class="diamond-icon"></svg>',RUBY_SVG:'<svg class="ruby-icon"></svg>',
     loadingHtml: label => '<div class="app-loading">'+(label || 'Loading…')+'</div>',
     crypto:{randomUUID:()=>`exchange-request-${++sequence}`},
     showConfirm(message,confirm,options){const dialog={message,confirm,options,closed:false};confirmations.push(dialog);return()=>{dialog.closed=true;};},

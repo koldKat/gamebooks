@@ -11,6 +11,7 @@ function fixture(purchase) {
     if (name === '../db') return { purchaseShopItem: purchase };
     if (name === '../db/ruby-exchange') return {};
     if (name === '../db/diamond-exchange') return {};
+    if (name === '../db/emerald-exchange') return {};
     if (name === '../db/connection') return {};
     if (name === '../db/companion-progression') return {};
     if (name === '../sse') return { userBadgePush() { badges++; } };

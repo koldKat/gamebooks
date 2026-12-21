@@ -81,14 +81,14 @@ test('a version-only announcement correction invalidates the polling version', t
     { published_at: 1234, updated_at: 2345000 });
 });
 
-test('time alone expires the cache and rolling-window entries', () => {
+test('time alone expires the cache at its maximum age', () => {
   const f = fixture();
   f.cache.get();
   f.advance(29_999); f.cache.get(); assert.equal(f.builds(), 1);
   f.advance(1); f.cache.get(); assert.equal(f.builds(), 2);
   f.data({ entries: [{ completedAt: f.time() - 30 * 86400_000 + 1000 }], pinned: null });
   f.cache.invalidate(); f.cache.get();
-  f.advance(2000); f.cache.get(); assert.equal(f.builds(), 4);
+  f.advance(2000); f.cache.get(); assert.equal(f.builds(), 3);
 });
 
 test('a failed rebuild is retried rather than serving a stale success', () => {

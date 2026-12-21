@@ -21,6 +21,9 @@ An author's rating shows its vote count beside the average. Both are derived fro
 - **Sort** - Latest (default), Oldest, A–Z, Z–A, or Random
 - **Filter** - All, Books, Anthologies, Series, or Favorites
 - **Search** - searches titles, authors, series names, and child book names; type `anthology` or `series` to filter by type
+- Use **Show languages** in Settings to choose which languages appear in Covers and in the rotating background. Turning off All restores English and the detected local language, when available. The Covers language filter can override this for browsing.
+- Open **Languages** below cover search to select language flags, or **Ratings** to select age bands and NSFW. Ratings start with every age band selected. Use **All** to select every option in a filter. Selecting NSFW in Covers takes precedence over **Hide NSFW covers** in Settings.
+- In cover search, use `bg` for Bulgarian, `en` for English, `es` for Spanish, `fr` for French, `pt` for Portuguese, `de` for German, `it` for Italian, or `pl` for Polish. Add `3+`, `7+`, `12+`, `16+`, or `18+` to match an exact age badge. For example, `3+ bg` finds Bulgarian books rated 3+. You can also add a title or author. Use `lang:de` or `lang:it` when combining those two codes with text alone.
 - **Favorites** - while logged in, hover a cover and click the ★ to save it as a favorite
 - The wall refreshes automatically whenever books are added or changed
 - For players with PDF access, an anthology's file badges also show when one of its public stories has that file format.
@@ -59,8 +62,8 @@ Each day's card shows the covers of the public books played that day, faded behi
 | *player* **created / added series** *series* | A series was created or added |
 | *player* **began run N of** *book* | Someone started a new playthrough |
 | *player* **won / lost / died in** *book* run N | A playthrough ended |
-| *player* **emerged victorious in** *book* **run N for the first time** | First ever victory in that book, showing which run achieved it |
-| *player* **met with defeat in** *book* **run N for the first time** | First ever loss (non-battle) in that book |
+| *player* **won in** *book* **run N for the first time** | First ever victory in that book, showing which run achieved it |
+| *player* **lost in** *book* **run N for the first time** | First ever loss (non-battle) in that book |
 | *player* **fell in battle in** *book* **for the first time** | First ever battle-death in that book |
 | *player* **won in all books of** *series / anthology* | Every book in a collection completed |
 | *player* **discovered / visited every section of** *book* | Reached 100% mapping or 100% visiting |
@@ -479,7 +482,7 @@ If you always start a book with the same set of items, click **Save as Template*
 
 ## Equipment
 
-Click **Equipment** (bottom-right of the tracker screen) to equip items from your inventory onto a character silhouette - head, chest, weapon, off-hand, back, rings, and more, plus five extra slots for consumables. It's purely visual (no stat effects) and is a handy way to see what your character is carrying or wearing at a glance.
+Click **Equipment** (bottom-right of the tracker screen) to equip items from your inventory onto a character silhouette - head, chest, weapon, off-hand, back, rings, two wrists, and more, plus five extra slots for consumables. It's purely visual (no stat effects) and is a handy way to see what your character is carrying or wearing at a glance.
 
 Like the inventory, equipment is **per playthrough**. When viewing a finished run, it's read-only.
 
@@ -498,6 +501,8 @@ Right-click an equipped item for options:
 - **Show / Hide on screen** - pin the item to the on-screen display alongside your visible inventory items (shown with a small slot badge, like `WEAPON` or `HEAD`, so it's clear at a glance which items are equipped versus just carried)
 - **Rename** - give the item a custom name (carries over if it's moved back to inventory)
 - **Edit** - change quantity, note, and the "show on screen" flag
+
+Shown equipment is grouped by slot. Weapons and off-hand gear come first, followed by armour, wrists, neck, rings, and belt slots.
 
 ### Save as Template
 
@@ -542,6 +547,8 @@ Reward floaties provide optional feedback while you use the app. Use **Disable f
 Click a currency balance in **My Books** to open its available shop. The dialog shows current prices, your balance, and any purchase restrictions before you confirm. Unavailable purchases are disabled.
 
 When the Lucky Coin button lights up, click it to claim the waiting coin.
+
+**Crystal milestones:** Lucky Coins, ratings, completed runs, shared runs and completed simulator battles award an emerald at 25 and 75, a ruby at 50 and a diamond at 100, repeating every 100. Player and companion XP award emeralds at 250,000 and 750,000 XP, a ruby at 500,000 and a diamond at 1,000,000, repeating every million XP. Event digging also grants an emerald every 500 qualifying EVs and a diamond every 5,000 EVs. Emeralds trade at the current App Lvl in Gold Coins. App-wide digging adds one emerald to shared Black Market stock every 5,000 qualifying EVs.
 
 ---
 

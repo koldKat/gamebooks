@@ -31,6 +31,7 @@ function addSecurityHeaders(res) {
     "script-src 'self'; " +
     "style-src 'self' 'unsafe-inline'; " +
     "img-src 'self' data: blob: https://flagcdn.com; " +
+    "media-src 'self'; " +
     "connect-src 'self'; " +
     "font-src 'self'; " +
     "manifest-src 'self'; " +

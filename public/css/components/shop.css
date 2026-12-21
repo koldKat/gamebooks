@@ -18,19 +18,10 @@
   color: #4ade80;
 }
 
-@keyframes shop-btn-pulse {
-  0%,
-  100% {
-    border-color: #2d5a1b;
-    box-shadow: none;
-  }
-  50% {
-    border-color: #86efac;
-    box-shadow: 0 0 6px 1px rgba(134, 239, 172, 0.35);
-  }
-}
 .shop-btn--spendable {
-  animation: shop-btn-pulse 4s ease-in-out infinite;
+  border-color: #4ade80;
+  --header-alert-glow: rgba(134, 239, 172, 0.35);
+  animation: header-alert-pulse 4s ease-in-out infinite;
 }
 
 .coin-icon {
@@ -41,7 +32,8 @@
 }
 
 .diamonds-display,
-.rubies-display {
+.rubies-display,
+.emeralds-display {
   background: #351922;
   border: 1px solid #9f1239;
   border-radius: 6px;
@@ -61,7 +53,8 @@
   color: #fda4af;
 }
 .diamond-icon,
-.ruby-icon {
+.ruby-icon,
+.emerald-icon {
   width: 14px;
   height: 14px;
   vertical-align: -2px;
@@ -76,7 +69,7 @@
   white-space: nowrap;
   cursor: default;
 }
-.books-currencies :is(.minor-coins-display, .shop-btn, .diamonds-display, .rubies-display) {
+.books-currencies :is(.minor-coins-display, .shop-btn, .diamonds-display, .rubies-display, .emeralds-display) {
   font-family: inherit;
   font-size: 0.75rem;
   font-weight: 700;
@@ -86,7 +79,7 @@
   white-space: nowrap;
 }
 @media (max-width: 520px) {
-  .books-currencies :is(.minor-coins-display, .shop-btn, .diamonds-display, .rubies-display) {
+  .books-currencies :is(.minor-coins-display, .shop-btn, .diamonds-display, .rubies-display, .emeralds-display) {
     padding-inline: 0.25rem;
   }
 }
@@ -656,12 +649,12 @@
 
   @container books-xp (width < 440px) {
     #books-screen :is(#books-xp-hb-rate, #books-xp-boost, #app-xp-hb-rate, #app-xp-boost,
-      #avg-lvl-users, #avg-lvl-range, #books-job-xp-next-ruby, #books-job-xp-ruby-cost,
+      #books-job-xp-next-ruby, #books-job-xp-ruby-cost,
       #app-job-xp-next-ruby, #app-job-xp-ruby-cost) {
       display: none;
     }
 
-    #books-screen :is(#books-xp-text, #app-xp-text, #avg-lvl-text, .job-xp-sub-row) {
+    #books-screen :is(#books-xp-text, #app-xp-text, .job-xp-sub-row) {
       white-space: normal;
     }
   }
@@ -734,78 +727,6 @@
 #app-xp-boost {
   font-size: 0.74rem;
   color: #f59e0b;
-  line-height: 1.15;
-  text-align: right;
-  white-space: nowrap;
-}
-
-/* Average-player-level widget uses a distinct palette. */
-#avg-lvl-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 0.18rem;
-  margin-top: 0;
-  margin-bottom: -0.6rem;
-  color: #d1d5db;
-}
-#avg-lvl-summary[hidden] {
-  display: none;
-}
-#avg-lvl-level-row {
-  display: flex;
-  align-items: baseline;
-  gap: 0.42rem;
-}
-#avg-lvl-users {
-  margin-left: auto;
-  font-size: 0.7rem;
-  color: #a3e635;
-  white-space: nowrap;
-}
-#avg-lvl-level {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: #2dd4bf;
-  line-height: 1.15;
-}
-#avg-lvl-title {
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: #e5e7eb;
-  line-height: 1.15;
-}
-#avg-lvl-bar {
-  position: relative;
-  height: 5px;
-  background: #1f2937;
-  border-radius: 3px;
-  overflow: hidden;
-}
-#avg-lvl-bar-fill {
-  position: relative;
-  height: 100%;
-  width: 0;
-  background: #2dd4bf;
-  border-radius: 3px;
-}
-#avg-lvl-sub-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.6rem;
-}
-#avg-lvl-text {
-  font-size: 0.76rem;
-  color: #9ca3af;
-  line-height: 1.15;
-  white-space: nowrap;
-}
-#avg-lvl-text .lvl-val {
-  color: #2dd4bf;
-}
-#avg-lvl-range {
-  font-size: 0.74rem;
-  color: #a3e635;
   line-height: 1.15;
   text-align: right;
   white-space: nowrap;
@@ -991,18 +912,16 @@
   margin-top: 0;
   min-width: 0;
 }
-.books-xp-body > #avg-lvl-summary,
 .books-xp-body > #app-xp-summary,
 .books-xp-body > .job-xp-summary {
   gap: 0;
 }
-.books-xp-body :is(#books-xp-level-row, #app-xp-level-row, #avg-lvl-level-row, .job-xp-level-row) {
+.books-xp-body :is(#books-xp-level-row, #app-xp-level-row, .job-xp-level-row) {
   line-height: 1.15;
 }
 .books-xp-body > #books-job-xp {
   margin-top: 0;
 }
-.books-xp-body > #avg-lvl-summary,
 .books-xp-body > #app-xp-summary,
 .books-xp-body > #app-job-xp-summary {
   margin: 0;
@@ -1050,16 +969,16 @@
 #books-app-mini-job-fill {
   background: #fb7185;
 }
-#books-app-mini-average-fill {
-  background: #2dd4bf;
-}
-
 /* Keep empty tracks visible against the My Books progress panels. */
 #books-xp-bar,
 #books-job-xp-bar,
-#avg-lvl-bar,
 #app-xp-bar,
 #app-job-xp-bar,
 .books-xp-mini-track {
   background: #2c3644;
 }
+
+.emeralds-display, .exchange-shop-emeralds, .reward-float--emeralds, .app-reward-float.app-reward-float--emeralds { color:#86efac; background:#142c20; border-color:#166534; }
+.emeralds-display:hover, .black-market-tabs #exchange-shop-emerald-tab[aria-selected='true'] { color:#86efac; background:#1b3d2c; border-color:#4ade80; }
+#exchange-shop-modal[data-currency='emerald'] .exchange-shop-stock-value {color:#86efac;}
+#exchange-shop-modal[data-currency='emerald'] .exchange-shop-amount-row .cs-val-num:focus {outline-color:#4ade80;border-color:#4ade80;}

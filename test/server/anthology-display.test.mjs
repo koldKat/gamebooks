@@ -8,7 +8,7 @@ const source = readFileSync(new URL('../../server/db/feed.js', import.meta.url),
 
 function fixture(parentPublic = 1, own = false) {
   const db = new Database(':memory:');
-  db.exec(`CREATE TABLE books(id INTEGER PRIMARY KEY,name,description,authors,cover_path,total_sections,max_section_number,isbn,issn,asin,pages,is_container,is_public,created_by,parent_book_id,book_order,has_battle_sim,has_live_reading,series_number,series_id);
+  db.exec(`CREATE TABLE books(id INTEGER PRIMARY KEY,name,description,authors,cover_path,total_sections,max_section_number,isbn,issn,asin,pages,is_container,is_public,created_by,parent_book_id,book_order,has_battle_sim,has_live_reading,series_number,series_id,language);
     CREATE TABLE series(id INTEGER PRIMARY KEY,name,is_public);
     CREATE TABLE user_books(book_id,user_id,state_data);
     CREATE TABLE users(id INTEGER PRIMARY KEY,username,avatar_path,public_profile);

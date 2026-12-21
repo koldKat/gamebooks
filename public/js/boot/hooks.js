@@ -13,7 +13,7 @@ import { setPublicProfileHooks, openPublicSeriesRun } from '../account/public-pr
 import { setLiveTabHooks } from '../core/livetab.js';
 import { setAppXpHooks, refreshAppXp, handleAppXpEvent } from '../progression/app-xp.js';
 import { setCoversHooks, loadCovers, _refreshPublicCatalogIfVisible, _isLandingBooksViewVisible } from '../covers.js';
-import { setBooksHooks, initBooksPanel, getCachedBooks, getCachedAllSeries, _refreshBooksListOnly, _syncPdfBadgeOnCards, _starsHtml, _starLabelHtml, _flashRatingGate } from '../books.js';
+import { setBooksHooks, initBooksPanel, getCachedBooks, getCachedAllSeries, _refreshBooksListOnly, _refreshLibraryUi, _syncPdfBadgeOnCards, _starsHtml, _starLabelHtml, _flashRatingGate } from '../books.js';
 import { setOpenWorldHooks } from '../play/open-world.js';
 import { setFeedHooks, loadFeed, refreshDayCoverFlows, applyFeedFilterPrefs } from '../feed.js';
 import { _applySavedBookResponse } from '../books.js';
@@ -28,7 +28,7 @@ import { initFeedback } from '../community/feedback.js';
 import { resolveIsAdmin, adminBadgeForUsername, authorBadge, contributorBadge, moderatorBadge, squireBadge, displayFor, registerAuthor, registerContributor, registerModerator, registerSquire, resolveIsModerator } from '../account/user.js';
 import { fetchPublic as publicFetch } from '../core/util.js';
 import { _toggleShortcutsModal } from './helpers.js';
-import { navigateToBook, showLogin, showBooks, showMain, _lockView } from './screens.js';
+import { navigateToBook, showLogin, showBooks, showMain } from './screens.js';
 import { isTrackerSimplified } from '../ui-helpers/tracker-display.js';
 
 export function initFeatureHooks() {
@@ -51,8 +51,7 @@ export function initFeatureHooks() {
   // ── Play Together (party) ─────────────────────────────────────────
   setPartyHooks({
     getCurrentUserId: () => bootState._currentUserId,
-    scheduleRewardProfileRefresh: _scheduleRewardProfileRefresh,
-    refreshBooksListOnly: _refreshBooksListOnly,
+    refreshLibraryUi: _refreshLibraryUi,
   });
   initParty();
 
@@ -115,7 +114,6 @@ export function initFeatureHooks() {
     openEditBookModal,
     openEditCompModal,
     openEditSeriesModal,
-    lockView:            _lockView,
     navigateToBook,
     displayFor,
     adminBadge: adminBadgeForUsername,

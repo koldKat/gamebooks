@@ -148,7 +148,7 @@ function fixture(t) {
     date:value=>{date=new Date(value);},impersonate:()=>{impersonating=true;}};
 }
 
-test('a boosted seasonal award grants final XP to companions exactly once', t => {
+test('a boosted seasonal award trains only the matching companion without recycling its bonus', t => {
   const f = fixture(t);
   const { initializeCollectibles } = require('../server/db/collectibles');
   const { initializeCompanionProgression } = require('../server/db/companion-progression');
@@ -160,19 +160,18 @@ test('a boosted seasonal award grants final XP to companions exactly once', t =>
   });
   const id = f.db.prepare("SELECT item_id FROM companion_event_assignments WHERE event='win_run'").get().item_id;
   f.db.prepare('INSERT INTO user_collectibles(user_id,item_id,seen_at) VALUES(1,?,0)').run(id);
-  store.grant(1, 55000);
-  store.setEquipment(1, id, true);
+  store.grant(1, 'win_run', 55000);
   f.db.prepare('UPDATE users SET xp_boost_pct=200 WHERE id=1').run();
   f.date('2026-11-08T12:00:00Z');
   assert.equal(f.award('win_run', 'companion-test', 200), true);
   assert.equal(f.award('win_run', 'companion-test', 200), false);
   assert.equal(f.xp(), 1212, '1,000 seasonal XP + 200 player boost XP + 12 companion boost XP');
-  assert.equal(store.snapshot(1).companions[id].xp, 56212);
+  assert.equal(store.snapshot(1).companions[id].xp, 56200);
   assert.equal(store.snapshot(1).companions[id].job.xp, 1, 'only the unique matching action counts despite the seasonal multiplier');
   assert.deepEqual(store.rewardSnapshot(1), { [id]: { xp: 12, level: 10, heartbeat: false } });
 });
 
-test('unequipped companions receive one EV for capped events without adding player XP events', t => {
+test('companions receive EV for capped matching events and no Heartbeat XP', t => {
   const f = fixture(t);
   const { initializeCollectibles } = require('../server/db/collectibles');
   const { initializeCompanionProgression } = require('../server/db/companion-progression');
@@ -183,22 +182,28 @@ test('unequipped companions receive one EV for capped events without adding play
     computeLevel: f.context.computeLevel, xpForLevel: f.context.xpForLevel, coinBalance: f.context.coinBalance,
   });
   const id = f.db.prepare("SELECT item_id FROM companion_event_assignments WHERE event='win_run'").pluck().get();
-  const heartbeat = f.db.prepare("SELECT item_id FROM companion_event_assignments WHERE event='idle_heartbeat'").pluck().get();
-  for (const item of [id,heartbeat]) f.db.prepare('INSERT INTO user_collectibles(user_id,item_id,seen_at) VALUES(1,?,0)').run(item);
+  f.db.prepare('INSERT INTO user_collectibles(user_id,item_id,seen_at) VALUES(1,?,0)').run(id);
   f.db.exec('UPDATE users SET xp=999 WHERE id=1; INSERT INTO user_job_xp(user_id,xp) VALUES(1,999)');
   vm.runInContext('_liveUserCount=()=>0;', f.context);
   assert.equal(f.award('win_run','at-cap',20), false);
   assert.equal(f.award('win_run','at-cap',20), false);
   assert.equal(store.snapshot(1).companions[id].job.xp, 1);
-  assert.equal(store.snapshot(1).companions[id].job.diggingProgress, 0);
+  assert.equal(store.snapshot(1).companions[id].job.diggingProgress, 0.001);
   f.context.awardIdleHeartbeatXp(1);
   f.context.awardIdleHeartbeatXp(1);
-  assert.equal(store.snapshot(1).companions[heartbeat].job.xp, 1);
+  assert.equal(store.snapshot(1).companions[id].job.xp, 1);
+  assert.equal(store.snapshot(1).companions[id].job.diggingProgress, 0.001);
   assert.equal(f.db.prepare('SELECT COUNT(*) FROM xp_events').pluck().get(), 0);
   vm.runInContext('_liveUserCount=()=>1;', f.context);
   assert.equal(f.award('win_run','at-cap',20), true);
   assert.equal(store.snapshot(1).companions[id].job.xp, 1);
   assert.equal(f.award('win_run','job-only-cap',20), true);
+  assert.equal(store.snapshot(1).companions[id].job.xp, 2);
+  const before = store.snapshot(1).companions[id].xp;
+  const playerBefore = f.xp();
+  assert.equal(f.award('idle_heartbeat', 'ordinary-heartbeat', 10), true);
+  assert.ok(f.xp() > playerBefore);
+  assert.equal(store.snapshot(1).companions[id].xp, before);
   assert.equal(store.snapshot(1).companions[id].job.xp, 2);
 });
 
@@ -348,6 +353,20 @@ test('Christmas gives five times XP for all party activities without stacking ex
   }
 });
 
+test('Christmas rewards forming and joining parties even without a shared-book XP context', t => {
+  const f = fixture(t);
+  f.date('2026-12-25T12:00:00Z');
+  for (const [event, base] of [['create_party', 75], ['join_party', 50]]) {
+    const before = f.xp();
+    assert.equal(f.award(event, event, base), true);
+    assert.equal(f.xp() - before, base * 5);
+    assert.equal(f.award(event, event, base), false);
+    for (const [stamp, expected] of [['2026-12-21T21:59:59Z', 1], ['2026-12-22T00:00:00+02:00', 5], ['2026-12-28T21:59:59Z', 5], ['2026-12-28T22:00:00Z', 2]]) {
+      assert.equal(seasonalXpMultiplier(event, new Date(stamp)), expected);
+    }
+  }
+});
+
 test('New Year gives five times XP for new runs and wins and doubles all other awards',t=>{
   const f=fixture(t);f.date('2026-12-31T12:00:00Z');
   f.db.exec('CREATE TABLE series(id INTEGER PRIMARY KEY,is_public INTEGER);CREATE TABLE books(id INTEGER PRIMARY KEY,is_public INTEGER,series_id INTEGER,parent_book_id INTEGER);INSERT INTO books VALUES(1,1,NULL,NULL)');
@@ -404,7 +423,7 @@ test('localized Orm and Barbarian God simulators award win and loss XP once per 
   vm.runInContext(registration + '\nfunction syncOutcomes(newPt, oldPt) { const userId = 1;\n' + source.slice(start, end) + '\n}', f.context);
 
   const events = f.db.prepare('SELECT event, ref FROM xp_events WHERE ref LIKE ? ORDER BY event');
-  for (const id of [4366, 4367, 4368, 4369, 4370, 4371, 4372, 4373, 4374, 4375, 4376, 4377, 4378, 4396, 4397, 4398, 4399, 4400, 4401, 4402, 4403, 4404, 4406, 4407, 4408, 4409, 4410, 4411, 4412, 4413]) {
+  for (const id of [4366, 4367, 4368, 4369, 4370, 4371, 4372, 4373, 4374, 4375, 4376, 4377, 4378, 4396, 4397, 4398, 4399, 4400, 4401, 4402, 4403, 4404, 4406, 4407, 4408, 4409, 4410, 4411, 4412, 4413, 4414, 4415, 4416]) {
     const { definition } = await import('../public/js/battlesim/books/' + id + '/definition.js');
     const { stateKey } = definition;
     const before = f.xp();

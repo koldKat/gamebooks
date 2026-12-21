@@ -4,7 +4,18 @@ import { renderInventoryDisplay } from '../inventory.js';
 import { _eq, _eqVisible, _eqItemId, _eqMeta, _eqQty, _captureEqContext, _isEqContextCurrent } from './model.js';
 import { equipmentRuntime } from './runtime.js';
 import { _ensureEquippedItems, _byId } from './cache.js';
-import { ALL_SLOTS } from './constants.js';
+import { ALL_SLOTS, ITEM_SLOTS } from './constants.js';
+
+const slotsByKey = new Map(ALL_SLOTS.map(slot => [slot.key, slot]));
+const displayOrder = [
+  'primary', 'secondary',
+  'head', 'chest', 'hands', 'legs', 'feet', 'cloak', 'back',
+  'leftWrist', 'rightWrist', 'neck',
+  'ring1', 'ring2', 'ring3', 'ring4',
+  'belt', ...ITEM_SLOTS.map(slot => slot.key),
+];
+const slotRank = new Map(displayOrder.map((key, index) => [key, index]));
+const otherSlotRank = slotRank.get('belt') - 0.5;
 
 // Re-render the on-screen "visible items" display (#inv-display), merging
 // regular visible inventory slots with equipped items marked "show on screen".
@@ -22,10 +33,11 @@ export async function getVisibleEquippedItems() {
   if (!_isEqContextCurrent(context) || epoch !== equipmentRuntime.cacheEpoch) return [];
   const eq = _eq();
   const eqVis = _eqVisible();
-  const slotLabel = key => ALL_SLOTS.find(s => s.key === key)?.label?.() || key;
   return Object.entries(eq)
     .map(([key, entry]) => ({ key, itemId: _eqItemId(entry), meta: _eqMeta(entry), qty: _eqQty(entry) }))
     .filter(({ key, itemId }) => itemId && eqVis[key])
-    .map(({ key, itemId, meta, qty }) => ({ itemId, item: _byId(itemId), label: meta.label, note: meta.note, qty, equipped: true, slotLabel: slotLabel(key) }))
+    .sort((a, b) => (slotRank.get(a.key) ?? otherSlotRank) - (slotRank.get(b.key) ?? otherSlotRank))
+    .map(({ key, itemId, meta, qty }) => ({ itemId, item: _byId(itemId), label: meta.label, note: meta.note, qty,
+      equipped: true, slotLabel: slotsByKey.get(key)?.label() || key }))
     .filter(e => e.item);
 }

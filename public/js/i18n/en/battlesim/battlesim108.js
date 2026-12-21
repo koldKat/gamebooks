@@ -23,6 +23,8 @@ export default {
     'battlesim108.ui.weapon_rk':      'Голи ръце',
     'battlesim108.ui.weapon_kinj':    'Кинжал',
     'battlesim108.ui.weapon_mech':    'Меч',
+    'battlesim108.ui.enemy_default': 'врагът',
+    'battlesim108.ui.enemy_weapon': 'Оръжие на врага',
     'battlesim108.ui.pick':           'Избери',
     'battlesim108.ui.enemy_skill':    'Вражеско умение',
     'battlesim108.ui.enemy_life':     'Вражески Живот',

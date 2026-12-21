@@ -1,3 +1,4 @@
+import { updateEmeraldsDisplay } from '../progression/emeralds.js';
 // Profile editing, avatar cropping, and shared XP summaries.
 
 import { apiFetch, setUsername, getToken, setCurrentUserLevel, getUsername } from '../core/state.js';
@@ -202,6 +203,7 @@ export function renderBooksXpSummary(data, opts = {}) {
   renderJobXpSummary(data);
   updateDiamondsDisplay(getToken() ? data?.diamondsBalance : null, data);
   updateRubiesDisplay(getToken() ? data?.rubiesBalance : null, data);
+  updateEmeraldsDisplay(getToken() ? data?.emeraldsBalance : null, data);
   const xp = Math.floor(Number(data?.xp) || 0);
   _xpApply(xp, data || null, opts.fromXp);
   _renderXpSummary('books', data);

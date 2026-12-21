@@ -15,6 +15,7 @@ function setup() {
     isValidSecId: value => value != null && value !== 0 && value !== -1,
     currentPlaythrough: () => state.playthroughs[0], allDiscoveredSections: () => new Set(),
     isSectionMapped: sec => !!state.graph[sec] && !state.graph[sec].discovered,
+    hasVisitedSection: sec => state.playthroughs.some(run => run.path.some(id => String(id) === String(sec))),
     saveState: () => saves++, render() {}, network: null, showAlert() {}, endPlaythrough() {},
     naturalCompare: (a,b) => String(a).localeCompare(String(b)), t: value => value,
     playContext: {}, maxUndos: () => 3,
@@ -94,6 +95,22 @@ test('manual choices cannot record a numeric self-link against a string current 
   s.context.handleRecordChoices('1', '1, 2, 3');
   assert.deepEqual([...s.state.graph[1].choices], [2,3]);
   assert.equal(s.state.graph[1].note, 'Keep my note');
+});
+
+test('editing pre-existing choices on an unvisited node leaves it discovered', () => {
+  const { state, context } = setup();
+  state.graph[14] = { choices: [19], manual: true };
+  context.handleRecordChoices(14, '19, 21', true);
+  assert.deepEqual([...state.graph[14].choices], [19, 21]);
+  assert.equal(state.graph[14].discovered, true);
+  assert.equal(state.graph[14].planned, true);
+  assert.equal(state.graph[14].manual, true);
+  assert.deepEqual(state.playthroughs[0].path, ['opening']);
+
+  state.playthroughs.push({ path: ['opening', '14'], completed: true });
+  context.handleRecordChoices(14, '21, 24', true);
+  assert.equal(state.graph[14].planned, undefined);
+  assert.equal(state.graph[14].discovered, undefined);
 });
 
 test('Bulgarian opening label changes presentation without changing IDs or other books', () => {

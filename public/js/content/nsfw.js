@@ -48,7 +48,9 @@ function isNsfwBook(item) {
     : bookIds.has(Number(typeof item === 'object' ? item.id : item));
 }
 
-export function isHiddenNsfwBook(item) { return hidden && isNsfwBook(item); }
+export function isHiddenNsfwBook(item, explicitFilter = false) {
+  return !catalog || (hidden && !explicitFilter && isNsfwBook(item));
+}
 
 export function hasNsfwLabel(item) { return catalog !== null && isNsfwBook(item); }
 

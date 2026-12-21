@@ -18,8 +18,10 @@ const { readingAvailability } = require('../reading-availability');
 // ── Activity feed ─────────────────────────────────────────────────────────────
 
 function getFeed() {
-  const cutoffSec = Math.floor(Date.now() / 1000) - 30 * 24 * 60 * 60;
-  const cutoffMs  = cutoffSec * 1000;
+  const now = new Date();
+  // Fetch enough history for the oldest local day in every time zone.
+  const cutoffMs  = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 30);
+  const cutoffSec = cutoffMs / 1000;
   const entries   = [];
 
   // ── Series events (from user_series) ─────────────────────────────────────────
@@ -811,16 +813,12 @@ function getFeed() {
   }
 
   // ── Announcements ─────────────────────────────────────────────────────────
-  // The oldest visible local day may start before the rolling cutoff.
-  // Allow for a clock change, then let the renderer match its local day cards.
-  const dayMarginSec = 26 * 60 * 60;
   const annRows = db.prepare(
-    'SELECT id, title, body, published_at, updated_at FROM announcements WHERE is_draft = 0 AND pinned = 0 AND published_at >= ?'
-  ).all(cutoffSec - dayMarginSec);
+    'SELECT id, title, body, created_at, published_at FROM announcements WHERE is_draft = 0 AND pinned = 0 AND published_at >= ?'
+  ).all(cutoffSec);
   for (const row of annRows) {
     entries.push({ type: 'announcement', id: row.id, title: row.title, body: row.body,
-      completedAt: row.published_at * 1000, updatedAt: row.updated_at,
-      activityCutoff: row.published_at <= cutoffSec + dayMarginSec ? cutoffMs : null });
+      completedAt: row.published_at * 1000, createdAt: (row.created_at ?? row.published_at) * 1000 });
   }
 
   // Resolve collection context consistently for every book-scoped activity.
@@ -979,7 +977,9 @@ function getFeedVersion() {
      WHERE s.is_open_world = 1 AND s.is_public = 1`
   ).get();
   const ub = db.prepare(
-    'SELECT COUNT(*) AS n, COALESCE(MAX(created_at), 0) AS m, COALESCE(SUM(rated_at),0) AS r, COUNT(rating) AS v, COALESCE(SUM(rating),0) AS scores FROM user_books'
+    `SELECT COUNT(*) AS n, COALESCE(MAX(created_at),0) AS m, COALESCE(SUM(rated_at),0) AS r,
+            COUNT(rating) AS v, COALESCE(SUM(rating),0) AS scores,
+            COALESCE(SUM(id * party_id),0) AS parties FROM user_books`
   ).get();
   const publicBooks = db.prepare(
     'SELECT COUNT(*) AS n, COALESCE(MAX(published_at), 0) AS p FROM books WHERE is_public = 1'
@@ -993,7 +993,9 @@ function getFeedVersion() {
      FROM announcements WHERE is_draft = 0`
   ).get();
   const ageRatings = db.prepare(
-    'SELECT COUNT(*) AS n, COALESCE(SUM(book_id * age), 0) AS total FROM book_age_ratings'
+    `SELECT COUNT(*) AS n, COALESCE(SUM(book_id * age), 0) AS total
+     FROM (SELECT book_id, age FROM book_age_ratings
+           UNION ALL SELECT book_id, COALESCE(age, 1) FROM book_unimported_rating_reviews)`
   ).get();
   const pin = db.prepare(
     'SELECT id FROM announcements WHERE pinned = 1 AND is_draft = 0 LIMIT 1'
@@ -1001,10 +1003,10 @@ function getFeedVersion() {
   // Include the date in the fingerprint so Today/Yesterday labels refresh after midnight.
   return [
     jobs.n, jobs.m, xe.n, xe.m, us.n, us.m, us.p, sr.n, sr.s, sr.c,
-    ub.n, ub.m, ub.r, ub.v, ub.scores, publicBooks.n, publicBooks.p,
+    ub.n, ub.m, ub.r, ub.v, ub.scores, ub.parties, publicBooks.n, publicBooks.p,
     us.r, us.v, us.scores, uu.n, uu.m, an.n, an.m, an.u, an.revisions, pin?.id ?? 0, ageRatings.n, ageRatings.total,
     // Invalidate cached feeds when the public feed format or ordering changes.
-    new Date().toISOString().slice(0, 10), _squireRevision, 'book-age-badges-9',
+    new Date().toISOString().slice(0, 10), _squireRevision, 'book-age-badges-10',
   ].join(':');
 }
 
@@ -1182,12 +1184,11 @@ function getProfileStats(userId) {
 
 function getPublicCovers() {
   return db.prepare(
-    `SELECT id, name, isbn, issn, asin, cover_path, created_at, published_at
+    `SELECT id, name, isbn, issn, asin, cover_path, created_at, published_at, language
      FROM books
-     WHERE cover_path IS NOT NULL AND is_public = 1
-       AND (parent_book_id IS NULL OR parent_book_id = 0)
+     WHERE cover_path IS NOT NULL AND trim(cover_path) <> '' AND is_public = 1
      ORDER BY RANDOM()`
-  ).all().map(r => ({ id: r.id, name: r.name, isbn: r.isbn || null, issn: r.issn || null, asin: r.asin || null, coverUrl: `/covers/${r.cover_path}`, createdAt: r.published_at || r.created_at || 0 }));
+  ).all().map(r => ({ id: r.id, name: r.name, isbn: r.isbn || null, issn: r.issn || null, asin: r.asin || null, coverUrl: `/covers/${r.cover_path}`, createdAt: r.published_at || r.created_at || 0, language: r.language }));
 }
 
 function getBooksForSitemap() {
@@ -1221,7 +1222,7 @@ function getPublicProfilesForSitemap() {
 function getPublicBookMeta(bookId) {
   const row = db.prepare(
     `SELECT b.id, b.name, b.description, b.authors, b.cover_path, b.total_sections, b.max_section_number,
-            b.isbn, b.issn, b.asin, b.pages, b.is_container,
+            b.isbn, b.issn, b.asin, b.pages, b.is_container, b.language,
             s.id AS seriesId, s.name AS seriesName,
             p.id AS parentId, p.name AS parentName, p.cover_path AS parentCoverPath,
             p.description AS parentDescription
@@ -1235,6 +1236,7 @@ function getPublicBookMeta(bookId) {
   const result = {
     id:            row.id,
     name:          row.name,
+    language:      row.language || null,
     description:   row.description || row.parentDescription || null,
     authors:       row.authors || null,
     coverUrl:      row.cover_path || row.parentCoverPath ? `/covers/${row.cover_path || row.parentCoverPath}` : null,
@@ -1291,7 +1293,7 @@ function getAllPublicBooks(hasPdfAccess = false, deniedReading = new Set(), mark
      )
      SELECT b.id, b.name, b.cover_path, b.created_at, b.published_at, b.authors,
             b.is_container, b.total_sections, b.max_section_number, b.description, b.has_battle_sim, b.has_live_reading,
-            b.isbn, b.issn, b.asin, b.pages, b.pdf_path,
+            b.isbn, b.issn, b.asin, b.pages, b.pdf_path, b.language,
             s.id AS series_id, CASE WHEN s.id IS NOT NULL THEN b.series_number END AS series_number, s.name AS series_name,
             c.child_names, c.child_ids,
             COALESCE(c.total_sections, 0) AS children_total_sections,
@@ -1313,6 +1315,7 @@ function getAllPublicBooks(hasPdfAccess = false, deniedReading = new Set(), mark
     const reading = readingAvailability(readerIds, deniedReading, markedReading);
     return {
       id: r.id, name: r.name,
+      ...(r.language ? { language: r.language } : {}),
       coverUrl: r.cover_path ? `/covers/${r.cover_path}` : null,
       createdAt: ((r.published_at || r.created_at || 0) * 1000),
       authors: r.authors || null,
@@ -1414,7 +1417,7 @@ function getBookActivity(bookId, userId = null) {
   if (!visible) return null;
   const book = db.prepare(
     `SELECT b.id, b.name, b.total_sections, b.max_section_number, b.isbn, b.issn, b.asin, b.cover_path,
-            b.pages, b.authors, b.description, b.is_public, b.is_container, b.book_order, b.created_by,
+            b.pages, b.authors, b.description, b.is_public, b.is_container, b.book_order, b.created_by, b.language,
             b.has_battle_sim, b.has_live_reading,
             COALESCE(b.series_number, p.series_number) AS series_number,
             p.id AS parentId, p.name AS parentName, p.cover_path AS parentCoverPath,
@@ -1518,6 +1521,7 @@ function getBookActivity(bookId, userId = null) {
       pages:         book.pages       || null,
       authors:       book.authors     || null,
       description:   book.description || null,
+      language:      book.language,
       isPublic:      book.is_public === 1,
       isOwner:       !!userId && (book.created_by == null || book.created_by === userId),
       isContainer,
@@ -1542,7 +1546,7 @@ function getBookActivity(bookId, userId = null) {
       ownSeriesNumber: book.ownSeriesNumber || null,
       children,
       ..._getAggregateRating(book.id),
-      authorRatings: _getAuthorRatings(book.authors),
+      authorRatings: _getAuthorRatings(book.id, book.authors),
     },
     entries,
   };

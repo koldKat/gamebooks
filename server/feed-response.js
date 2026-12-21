@@ -10,15 +10,9 @@ function createFeedResponseCache({ build, version, externalVersion, now = Date.n
       if (cached && key === currentKey && time < expiresAt) return cached;
 
       const result = build();
-      let deadline = now() + maxAgeMs;
-      // Keep the rolling 30-day window moving even when no writes occur.
-      for (const entry of result.entries) {
-        const expiry = (Math.floor(entry.completedAt / 1000) + 30 * 86400 + 1) * 1000;
-        if (expiry > time) deadline = Math.min(deadline, expiry);
-      }
       cached = result;
       key = currentKey;
-      expiresAt = deadline;
+      expiresAt = now() + maxAgeMs;
       return result;
     },
     invalidate() {

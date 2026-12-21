@@ -21,7 +21,7 @@ export function _initCoverPreview() {
     activeSeriesThumb = null;
     if (_coverPopupSeries?.firstChild) _coverPopupSeries.replaceChildren();
     _coverPopup.classList.remove('series-preview');
-    _coverPopupImg.src = coverThumbnailUrl(coverUrl);
+    _coverPopupImg.src = coverUrl;
     _coverPopupTitle.textContent = title || '';
     _coverPopup.classList.add('visible');
     const rect = anchorEl.getBoundingClientRect();
@@ -65,7 +65,7 @@ export function _initCoverPreview() {
     const coverUrl = thumb.dataset.coverUrl;
     const img = thumb.querySelector('img');
     if (!coverUrl || !img || img.style.opacity !== '1') { _hideCoverPopup(); return; }
-    _showSingleCoverPopup(thumb, coverUrl, thumb.dataset.bookName || thumb.dataset.seriesName || '');
+    _showSingleCoverPopup(thumb, coverThumbnailUrl(coverUrl), thumb.dataset.bookName || thumb.dataset.seriesName || '');
   });
   document.getElementById('covers-panel').addEventListener('mouseout', e => {
     const fromThumb = e.target.closest('.cover-thumb');

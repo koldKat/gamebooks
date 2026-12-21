@@ -1,7 +1,6 @@
-import { coverThumbnailUrl } from './thumbnail.js';
 import { _syncCoverLibraryMembership } from './grid.js';
 import { openCoverActivity, openSeriesActivity } from './activity.js';
-import { _seriesRowBadges, publicBookTags } from './badges.js';
+import { childBookRowDetails, publicBookTags } from './badges.js';
 import { coversState } from './state.js';
 import { getToken, apiFetch } from '../core/state.js';
 import { escapeHtml } from '../core/util.js';
@@ -26,11 +25,11 @@ export function renderSeriesActivity(data) {
     [coverBooks[i], coverBooks[pick]] = [coverBooks[pick], coverBooks[i]];
   }
   let html = coverCount ? '<div class="series-modal-covers">' + coverBooks.slice(0, coverCount).map(book =>
-    `<img class="book-modal-cover" src="${escapeHtml(coverThumbnailUrl(book.coverUrl))}" alt="${escapeHtml(book.name)}" decoding="async">`
+    `<img class="book-modal-cover" src="${escapeHtml(book.coverUrl)}" alt="${escapeHtml(book.name)}" decoding="async">`
   ).join('') + '</div>' : '';
   html += '<div class="book-modal-header series-modal-header"><div class="book-modal-meta">';
-  if (data.description) html += `<div class="book-modal-description">${escapeHtml(data.description)}</div>`;
-  html += `<div class="book-modal-sections">${data.books.length} ${data.books.length === 1 ? 'book' : 'books'} in series</div>`;
+  if (data.description) html += `<div class="book-modal-description" dir="auto">${escapeHtml(data.description)}</div>`;
+  html += `<div class="book-modal-sections">${data.books.length.toLocaleString('en-US')} ${data.books.length === 1 ? 'book' : 'books'} in series</div>`;
   html += `<div class="star-rating" id="series-star-widget" data-series-id="${data.id}">`;
   if (!userLoggedIn || userHasSeries) {
     html += coversState._hooks.starsHtml?.(userLoggedIn ? null : (data.avgRating ?? null)) ?? '';
@@ -52,14 +51,11 @@ export function renderSeriesActivity(data) {
     html += `<div class="book-modal-children-section"><div class="book-modal-children-header">${t('covers.books_in_series')}</div><div class="book-modal-children-list">`;
     for (const b of data.books) {
       const num = b.seriesNumber ? ` <span class="child-row-num">#${escapeHtml(b.seriesNumber)}</span>` : '';
-      const badges = publicBookTags(b) + _seriesRowBadges(b);
       if (b.isContainer) {
-        const sub = `<span class="child-row-sections">${b.childCount} ${b.childCount === 1 ? 'book' : 'books'}</span>`;
         html += `<div class="book-modal-anthology-row" data-anthology-id="${b.id}">
           <button class="book-modal-child-row anthology-name-btn" data-book-id="${b.id}" data-book-name="${escapeHtml(b.name)}">
             <span class="child-row-name">${escapeHtml(b.name)}${num}</span>
-            <span class="child-row-badges">${badges}</span>
-            ${sub}
+            ${childBookRowDetails(b, b.childCount, b.childCount === 1 ? 'book' : 'books')}
             <span class="child-row-arrow">&#x203a;</span>
           </button>
           ${b.children.length ? `<button class="anthology-toggle-btn" data-anthology-id="${b.id}" aria-expanded="false" aria-label="${t('covers.expand_anthology')}">&#x25b8;</button>` : ''}
@@ -67,22 +63,18 @@ export function renderSeriesActivity(data) {
         if (b.children.length) {
           html += `<div class="anthology-children-list" id="anthology-children-${b.id}" style="display:none">`;
           for (const c of b.children) {
-            const csub = c.totalSections ? `<span class="child-row-sections">${c.totalSections} sections</span>` : '';
             html += `<button class="book-modal-child-row anthology-child-btn" data-book-id="${c.id}" data-book-name="${escapeHtml(c.name)}">
               <span class="child-row-name">${escapeHtml(c.name)}</span>
-              <span class="child-row-badges">${publicBookTags(c)}${_seriesRowBadges(c)}</span>
-              ${csub}
+              ${childBookRowDetails(c, c.totalSections, 'sections')}
               <span class="child-row-arrow">&#x203a;</span>
             </button>`;
           }
           html += `</div>`;
         }
       } else {
-        const sub = b.totalSections ? `<span class="child-row-sections">${b.totalSections} sections</span>` : '';
         html += `<button class="book-modal-child-row" data-book-id="${b.id}" data-book-name="${escapeHtml(b.name)}">
           <span class="child-row-name">${escapeHtml(b.name)}${num}</span>
-          <span class="child-row-badges">${badges}</span>
-          ${sub}
+          ${childBookRowDetails(b, b.totalSections, 'sections')}
           <span class="child-row-arrow">&#x203a;</span>
         </button>`;
       }

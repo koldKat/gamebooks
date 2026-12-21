@@ -18,7 +18,7 @@ function setup(rating, response = { ok: true, avgRating: 1, voteCount: 99 }, ser
     querySelectorAll: () => stars, querySelector: () => label,
     addEventListener(type, callback) { handlers[type] = callback; } };
   const context = { booksState: { _cachedBooks: series ? [] : [book], _cachedAllSeries: series ? [book] : [], _activeSeriesRuns: [], _hooks: {}, _currentUserId: 7 },
-    _isMobile: () => false, escapeHtml: String, t: key => key,
+    _isMobile: () => false, escapeHtml: String, t: key => key, publicBookTags: () => '',
     refreshCoinsDisplay() {},
     apiFetch: async (url, options) => {
       requests.push([url, JSON.parse(options.body)]);

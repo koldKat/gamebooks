@@ -402,6 +402,8 @@ function updateProgress(data) {
   const label=t(eventKey);
   const eventLabel=label===eventKey && event ? event.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase()) : label;
   setText(boostEvent,event?eventLabel:t('companions.no_boost'));
+  if(event)boostEvent.dataset.tooltip=t('companions.event_training');
+  else delete boostEvent.dataset.tooltip;
   setText(toNext,t('companions.xp_to_next',{xp:numbers.format(state.xpToNext)}));
   setText(boostRate,event?t('companions.boost',{value:numbers.format((level+upgrades)/10)}):'');
   paintUpgrade(upgrade,price,state,data,id,'upgrade');

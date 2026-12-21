@@ -47,7 +47,8 @@ export function openReadingImageZoom(source, document = source.ownerDocument) {
   const window = document.defaultView;
   const bounds = source.getBoundingClientRect();
   const firstImage = source.tagName === 'IMG' ? source : source.querySelector('img');
-  const singleImage = source.tagName === 'IMG' || (source.children.length === 1 && source.firstElementChild === firstImage);
+  const singleImage = source.tagName === 'IMG' || (firstImage?.parentElement === source
+    && [...source.children].every(child => child === firstImage || child.tagName === 'FIGCAPTION'));
   const imageBounds = firstImage?.getBoundingClientRect();
   const nativeRatio = imageBounds?.width ? firstImage.naturalWidth / imageBounds.width : 1;
   const naturalWidth = Number(source.dataset.sourceWidth) || (singleImage ? firstImage.naturalWidth : bounds.width * nativeRatio) || bounds.width;
@@ -112,20 +113,18 @@ export function openReadingImageZoom(source, document = source.ownerDocument) {
   };
   let scale = 1;
   let fittedWidth = 0;
-  let fittedHeight = 0;
   let maximumWidth = 0;
-  let maximumHeight = 0;
   const resize = value => {
     const oldScale = scale;
     const centerX = (viewport.scrollLeft + viewport.clientWidth / 2) / oldScale;
     const centerY = (viewport.scrollTop + viewport.clientHeight / 2) / oldScale;
     scale = Math.max(1, Math.min(6, value));
-    canvas.style.width = `${Math.floor(fittedWidth * scale)}px`;
-    viewport.style.width = `${Math.min(maximumWidth, Math.ceil(fittedWidth * scale))}px`;
-    viewport.style.height = `${Math.min(maximumHeight, Math.ceil(fittedHeight * scale))}px`;
+    const zoomedWidth = Math.max(1, Math.floor(fittedWidth * scale));
+    canvas.style.width = `${zoomedWidth}px`;
+    viewport.style.width = `${Math.min(maximumWidth, zoomedWidth)}px`;
     viewport.scrollLeft = scale === 1 ? 0 : centerX * scale - viewport.clientWidth / 2;
     viewport.scrollTop = scale === 1 ? 0 : centerY * scale - viewport.clientHeight / 2;
-    viewport.classList.toggle('can-pan', fittedWidth * scale > viewport.clientWidth || fittedHeight * scale > viewport.clientHeight);
+    viewport.classList.toggle('can-pan', viewport.scrollWidth > viewport.clientWidth || viewport.scrollHeight > viewport.clientHeight);
     smaller.disabled = scale === 1;
     larger.disabled = scale === 6;
     reset.textContent = `${Math.round(scale * 100)}%`;
@@ -141,11 +140,18 @@ export function openReadingImageZoom(source, document = source.ownerDocument) {
     const horizontal = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
     const vertical = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth)
       + toolbar.offsetHeight + parseFloat(window.getComputedStyle(toolbar).marginBottom);
-    maximumWidth = Math.floor(window.innerWidth * .75 - horizontal);
-    maximumHeight = Math.floor(window.innerHeight * .85 - vertical);
+    maximumWidth = Math.max(1, Math.floor(parseFloat(style.maxWidth) - horizontal));
+    const maximumHeight = Math.max(1, Math.floor(parseFloat(style.maxHeight) - vertical));
+    viewport.style.maxHeight = `${maximumHeight}px`;
     const ratio = Math.min(1, (maximumWidth - 1) / naturalWidth, (maximumHeight - 1) / naturalHeight);
     fittedWidth = Math.max(1, naturalWidth * ratio);
-    fittedHeight = Math.max(1, naturalHeight * ratio);
+    // Measure the copy at its fitted width so wrapped captions count toward the height.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      canvas.style.width = `${Math.floor(fittedWidth)}px`;
+      const height = canvas.offsetHeight;
+      if (height <= maximumHeight || fittedWidth === 1) break;
+      fittedWidth = Math.max(1, fittedWidth * maximumHeight / height);
+    }
     resize(scale);
   };
   viewport.tabIndex = 0;

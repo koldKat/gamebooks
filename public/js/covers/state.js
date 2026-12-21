@@ -1,3 +1,5 @@
+import { bookRatingTags } from '../content/book-labels.js';
+
 export const coverBrowseDefaults = {
   _coversSortMode: 'latest',
   _coversKindMode: 'all',
@@ -5,6 +7,8 @@ export const coverBrowseDefaults = {
   _coversLiveReadingOnly: false,
   _coversOpenWorldOnly: false,
   _coversNotMineOnly: false,
+  _coverLanguages: [],
+  _coverRatings: bookRatingTags,
 };
 
 // Shared catalog, display preferences, and panel/background state.
@@ -13,6 +17,7 @@ export const coversState = {
   _allCovers: [],
   _allBooks: [],
   _allSeriesCovers: [],
+  _unfilteredSeriesCovers: null,
   _landingBgPosY: 50,
   _landingBgDragging: false,
   _landingBgDragDirty: false,
@@ -25,10 +30,13 @@ export const coversState = {
   ...coverBrowseDefaults,
   _favoriteBookIds: new Set(),
   _favoriteSeriesIds: new Set(),
-  _coverTooltipTitlePct: Math.max(100, Math.min(148, parseInt(localStorage.getItem('cover-tooltip-title-pct') || '100', 10) || 100)),
+  _coverTooltipTitlePct: Math.max(100, Math.min(150, parseInt(localStorage.getItem('cover-tooltip-title-pct') || '100', 10) || 100)),
   _coverTooltipTitleBold: localStorage.getItem('cover-tooltip-title-bold') === '1',
-  _hideCyrillicCovers: localStorage.getItem('hide-cyrillic-covers') === '1',
-  _hideGuestCyrillicCovers: true,
+  _coverDisplayLanguages: null,
+  _accountCoverLanguageDefaults: null,
+  _guestCoverDisplayLanguages: null,
+  _detectedCoverLanguages: ['en'],
+  _coverMetadata: new Map(),
   _reduceMotion: localStorage.getItem('reduce-motion') === '1',
   _feedDayCovers: localStorage.getItem('feed-day-covers') !== '0',
   _feedGlassCards: localStorage.getItem('feed-glass-cards') !== '0',

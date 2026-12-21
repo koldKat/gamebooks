@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 
 const root = process.argv[1], baseline = process.argv[2];
 const modules = new Map(), calls = [], docListeners = new Map(), windowListeners = new Map();
-const frames = new Map(), timers = new Map(), intervals = new Map(), observers = [], images = [];
+const frames = new Map(), timers = new Map(), timerDelays = new Map(), intervals = new Map(), observers = [], images = [];
 let token = 'account', payload = { entries: [], pinned: null }, fetchImpl = null, timerId = 0;
 class Element {
   constructor(dataset = {}) {
@@ -29,13 +29,16 @@ class Element {
   setAttribute(k, v) { this.attrs.set(k, v); }
   getAttribute(k) { return this.attrs.get(k); }
   removeAttribute(k) { this.attrs.delete(k); }
-  async emit(type, event = {}) { for (const fn of this.listeners.get(type) || []) await fn({ target: this, currentTarget: this, ...event }); }
+  focus() {}
+  async emit(type, event = {}) { for (const fn of [...(this.listeners.get(type) || [])]) await fn({ target: this, currentTarget: this, ...event }); }
 }
 const feed = new Element(), elements = new Map([['feed-content', feed]]), body = new Element();
 for (const id of ['feed-img-preview', 'feed-img-preview-img', 'feed-img-preview-footer', 'feed-img-preview-level', 'feed-img-bar']) elements.set(id, new Element());
 const addListener = map => (type, fn) => { const list = map.get(type) || []; list.push(fn); map.set(type, list); };
+const initialDate = '2026-10-02T12:00:00Z';
+let currentDate = initialDate;
 class FixedDate extends Date {
-  constructor(...args) { super(...(args.length ? args : ['2026-10-02T12:00:00Z'])); }
+  constructor(...args) { super(...(args.length ? args : [currentDate])); }
   static now() { return new FixedDate().getTime(); }
 }
 class FakeImage {
@@ -48,7 +51,8 @@ const context = createContext({
   document: { body, getElementById: id => elements.get(id) || null, querySelector: () => null, addEventListener: addListener(docListeners) },
   window: { innerWidth: 1200, innerHeight: 900, addEventListener: addListener(windowListeners) },
   ResizeObserver: class { constructor(callback) { this.callback = callback; this.cards = new Set(); this.disconnects = 0; observers.push(this); } observe(card) { this.cards.add(card); } disconnect() { this.cards.clear(); this.disconnects++; } },
-  setTimeout: fn => { const id = ++timerId; timers.set(id, fn); return id; }, clearTimeout: id => timers.delete(id),
+  setTimeout: (fn, delay) => { const id = ++timerId; timers.set(id, fn); timerDelays.set(id, delay); return id; },
+  clearTimeout: id => { timers.delete(id); timerDelays.delete(id); },
   setInterval: fn => { const id = ++timerId; intervals.set(id, fn); return id; },
   requestAnimationFrame: fn => { const id = ++timerId; frames.set(id, fn); return id; }, cancelAnimationFrame: id => frames.delete(id),
 });
@@ -107,10 +111,14 @@ assert.ok(!feed.innerHTML.includes('data-cover='), 'private book does not expose
 await snapshot([{ ...base, type: 'run_completed', usernames: [{ username: 'Z', userPublicProfile: true }, { username: 'A', avatarUrl: '/a.jpg', userLevel: 2 }] }]);
 await snapshot(Array.from({ length: 6 }, () => ({ ...base, type: 'run_started' })).concat({ ...base, type: 'all_visited' }, { ...base, type: 'book_rated' }));
 assert.ok(feed.innerHTML.includes('feed.actions_today|n=6'));
+assert.match(feed.innerHTML, /feed-group-name.*?feed-group-chevron.*?feed\.actions_today/);
+assert.ok(!feed.innerHTML.includes('feed.tmpl.run_started'), 'collapsed run rows are not rendered');
 assert.ok(feed.innerHTML.includes('feed.tmpl.all_visited'));
 assert.ok(feed.innerHTML.includes('feed.tmpl.rated'));
 await snapshot(Array.from({ length: 5 }, (_, i) => ({ ...base, type: 'user_joined', username: `Player${i}` })));
 assert.ok(feed.innerHTML.includes('feed.joined_today|n=5'));
+assert.match(feed.innerHTML, /feed-group-name.*?feed-group-chevron.*?feed\.joined_today/);
+assert.ok(!feed.innerHTML.includes('Player0'), 'collapsed join rows are not rendered');
 await snapshot([{ ...base, type: 'series_created' }, ...Array.from({ length: 3 }, (_, i) => ({ ...base, type: 'book_created', bookId: 10 + i, parentBookId: null, parentBookName: null }))]);
 assert.ok(feed.innerHTML.includes('feed.books_in_batch|n=3'));
 await snapshot(Array.from({ length: 3 }, (_, i) => ({ ...base, type: 'book_created', bookId: 10 + i })));
@@ -179,13 +187,13 @@ if (!baseline) {
   }
   for (const type of [...types, 'series_books_created', 'series_anthologies_created', 'anthology_books_created']) {
     const flagged = renderEntry({...base,type,isNsfw:true,creationBookCount:2}).html;
-    assert.equal((flagged.match(/class="feed-nsfw-tag"/g)||[]).length,1,type+' has one NSFW tag');
+    assert.equal((flagged.match(/class="feed-nsfw-tag"/g)||[]).length,type === 'announcement' ? 0 : 1,type+' has the appropriate NSFW tag count');
     assert.ok(!renderEntry({...base,type,creationBookCount:2}).html.includes('feed-nsfw-tag'),type+' safe entry stays untagged');
   }
   const labeled = renderEntry({ ...base, type:'book_created', ageRating:18, isAdaptation:true,
     isNsfw:true, isFanTranslation:true }).html;
   assert.deepEqual(labeled.match(/book-age-tag|book-adaptation-tag|feed-nsfw-tag|book-ft-tag/g),
-    ['book-ft-tag','book-adaptation-tag','feed-nsfw-tag','book-age-tag']);
+    ['book-ft-tag','book-adaptation-tag','feed-nsfw-tag']);
   const firstLoss = renderEntry({ ...base, type:'first_loss', ageRating:18 }).html;
   assert.match(firstLoss, /Book &lt;title&gt;<\/a> <span class="book-age-tag" data-age="18"[^>]*>18\+<\/span>/);
   assert.ok(firstLoss.indexOf('book-age-tag') < firstLoss.indexOf('feed-series-tag'));
@@ -214,39 +222,68 @@ if (!baseline) {
     [...Array.from({length:6}, () => ({...base,type:'run_started'})), jobEntry], 'job-test');
   assert.ok(jobDay.includes('feed-entry--joblevel'), 'Job promotions remain outside collapsed run groups');
   const render = modules.get(resolve(root, 'feed/render.js')).namespace.renderFeedContents;
-  const news=(id,title,published,updated)=>({type:'announcement',id,title,body:'News body',completedAt:Date.parse(published),updatedAt:updated?Date.parse(updated):null});
+  const news=(id,title,published,updated,created)=>({type:'announcement',id,title,body:'News body',completedAt:Date.parse(published),updatedAt:updated?Date.parse(updated):null,createdAt:created?Date.parse(created):undefined});
   const originalNews=[
     news(901,'today-later','2026-10-02T11:30:00Z'),
     news(902,'today-unchanged','2026-10-02T10:00:00Z'),
-    news(903,'today-edited','2026-10-02T09:00:00Z','2026-10-02T11:00:00Z'),
+    news(903,'today-edited','2026-10-02T09:00:00Z','2026-10-02T11:00:00Z','2026-10-01T22:00:00Z'),
     news(904,'yesterday-unchanged','2026-10-01T11:00:00Z'),
     news(905,'yesterday-edited','2026-10-01T09:00:00Z','2026-10-02T12:00:00Z'),
   ];
   const activity=(bookName, date)=>({...base, type:'run_started', bookName, completedAt:Date.parse(date)});
+  const recent = [
+    activity('Today book', '2026-10-02T11:50:00Z'),
+    activity('Yesterday book', '2026-10-01T11:50:00Z'),
+    activity('Older book', '2026-09-30T11:50:00Z'),
+  ];
+  const firstDays = render(recent, null, '', undefined, { dayLimit: 2 });
+  assert.equal(firstDays.blocks.filter(block => block.key.startsWith('day:')).length, 2);
+  assert.match(firstDays.html, /feed-more-days/);
+  assert.doesNotMatch(firstDays.html, /Older book/);
+  const allDays = render(recent, null, '', undefined, { dayLimit: 5 });
+  assert.match(allDays.html, /Older book/);
+  assert.doesNotMatch(allDays.html, /feed-more-days/);
+  const nestedDay = 'Fri Oct 02 2026';
+  const mixed = [
+    { ...base, type: 'series_created' },
+    { ...base, type: 'book_created', bookId: 2, bookName: 'Batch anthology', isContainer: true, parentBookId: null },
+    { ...base, type: 'book_created', bookName: 'Hidden story' },
+  ];
+  const openKeys = new Set([nestedDay + ':batch:' + JSON.stringify([base.username, 's:3'])]);
+  const outerOpen = render(mixed, null, '', undefined, { expandedGroups: openKeys }).html;
+  assert.match(outerOpen, /Batch anthology/);
+  assert.doesNotMatch(outerOpen, /Hidden story/);
+  openKeys.add(nestedDay + ':batch:' + JSON.stringify([base.username, 'a:2']));
+  assert.match(render(mixed, null, '', undefined, { expandedGroups: openKeys }).html, /Hidden story/);
   const newsHtml=render([
     activity('today-activity','2026-10-02T11:50:00Z'), ...originalNews.slice(0,3),
     activity('yesterday-activity','2026-10-01T11:50:00Z'), ...originalNews.slice(3),
   ],{title:'pinned-news',body:'Pinned body'},'').html;
-  const newsOrder=['pinned-news','today-later','today-edited','today-unchanged','today-activity','yesterday-edited','yesterday-unchanged','yesterday-activity'];
-  for(let i=1;i<newsOrder.length;i++)assert.ok(newsHtml.indexOf(newsOrder[i-1])<newsHtml.indexOf(newsOrder[i]),'news leads its publication day in last-updated order');
+  const newsOrder=['pinned-news','today-later','today-unchanged','today-edited','today-activity','yesterday-unchanged','yesterday-edited','yesterday-activity'];
+  for(let i=1;i<newsOrder.length;i++)assert.ok(newsHtml.indexOf(newsOrder[i-1])<newsHtml.indexOf(newsOrder[i]),'news leads its publication day in creation order');
   assert.equal(originalNews[2].completedAt,Date.parse('2026-10-02T09:00:00Z'),'rendering does not rewrite publication times');
   assert.ok(newsHtml.indexOf('feed.day_yesterday')<newsHtml.indexOf('yesterday-edited'),'an older announcement stays under its original day heading');
-  assert.match(newsHtml, /today-edited<\/span><time[^>]+datetime="2026-10-02T11:00:00\.000Z"/);
+  assert.match(newsHtml, /today-edited<\/span><time[^>]+datetime="2026-10-01T22:00:00\.000Z"/);
+  assert.ok(newsHtml.indexOf('today-edited')<newsHtml.indexOf('feed.day_yesterday'),'a draft created the preceding day stays in its publication day');
   assert.match(newsHtml, /today-unchanged<\/span><time[^>]+datetime="2026-10-02T10:00:00\.000Z"/);
-  const cutoff = Date.parse('2026-09-02T12:00:00Z');
-  const oldestNews = {...news(906,'last-day-news','2026-09-02T09:00:00Z'), activityCutoff:cutoff};
-  const oldestActivity = activity('last-day-activity','2026-09-02T17:00:00Z');
-  const nextDayActivity = activity('next-day-activity','2026-09-03T17:00:00Z');
-  const lastDay = render([nextDayActivity, oldestActivity, oldestNews],null,'');
-  assert.ok(lastDay.blocks[2].html.includes('last-day-news'),'the oldest day keeps its announcement while it has visible activity');
-  const expiredDay = render([nextDayActivity, oldestNews],null,'');
-  assert.equal(expiredDay.blocks.length,2,'another day cannot keep the expired day card visible');
-  assert.ok(!expiredDay.html.includes('last-day-news'));
-  assert.ok(render([oldestNews],null,'').html.includes('feed-empty'),'an expired announcement alone cannot keep a day card open');
-  const laterNews = {...oldestNews, completedAt:Date.parse('2026-09-02T20:00:00Z')};
-  assert.ok(render([laterNews],null,'').html.includes('feed-empty'),'the cutoff day needs activity even if its announcement was published later');
-  const nextDayNews = {...oldestNews, completedAt:Date.parse('2026-09-03T08:00:00Z')};
-  assert.ok(render([nextDayNews],null,'').html.includes('last-day-news'),'more recent news can have its own card');
+  const oldestNews = news(906,'last-day-news','2026-09-03T09:00:00Z');
+  const beginning = activity('last-day-first-activity','2026-09-03T00:00:00Z');
+  const end = activity('last-day-last-activity','2026-09-03T23:59:59Z');
+  const expired = activity('expired-activity','2026-09-02T23:59:59Z');
+  const nextDayActivity = activity('newer-day-activity','2026-09-04T00:00:00Z');
+  const boundaryEntries = [nextDayActivity, end, oldestNews, beginning, expired];
+  currentDate = '2026-10-02T23:59:59Z';
+  const lastDay = render(boundaryEntries,null,'');
+  for (const label of ['last-day-news','last-day-first-activity','last-day-last-activity']) {
+    assert.ok(lastDay.blocks[2].html.includes(label), 'the oldest card keeps its entire calendar day');
+  }
+  assert.ok(!lastDay.html.includes('expired-activity'));
+  currentDate = '2026-10-03T00:00:00Z';
+  const rolledOver = render(boundaryEntries,null,'');
+  assert.equal(rolledOver.blocks.length,2,'midnight removes the entire expired card');
+  assert.ok(rolledOver.html.includes('newer-day-activity'));
+  assert.ok(!rolledOver.html.includes('last-day-'));
+  currentDate = initialDate;
   const renderDay = modules.get(resolve(root, 'feed/groups.js')).namespace.createDayRenderer();
   const creations = (kind, count, overrides = {}) => Array.from({ length: count }, (_, i) => ({
     ...base, username: 'Creator', parentBookId: null, parentBookName: null,
@@ -281,6 +318,35 @@ if (!baseline) {
   assert.equal(JSON.stringify(separateTypes), separateOriginal, 'grouping never mutates feed payloads');
   assert.equal(creationGroupCount(renderDay(['books', 'anthologies', 'series'].flatMap(kind => creations(kind, 3)), 'today')), 0, 'different types do not contribute to each other’s threshold');
   const sixSeries = creations('series', 6);
+  const seriesHeader = { ...sixSeries[0], completedAt: '2026-10-02T08:00:00Z' };
+  const anthologyHeader = { ...creations('anthologies', 1)[0], seriesId: seriesHeader.seriesId,
+    seriesName: seriesHeader.seriesName, completedAt: '2026-10-02T09:00:00Z' };
+  const newestStory = { ...creations('books', 1)[0], seriesId: seriesHeader.seriesId,
+    parentBookId: anthologyHeader.bookId, parentBookName: anthologyHeader.bookName,
+    completedAt: '2026-10-02T11:00:00Z' };
+  const earlierStory = { ...newestStory, bookId: newestStory.bookId + 1,
+    completedAt: '2026-10-02T10:00:00Z' };
+  const catalogTimes = html => Array.from(html.matchAll(/<time\b[^>]*datetime="([^"]+)"/g), match => match[1]);
+  const members = [seriesHeader, anthologyHeader, earlierStory, newestStory];
+  const renderCollapsed = modules.get(resolve(root, 'feed/groups.js')).namespace
+    .createDayRenderer({ expandedGroups: new Set() });
+  const groupedEvents = (type, count) => Array.from({ length: count }, (_, index) => ({
+    ...base, type, username: type === 'user_joined' ? 'Player' + index : 'Player',
+    completedAt: Date.parse('2026-10-02T10:00:00Z') + index * 60_000,
+  }));
+  assert.deepEqual(catalogTimes(renderCollapsed(groupedEvents('run_started', 6), 'action-times')),
+    ['2026-10-02T10:05:00.000Z'], 'collapsed actions show the newest activity');
+  assert.deepEqual(catalogTimes(renderCollapsed(groupedEvents('user_joined', 5), 'join-times')),
+    ['2026-10-02T10:04:00.000Z'], 'collapsed joins show the newest signup');
+  const latestCreation = { ...seriesHeader, seriesId: sixSeries[1].seriesId, completedAt: '2026-10-02T10:30:00Z' };
+  const earlierSeries = sixSeries.slice(2).map(entry => ({ ...entry, completedAt: seriesHeader.completedAt }));
+  assert.deepEqual(catalogTimes(renderCollapsed([...members, latestCreation, ...earlierSeries], 'daily-times')),
+    ['2026-10-02T11:00:00.000Z'], 'a daily creation group shows the latest activity across its nested containers');
+  assert.deepEqual(catalogTimes(renderCollapsed(members, 'catalog-times')), ['2026-10-02T11:00:00.000Z'],
+    'a collapsed series uses the latest nested story timestamp');
+  assert.deepEqual(catalogTimes(renderDay(members, 'catalog-times')),
+    ['2026-10-02T11:00:00.000Z', '2026-10-02T11:00:00.000Z', '2026-10-02T10:00:00.000Z', '2026-10-02T11:00:00.000Z'],
+    'the anthology header uses the latest story timestamp while story rows keep their own dates');
   for (const kind of ['books','series','anthologies']) {
     const time=hour=>Date.parse(`2026-10-02T${hour}:00:00Z`);
     const old=creations(kind,6).map((entry,index)=>({...entry,completedAt:time('08')+index}));
@@ -327,19 +393,39 @@ if (!baseline) {
     ...e, seriesId: i < 4 ? 44 : 46, seriesName: i < 4 ? 'Existing series' : 'Other existing series',
     isNsfw: i === 0 || i === 4,
   }));
-  const manySeries = renderDay(multipleSeriesBooks, 'today');
-  assert.equal(creationGroupCount(manySeries), 1, 'six books across older series share a daily group');
+  assert.equal(creationGroupCount(renderDay(multipleSeriesBooks, 'today')), 0,
+    'six books added to two existing series do not trigger a daily group');
+  const booksAcrossSixSeries = [...multipleSeriesBooks, ...creations('books', 4).map((e, i) => ({
+    ...e, bookId: 6000 + i, seriesId: 50 + i, seriesName: `Existing series ${i + 3}`,
+  }))];
+  assert.equal(creationGroupCount(renderDay(booksAcrossSixSeries.slice(0, -1), 'today')), 0,
+    'five distinct series stay outside the daily group');
+  const manySeries = renderDay(booksAcrossSixSeries, 'today');
+  assert.equal(creationGroupCount(manySeries), 1, 'six distinct existing series share a daily group');
   assert.ok(manySeries.includes('feed.books_in_series_created_today|n=6'));
+  assert.match(manySeries, /feed-group-name.*?feed-group-chevron.*?feed\.books_in_series_created_today/);
   assert.ok(manySeries.includes('feed.books_in_batch|n=4') && manySeries.includes('feed.books_in_batch|n=2'));
   assert.equal((manySeries.split('feed-group-body')[0].match(/feed-nsfw-tag/g) || []).length, 0, 'mixed group stays unmarked');
-  oncePerBook(manySeries, multipleSeriesBooks);
-  assert.equal(creationGroupCount(renderDay(multipleSeriesBooks.slice(0, 5), 'today')), 0);
-  assert.equal(creationGroupCount(renderDay(multipleSeriesBooks.map((e, i) => i > 2 ? { ...e, username: 'Other' } : e), 'today')), 0);
+  oncePerBook(manySeries, booksAcrossSixSeries);
+  assert.equal(creationGroupCount(renderDay(booksAcrossSixSeries.map((e, i) => i > 5 ? { ...e, username: 'Other' } : e), 'today')), 0,
+    'counts never combine different creators’ series contributions');
   const oneAnthologyManyBooks = creations('books', 8, { parentBookId: 45, parentBookName: 'Existing anthology' }).map((e, i) => ({ ...e, bookId: 5000 + i }));
   const keptAnthology = renderDay(oneAnthologyManyBooks, 'today');
   assert.equal(creationGroupCount(keptAnthology), 0, 'books in an existing anthology keep that anthology heading');
   assert.ok(keptAnthology.includes('feed.tmpl.created_in_anthology') && keptAnthology.includes('feed.books_in_batch|n=8'));
   oncePerBook(keptAnthology, oneAnthologyManyBooks);
+  const booksAcrossSixAnthologies = [...oneAnthologyManyBooks, ...creations('books', 5).map((e, i) => ({
+    ...e, bookId: 7000 + i, parentBookId: 60 + i, parentBookName: `Existing anthology ${i + 2}`,
+  }))];
+  assert.equal(creationGroupCount(renderDay(booksAcrossSixAnthologies.slice(0, -1), 'today')), 0,
+    'five distinct existing anthologies stay outside the daily group');
+  const manyAnthologies = renderDay(booksAcrossSixAnthologies, 'today');
+  assert.equal(creationGroupCount(manyAnthologies), 1, 'six distinct existing anthologies share a daily group');
+  assert.ok(manyAnthologies.includes('feed.books_in_anthologies_created_today|n=6'));
+  assert.ok(manyAnthologies.includes('feed.books_in_batch|n=8'), 'each anthology keeps its count of books');
+  oncePerBook(manyAnthologies, booksAcrossSixAnthologies);
+  assert.equal(creationGroupCount(renderDay([...booksAcrossSixSeries.slice(0, -1), ...booksAcrossSixAnthologies.slice(0, -1)], 'today')), 0,
+    'series and anthologies have separate thresholds');
   const fiveStandaloneAndMembers = renderDay([...creations('books', 5), ...oneSeriesManyBooks, ...oneAnthologyManyBooks], 'today');
   assert.equal(creationGroupCount(fiveStandaloneAndMembers), 0, 'member books never push five standalone books over the threshold');
   const sixStandaloneAndMembers = renderDay([...creations('books', 6), ...oneSeriesManyBooks, ...oneAnthologyManyBooks], 'today');
@@ -421,7 +507,7 @@ feed.innerHTML = ''; await api.loadFeed(); assert.ok(feed.innerHTML.includes('fe
 fetchImpl = null; await api.loadFeed();
 assert.equal(docListeners.get('click').length, 1);
 assert.equal(windowListeners.get('resize').length, 1);
-api.refreshDayCoverFlows(); api.refreshDayCoverFlows(); assert.equal(frames.size, 1); assert.equal(timers.size, 1);
+api.refreshDayCoverFlows(); api.refreshDayCoverFlows(); assert.equal(frames.size, 1); assert.equal(timers.size, 2);
 
 if (!baseline) {
   const lastHtml = feed.innerHTML;
@@ -531,17 +617,18 @@ if (!baseline) {
   payload = { entries: [], pinned: null }; await api.loadFeed(); assert.equal(observers[0].cards.size, 0);
 
   payload = {
-    entries: [{ ...base, type: 'announcement', bookCovers: { '/book/1': '/announcement-cover.jpg' } }],
+    entries: [{ ...base, type: 'announcement', isNsfw: true, isAdaptation: true, isFanTranslation: true, ageRating: 18, bookCovers: { '/book/1': '/announcement-cover.jpg' } }],
     pinned: { title: 'Pinned', body: '[Pinned book](/book/2)', bookCovers: { '/book/2': '/pinned-cover.jpg' } },
   };
   await api.loadFeed();
   assert.ok(feed.innerHTML.includes('href="/book/1" data-cover="/announcement-cover.jpg"'), 'regular announcement links opt into hover covers');
   assert.ok(feed.innerHTML.includes('href="/book/2" data-cover="/pinned-cover.jpg"'), 'pinned announcement links opt into hover covers');
+  assert.ok(!/feed-nsfw-tag|book-age-tag|book-ft-tag|book-adaptation-tag/.test(feed.innerHTML), 'announcements do not display book content tags');
 
   // Bindings dispatch the same library/profile/run actions and preserve expanded groups.
   const binding = modules.get(resolve(root, 'feed/bindings.js')).namespace;
-  const target = new Element(), chevron = new Element(), toggle = new Element({ target: 'group', groupKey: 'saved' });
-  elements.set('group', target); toggle.queries.set('.feed-group-chevron', chevron);
+  const target = new Element(), toggle = new Element({ target: 'group', groupKey: 'saved' });
+  elements.set('group', target);
   const selectors = {
     '.feed-group-toggle': [toggle], '.feed-user-pub': [new Element({ username: 'Player' })],
     '.feed-verb-pub': [new Element({ bookId: '1', userId: '7', runIndex: '0' }), new Element({ bookId: '3', userId: '7', runIndex: '1', seriesRun: '1' })],
@@ -561,7 +648,6 @@ if (!baseline) {
   const freshGroup = () => {
     const control = new Element({ target: 'persisted-body', groupKey: 'persisted' });
     control.setAttribute('aria-expanded', 'false');
-    control.queries.set('.feed-group-chevron', new Element());
     const content = new Element(); content.hidden = true;
     elements.set('persisted-body', content);
     feed.queries.set('.feed-group-toggle', [control]);
@@ -579,16 +665,40 @@ if (!baseline) {
   token = 'different-account'; savedGroup = freshGroup(); await api.loadFeed();
   assert.equal(savedGroup.content.hidden, true, 'another account does not inherit expansion');
   const previews = modules.get(resolve(root, 'feed/previews.js')).namespace;
+  const preview = elements.get('feed-img-preview');
+  const previewBar = elements.get('feed-img-bar');
+  let runningAnimations = 0;
+  previewBar.animate = () => {
+    runningAnimations++;
+    return { cancel: () => { runningAnimations--; } };
+  };
   const hover = new Element({ cover: '/cover.jpg' }); feed.queries.set('.feed-user, [data-cover]', [hover]);
+  hover.isConnected = true;
+  const paintFrame = () => {
+    for (const [id, fn] of [...frames]) {
+      if (frames.delete(id)) fn();
+    }
+  };
   previews.bindFeedPreviews(feed); await hover.emit('mouseenter', { clientX: 100, clientY: 100 });
   const previewImg = elements.get('feed-img-preview-img');
+  paintFrame();
+  assert.equal(previewImg.src, undefined, 'the first hover frame does not start loading a cover');
+  await hover.emit('mouseleave');
+  paintFrame();
+  assert.equal(previewImg.src, undefined, 'crossing a link without pausing skips the cover');
   for (let i = 0; i < 5; i++) await hover.emit('mouseenter', { clientX: 100, clientY: 100 });
+  paintFrame();
+  paintFrame();
+  assert.equal(runningAnimations, 1, 'replaced previews cancel the previous loading animation');
+  await hover.emit('mousemove', { clientX: 1190, clientY: 890 });
+  assert.equal(preview.style.transform, 'translate(1076px, 576px)', 'preview flips at the viewport edge');
   assert.equal(previewImg.listeners.get('load').length, 1, 'hover load listeners do not accumulate');
   assert.equal(previewImg.listeners.get('error').length, 1);
   assert.equal(elements.get('feed-img-preview').style.display, 'block'); assert.equal(elements.get('feed-img-preview-img').style.width, '90px');
   for (const fn of docListeners.get('click')) fn(); assert.equal(elements.get('feed-img-preview').style.display, 'none');
   assert.equal(previewImg.listeners.get('load').length, 0);
   assert.equal(previewImg.listeners.get('error').length, 0);
+  assert.equal(runningAnimations, 0, 'dismissing the preview cancels its animation');
   context.window.innerWidth = 768;
   const mobileHover = new Element({ cover: '/cover.jpg' }); feed.queries.set('.feed-user, [data-cover]', [mobileHover]);
   previews.bindFeedPreviews(feed); assert.equal(mobileHover.listeners.size, 0);
@@ -652,11 +762,20 @@ if (!baseline) {
   assert.ok(feed.innerHTML.includes('feed-pinned-card'), 'saved news preferences keep pinned announcements visible');
   assert.equal((feed.innerHTML.match(/aria-pressed="false"/g) || []).length, 2, 'unknown saved keys ignored');
   api.applyFeedFilterPrefs(Object.fromEntries(filters.FEED_FILTERS.map(key => [key, false])));
-  assert.ok(feed.innerHTML.startsWith('<fieldset class="feed-pinned-card">'), 'pinned announcement stays first with all filters disabled');
-  assert.ok(!feed.innerHTML.includes('feed-day-card'), 'all filters disabled hides ordinary activity');
-  assert.ok(!feed.innerHTML.includes('feed-empty'), 'visible pinned announcement prevents empty state');
+  assert.ok(feed.innerHTML.startsWith('<fieldset class="feed-pinned-card">'), 'pinned announcement stays first after restoring all filters');
+  assert.ok(feed.innerHTML.includes('feed-day-card'), 'an old all-off preference restores ordinary activity');
+  assert.equal((feed.innerHTML.match(/aria-pressed="true"/g) || []).length, 7, 'all saved categories are restored');
   await api.loadFeed();
-  assert.ok(feed.innerHTML.startsWith('<fieldset class="feed-pinned-card">'), 'live refresh retains pinned announcement with all filters disabled');
+  assert.ok(feed.innerHTML.includes('feed-day-card'), 'live refresh preserves the restored activity');
+  const lastFilter = new Element({ feedFilter: 'runs' });
+  feed.queries.set('[data-feed-filter]', [lastFilter]);
+  api.applyFeedFilterPrefs(Object.fromEntries(filters.FEED_FILTERS.map(key => [key, key === 'runs'])));
+  feed.queries.set('[data-feed-filter]', []);
+  await lastFilter.emit('click');
+  assert.equal((feed.innerHTML.match(/aria-pressed="true"/g) || []).length, 7, 'clicking the last filter restores all selections');
+  assert.deepEqual(JSON.parse(JSON.stringify(savedFilters.at(-1))), {
+    feedFilters: Object.fromEntries(filters.FEED_FILTERS.map(key => [key, true])),
+  }, 'the complete reset is persisted in one preference patch');
   api.applyFeedFilterPrefs({ catalog: true });
   assert.equal((feed.innerHTML.match(/aria-pressed="true"/g) || []).length, 7, 'remote preference sync restores selected categories');
   token = 'lorekeeper';
@@ -683,5 +802,44 @@ if (!baseline) {
   await guestButton.emit('click');
   assert.ok(!feed.innerHTML.includes('feed.tmpl.run_started'), 'guests can filter locally');
   assert.equal(savedFilters.length, savedCount, 'guest filters do not write account preferences');
+}
+{
+  const series = { ...base, type: 'series_created', completedAt: Date.parse('2026-10-02T08:00:00Z') };
+  const book = { ...base, type: 'book_created', parentBookId: null, bookId: 31, bookName: 'First addition',
+    completedAt: Date.parse('2026-10-02T09:00:00Z') };
+  const latest = { ...book, bookId: 32, bookName: 'Latest addition',
+    completedAt: Date.parse('2026-10-02T11:00:00Z') };
+  const announcement = { ...base, type: 'announcement', createdAt: Date.parse('2026-10-02T07:00:00Z'),
+    completedAt: Date.parse('2026-10-02T08:00:00Z'), updatedAt: Date.parse('2026-10-02T11:30:00Z') };
+  const groupTime = () => feed.innerHTML.match(/feed-catalog-group.*?<time\b[^>]*datetime="([^"]+)"/s)?.[1];
+  payload = { entries: [series, book, announcement], pinned: null };
+  await api.loadFeed();
+  assert.equal(groupTime(), '2026-10-02T09:00:00.000Z');
+  payload = { ...payload, entries: [...payload.entries, latest] };
+  await api.loadFeed({ afterMutation: true });
+  assert.equal(groupTime(), '2026-10-02T11:00:00.000Z', 'a collapsed group picks up the newest addition on refresh');
+  assert.doesNotMatch(feed.innerHTML, /Latest addition/, 'the timestamp does not depend on mounting the child rows');
+  assert.match(feed.innerHTML, /feed-ann-heading.*?<time\b[^>]*datetime="2026-10-02T07:00:00.000Z"/s);
+}
+if (!baseline) {
+  const activity = (bookName, date) => ({ ...base, type: 'run_started', bookName, completedAt: Date.parse(date) });
+  token = 'midnight-test';
+  payload = { entries: [
+    activity('Midnight keeps this', '2026-09-04T00:00:00Z'),
+    activity('Midnight drops the whole day', '2026-09-03T23:59:59Z'),
+  ], pinned: null };
+  await api.loadFeed();
+  assert.ok(feed.innerHTML.includes('Midnight drops the whole day'));
+  const midnightId = [...timers.keys()].find(id => timerDelays.get(id) === 12 * 60 * 60 * 1000);
+  assert.ok(midnightId, 'the open feed schedules a refresh at midnight');
+  const midnight = timers.get(midnightId);
+  timers.delete(midnightId);
+  timerDelays.delete(midnightId);
+  const requestsBeforeMidnight = calls.length;
+  currentDate = '2026-10-03T00:00:00Z';
+  midnight();
+  assert.ok(feed.innerHTML.includes('Midnight keeps this'));
+  assert.ok(!feed.innerHTML.includes('Midnight drops the whole day'));
+  assert.equal(calls.length, requestsBeforeMidnight, 'the feed expires the card from cached entries');
 }
 console.log(JSON.stringify({ digest, cases: snapshots.length - 1 }));

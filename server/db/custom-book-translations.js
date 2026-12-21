@@ -47,19 +47,17 @@ db.prepare(`INSERT OR IGNORE INTO custom_book_translations (book_id, show_in_sas
   SELECT id, 1 FROM books WHERE id = 3549 AND name = 'Твоят първи покемон!'`).run();
 
 const publicTranslations = `
-  SELECT b.id FROM custom_book_translations t JOIN books b ON b.id = t.book_id
+  FROM custom_book_translations t JOIN books b ON b.id = t.book_id
   WHERE b.is_public = 1 AND b.is_container = 0
 `;
-const findPublicTranslations = db.prepare(`${publicTranslations} ORDER BY b.id`).pluck();
-const findSashiiCovers = db.prepare(`${publicTranslations}
-  AND t.show_in_sashii_search = 1 AND b.cover_path != ''
-  AND EXISTS (SELECT 1 FROM book_age_ratings r WHERE r.book_id = b.id AND r.age <= 7)
-  AND EXISTS (SELECT 1 FROM book_sections imported WHERE imported.book_id = b.id)
-  ORDER BY b.id
-`).pluck();
+const findPublicTranslations = db.prepare(`SELECT b.id ${publicTranslations} ORDER BY b.id`).pluck();
 
 function getPublicTranslationIds() {
   return findPublicTranslations.all();
+}
+
+function getPublicTranslationEditions() {
+  return db.prepare(`SELECT b.id, b.name, b.authors, b.language ${publicTranslations}`).all();
 }
 
 const findPublicTranslationSeries = db.prepare(`
@@ -80,9 +78,4 @@ function getPublicTranslationSeriesIds() {
   return findPublicTranslationSeries.all();
 }
 
-function resolveCoverSearchAlias(query) {
-  if (query?.trim().toLowerCase() !== 'sashii') return null;
-  return findSashiiCovers.all();
-}
-
-module.exports = { getPublicTranslationIds, getPublicTranslationSeriesIds, resolveCoverSearchAlias };
+module.exports = { getPublicTranslationIds, getPublicTranslationSeriesIds, getPublicTranslationEditions };

@@ -2,7 +2,7 @@
 export const definition = Object.freeze({
   "id": 130,
   "title": "Тайната на светещия мъх",
-  "family": "standalone",
+  "family": "glowing-moss",
   "stateKey": "sim130",
   "i18nPrefix": "battlesim130"
 });

@@ -7,6 +7,7 @@ const { generateToken } = require('./auth');
 const { isImpersonatingContext } = require('../impersonation-context');
 const { isCleanRun } = require('../clean-run');
 const { diamondInfoForUser } = require('./diamonds');
+const { emeraldInfoForUser, emeraldEarned } = require('./emeralds');
 const { rubyInfoForUser, createRubyCompletionChecker } = require('./rubies');
 let _rubyCompletionChecker;
 let _discoveryRubyChecker;
@@ -296,9 +297,9 @@ function setAppXpHook(fn) {
   _appXpHook = typeof fn === 'function' ? fn : null;
 }
 
-function reportGemReward(userId, { diamondDelta = 0, rubyDelta = 0 }) {
-  if (isImpersonatingContext() || !(diamondDelta > 0 || rubyDelta > 0)) return;
-  try { _appXpHook?.({ userId, diamondDelta, rubyDelta }); } catch (_) {}
+function reportGemReward(userId, { diamondDelta = 0, rubyDelta = 0, emeraldDelta = 0 }) {
+  if (isImpersonatingContext() || !(diamondDelta > 0 || rubyDelta > 0 || emeraldDelta > 0)) return;
+  try { _appXpHook?.({ userId, diamondDelta, rubyDelta, emeraldDelta }); } catch (_) {}
 }
 
 const _awardCoinsTx = db.transaction((userId, event, ref, amount) => {
@@ -343,33 +344,33 @@ const _claimBonusGcTx = db.transaction((userId) => {
     ? db.prepare('SELECT diamonds_earned FROM user_diamonds WHERE user_id=?').get(userId)?.diamonds_earned || 0 : null;
   const beforeRubies = _appXpHook
     ? db.prepare('SELECT rubies_earned FROM user_rubies WHERE user_id=?').get(userId)?.rubies_earned || 0 : null;
+  const beforeEmeralds = emeraldEarned(db,userId);
   if (!awardCoins(userId, 'bonus_gc_claim', Date.now(), 1)) return { error: 'nothing_to_claim' };
   db.prepare('UPDATE users SET pending_bonus_gc = 0 WHERE id = ?').run(userId);
   const afterDiamonds = beforeDiamonds === null ? 0
     : db.prepare('SELECT diamonds_earned FROM user_diamonds WHERE user_id=?').get(userId)?.diamonds_earned || 0;
   const afterRubies = beforeRubies === null ? 0
     : db.prepare('SELECT rubies_earned FROM user_rubies WHERE user_id=?').get(userId)?.rubies_earned || 0;
+  const emeraldDelta = emeraldEarned(db,userId)-beforeEmeralds;
   const claims = db.prepare('SELECT lucky_coins_claimed FROM user_diamonds WHERE user_id = ?').get(userId).lucky_coins_claimed;
   awardXp(userId, 'lucky_coin_claim', claims, luckyCoinClaimXp(claims));
   return { ok: true, diamondDelta: beforeDiamonds === null ? 0 : afterDiamonds - beforeDiamonds,
-    rubyDelta: beforeRubies === null ? 0 : afterRubies - beforeRubies };
+    rubyDelta: beforeRubies === null ? 0 : afterRubies - beforeRubies, emeraldDelta };
 });
 
 // Same central safety net as awardCoins/awardXp above.
 function claimBonusGc(userId) {
   if (isImpersonatingContext()) return { error: 'impersonating' };
   const result = _claimBonusGcTx.immediate(userId);
-  if (result.diamondDelta > 0 || result.rubyDelta > 0) {
-    try { _appXpHook?.({ userId, diamondDelta: result.diamondDelta, rubyDelta: result.rubyDelta }); } catch (_) {}
-  }
+  reportGemReward(userId,result);
   return result;
 }
 
-function notifyCompanionJobChanged(userId) {
+function notifyCompanionProgressChanged(userId) {
   try { _appXpHook?.({ userId, companionJobChanged: true }); } catch (_) {}
 }
 
-const _awardXpTx = db.transaction((userId, event, ref, amount, seasonalEligible = true) => {
+const _awardXpTx = db.transaction((userId, event, ref, amount, seasonalEligible = true, earnedAt) => {
   const retroactiveLuckyCoin = event === 'lucky_coin_xp_backfill';
   // A corrected premature announcement already received its XP and mining credit.
   // Publish it when mapping actually finishes without paying for it a second time.
@@ -401,7 +402,7 @@ const _awardXpTx = db.transaction((userId, event, ref, amount, seasonalEligible 
   if (!(normalRoom > 0 && (amount > 0 || event === 'idle_heartbeat'))
     && !(event !== 'idle_heartbeat' && !retroactiveLuckyCoin && jobRoom > 0)) {
     recordCappedActivityGems(db, userId, event, ref);
-    if (companions?.recordJobEvent(userId, event, { ref, capped: true })) notifyCompanionJobChanged(userId);
+    if (companions?.recordJobEvent(userId, event, { ref, capped: true })) notifyCompanionProgressChanged(userId);
     return false;
   }
   if (!seasonalEligible) {
@@ -436,9 +437,9 @@ const _awardXpTx = db.transaction((userId, event, ref, amount, seasonalEligible 
   const r = db.prepare(
     'INSERT OR IGNORE INTO xp_events (user_id, event, ref) VALUES (?, ?, ?)'
   ).run(userId, event, ref);
-  let companionJobChanged = false;
+  let companionProgressChanged = false;
   if (r.changes > 0) {
-    companionJobChanged = companions?.recordJobEvent(userId, event, { ref }) ?? false;
+    companionProgressChanged = companions?.recordJobEvent(userId, event, { ref }) ?? false;
     if (!retroactiveLuckyCoin && event !== 'lucky_coin_claim') {
       _rollBonusGc(userId, beforeXp, before?.pending_bonus_gc, before?.bonus_gc_chance_purchased);
     }
@@ -446,9 +447,10 @@ const _awardXpTx = db.transaction((userId, event, ref, amount, seasonalEligible 
   }
   if (r.changes > 0 && boosted > 0) {
     db.prepare('UPDATE users SET xp = xp + ?, xp_from_boost = xp_from_boost + ?, xp_boost_carry = ? WHERE id = ?').run(boosted, extraWhole, newCarry, userId);
-    companions?.grant(userId, boosted);
+    // The companion's bonus goes to the player. It cannot train the same companion again.
+    companionProgressChanged = companions?.grant(userId, event, boosted - companionXp) || companionProgressChanged;
     if (event === 'idle_heartbeat') db.prepare('UPDATE users SET heartbeat_xp_earned = heartbeat_xp_earned + ? WHERE id = ?').run(boosted, userId);
-    if (!retroactiveLuckyCoin) recordSeasonParticipation(db, userId, event, undefined, ref);
+    if (!retroactiveLuckyCoin) recordSeasonParticipation(db, userId, event, earnedAt, ref);
     try { _appXpHook?.({ userId, xpDelta: boosted }); } catch (_) {}
     const after    = db.prepare('SELECT xp FROM users WHERE id = ?').get(userId)?.xp ?? 0;
     const lvBefore = computeLevel(beforeXp);
@@ -458,7 +460,7 @@ const _awardXpTx = db.transaction((userId, event, ref, amount, seasonalEligible 
     for (let lv = lvBefore + 1; lv <= lvAfter; lv++) {
       const tmplId = _tmplRow.get()?.id ?? null;
       if (ins.run(userId, 'level_up', String(lv), tmplId).changes && companions?.recordJobEvent(userId, 'level_up', { ref: String(lv) })) {
-        companionJobChanged = true;
+        companionProgressChanged = true;
       }
       _insertNotif.run(userId, 'level_up', JSON.stringify({ level: lv, title: getTitleForLevel(lv) }));
       awardCoins(userId, 'level_up_coin', lv, 1);
@@ -478,29 +480,30 @@ const _awardXpTx = db.transaction((userId, event, ref, amount, seasonalEligible 
     }
   }
   if (!seasonalEligible) db.prepare('UPDATE user_job_xp SET seasonal_bonus_eligible=1 WHERE user_id=?').run(userId);
-  if (companionJobChanged) notifyCompanionJobChanged(userId);
+  if (companionProgressChanged) notifyCompanionProgressChanged(userId);
   return r.changes > 0;
 });
 
 function getProgressionSnapshot(userId) {
-  return db.prepare(`SELECT
+  const snapshot = db.prepare(`SELECT
     COALESCE((SELECT diamonds_earned FROM user_diamonds WHERE user_id=?),0) AS earned,
     COALESCE((SELECT rubies_earned FROM user_rubies WHERE user_id=?),0) AS completionEarned,
     COALESCE((SELECT xp FROM user_job_xp WHERE user_id=?),0) AS jobXp,
     COALESCE((SELECT xp FROM users WHERE id=?),0) AS normalXp`).get(userId, userId, userId, userId);
+  return { ...snapshot, emeraldEarned:emeraldEarned(db,userId) };
 }
 
 // Same central safety net as awardCoins above.
-function awardXp(userId, event, ref, amountOverride = null) {
+function awardXp(userId, event, ref, amountOverride = null, earnedAt = undefined) {
   if (isImpersonatingContext()) return false;
   // Seasonal rewards are independent of cosmetic preferences. Apply before normal
   // boosts/caps and retain the same event/ref, so retries cannot earn a second award.
-  const multiplier = event === 'lucky_coin_xp_backfill' ? 1 : seasonalXpMultiplier(event, undefined, { db, ref, userId });
+  const multiplier = event === 'lucky_coin_xp_backfill' ? 1 : seasonalXpMultiplier(event, earnedAt, { db, ref, userId });
   const amount = (amountOverride ?? getXpAmount(event)) * multiplier;
   // Reuse the mining snapshot for feed changes, including a main level-up event
   // awarded during a heartbeat. Job events themselves never award XP or coins.
   const before = (_xpFeedHook || (_appXpHook && event !== 'idle_heartbeat')) ? getProgressionSnapshot(userId) : null;
-  const awarded = _awardXpTx(userId, event, String(ref), amount, seasonalContributionEligible(db, event, ref));
+  const awarded = _awardXpTx(userId, event, String(ref), amount, seasonalContributionEligible(db, event, ref), earnedAt);
   // These milestones appear in the feed without starting or ending a run.
   // Notify immediately even when neither player nor Job Level changes.
   if (awarded && /^(discover_all|visit_all)(_(series|anthology))?$/.test(event)) {
@@ -514,6 +517,7 @@ function awardXp(userId, event, ref, amountOverride = null) {
     if (after.earned > before.earned) {
       try { _appXpHook?.({ userId, diamondDelta: after.earned - before.earned }); } catch (_) {}
     }
+    if (after.emeraldEarned > before.emeraldEarned) reportGemReward(userId,{emeraldDelta:after.emeraldEarned-before.emeraldEarned});
     if (after.completionEarned > before.completionEarned) {
       try { _appXpHook?.({ userId, rubyDelta: after.completionEarned - before.completionEarned }); } catch (_) {}
     }
@@ -539,17 +543,14 @@ function awardIdleHeartbeatXp(userId) {
     const room       = Math.max(0, xpForLevel(curLevel + 1) - 1 - curXp);
     const add        = Math.min(Math.floor((base * curLevel * 0.1 + (row?.bonus_heartbeat_xp ?? 0) * 0.1)
       * seasonalXpMultiplier('idle_heartbeat')), room);
-    const companions = getCompanionProgression(db);
-    const jobChanged = db.transaction(() => {
-      const changed = companions?.recordJobEvent(userId, 'idle_heartbeat', { ref: minuteRef, capped: true });
-      if (add <= 0) return changed;
-      db.prepare('UPDATE users SET xp = xp + ? WHERE id = ?').run(add, userId);
-      companions?.grant(userId, add);
-      db.prepare('UPDATE users SET heartbeat_xp_earned = heartbeat_xp_earned + ? WHERE id = ?').run(add, userId);
-      recordSeasonParticipation(db, userId, 'idle_heartbeat');
-      return changed;
-    })();
-    if (jobChanged) notifyCompanionJobChanged(userId);
+    if (add > 0) {
+      db.transaction(() => {
+        db.prepare('UPDATE users SET xp = xp + ? WHERE id = ?').run(add, userId);
+        getCompanionProgression(db)?.grant(userId, add);
+        db.prepare('UPDATE users SET heartbeat_xp_earned = heartbeat_xp_earned + ? WHERE id = ?').run(add, userId);
+        recordSeasonParticipation(db, userId, 'idle_heartbeat');
+      })();
+    }
     _rollBonusGc(userId, curXp, row?.pending_bonus_gc, row?.bonus_gc_chance_purchased);
     const pendingAfter = db.prepare('SELECT pending_bonus_gc FROM users WHERE id = ?').get(userId)?.pending_bonus_gc;
     return { awarded: add > 0, coinRolled: !row?.pending_bonus_gc && !!pendingAfter, heartbeatCoinsAwarded };
@@ -597,12 +598,11 @@ function getUserXpInfo(userId) {
   const companions = getCompanionProgression(db);
   return { ...info, shopCoinsSpent: goldShopSpent(db, userId),
     companionUpgradeCost: companions?.nextUpgradeCost(userId) ?? null,
-    companionRewards: companions?.rewardSnapshot(userId),
     eventXp: row?.event_xp || 0, jobXp: row?.job_xp || 0, jobLevelCap: row?.job_level_cap || 0,
     jobLevel: computeLevel(row?.job_xp || 0),
     bronzeBalance: heartbeats % 100, silverBalance: Math.floor(heartbeats / 100) % 100,
     heartbeatXpEarned: row?.heartbeat_xp_earned || 0,
-    heartbeatGoldEarned: Math.floor(heartbeats / 10000), ...diamondInfoForUser(userId, row, info.level), ...rubyInfoForUser(db, userId) };
+    heartbeatGoldEarned: Math.floor(heartbeats / 10000), ...diamondInfoForUser(userId, row, info.level), ...rubyInfoForUser(db, userId), ...emeraldInfoForUser(db, userId, companions?.rewardSnapshot(userId)) };
 }
 
 // Admin lists use the same calculations with two queries for the whole user set.
@@ -811,7 +811,8 @@ function _checkGroupWonAll(userId, seriesId, parentBookId) {
 // Keep every simulator history key in this shared list so new simulators receive outcome XP.
 const SIM_HISTORY_KEYS = ['sim829', 'sim8', 'sim286', 'sim198', 'sim199', 'sim200', 'sim186', 'sim201', 'sim202', 'sim203', 'sim83', 'sim86', 'sim114', 'sim115', 'sim123', 'sim130', 'sim92', 'sim108', 'sim216', 'sim193', 'sim217', 'sim526', 'sim527', 'sim528', 'sim529', 'sim530', 'sim531', 'sim532', 'sim533', 'sim322', 'sim323', 'sim324', 'sim325', 'sim122', 'sim80', 'sim4366', 'sim4367', 'sim4368', 'sim4369', 'sim4370', 'sim4371', 'sim4372', 'sim82', 'sim4373', 'sim118', 'sim218', 'sim430', 'sim204', 'sim205', 'sim206', 'sim207', 'sim208', 'sim209', 'sim210', 'sim211', 'sim212', 'sim213', 'sim214', 'sim215', 'sim219', 'sim220', 'sim221', 'sim222', 'sim224', 'sim370', 'sim375', 'sim376', 'sim377', 'sim378', 'sim78', 'sim107', 'sim135', 'sim223', 'sim317', 'sim318', 'sim319', 'sim320', 'sim397', 'sim321', 'sim398', 'sim399', 'sim414', 'sim415', 'sim416', 'sim225', 'sim431', 'sim432', 'sim226', 'sim227', 'sim228', 'sim229', 'sim230', 'sim231', 'sim232', 'sim233','sim434', 'sim435', 'sim436', 'sim437', 'sim438', 'sim439', 'sim440', 'sim441', 'sim462', 'sim463', 'sim464', 'sim465', 'sim468', 'sim234', 'sim235', 'sim716', 'sim734', 'sim739', 'sim740', 'sim753', 'sim760', 'sim772', 'sim781', 'sim869', 'sim871', 'sim161', 'sim877', 'sim881', 'sim882', 'sim236', 'sim237', 'sim238', 'sim239', 'sim240', 'sim241', 'sim242', 'sim243', 'sim244', 'sim245', 'sim246', 'sim247', 'sim248', 'sim249', 'sim250', 'sim251', 'sim252', 'sim259', 'sim260', 'sim273', 'sim433', 'sim541', 'sim661', 'sim696', 'sim263', 'sim264', 'sim253', 'sim267', 'sim256', 'sim257', 'sim258', 'sim255', 'sim254', 'sim272', 'sim274', 'sim275', 'sim276', 'sim278', 'sim279', 'sim280', 'sim400', 'sim401', 'sim402', 'sim412', 'sim481', 'sim491', 'sim486', 'sim521', 'sim522', 'sim523', 'sim524', 'sim534', 'sim535', 'sim536', 'sim537', 'sim539', 'sim550', 'sim551', 'sim548', 'sim555', 'sim557', 'sim567', 'sim570', 'sim581', 'sim269', 'sim636', 'sim644', 'sim648', 'sim654', 'sim658', 'sim663'];
 
-SIM_HISTORY_KEYS.push('sim338', 'sim339', 'sim340', 'sim341', 'sim342', 'sim343', 'sim344', 'sim345', 'sim346', 'sim347', 'sim348', 'sim349');
+SIM_HISTORY_KEYS.push('sim4471', 'sim84', 'sim4436', 'sim4496', 'sim4498', 'sim4499', 'sim4502', 'sim4503', 'sim4505', 'sim4507', 'sim4508', 'sim4510', 'sim4513', 'sim4515', 'sim4516', 'sim4518', 'sim4519', 'sim4521', 'sim4522', 'sim4524', 'sim4527');
+SIM_HISTORY_KEYS.push('sim4461', 'sim4469', 'sim4470', 'sim4472', 'sim4494', 'sim4467', 'sim4465', 'sim4462', 'sim4459', 'sim4457', 'sim4454', 'sim4452', 'sim4450', 'sim4449', 'sim4448', 'sim4446', 'sim4444', 'sim4442', 'sim4440', 'sim4439', 'sim4437', 'sim4432', 'sim4433', 'sim4434', 'sim4435', 'sim338', 'sim339', 'sim340', 'sim341', 'sim342', 'sim343', 'sim344', 'sim345', 'sim346', 'sim347', 'sim348', 'sim349');
 SIM_HISTORY_KEYS.push('sim665', 'sim671', 'sim672', 'sim674', 'sim675', 'sim676', 'sim677', 'sim678', 'sim679', 'sim680', 'sim689', 'sim690', 'sim700', 'sim706', 'sim710', 'sim718', 'sim722', 'sim723', 'sim724', 'sim728', 'sim735', 'sim757', 'sim768', 'sim769', 'sim773', 'sim783', 'sim797', 'sim807', 'sim808', 'sim809', 'sim810', 'sim812', 'sim817', 'sim832');
 SIM_HISTORY_KEYS.push('sim833');
 SIM_HISTORY_KEYS.push('sim838');
@@ -883,7 +884,10 @@ SIM_HISTORY_KEYS.push('sim4294', 'sim4295', 'sim4296', 'sim4299', 'sim4300');
 SIM_HISTORY_KEYS.push('sim4301');
 SIM_HISTORY_KEYS.push('sim4302', 'sim4303', 'sim4304');
 SIM_HISTORY_KEYS.push('sim4305', 'sim4306', 'sim4307', 'sim4308', 'sim4309', 'sim4315');
-SIM_HISTORY_KEYS.push('sim4374', 'sim4375', 'sim4376', 'sim4377', 'sim4378', 'sim4396', 'sim4397', 'sim4398', 'sim4399', 'sim4400', 'sim4401', 'sim4402', 'sim4403', 'sim4404', 'sim4406', 'sim4407', 'sim4408', 'sim4409', 'sim4410', 'sim4411', 'sim4412', 'sim4413', 'sim4414', 'sim4415', 'sim4416', 'sim4417');
+SIM_HISTORY_KEYS.push('sim4374', 'sim4375', 'sim4376', 'sim4377', 'sim4378', 'sim4396', 'sim4397', 'sim4398', 'sim4399', 'sim4400', 'sim4401', 'sim4402', 'sim4403', 'sim4404', 'sim4406', 'sim4407', 'sim4408', 'sim4409', 'sim4410', 'sim4411', 'sim4412', 'sim4413', 'sim4414', 'sim4415', 'sim4416', 'sim4417', 'sim1415', 'sim4425', 'sim4405', 'sim4418', 'sim4419', 'sim4420', 'sim4421', 'sim4426', 'sim4422', 'sim4427', 'sim4428', 'sim4429', 'sim1348', 'sim4423', 'sim4424', 'sim4430', 'sim4431');
+SIM_HISTORY_KEYS.push('sim70', 'sim442', 'sim4245', 'sim4246', 'sim4247', 'sim4248', 'sim4249', 'sim4250', 'sim4251', 'sim4252', 'sim4253', 'sim4254', 'sim4255', 'sim4256', 'sim4257', 'sim4258', 'sim4259', 'sim4260', 'sim4261', 'sim4262', 'sim4263', 'sim4264', 'sim4265', 'sim4267', 'sim4268', 'sim4269', 'sim4270', 'sim4271', 'sim4272', 'sim4273', 'sim4274', 'sim4275', 'sim4290', 'sim4292', 'sim4316');
+SIM_HISTORY_KEYS.push('sim4506');
+SIM_HISTORY_KEYS.push('sim4509');
 const RETIRED_SIM_HISTORY_KEYS = ['sim758', 'sim2116'];
 const CUSTOM_NODE_SHAPES = new Set(['roundedSquare', 'hexagon', 'triangle', 'octagon', 'trapezoid']);
 

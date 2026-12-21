@@ -11,6 +11,7 @@ const {
   _getPdfSize,
 } = require('./db/connection');
 const { getRandomTagline, getRandomLevelUpTemplate, getRandomJoinTemplate, getRandomNotFoundTemplate } = require('./db/content');
+const { testerAccountIds } = require('./tester-accounts');
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
@@ -618,7 +619,8 @@ db.exec(`
 `);
 
 // Identify protected/admin accounts by stable IDs, never editable usernames.
-db.prepare(`UPDATE users SET is_protected = 1 WHERE id IN (1, 17) AND is_protected = 0`).run();
+const protectAccount = db.prepare('UPDATE users SET is_protected = 1 WHERE id = ? AND is_protected = 0');
+for (const id of [1, ...testerAccountIds]) protectAccount.run(id);
 db.prepare(`UPDATE users SET is_admin = 1 WHERE id = 1 AND is_admin = 0`).run();
 
 // feedback.user_id is nullable (migrated) - no migration needed here.
@@ -813,6 +815,16 @@ if (hasColumn('books', 'user_id')) {
 if (!hasColumn('books', 'max_section_number')) {
   db.exec('ALTER TABLE books ADD COLUMN max_section_number INTEGER DEFAULT NULL');
 }
+if (!hasColumn('books', 'language')) {
+  db.transaction(() => {
+    db.exec('ALTER TABLE books ADD COLUMN language TEXT');
+    if (hasColumn('custom_book_translations', 'language')) {
+      db.exec(`UPDATE books SET language = (
+        SELECT language FROM custom_book_translations WHERE book_id = books.id
+      ) WHERE id IN (SELECT book_id FROM custom_book_translations WHERE language IS NOT NULL)`);
+    }
+  })();
+}
 
 if (!hasColumn('sessions', 'expires_at')) {
   try { db.exec(`ALTER TABLE sessions ADD COLUMN expires_at INTEGER`); } catch (_) {}
@@ -837,7 +849,7 @@ if (hasColumn('sessions', 'expires_at')) {
 
 require('./db/nsfw').initializeNsfw(db);
 require('./db/book-age-ratings').initializeBookAgeRatings(db);
-require('./db/cyrillic-cover-preference').backfillCyrillicCoverPreference(db);
+require('./db/cover-language-preference').backfillCoverLanguages(db);
 
 const {
   hashPassword, verifyPassword, generateToken,
@@ -1041,6 +1053,9 @@ require('./db/vote-gems').initializeVoteGems(db);
 require('./db/notification-policy').initializeNotificationPolicy(db);
 require('./db/gem-rebrand').retireExchangeUpgrade(db);
 require('./db/job-digging').migrateJobDigging(db, coinBalance);
+require('./db/companion-event-progression').migrateCompanionEventProgression(db, {
+  coinBalance, computeLevel, xpConfig: getXpConfig(), normalCap: companionPlayerCaps.get().normalLevel, xpForLevel,
+});
 initializeGoldShopSpending(db);
 require('./db/rubies').backfillRubies(db);
 require('./db/job-level-rubies').initializeJobLevelRubies(db);
@@ -1054,3 +1069,4 @@ require('./db/not-found-templates').initializeNotFoundTemplates(db);
 require('./db/book-discovery-rubies').initializeBookDiscoveryRubies(db);
 require('./db/completion-reward-conversion').initializeCompletionRewardConversion(db);
 require('./db/lucky-coin-xp').backfillLuckyCoinXp(db, awardXp);
+require('./db/emeralds').initializeEmeralds(db);

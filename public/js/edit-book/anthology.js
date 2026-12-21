@@ -1,3 +1,4 @@
+import { setupEditionLanguageSelect } from '../books/language-select.js';
 import { coverThumbnailUrl } from '../covers/thumbnail.js';
 import { editState } from './state.js';
 import { apiFetch } from '../core/state.js';
@@ -9,7 +10,7 @@ import { formatFileSize, _acceptPdfSelection, _setPdfInlineLabel, _setPdfCurrent
 import { validateIsbn, validateIssn, validateAsin } from './validators.js';
 import { _populateSeriesSelect } from './selectors.js';
 
-export function openEditCompModal({ bookId, initialName, initialIsbn = '', initialIssn = '', initialAsin = '', initialCoverUrl = null, initialPdfPath = null, initialPdfSize = null, initialPages = '', initialAuthors = '', initialDescription = '', initialSeriesName = '', initialSeriesNumber = '', initialIsPublic = false, onSave }) {
+export function openEditCompModal({ bookId, initialName, initialIsbn = '', initialIssn = '', initialAsin = '', initialCoverUrl = null, initialPdfPath = null, initialPdfSize = null, initialPages = '', initialAuthors = '', initialDescription = '', initialLanguage = null, initialSeriesName = '', initialSeriesNumber = '', initialIsPublic = false, onSave }) {
   const session = ++editState._anthologySession;
   const isCurrent = () => session === editState._anthologySession && document.getElementById('edit-comp-overlay').classList.contains('active');
   editState._eccBookId = bookId; editState._eccCover = null; editState._eccPdf = null;
@@ -19,6 +20,7 @@ export function openEditCompModal({ bookId, initialName, initialIsbn = '', initi
   document.getElementById('ecc-issn').value        = initialIssn || '';
   document.getElementById('ecc-pages').value       = initialPages || '';
   document.getElementById('ecc-authors').value     = initialAuthors || '';
+  setupEditionLanguageSelect('ecc-language', initialLanguage);
   document.getElementById('ecc-description').value = initialDescription || '';
   document.getElementById('ecc-series-num').value  = initialSeriesNumber || '';
   document.getElementById('ecc-public').checked    = !!initialIsPublic;
@@ -96,7 +98,7 @@ export function openEditCompModal({ bookId, initialName, initialIsbn = '', initi
     const seriesNum   = document.getElementById('ecc-series-num').value.trim() || null;
     _setButtonsDisabled(['ecc-save', 'ecc-cancel'], true);
     try {
-      await onSave(name, isbn, issn, asin, pages, authors, description, isPublic, seriesName, seriesNum);
+      await onSave(name, isbn, issn, asin, pages, authors, description, isPublic, seriesName, seriesNum, document.getElementById('ecc-language').value || null);
       if (isCurrent()) await saveNsfwToggle('ecc', 'books', bookId);
       if (isCurrent()) document.getElementById('edit-comp-overlay').classList.remove('active');
     } catch (error) {

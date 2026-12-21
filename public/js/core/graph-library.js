@@ -7,14 +7,17 @@ export function ensureGraphLibrary() {
   pending = new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = '/vendor/vis-network/vis-network.min.js';
-    script.onload = () => {
-      if (window.vis) resolve();
-      else fail();
-    };
+    const timeout = setTimeout(() => fail(), 15000);
     const fail = () => {
+      clearTimeout(timeout);
       script.remove();
       pending = null;
       reject(new Error('Could not load graph library'));
+    };
+    script.onload = () => {
+      if (!window.vis) return fail();
+      clearTimeout(timeout);
+      resolve();
     };
     script.onerror = fail;
     document.head.appendChild(script);

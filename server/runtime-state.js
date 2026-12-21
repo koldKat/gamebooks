@@ -300,6 +300,7 @@ const MIME = {
   '.webp': 'image/webp',
   '.avif': 'image/avif',
   '.svg':  'image/svg+xml',
+  '.mp4':  'video/mp4',
   '.pdf':  'application/pdf',
   '.txt':  'text/plain; charset=utf-8',
   '.xml':  'application/xml; charset=utf-8',

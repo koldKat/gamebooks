@@ -1,5 +1,13 @@
 // English translations: simulator 114.
 export default {
+    'battlesim114.ui.gauntlet': 'Бойна ръкавица (+1 Сила)',
+    'battlesim114.ui.gold-mail': 'Златна ризница (щетите са 1)',
+    'battlesim114.ui.elixir': 'Еликсир на силата (+2 Сила за тази битка)',
+    'battlesim114.ui.unarmed': 'Ръкопашен бой (1 щета, до 3 загубени точки)',
+    'battlesim114.ui.first-hit': 'Прекъсни боя след първи получен удар',
+    'battlesim114.status.encounter_lost': 'Загуби схватката. Провери съответния епизод.',
+    'battlesim114.log.encounter_lost': '{skull} Загуби схватката.',
+    'battlesim114.ui.enemy': 'врагът',
     'battlesim114.ui.title':          'Симулатор - Огнена пустиня',
     'battlesim114.status.not_ready':  'Хвърли начални точки, за да започнеш.',
     'battlesim114.status.fallen':     'Ти падна в битката. Нулирай, за да опиташ отново.',

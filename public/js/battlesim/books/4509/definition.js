@@ -1,0 +1,1 @@
+export const definition = Object.freeze({ id: 4509, title: 'Damned Land', family: 'devils-eye', language: 'en', stateKey: 'sim4509', i18nPrefix: 'battlesim4509', defaults: Object.freeze({ strength: 10, life: 30 }) });

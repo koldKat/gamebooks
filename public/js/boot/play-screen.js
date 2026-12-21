@@ -22,16 +22,31 @@ import { _loadingGraphSvg, _refreshInvDisplay, setDiceRollerVisible, setGuideVis
 import { _pushNav, _lockView } from './navigation.js';
 import { showBooks } from './landing.js';
 import { captureLibraryScroll } from './library-scroll.js';
+import { setTutorialPreviewVisible } from './video.js';
 
-export async function showMain(bookId, isbn = null, issn = null, asin = null, cover = null, pdfPath = null, pages = null, authors = null, description = null, discoverableSections = null, isPublic = false, isCreator = true, seriesName = null, seriesNumber = null, isContainer = false, parentBookId = null, bookOrder = null) {
+export async function showMain(bookId, ...bookDetails) {
+  try {
+    return await openPlayScreen(bookId, ...bookDetails);
+  } catch (error) {
+    console.error('Could not open play area for book', bookId, error);
+    document.querySelector('#graph-container .graph-loading')?.remove();
+    document.querySelector('#sidebar .sidebar-loading')?.remove();
+    _lockView(null);
+    const booksReady = showBooks();
+    showAlert(t('graph.load_failed'));
+    await booksReady;
+    return false;
+  }
+}
+
+async function openPlayScreen(bookId, isbn = null, issn = null, asin = null, cover = null, pdfPath = null, pages = null, authors = null, description = null, discoverableSections = null, isPublic = false, isCreator = true, seriesName = null, seriesNumber = null, isContainer = false, parentBookId = null, bookOrder = null) {
   if (_isMobile()) { showBooks(); return false; }
   // Portals switch books directly, without hiding the play screen first.
   // Invalidate the old notebook even when the destination has notes unpinned.
   hideNotesUI();
   _lockView('book', 1500);
   document.body.classList.remove('promo-active');
-  const _pvi2 = document.getElementById('login-promo-video-iframe');
-  if (_pvi2) _pvi2.src = '';
+  setTutorialPreviewVisible(false);
   captureLibraryScroll();
   document.getElementById('landing-wrapper').style.display = 'none';
   // Hide the sibling landing background layers and stop rotation while playing.
@@ -62,6 +77,7 @@ export async function showMain(bookId, isbn = null, issn = null, asin = null, co
   bootState._currentBook.pages                = pages;
   bootState._currentBook.authors              = authors;
   bootState._currentBook.description          = description;
+  bootState._currentBook.language             = _bk?.language ?? null;
   bootState._currentBook.discoverableSections = discoverableSections;
   setDiscoverableLimit(discoverableSections);
   bootState._currentBook.isPublic             = !!isPublic;
@@ -97,18 +113,20 @@ export async function showMain(bookId, isbn = null, issn = null, asin = null, co
   }
   const _sidebarEl = document.getElementById('sidebar');
   if (_sidebarEl) {
+    _sidebarEl.querySelector('.sidebar-loading')?.remove();
     _sidebarEl.insertAdjacentHTML('beforeend', `<div class="sidebar-loading">${_loadingGraphSvg()}<span>${t('graph.loading')}</span></div>`);
   }
   // Stop old graph timers/streams before replacing the singleton. Never initialize
   // a writable empty canvas when loading saved progress fails.
   disconnectPartySSE();
   destroyNetwork();
+  const loadController = new AbortController();
+  const timeout = setTimeout(() => loadController.abort(), 15000);
   try {
-    await Promise.all([loadState(bookId, { strict: true }), ensureGraphLibrary()]);
-  } catch (_) {
-    await showBooks();
-    showAlert('Could not load saved progress. Please reopen the book.');
-    return false;
+    await Promise.all([loadState(bookId, { signal: loadController.signal }), ensureGraphLibrary()]);
+  } finally {
+    clearTimeout(timeout);
+    loadController.abort();
   }
   if (bootState._currentBook.isOpenWorld && bootState._currentBook.seriesId) {
     const seriesRuns = await _syncSeriesRuns(bootState._currentBook.seriesId);
@@ -182,14 +200,15 @@ export async function showMain(bookId, isbn = null, issn = null, asin = null, co
   setInventoryVisible(true);
   _refreshInvDisplay();
   setEquipmentVisible(true);
-  await showBattleSimForBook(bookId);
   // Use server-provided reading availability; no extra account check is needed.
   setLiveReadVisible(!!_bk?.hasLiveReading);
   setDiceRollerVisible(true);
   setGuideVisible(true);
-  if (state.notesPinned) {
-    await loadNotesForBook(bookId);
-  }
   connectPartySSE(bookId);
+  // The graph and reader are ready even while these optional panels load.
+  void showBattleSimForBook(bookId).catch(error => console.warn('Could not show battle simulator', bookId, error));
+  if (state.notesPinned) {
+    void loadNotesForBook(bookId).catch(error => console.warn('Could not show notebook', bookId, error));
+  }
   return true;
 }

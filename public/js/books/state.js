@@ -15,7 +15,3 @@ export const booksState = {
   _booksListFingerprint: null,
   renderBooksList: null,
 };
-
-export const _BOOKS_LS_KEY = 'books_list_v1';
-export const _SERIES_LS_KEY = 'series_list_v1';
-export const _STASHES_LS_KEY = 'stashes_list_v1';

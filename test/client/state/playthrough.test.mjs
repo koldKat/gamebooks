@@ -1,6 +1,9 @@
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { state, currentPlaythrough, currentSection } from '../../../public/js/core/state.js';
+import {
+  state, currentPlaythrough, currentSection, setCurrentBookId,
+  setOnViewingPtChange, setViewingPt, viewingPt, viewingPtIndex,
+} from '../../../public/js/core/state.js';
 
 // state is a shared module-level singleton (same instance every import, per
 // ES module caching) - reset the fields these two functions actually read
@@ -50,4 +53,29 @@ describe('currentSection', () => {
     state.activePtIndex = 0;
     assert.equal(currentSection(), null);
   });
+});
+
+test('a full browser storage quota does not prevent viewing a completed run', () => {
+  const run = { path: [1, 7], completed: true };
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { setItem() { throw new DOMException('Storage is full', 'QuotaExceededError'); } },
+  });
+  state.playthroughs = [run];
+  setCurrentBookId(1414);
+  let notifiedRun;
+  setOnViewingPtChange(pt => { notifiedRun = pt; });
+  try {
+    setViewingPt(run);
+    assert.equal(viewingPt, run);
+    assert.equal(viewingPtIndex, 0);
+    assert.equal(notifiedRun, run);
+  } finally {
+    setOnViewingPtChange(null);
+    setCurrentBookId(null);
+    setViewingPt(null);
+    if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+    else delete globalThis.localStorage;
+  }
 });

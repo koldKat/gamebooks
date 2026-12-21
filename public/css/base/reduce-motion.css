@@ -34,8 +34,10 @@ body.reduce-motion .choices-input--pulse {
 }
 
 .books-header {
+  --books-header-row-height: 32px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) fit-content(50%);
+  grid-template-rows: auto minmax(var(--books-header-row-height), auto);
   align-items: center;
   gap: 0.25rem;
   overflow: hidden;
@@ -70,11 +72,16 @@ body.reduce-motion .choices-input--pulse {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  padding: 0.15em 0.2em;
+  min-height: var(--books-header-row-height);
+  padding: 0 0.2em;
   line-height: 1;
   display: inline-flex;
   flex-shrink: 0;
   transition: color 0.12s;
+}
+
+.books-search-toggle svg {
+  transform: translateY(0.5px);
 }
 
 .books-search-toggle:hover {
@@ -85,6 +92,7 @@ body.reduce-motion .choices-input--pulse {
   grid-row: 2;
   grid-column: 1 / -1;
   display: none;
+  align-self: stretch;
   align-items: center;
   gap: 0;
   flex: 1 1 auto;
@@ -93,6 +101,7 @@ body.reduce-motion .choices-input--pulse {
 }
 
 .books-search-inline input {
+  align-self: stretch;
   width: 100%;
   min-width: 0;
   display: block;
@@ -189,7 +198,7 @@ body.books-searching #books-search-close {
   gap: 0.25rem;
 }
 
-.books-header #profile-btn {
+body:not(.books-searching) .books-header #profile-btn {
   display: inline-flex;
 }
 

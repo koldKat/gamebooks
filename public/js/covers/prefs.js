@@ -1,4 +1,4 @@
-import { _setCoverFavoritesFromPrefs, _coverTooltipTitlePercent, hideCyrillicCovers } from './filters.js';
+import { _setCoverFavoritesFromPrefs, _coverTooltipTitlePercent, selectedCoverLanguages, syncCoverLanguageSettings } from './filters.js';
 import { _effectiveLandingCoverSource, _landingCoverPool, _resetLandingCoverQueue, _rotateLandingCover, _startLandingCoverRotation, _stopLandingCoverRotation, refreshLandingCoverVisibility } from './background.js';
 import { coversState } from './state.js';
 import { _refreshCoversDisplay } from './grid.js';
@@ -15,22 +15,18 @@ export function _applyCoverTooltipTitlePrefs() {
   document.documentElement.style.setProperty('--cover-preview-title-size', `${(0.84 * coversState._coverTooltipTitlePct / 100).toFixed(4)}rem`);
   const sizeVal = document.getElementById('cover-tooltip-size-value');
   const boldCb = document.getElementById('cover-tooltip-bold-cb');
-  const cyrillicCb = document.getElementById('cover-tooltip-hide-cyrillic-cb');
   if (sizeVal) sizeVal.textContent = `${_coverTooltipTitlePercent()}%`;
   if (boldCb) boldCb.checked = !!coversState._coverTooltipTitleBold;
-  if (cyrillicCb) cyrillicCb.checked = hideCyrillicCovers();
 }
 
 export function _persistCoverTooltipPrefs() {
   localStorage.setItem('cover-tooltip-title-pct', String(coversState._coverTooltipTitlePct));
   localStorage.setItem('cover-tooltip-title-bold', coversState._coverTooltipTitleBold ? '1' : '0');
-  localStorage.setItem('hide-cyrillic-covers', coversState._hideCyrillicCovers ? '1' : '0');
   _applyCoverTooltipTitlePrefs();
   if (getToken()) {
     coversState._hooks.savePrefs?.({
       coverTooltipTitlePct: String(coversState._coverTooltipTitlePct),
       coverTooltipTitleBold: coversState._coverTooltipTitleBold ? '1' : '0',
-      hideCyrillicCovers: coversState._hideCyrillicCovers ? '1' : '0',
     });
   }
 }
@@ -132,8 +128,9 @@ export function _toggleCoverTooltipSettings(open) {
 }
 
 export function resetGuestCoversPrefs() {
+  coversState._guestCoverDisplayLanguages = null;
   setCoversPrefsState({
-    hideNsfwBooks: '1', hideCyrillicCovers: '0',
+    hideNsfwBooks: '1', coverDisplayLanguages: null, coverDisplayLanguageDefaults: null,
     coverTooltipTitlePct: '100', coverTooltipTitleBold: '0',
     landingCoverSource: 'public', landingCoverPos: {},
     feedDayCovers: '1', feedGlassCards: '1', reduceMotion: '0',
@@ -144,7 +141,7 @@ export function resetGuestCoversPrefs() {
 
 // ── Prefs state setter (called from applyPrefs in main.js) ────────────────────
 export function setCoversPrefsState(p) {
-  const previousHideCyrillic = coversState._hideCyrillicCovers;
+  const previousLanguages = [...selectedCoverLanguages()].sort().join(',');
   applyNsfwPreference(p.hideNsfwBooks ?? '1');
   if ('disableFloaties' in p) applyFloatiesPreference(p.disableFloaties);
   if ('seasonPreview' in p) applySeasonPreviewPreference(p.seasonPreview);
@@ -154,17 +151,20 @@ export function setCoversPrefsState(p) {
     coversState._landingCoverPosPrefs = p.landingCoverPos;
   }
   if ('coverTooltipTitlePct' in p) {
-    coversState._coverTooltipTitlePct = Math.max(100, Math.min(148, parseInt(p.coverTooltipTitlePct || '100', 10) || 100));
+    coversState._coverTooltipTitlePct = Math.max(100, Math.min(150, parseInt(p.coverTooltipTitlePct || '100', 10) || 100));
     localStorage.setItem('cover-tooltip-title-pct', String(coversState._coverTooltipTitlePct));
   }
   if ('coverTooltipTitleBold' in p) {
     coversState._coverTooltipTitleBold = p.coverTooltipTitleBold === '1';
     localStorage.setItem('cover-tooltip-title-bold', coversState._coverTooltipTitleBold ? '1' : '0');
   }
-  if ('hideCyrillicCovers' in p) {
-    coversState._hideCyrillicCovers = p.hideCyrillicCovers === '1';
-    localStorage.setItem('hide-cyrillic-covers', coversState._hideCyrillicCovers ? '1' : '0');
+  if ('coverDisplayLanguageDefaults' in p) {
+    coversState._accountCoverLanguageDefaults = p.coverDisplayLanguageDefaults;
   }
+  if ('coverDisplayLanguages' in p) {
+    coversState._coverDisplayLanguages = Array.isArray(p.coverDisplayLanguages) ? p.coverDisplayLanguages : null;
+  }
+  if ('coverDisplayLanguageDefaults' in p || 'coverDisplayLanguages' in p) syncCoverLanguageSettings();
   if ('landingCoverSource' in p) {
     coversState._landingCoverSource = p.landingCoverSource === 'mine' ? 'mine' : 'public';
     localStorage.setItem('landing-cover-source', coversState._landingCoverSource);
@@ -188,7 +188,7 @@ export function setCoversPrefsState(p) {
   _applyLandingBgHiddenPref();
   _applyCoverTooltipTitlePrefs();
   _applyLandingCoverSourcePrefs();
-  if (previousHideCyrillic !== coversState._hideCyrillicCovers) {
+  if (previousLanguages !== [...selectedCoverLanguages()].sort().join(',')) {
     _refreshCoversDisplay();
     refreshLandingCoverVisibility();
   }

@@ -111,6 +111,7 @@ export default {
     'party.cannot_invite_self': 'You can’t invite yourself.',
     'party.already_tracking': 'Player already tracks this book',
     'party.already_invited':  'Already invited',
+    'party.already_member':   'This player is already in the party.',
     'party.invite_sent':      'Invite sent to {name}!',
     'party.cancel_failed':    'Could not cancel invite',
     'party.members':          'Members',
@@ -126,6 +127,7 @@ export default {
     'notes.notebook_saved_xp': 'Notebook saved - XP earned!',
 
     'graph.loading': 'Loading graph…',
+    'graph.load_failed': 'Could not open the play area. Please reopen the book.',
 
     'liveread.title': 'Read Book',
     'liveread.get_book': 'Get Book',

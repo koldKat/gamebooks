@@ -4,6 +4,7 @@ import { getToken, getUsername } from '../core/state.js';
 import { updateCoinsDisplay, refreshCoinsDisplay, updateShopSnapshot, COIN_SVG } from './shop.js';
 import { renderBooksXpSummary } from '../account/profile.js';
 import { updateDiamondsDisplay, DIAMOND_SVG } from './diamonds.js';
+import { updateEmeraldsDisplay, EMERALD_SVG } from './emeralds.js';
 import { updateRubiesDisplay, RUBY_SVG } from './rubies.js';
 import { closeBlackMarket } from './exchange-shop.js';
 import { updateHeartbeatCoinsDisplay } from './heartbeat-coins.js';
@@ -32,6 +33,7 @@ const _lastCompanionRewards = new Map();
 const _rewardAccumCompanionXp = new Map();
 const _rewardAccumCompanionLevels = new Map();
 const survivalPhrases = ['Surviving', 'Running', 'Hiding', 'Escaping', 'Fleeing', 'Sneaking', 'Dodging', 'Cowering', 'Trembling', 'Scrambling'];
+let _lastEmeraldsEarned = null, _lastEmeraldsBought = null;
 let _lastDiamondsEarned  = null;
 let _lastRubiesEarned = null;
 let _lastDiamondsBought = null;
@@ -68,7 +70,8 @@ function readCompanionRewards(rewards, xpDelta, baseline = false) {
   const levels = [];
   const earnedRubies = [];
   const earnedDiamonds = [];
-  if (!rewards || typeof rewards !== 'object') return { bonuses, levels, earnedRubies, earnedDiamonds };
+  const earnedEmeralds = [];
+  if (!rewards || typeof rewards !== 'object') return { bonuses, levels, earnedRubies, earnedDiamonds, earnedEmeralds };
   baseline ||= !_hasCompanionRewards;
   _hasCompanionRewards = true;
   let remaining = Math.max(0, xpDelta);
@@ -77,21 +80,23 @@ function readCompanionRewards(rewards, xpDelta, baseline = false) {
     if (!Number.isSafeInteger(xp) || xp < 0 || !Number.isSafeInteger(level) || level < 0) continue;
     const rubies = Number.isSafeInteger(reward.rubies) && reward.rubies > 0 ? reward.rubies : 0;
     const diamonds = Number.isSafeInteger(reward.diamonds) && reward.diamonds > 0 ? reward.diamonds : 0;
-    const last = _lastCompanionRewards.get(id) || { xp: 0, level: 0, rubies: 0, diamonds: 0 };
+    const emeralds = Math.max(0,Number(reward.emeralds)||0);
+    const last = _lastCompanionRewards.get(id) || { xp: 0, level: 0, rubies: 0, diamonds: 0, emeralds:0 };
     const amount = baseline ? 0 : Math.min(remaining, Math.max(0, xp - last.xp));
     if (amount > 0) bonuses.push({ id, amount, heartbeat: heartbeat === true });
     if (!baseline && level > last.level) levels.push({ id, level });
     if (!baseline && rubies > last.rubies) earnedRubies.push({ id, amount: rubies - last.rubies });
     if (!baseline && diamonds > last.diamonds) earnedDiamonds.push({ id, amount: diamonds - last.diamonds });
-    if (xp > last.xp || level > last.level || rubies > last.rubies || diamonds > last.diamonds) {
+    if (!baseline && emeralds > (last.emeralds || 0)) earnedEmeralds.push({ id, amount:emeralds-(last.emeralds || 0) });
+    if (xp > last.xp || level > last.level || rubies > last.rubies || diamonds > last.diamonds || emeralds > (last.emeralds || 0)) {
       _lastCompanionRewards.set(id, {
         xp: Math.max(last.xp, xp), level: Math.max(last.level, level),
-        rubies: Math.max(last.rubies, rubies), diamonds: Math.max(last.diamonds, diamonds),
+        rubies: Math.max(last.rubies, rubies), diamonds: Math.max(last.diamonds, diamonds), emeralds:Math.max(last.emeralds || 0,emeralds),
       });
     }
     remaining -= amount;
   }
-  return { bonuses, levels, earnedRubies, earnedDiamonds };
+  return { bonuses, levels, earnedRubies, earnedDiamonds, earnedEmeralds };
 }
 
 window.addEventListener('floaties-change', () => {
@@ -266,11 +271,13 @@ export function _resetRewardSnapshotState() {
   _lastRubiesBought = null;
   _lastCollectibleRubies = null;
   updateDiamondsDisplay(null);
+  updateEmeraldsDisplay(null);
   updateHeartbeatCoinsDisplay(null);
   _lastHeartbeatGold = null;
   _lastHeartbeatXp = null; _rewardAccumSurvival.clear();
   _hasCompanionRewards = false;
   _lastCompanionRewards.clear(); _rewardAccumCompanionXp.clear(); _rewardAccumCompanionLevels.clear();
+  _lastEmeraldsEarned = _lastEmeraldsBought = null;
   _lastDiamondsEarned = null;
   _lastDiamondsBought = null;
   _lastRewardXp = null; _lastRewardCoins = null; _lastRewardLevel = null;
@@ -329,6 +336,10 @@ export function _processRewardSnapshot(data, opts = {}) {
     ? diamondPurchases + (Number.isSafeInteger(diamondsEarned) && _lastDiamondsEarned !== null
       ? Math.max(0, diamondsEarned - _lastDiamondsEarned) : 0) : 0;
   if (Number.isSafeInteger(diamondsEarned)) _lastDiamondsEarned = diamondsEarned;
+  const emeraldPurchases = Number.isSafeInteger(data.emeraldsBought) && _lastEmeraldsBought !== null ? Math.max(0,data.emeraldsBought-_lastEmeraldsBought) : 0;
+  const emeraldDelta = emeraldPurchases + (Number.isSafeInteger(data.emeraldsEarned) && _lastEmeraldsEarned !== null ? Math.max(0,data.emeraldsEarned-_lastEmeraldsEarned) : 0);
+  if (Number.isSafeInteger(data.emeraldsBought)) _lastEmeraldsBought = data.emeraldsBought;
+  if (Number.isSafeInteger(data.emeraldsEarned)) _lastEmeraldsEarned = data.emeraldsEarned;
   if (cache) saveRewardCache(data);
   const prevXp = _lastRewardXp;
   const coinsEarned = Number(data.coinCredits ?? data.coinsEarned);
@@ -362,6 +373,7 @@ export function _processRewardSnapshot(data, opts = {}) {
   // rewards use the displayed currency names.
   if (rubyDelta > 0) _spawnGemFloaties('rubies', RUBY_SVG, rubyDelta, rubyPurchases, companionRewards.earnedDiamonds);
   if (diamondDelta > 0) _spawnGemFloaties('diamonds', DIAMOND_SVG, diamondDelta, diamondPurchases, companionRewards.earnedRubies);
+  if (emeraldDelta > 0) _spawnGemFloaties('emeralds', EMERALD_SVG, emeraldDelta, emeraldPurchases, companionRewards.earnedEmeralds);
   if (levelDelta > 0 && rewardFloaterTypeEnabled('personal', 'level')) {
     for (let i = 0; i < levelDelta; i++) {
       const reachedLevel = level - levelDelta + i + 1;

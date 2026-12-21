@@ -13,7 +13,13 @@ const openWorldEvents = {
 };
 const companionEvent = event => Object.hasOwn(openWorldEvents, event) ? openWorldEvents[event] : event;
 // Per-book, per-run, and per-party events can recur for a different reference.
-const oneTimeAccountEvents = new Set(['public_profile', 'upload_avatar', 'export_all', 'lucky_coin_xp_backfill']);
+const replacementEvents = new Map([
+  ['public_profile', 'visit_node'],
+  ['idle_heartbeat', 'discover_node'],
+]);
+const excludedCompanionEvents = new Set([
+  ...replacementEvents.keys(), 'upload_avatar', 'export_all', 'lucky_coin_xp_backfill',
+]);
 
 function shuffled(values, pick) {
   const result = [...values];
@@ -66,28 +72,23 @@ function initializeCompanionProgression(db, xpConfig, {
   const assignmentRows = db.prepare('SELECT item_id,event FROM companion_event_assignments');
   const assign = db.prepare('INSERT INTO companion_event_assignments(item_id,event) VALUES(?,?)');
   const removeAssignment = db.prepare('DELETE FROM companion_event_assignments WHERE item_id=?');
-  const eligible = new Set(xpConfig.filter(({ event, amount }) => amount > 0 && !oneTimeAccountEvents.has(event))
-    .map(({ event }) => companionEvent(event)));
+  const eligible = new Set(xpConfig.filter(({ amount }) => amount > 0)
+    .map(({ event }) => companionEvent(event)).filter(event => !excludedCompanionEvents.has(event)));
   db.transaction(() => {
     const assigned = assignmentRows.all();
     const usedEvents = new Set(assigned.map(row => row.event));
-    const retired = assigned.filter(row => oneTimeAccountEvents.has(row.event));
-    const usedItems = new Set(assigned.filter(row => !oneTimeAccountEvents.has(row.event)).map(row => row.item_id));
+    const retired = assigned.filter(row => excludedCompanionEvents.has(row.event));
+    const usedItems = new Set(assigned.filter(row => !excludedCompanionEvents.has(row.event)).map(row => row.item_id));
     for (const { item_id } of retired) removeAssignment.run(item_id);
     const available = shuffled([...eligible].filter(event => !usedEvents.has(event)), pick);
     for (const { item_id, event } of retired) {
-      const preferred = event === 'public_profile' ? available.indexOf('visit_node') : -1;
+      const preferred = available.indexOf(replacementEvents.get(event));
       const replacement = preferred >= 0 ? available.splice(preferred, 1)[0] : available.pop();
       if (!replacement) continue;
       assign.run(item_id, replacement);
       usedItems.add(item_id);
     }
     const unassigned = shuffled(Object.keys(items).filter(id => !usedItems.has(id)), pick);
-    const heartbeat = available.indexOf('idle_heartbeat');
-    if (heartbeat !== -1 && unassigned.length) {
-      assign.run(unassigned.pop(), 'idle_heartbeat');
-      available.splice(heartbeat, 1);
-    }
     for (const id of unassigned) {
       const event = available.pop();
       if (!event) break;
@@ -102,17 +103,23 @@ function initializeCompanionProgression(db, xpConfig, {
   const spend = db.prepare('UPDATE users SET coins_spent=coins_spent+? WHERE id=?');
   const failure = error => ({ error });
   const levelOf = xp => computeLevel(Math.round(xp * 1e6) / 1e6);
-  const ownedProgress = db.prepare(`SELECT COALESCE(p.xp, 0) AS xp
+  const ownedProgress = db.prepare(`SELECT COALESCE(p.xp, 0) AS xp, COALESCE(p.job_xp, 0) AS jobXp
     FROM user_collectibles c LEFT JOIN user_companion_progress p USING(user_id,item_id)
     WHERE c.quantity > 0`);
   function levelStats() {
     let totalLevels = 0;
+    let totalJobLevels = 0;
     let count = 0;
-    for (const { xp } of ownedProgress.iterate()) {
+    for (const { xp, jobXp } of ownedProgress.iterate()) {
       totalLevels += levelOf(xp);
+      totalJobLevels += computeLevel(jobXp);
       count++;
     }
-    return { totalLevels, averageLevel: count ? totalLevels / count : 0 };
+    return {
+      totalLevels,
+      averageLevel: count ? totalLevels / count : 0,
+      averageJobLevel: count ? totalJobLevels / count : 0,
+    };
   }
   const upgradeCost = (level, upgrades, unitCost = 1) => upgrades < level ? (upgrades + 1) * unitCost : null;
   db.function('companion_xp_room', { deterministic: true }, (xp, cap) =>
@@ -256,28 +263,26 @@ function initializeCompanionProgression(db, xpConfig, {
     WHERE p.user_id=@userId AND (p.xp>=@firstLevel OR p.xp_contributed>0 OR r.item_id IS NOT NULL)
     UNION ALL SELECT item_id,0,0,rubies,diamonds FROM rewards r
     WHERE NOT EXISTS (SELECT 1 FROM user_companion_progress p WHERE p.user_id=@userId AND p.item_id=r.item_id)`);
-  const grant = db.prepare(`WITH held AS (
-    SELECT c.item_id,COALESCE(p.xp,0) AS current_xp
+  const grant = db.prepare(`WITH gain AS (
+    SELECT MIN(@amount, CASE WHEN @cap IS NULL THEN @amount ELSE companion_xp_room(COALESCE(p.xp,0),@cap) END) AS xp
     FROM user_collectibles c LEFT JOIN user_companion_progress p USING(user_id,item_id)
-    WHERE c.user_id=@userId AND c.quantity>0
-  ), shares AS (SELECT COUNT(*) AS unique_types FROM held), gains AS (
-    SELECT item_id,MIN(CAST(@amount AS REAL)/unique_types,
-      CASE WHEN @cap IS NULL THEN @amount ELSE companion_xp_room(current_xp,@cap) END) AS gained
-    FROM held CROSS JOIN shares
+    WHERE c.user_id=@userId AND c.item_id=@itemId AND c.quantity>0
   ) INSERT INTO user_companion_progress(user_id,item_id,xp)
-    SELECT @userId,item_id,gained FROM gains WHERE gained>0
+    SELECT @userId,@itemId,xp FROM gain WHERE xp>0
     ON CONFLICT(user_id,item_id) DO UPDATE SET xp=user_companion_progress.xp+excluded.xp`);
   const store = {
     snapshot, nextUpgradeCost, bonus, recordJobEvent, levelStats,
-    grant(userId, amount) {
-      if (amount > 0) grant.run({ userId, amount, cap: getPlayerCaps().normalLevel });
+    grant(userId, event, amount) {
+      const itemId = itemByEvent.get(companionEvent(event));
+      if (!itemId || !(amount > 0)) return false;
+      return grant.run({ userId, itemId, amount, cap: getPlayerCaps().normalLevel }).changes > 0;
     },
     recordBonus(userId, result, credited, keepCarry) {
       saveBonus.run(keepCarry ? result.carry : null, credited, userId, result.id);
     },
     rewardSnapshot(userId) {
       return Object.fromEntries(rewardRows.all({ userId, firstLevel: xpForLevel(1) - 1e-6 }).map(row => [row.item_id, {
-        xp: row.xp_contributed, heartbeat: assignments.get(row.item_id) === 'idle_heartbeat',
+        xp: row.xp_contributed, heartbeat: false,
         level: levelOf(row.xp),
         ...(row.rubies ? { rubies: row.rubies } : {}),
         ...(row.diamonds ? { diamonds: row.diamonds } : {}),
@@ -289,4 +294,4 @@ function initializeCompanionProgression(db, xpConfig, {
   return store;
 }
 
-module.exports = { initializeCompanionProgression, getCompanionProgression: db => stores.get(db) };
+module.exports = { initializeCompanionProgression, getCompanionProgression: db => stores.get(db), companionEvent };

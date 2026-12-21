@@ -135,7 +135,7 @@ export function bindBookActions({ pubTypeEl, minSections, minMaxSectionNumber, s
     const bookOrder    = parseInt(document.getElementById('edit-book-order-input').value, 10) || null;
     _setButtonsDisabled(['edit-book-save', 'edit-book-cancel'], true);
     try {
-      await onSave(name, sections, isbn, issn, asin, pages, authors, description, discoverableSections, isPublic, seriesName, seriesNumber, isContainer, parentId, bookOrder, maxSectionNumber);
+      await onSave(name, sections, isbn, issn, asin, pages, authors, description, discoverableSections, isPublic, seriesName, seriesNumber, isContainer, parentId, bookOrder, maxSectionNumber, document.getElementById('edit-book-language').value || null);
       if (isCurrent()) await saveNsfwToggle('edit-book', 'books', bookId);
     } catch (error) {
       if (isCurrent()) errEl.textContent = error?.message || t('err.save');

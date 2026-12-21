@@ -41,7 +41,7 @@ try {
  coversState._hooks={getIsAdmin:()=>true,refreshBooksListOnly:_refreshBooksListOnly,applySavedBookResponse:_applySavedBookResponse,...booksState._hooks};
  coversState.renderCoverActivity=renderCoverActivity;
  // Refresh directly in play, receive prefs before stashes, then return Home.
- const reloadRows=[{id:91,name:'First book',series_id:1,total_sections:100},{id:92,name:'Second book',series_id:2,total_sections:100}];
+ const reloadRows=[{id:91,name:'First book',series_id:1,total_sections:100},{id:92,name:'Second book',series_id:2,total_sections:1374}];
  const reloadSeries=[{id:1,name:'Призвание Герой!',is_owner:true},{id:2,name:'Collapsed series',is_owner:true}];
  const reloadStashes=[{id:20,name:'Series',bookIds:[],seriesIds:[1,2]}];
  const reloadPrefs={seriesExpanded:{'main:1':'0','20:1':'1','main:2':'1','20:2':'0'},stashExpanded:{20:'1'}};
@@ -54,6 +54,7 @@ try {
  renderBooksList(reloadRows,reloadSeries,reloadStashes);
  check(document.querySelector('.series-header-row[data-series-id="1"]').dataset.expanded==='1','returning Home retains the expanded hero series');
  check(document.querySelector('.series-header-row[data-series-id="2"]').dataset.expanded==='0','returning Home keeps other series collapsed despite opposite main-list preferences');
+ check(document.querySelector('.series-header-row[data-series-id="2"] .series-header-count').textContent==='1 book · 1,374 sections','collapsed series counts group thousands');
  applyPrefs(reloadPrefs);
  check(document.querySelector('.series-header-row[data-series-id="2"]').dataset.expanded==='0','later preference updates preserve the correct stash state');
  check(prefWrites===0,'loading a stash never saves invented move preferences');

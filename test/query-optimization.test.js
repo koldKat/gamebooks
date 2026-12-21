@@ -7,6 +7,7 @@ const vm = require('node:vm');
 const Database = require('better-sqlite3');
 const { installQueryIndexes } = require('../server/db/query-indexes');
 const { addGameplayStats } = require('../server/db/gameplay-stats');
+const { createAuthorRatings } = require('../server/db/author-ratings');
 
 const plain = value => JSON.parse(JSON.stringify(value));
 function functions(file, start, end, globals) {
@@ -76,24 +77,43 @@ test('catalog aggregates do not multiply children or sections by the number of r
   assert.equal(api.getAllPublicBooks(false, new Set(), new Set([11])).find(b => b.id === 10).restrictedReadingBadge, undefined);
 });
 
-test('author ratings keep exact author matching, per-vote weighting and public-book privacy in one query', t => {
+test('author ratings pool localized credits without mixing books, private votes or namesakes', t => {
   const raw = new Database(':memory:');
   t.after(() => raw.close());
   raw.exec(`CREATE TABLE books (id INTEGER PRIMARY KEY, authors, is_public);
     CREATE TABLE user_books (book_id, rating REAL);
-    INSERT INTO books VALUES (1,'Ann, Bob, Ann',1),(2,'Ann',1),(3,'Joann',1),(4,'Ann',0),(5,'Nobody',1);
+    INSERT INTO books VALUES (1,'Ann, Bob, Ан',1),(2,'ан',1),(3,'Joann',1),(4,'Ann',0),(5,'Nobody',1),(6,'Ann',1);
     INSERT INTO user_books VALUES (1,5),(1,4),(2,1),(3,3),(4,5),(5,NULL);`);
+  raw.exec('INSERT INTO user_books VALUES (6,2)');
+  const originalVotes = raw.prepare('SELECT * FROM user_books ORDER BY rowid').all();
   let queries = 0;
-  const get = functions('books', 'function _getAuthorRatings(', 'const _RUN_EVENTS', {
-    db: { prepare(sql) { queries++; return raw.prepare(sql); } },
+  const { getAuthorRatings, linkAuthors } = createAuthorRatings({
+    exec: sql => raw.exec(sql), transaction: fn => raw.transaction(fn),
+    prepare(sql) {
+      const statement = raw.prepare(sql);
+      return {
+        all(...args) { queries++; return statement.all(...args); },
+        get: (...args) => statement.get(...args),
+        run: (...args) => statement.run(...args),
+      };
+    },
   });
-  assert.deepEqual(plain(get('Ann, Bob, Nobody, Missing')), [
+  linkAuthors([
+    { identity: 'Ann', names: ['Ann', 'Ан'] },
+    { identity: 'Another Ann', books: [{ bookId: 6, name: 'Ann' }] },
+  ]);
+  assert.deepEqual(getAuthorRatings(1, 'Ann, Bob, Nobody, Missing'), [
     { name: 'Ann', avgRating: 10 / 3, voteCount: 3 },
     { name: 'Bob', avgRating: 4.5, voteCount: 2 },
     { name: 'Nobody', avgRating: null, voteCount: 0 },
     { name: 'Missing', avgRating: null, voteCount: 0 },
   ]);
-  assert.equal(queries, 1);
+  assert.equal(queries, 2);
+  assert.deepEqual(getAuthorRatings(2, 'ан'), [{ name: 'ан', avgRating: 10 / 3, voteCount: 3 }]);
+  assert.deepEqual(getAuthorRatings(6, 'Ann'), [{ name: 'Ann', avgRating: 2, voteCount: 1 }]);
+  assert.deepEqual(raw.prepare('SELECT * FROM user_books ORDER BY rowid').all(), originalVotes);
+  assert.throws(() => linkAuthors([{ identity: 'Ann', books: [{ bookId: 3, name: 'Ann' }] }]),
+    /does not match book 3/);
 });
 
 test('feedback batches messages and attachments with stable order, ownership and attachment kinds', t => {

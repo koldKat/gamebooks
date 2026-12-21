@@ -21,12 +21,20 @@ function inviteToParty(partyId, inviterId, inviteeId) {
   if (inviterId === inviteeId) return { error: 'cannot_invite_self' };
   const invitee = db.prepare('SELECT id FROM users WHERE id = ?').get(inviteeId);
   if (!invitee) return { error: 'user_not_found' };
-  const existing = db.prepare('SELECT id, status FROM party_invites WHERE party_id = ? AND invitee_id = ?').get(partyId, inviteeId);
-  if (existing && existing.status === 'pending') return { error: 'already_invited' };
-  const inviteId = db.prepare(
-    'INSERT INTO party_invites (party_id, inviter_id, invitee_id) VALUES (?, ?, ?)'
-  ).run(partyId, inviterId, inviteeId).lastInsertRowid;
-  return { ok: true, inviteId };
+  if (db.prepare('SELECT 1 FROM user_books WHERE party_id = ? AND user_id = ?').get(partyId, inviteeId)) {
+    return { error: 'already_member' };
+  }
+  const invite = db.prepare(`
+    INSERT INTO party_invites (party_id, inviter_id, invitee_id) VALUES (?, ?, ?)
+    ON CONFLICT (party_id, invitee_id) DO UPDATE SET
+      inviter_id = excluded.inviter_id,
+      status = excluded.status,
+      created_at = excluded.created_at,
+      responded_at = NULL
+    WHERE party_invites.status != 'pending'
+    RETURNING id
+  `).get(partyId, inviterId, inviteeId);
+  return invite ? { ok: true, inviteId: invite.id } : { error: 'already_invited' };
 }
 
 function acceptPartyInvite(inviteId, userId, { skipXp = false } = {}) {
@@ -105,20 +113,22 @@ function declinePartyInvite(inviteId, userId) {
   return { ok: true };
 }
 
-function leaveParty(userId, bookId) {
+const leaveParty = db.transaction((userId, bookId) => {
   const ub = db.prepare('SELECT party_id FROM user_books WHERE book_id = ? AND user_id = ?').get(bookId, userId);
   if (!ub?.party_id) return { error: 'not_in_party' };
   const partyId = ub.party_id;
   db.prepare('UPDATE user_books SET party_id = NULL WHERE book_id = ? AND user_id = ?').run(bookId, userId);
   const remaining = db.prepare('SELECT user_id FROM user_books WHERE party_id = ?').all(partyId);
+  let cancelledInviteeIds = [];
   if (remaining.length <= 1) {
+    cancelledInviteeIds = db.prepare("SELECT invitee_id FROM party_invites WHERE party_id = ? AND status = 'pending'").pluck().all(partyId);
     if (remaining.length === 1) {
       db.prepare('UPDATE user_books SET party_id = NULL WHERE party_id = ?').run(partyId);
     }
     db.prepare('DELETE FROM book_parties WHERE id = ?').run(partyId);
   }
-  return { ok: true, partyId };
-}
+  return { ok: true, partyId, notifyUserIds: [userId, ...remaining.map(row => row.user_id)], cancelledInviteeIds };
+});
 
 function getPartyForBook(userId, bookId) {
   const ub = db.prepare('SELECT party_id FROM user_books WHERE book_id = ? AND user_id = ?').get(bookId, userId);

@@ -29,7 +29,7 @@ try {
   charsheet.initCharSheet(); inventory.initInventory(); equipment.initEquipment(); inventory.setExtraDisplayItemsProvider(equipment.getVisibleEquippedItems);
   equipment.setEquipmentVisible(true); el('equipment-btn').click(); await pause(60);
   assert(document.querySelectorAll('#eq-overlay').length === 1, 'one equipment panel');
-  assert(el('eq-body').querySelectorAll('.eq-slot').length === 15 && el('eq-items').querySelectorAll('.eq-slot').length === 5, 'body and consumable slots');
+  assert(el('eq-body').querySelectorAll('.eq-slot').length === 17 && el('eq-items').querySelectorAll('.eq-slot').length === 5, 'body and consumable slots');
   assert(el('eq-body').querySelectorAll('svg.eq-dummy').length === 1, 'unchanged equipment silhouette');
   assert((await equipment.getVisibleEquippedItems()).length === 2, 'visible legacy and metadata equipment');
   slot('head').click(); await pause(30); el('eq-search').value = 'heal'; el('eq-search').dispatchEvent(new Event('input', { bubbles: true }));

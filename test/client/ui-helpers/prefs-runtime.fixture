@@ -202,7 +202,7 @@ assert.equal(racing.effects.findLast(e => e[0] === 'expanded')[1][7], '1');
 
 const startup = await harness();
 const displayDefaults = {
-  coverTooltipTitlePct: '100', coverTooltipTitleBold: '0', hideCyrillicCovers: '0',
+  coverTooltipTitlePct: '100', coverTooltipTitleBold: '0', coverDisplayLanguages: null,
   hideNsfwBooks: '1', feedDayCovers: '1', feedGlassCards: '1', landingCoverSource: 'public',
   disableFloaties: '0', simplifyTracker: '0', seasonalEvents: '1', reduceMotion: '0',
   companionFilter: 'all', companionView: 'details',
@@ -223,7 +223,6 @@ assert.deepEqual(plain(startup.effects), [['cover-prefs', displayDefaults]], 'an
 
 const motion = await harness();
 motion.storage.set('reduce-motion', '1');
-motion.storage.set('hide-cyrillic-covers', '1');
 motion.storage.set('cover-tooltip-title-bold', '1');
 motion.api.restoreCachedPrefs();
 assert.deepEqual(plain(motion.effects), [['cover-prefs', displayDefaults]], 'fresh account ignores previous browser display settings');
@@ -237,7 +236,7 @@ motion.state.username = 'Fresh'; motion.state.token = 'fresh-session';
 motion.respond(async () => ({ ok: true, json: async () => ({}) }));
 await motion.api.syncPrefs();
 assert.equal(motion.effects.findLast(e => e[0] === 'cover-prefs')[1].reduceMotion, '0', 'new account with empty server preferences defaults off');
-assert.equal(motion.effects.findLast(e => e[0] === 'cover-prefs')[1].hideCyrillicCovers, '0', 'new account does not hide Cyrillic covers');
+assert.equal(motion.effects.findLast(e => e[0] === 'cover-prefs')[1].coverDisplayLanguages, null, 'new account uses detected language defaults');
 assert.equal(motion.effects.findLast(e => e[0] === 'cover-prefs')[1].coverTooltipTitleBold, '0', 'new account does not inherit bold cover titles');
 const oldMotionGet = deferred();
 motion.respond(options => options ? Promise.resolve({ ok: true }) : oldMotionGet.promise);

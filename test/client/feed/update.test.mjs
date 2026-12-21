@@ -73,18 +73,36 @@ function setup() {
   vm.runInContext(source.replace('export function', 'function') + '\nthis.update = updateFeedContents;', context);
   const root = new Node();
   root.connected = true;
+  const coverStack = '<div class="feed-day-cover-stack"></div>';
+  factories.set(coverStack, () => new Node('feed-day-cover-stack'));
   function block(key, revision = 1, covers = ['/cover.jpg']) {
     const html = key + ':' + revision;
-    factories.set(html, () => {
-      if (!key.startsWith('day:')) return new Node(key);
+    if (!key.startsWith('day:')) {
+      factories.set(html, () => new Node(key));
+      return { key, html, covers };
+    }
+    const row = html + ':entry';
+    const heading = key + ':heading';
+    factories.set(heading, () => {
+      const header = new Node('feed-day-header');
+      header.rectTop = -30;
+      return header;
+    });
+    factories.set(row, () => {
       const entry = new Node('feed-entry'); entry.innerHTML = 'Retained event';
       entry.rectTop = revision === 1 ? 130 : 170;
-      const content = new Node('feed-day-content', [entry]);
-      const card = new Node('feed-day-card', [new Node('feed-day-cover-stack'), content]);
-      card.dataset.dayIndex = '0';
+      return entry;
+    });
+    const cardCls = covers.length ? 'feed-day-card' : 'feed-day-card feed-day-card--glass';
+    const dayIndex = covers.length ? 0 : null;
+    const rows = [heading, row];
+    factories.set(html, () => {
+      const content = new Node('feed-day-content', rows.map(markup => factories.get(markup)()));
+      const card = new Node(cardCls, covers.length ? [factories.get(coverStack)(), content] : [content]);
+      if (dayIndex !== null) card.dataset.dayIndex = '0';
       return card;
     });
-    return { key, html, covers };
+    return { key, html, covers, rows, cardCls, dayIndex };
   }
   return { root, block, scroller, update: context.update };
 }
@@ -109,9 +127,24 @@ test('new activity updates only its day content, retaining other cards and cover
   assert.deepEqual(s.root.children, [header, today, yesterday]);
   assert.equal(today.querySelector('.feed-day-cover-stack'), stack);
   assert.equal(stack.innerHTML, 'Loaded cover tiles');
-  assert.notEqual(today.querySelector('.feed-day-content'), oldContent);
+  assert.equal(today.querySelector('.feed-day-content'), oldContent);
   assert.equal(result.changedRoots.length, 1);
-  assert.equal(result.changedRoots[0], today.querySelector('.feed-day-content'));
+  assert.equal(result.changedRoots[0], today.querySelector('.feed-entry'));
+});
+
+test('filtering out a row preserves surviving nodes and skips their bindings', () => {
+  const s = setup();
+  const first = s.block('day:today');
+  const second = s.block('day:today', 2);
+  s.update(s.root, [first]);
+  // Add a second row to an already rendered day, then filter it out again.
+  s.update(s.root, [{ ...second, rows: [...first.rows, second.rows[1]] }]);
+  const [retained, filtered] = s.root.querySelectorAll('.feed-entry');
+  const result = s.update(s.root, [first]);
+  assert.equal(result.changed, true);
+  assert.equal(result.changedRoots.length, 0);
+  assert.equal(s.root.querySelector('.feed-entry'), retained);
+  assert.equal(filtered.parentNode, null);
 });
 
 test('insertion, expiration and account changes do not leave stale cards', () => {

@@ -47,9 +47,13 @@ function getAdminCrystalRewardSources(db, userId) {
   // Digging has a carry, but no separate lifetime mined counter. Never estimate
   // historical mining from today's upgrades or pretend old adjustments have a source.
   rubies.push(row('Digging / historical adjustments', (ruby.diamonds_earned || 0) - rubies.reduce((sum, entry) => sum + entry.amount, 0)));
+  const hasEmeralds = !!db.prepare("SELECT 1 FROM sqlite_master WHERE name='emerald_reward_totals'").get();
+  if (hasEmeralds) diamonds.push(row('Event digging',db.prepare('SELECT awarded FROM event_diamond_rewards WHERE user_id=?').pluck().get(userId)||0));
   const remainder = (diamond.rubies_earned || 0) - diamonds.reduce((sum, entry) => sum + entry.amount, 0);
   if (remainder) diamonds.push(row('Historical adjustments', remainder));
-  return { rubies, diamonds };
+  const labels = {'lucky-coins':'Lucky Coins','ratings':'Rating milestones','completed-runs':'Completed runs','shared-runs':'Shared runs','sim-battles':'Simulator battles','player-xp':'Player XP milestones','companion-xp':'Companion XP milestones','digging':'Event digging'};
+  const emeralds = hasEmeralds ? db.prepare('SELECT source,SUM(awarded) AS amount FROM emerald_reward_totals WHERE user_id=? GROUP BY source').all(userId).map(r=>row(labels[r.source]||r.source,r.amount)) : [];
+  return { rubies, diamonds, emeralds };
 }
 
 function getAdminCrystalRewardHistory(db, userId) {

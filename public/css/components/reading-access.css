@@ -221,6 +221,7 @@
   cursor: grabbing;
 }
 .reading-image-zoom-canvas {
+  display: flow-root;
   margin: 0;
   padding: 0;
 }
@@ -803,7 +804,6 @@ table.reading-number-grid {
   display: inline-block;
   margin: 0 0 0 0.3rem;
 }
-
 .reading-map-entry :disabled {
   opacity: 0.4;
   cursor: default;

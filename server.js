@@ -6,9 +6,8 @@ const fs     = require('fs');
 const path   = require('path');
 const os     = require('os');
 const geoip  = require('./server/geoip');
-const { cyrillicCoverDefault } = require('./server/db/cyrillic-cover-preference');
+const { defaultCoverLanguages } = require('./server/db/cover-language-preference');
 const db     = require('./server/db');
-const { resolveCoverSearchAlias } = require('./server/db/custom-book-translations');
 const backup = require('./server/backup');
 const { renderForumIndex, renderForumCategory, renderForumThread } = require('./server/forum');
 const { buildFullExportZip, buildBookExportZip, safeFilename } = require('./server/export');
@@ -82,7 +81,7 @@ const {
 const {
   handleRegister, handleLogin, handleLogout, handleForgotPassword, handleResetPassword,
 } = require('./server/routes/auth');
-const { handleImportComplete, handleReadingMatterUpdated } = require('./server/routes/import-completion');
+const { handleImportComplete, handleBookContributionCredit, handleReadingMatterUpdated } = require('./server/routes/import-completion');
 const { visibleReadingBook } = require('./server/reading-availability');
 
 const {
@@ -140,7 +139,7 @@ const {
   handleUpdateStash,
 } = require('./server/routes/books');
 
-const { handleShopPurchase, handleClaimBonusGc, handleDiamondExchange, handleRubyExchange } = require('./server/routes/shop');
+const { handleShopPurchase, handleClaimBonusGc, handleDiamondExchange, handleRubyExchange, handleEmeraldExchange } = require('./server/routes/shop');
 const { handleCollectibles } = require('./server/routes/collectibles');
 const { handleCompanionMarket } = require('./server/routes/companion-market');
 const { handleAdminBookSources, handleAdminSetBookSource, handleAdminSetReadingMode, handleReadingAccess, handleReadingMatter } = require('./server/routes/reading-access');
@@ -414,11 +413,8 @@ const _routeRequest = async (req, res) => {
     if ((method === 'GET' || method === 'PATCH') && (m = urlPath.match(/^\/api\/series\/(\d+)\/nsfw$/))) return await handleSetSeriesNsfw(req, res, +m[1]);
     if (method === 'GET'    && urlPath === '/api/public/covers') {
       const country = geoip.lookup(getClientIp(req))?.country;
-      res.setHeader('X-Hide-Cyrillic-Covers', cyrillicCoverDefault(country) ?? '1');
+      res.setHeader('X-Default-Cover-Languages', defaultCoverLanguages(country).join(','));
       return send(res, 200, db.getPublicCovers());
-    }
-    if (method === 'GET' && urlPath === '/api/public/cover-search-alias') {
-      return send(res, 200, resolveCoverSearchAlias(parseRequestUrl(req.url).searchParams.get('q')));
     }
     if (method === 'GET' && urlPath === '/api/public/books') {
       const userId = authenticateOptional(req);
@@ -481,6 +477,7 @@ const _routeRequest = async (req, res) => {
     if (method === 'POST'   && urlPath === '/api/shop/purchase')  return await handleShopPurchase(req, res);
     if (method === 'POST'   && urlPath === '/api/shop/exchange-diamonds') return await handleDiamondExchange(req, res);
     if (method === 'POST'   && urlPath === '/api/shop/exchange-rubies') return await handleRubyExchange(req, res);
+    if (method === 'POST'   && urlPath === '/api/shop/exchange-emeralds') return await handleEmeraldExchange(req, res);
     if (method === 'POST'   && urlPath === '/api/shop/claim-gc')  return await handleClaimBonusGc(req, res);
     if (method === 'POST'   && urlPath === '/api/profile/avatar')  return await handleUploadAvatar(req, res);
     if (method === 'POST'   && urlPath === '/api/attachments')     return await handleUploadAttachment(req, res);
@@ -547,10 +544,21 @@ const _routeRequest = async (req, res) => {
     if (method === 'GET' && urlPath === '/api/admin/seasons/payouts') return await handleAdminSeasonPayouts(req, res);
     if (method === 'GET'  && urlPath === '/api/admin/users')  return await handleAdminGetUsers(req, res);
     if (method === 'GET'  && urlPath === '/api/admin/books')  return await handleAdminGetBooks(req, res);
+    if (method === 'POST' && urlPath === '/api/admin/author-ratings/links') {
+      if (!requireLocalhost(req, res)) return;
+      const body = await readBody(req);
+      try {
+        return send(res, 200, require('./server/db/books').linkAuthors(body?.groups));
+      } catch (error) {
+        if (error instanceof TypeError) return send(res, 400, { error: error.message });
+        throw error;
+      }
+    }
     if (method === 'GET'  && urlPath === '/api/admin/book-sources') return handleAdminBookSources(req, res);
     if (method === 'PUT' && (m = urlPath.match(/^\/api\/admin\/books\/(\d+)\/source$/))) return await handleAdminSetBookSource(req, res, +m[1]);
     if (method === 'PUT' && (m = urlPath.match(/^\/api\/admin\/books\/(\d+)\/reading-mode$/))) return await handleAdminSetReadingMode(req, res, +m[1]);
     if (method === 'POST' && (m = urlPath.match(/^\/api\/admin\/books\/(\d+)\/import-complete$/))) return handleImportComplete(req, res, +m[1]);
+    if (method === 'POST' && (m = urlPath.match(/^\/api\/admin\/books\/(\d+)\/contribution-credit$/))) return handleBookContributionCredit(req, res, +m[1]);
     if (method === 'POST' && (m = urlPath.match(/^\/api\/admin\/books\/(\d+)\/reading-matter-updated$/))) return handleReadingMatterUpdated(req, res, +m[1]);
     if (method === 'PATCH' && (m = urlPath.match(/^\/api\/admin\/books\/(\d+)\/nsfw$/))) return await handleAdminSetBookNsfw(req, res, +m[1]);
     if (method === 'GET'  && urlPath === '/api/admin/series') return await handleGetSeries(req, res);

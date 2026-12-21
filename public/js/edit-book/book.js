@@ -1,3 +1,4 @@
+import { setupEditionLanguageSelect } from '../books/language-select.js';
 import { coverThumbnailUrl } from '../covers/thumbnail.js';
 import { editState } from './state.js';
 import { state, apiFetch } from '../core/state.js';
@@ -11,7 +12,7 @@ import { _renderAlsoAppearsIn } from './memberships.js';
 import { initBookRating } from './book-rating.js';
 import { bindBookActions } from './book-actions.js';
 
-export function openEditBookModal({ bookId, initialName, initialSections, initialMaxSectionNumber = null, minMaxSectionNumber = 1, initialIsbn = '', initialIssn = '', initialAsin = '', initialCoverUrl = null, initialPdfPath = null, initialPdfSize = null, initialPages = '', initialAuthors = '', initialDescription = '', initialDiscoverableSections = null, showDiscoverableSections = false, discoverableHint = 0, minSections = 1, initialIsPublic = false, initialSeriesName = '', initialSeriesNumber = '', initialIsContainer = false, initialParentBookId = null, initialBookOrder = null, onSave }) {
+export function openEditBookModal({ bookId, initialName, initialSections, initialMaxSectionNumber = null, minMaxSectionNumber = 1, initialIsbn = '', initialIssn = '', initialAsin = '', initialCoverUrl = null, initialPdfPath = null, initialPdfSize = null, initialPages = '', initialAuthors = '', initialDescription = '', initialLanguage = null, initialDiscoverableSections = null, showDiscoverableSections = false, discoverableHint = 0, minSections = 1, initialIsPublic = false, initialSeriesName = '', initialSeriesNumber = '', initialIsContainer = false, initialParentBookId = null, initialBookOrder = null, onSave }) {
   ++editState._bookSession;
   // Close the forum before opening an editor so it cannot cover the edit dialog.
   document.getElementById('forum-modal-overlay')?.classList.remove('active');
@@ -33,6 +34,7 @@ export function openEditBookModal({ bookId, initialName, initialSections, initia
   document.getElementById('edit-book-authors-input').value       = initialAuthors || '';
   document.getElementById('edit-book-pages-input').value         = initialPages || '';
   document.getElementById('edit-book-description-input').value   = initialDescription || '';
+  setupEditionLanguageSelect('edit-book-language', initialLanguage);
   document.getElementById('edit-book-public-toggle').checked     = !!initialIsPublic;
 
   document.getElementById('edit-book-public-toggle').disabled = !!editState._hooks.resolveIsModerator?.() && !editState._hooks.resolveIsAdmin?.() && !editState._hooks.isBookCreator?.(bookId);

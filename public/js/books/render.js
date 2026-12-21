@@ -1,5 +1,6 @@
 import { _sortedByName } from './helpers.js';
-import { booksState, _BOOKS_LS_KEY, _SERIES_LS_KEY, _STASHES_LS_KEY } from './state.js';
+import { booksState } from './state.js';
+import { writeLibraryCache } from './library-cache.js';
 import { _getExpandedPref } from './prefs.js';
 import { _scheduleAnthologyCardCoverFlows, _queueBookCovers } from './covers.js';
 import { lazyState, _materializeLazyGroup } from './lazy.js';
@@ -31,9 +32,7 @@ export function renderBooksList(allOwnedBooks, allSeries = [], stashes = []) {
   booksState._cachedBooks     = allOwnedBooks;
   booksState._cachedAllSeries = allSeries;
   booksState._cachedStashes   = Array.isArray(stashes) ? stashes : [];
-  try { localStorage.setItem(_BOOKS_LS_KEY,   JSON.stringify(allOwnedBooks));   } catch (_) {}
-  try { localStorage.setItem(_SERIES_LS_KEY,  JSON.stringify(allSeries));       } catch (_) {}
-  try { localStorage.setItem(_STASHES_LS_KEY, JSON.stringify(booksState._cachedStashes));  } catch (_) {}
+  void writeLibraryCache(allOwnedBooks, allSeries, booksState._cachedStashes);
   if (_effectiveLandingCoverSource() === 'mine') { _resetLandingCoverQueue(); _startLandingCoverRotation(); }
 
   const books = allOwnedBooks;
@@ -211,7 +210,7 @@ export function renderBooksList(allOwnedBooks, allSeries = [], stashes = []) {
     lazyState.builders.set(context, ({ incremental = false } = {}) => {
       const items = (function* () {
         yield `<div class="series-summary">` +
-          `<div class="book-sections">${bookCount === 1 ? '1 book' : `${bookCount} books`}${totalSections > 0 ? ` · ${totalSections} sections` : ''}${pages > 0 ? ` · <span class="book-isbn">${pages} pages</span>` : ''}</div>` +
+          `<div class="book-sections">${bookCount === 1 ? '1 book' : `${bookCount.toLocaleString('en-US')} books`}${totalSections > 0 ? ` · ${totalSections.toLocaleString('en-US')} sections` : ''}${pages > 0 ? ` · <span class="book-isbn">${pages.toLocaleString('en-US')} pages</span>` : ''}</div>` +
           `<div class="book-rating-row star-rating" data-series-id="${s.id}" data-user-rating="${s.userRating ?? ''}">${_starsHtml(s.userRating)}<span class="star-label">${_personalStarLabelHtml(s.userRating, 'series')}</span></div></div>`;
         if (activeBooks.length) {
           for (const b of topInSeries) yield b.is_container
@@ -238,8 +237,8 @@ export function renderBooksList(allOwnedBooks, allSeries = [], stashes = []) {
     const pct       = aggrS > 0 ? Math.max(0, Math.min(100, aggrV / aggrS * 100)) : 0;
     const fullyDone = aggrS > 0 && aggrV >= aggrS;
     const barColor  = fullyDone ? 'rgba(34,197,94,0.6)' : 'rgba(245,166,35,0.5)';
-    const countLabel  = activeBooks.length === 1 ? '1 book' : `${activeBooks.length} books`;
-    const sectLabel   = aggrS > 0 ? ` · ${aggrS} sections` : '';
+    const countLabel  = activeBooks.length === 1 ? '1 book' : `${activeBooks.length.toLocaleString('en-US')} books`;
+    const sectLabel   = aggrS > 0 ? ` · ${aggrS.toLocaleString('en-US')} sections` : '';
     const editRole = !s.is_owner && (isAdmin ? 'Gamemaster' : isModerator && s.is_public ? 'Lorekeeper' : '');
     out.push(
       `<div class="series-header-row" data-series-id="${s.id}" data-expanded="${expanded ? '1' : '0'}" data-stash-id="${stashId ?? ''}" data-open-world="${s.is_open_world ? '1' : '0'}">` +
@@ -299,7 +298,7 @@ export function renderBooksList(allOwnedBooks, allSeries = [], stashes = []) {
       return sum + 1 + activeBooks.length;
     }, 0);
     const stashItemCount = stashSeriesItemCount + stashBooksRaw.length;
-    const stashCountLabel = stashItemCount === 1 ? '1 item' : `${stashItemCount} items`;
+    const stashCountLabel = stashItemCount === 1 ? '1 item' : `${stashItemCount.toLocaleString('en-US')} items`;
     let stashAggrV = 0, stashAggrS = 0;
     for (const s of stashSeries) {
       const { activeBooks, activeChildrenMap } = _getSeriesActiveBooksForContext(s, stash.id);

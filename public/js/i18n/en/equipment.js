@@ -52,6 +52,8 @@ export default {
     'eq.slot.chest':   'Chest',
     'eq.slot.belt':    'Belt',
     'eq.slot.legs':    'Legs',
+    'eq.slot.left_wrist': 'Left wrist',
+    'eq.slot.right_wrist': 'Right wrist',
     'eq.slot.feet':    'Feet',
     'eq.slot.cloak':   'Cloak',
     'eq.slot.ring':    'Ring',

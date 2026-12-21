@@ -1,7 +1,9 @@
-import { _sortedByName, _isMobile, _shuffle, _hasCyrillic } from './helpers.js';
+import { _sortedByName, _isMobile, _shuffle } from './helpers.js';
 import { coversState } from './state.js';
 import { getToken } from '../core/state.js';
-import { isHiddenNsfwBook } from '../content/nsfw.js';
+import { getBookAgeRating, hasNsfwLabel, isHiddenNsfwBook } from '../content/nsfw.js';
+import { ageRatingFromTag, bookAgeRatingTags } from '../content/book-labels.js';
+import { coverLanguage, coverLanguageCodes, matchesCoverLanguages } from './search-filters.js';
 
 // ── Favorites management ───────────────────────────────────────────────────────
 export function _setCoverFavoritesFromPrefs(p = {}) {
@@ -27,8 +29,26 @@ export function _effectiveCoversKindMode() {
   return coversState._coversKindMode;
 }
 
-export function hideCyrillicCovers() {
-  return getToken() ? coversState._hideCyrillicCovers : coversState._hideGuestCyrillicCovers;
+export function selectedCoverLanguages() {
+  const preference = getToken()
+    ? coversState._coverDisplayLanguages ?? coversState._accountCoverLanguageDefaults
+    : coversState._guestCoverDisplayLanguages;
+  return preference ?? coversState._detectedCoverLanguages;
+}
+
+export function coverMatchesLanguagePreference(book, selected) {
+  const language = coverLanguage(book);
+  return selected.has(language) || (language === 'und' && coverLanguageCodes.every(code => selected.has(code)));
+}
+
+export function syncCoverLanguageSettings() {
+  const selected = selectedCoverLanguages();
+  const flags = document.getElementById('cover-language-settings-flags');
+  if (!flags) return;
+  const options = Array.from(flags.querySelectorAll('input[name="cover-display-language"]'));
+  for (const input of options) input.checked = selected.includes(input.value);
+  const all = flags.querySelector('#cover-display-all-languages');
+  if (all) all.checked = options.every(input => input.checked);
 }
 
 export function _coverTooltipTitlePercent() {
@@ -58,21 +78,48 @@ export function _bottomLeftBadgeCount(item) {
 }
 
 
-// Resolve ownership from the hooked library cache; the public catalog has no viewer-specific ownership.
-export function _isNotInMyBooks(item) {
-  const owned = Array.isArray(coversState._hooks.getCachedBooks?.()) ? coversState._hooks.getCachedBooks() : [];
-  const ownedIds = new Set(owned.map(b => b.id));
+// Take one ownership snapshot for each catalog pass.
+export function _getOwnedCoverBookIds() {
+  const books = coversState._hooks.getCachedBooks?.();
+  return new Set(Array.isArray(books) ? books.map(book => book.id) : []);
+}
+
+export function _isNotInMyBooks(item, ownedIds) {
   // A series is not-owned only when none of its books are owned.
   if (item.isSeries) return !(item.bookIds || []).some(id => ownedIds.has(id));
   return !ownedIds.has(item.id);
 }
 
-export function _visibleCoverItems({ includeNonReadableOnMobile = false } = {}) {
-  const hideCyrillic = hideCyrillicCovers();
-  const base = [...coversState._allBooks, ...coversState._allSeriesCovers].filter(item =>
-    !isHiddenNsfwBook(item) &&
+export function _visibleCoverItems({ includeNonReadableOnMobile = false, searchLanguages, explicitNsfwSearch = false } = {}) {
+  const languages = searchLanguages?.size ? searchLanguages : new Set(coversState._coverLanguages);
+  const preferredLanguages = new Set(selectedCoverLanguages());
+  const ratings = coversState._coverRatings ?? [];
+  const ages = new Set(ratings.map(ageRatingFromTag).filter(age => age !== undefined));
+  const allAgeBands = bookAgeRatingTags.every(tag => ages.has(ageRatingFromTag(tag)));
+  const noRatingSelected = ages.has('nr');
+  const nsfw = ratings.includes('nsfw');
+  const includeNsfw = !ratings.length || nsfw || explicitNsfwSearch;
+  const series = includeNsfw ? coversState._unfilteredSeriesCovers ?? coversState._allSeriesCovers : coversState._allSeriesCovers;
+  function matchesRating(item) {
+    if (!ratings.length) return true;
+    const age = getBookAgeRating(item);
+    const ageMatches = ages.has(age) || (age == null && allAgeBands);
+    if (hasNsfwLabel(item)) return nsfw || (explicitNsfwSearch && ageMatches);
+    return ageMatches;
+  }
+  const base = [...coversState._allBooks, ...series].filter(item =>
+    !isHiddenNsfwBook(item, includeNsfw) &&
     (item.isSeries || !!item.coverUrl?.trim()) &&
-    (!hideCyrillic || !_hasCyrillic(item.name)));
+    (languages.size ? matchesCoverLanguages(item, languages)
+      : item.isSeries || coverMatchesLanguagePreference(item, preferredLanguages)) &&
+    matchesRating(item)).flatMap(item => {
+    if (!item.isSeries || languages.size) return [item];
+    const candidates = item.coverCandidates ?? [];
+    const coverSources = candidates.filter(book => coverMatchesLanguagePreference(book, preferredLanguages))
+      .slice(0, 4).map(book => book.coverUrl);
+    if (!coverSources.length && (candidates.length || !coverMatchesLanguagePreference(item, preferredLanguages))) return [];
+    return [{ ...item, coverSources }];
+  });
   const mode = _effectiveCoversKindMode();
   let items;
   if (mode === 'books') items = base.filter(b => !b.isSeries && !b.isContainer);
@@ -80,22 +127,22 @@ export function _visibleCoverItems({ includeNonReadableOnMobile = false } = {}) 
   else if (mode === 'series') items = base.filter(b => !!b.isSeries);
   else if (mode === 'favorites') items = base.filter(_isFavoriteCoverItem);
   else items = base;
-  if (hideCyrillic) {
-    items = items.map(item => item.isSeries && item.nonCyrillicCoverSources
-      ? { ...item, coverSources: item.nonCyrillicCoverSources } : item);
-  }
   // Exclude series covers from battle-sim filters; they do not represent one simulator.
   if (coversState._coversBattleSimOnly) items = items.filter(_hasBattleSim);
   const mobileLibrary = _isMobile() && Boolean(getToken());
   if (coversState._coversLiveReadingOnly || mobileLibrary) {
     items = items.filter(item => !item.isSeries);
   }
-  if (coversState._coversLiveReadingOnly || (mobileLibrary && !includeNonReadableOnMobile)) {
+  const showNonReadable = includeNonReadableOnMobile || nsfw || (noRatingSelected && !allAgeBands);
+  if (coversState._coversLiveReadingOnly || (mobileLibrary && !showNonReadable)) {
     items = items.filter(_hasLiveReading);
   }
   // Open world is a series-only concept - non-series items never match.
   if (coversState._coversOpenWorldOnly) items = items.filter(i => !!i.isOpenWorld);
-  if (coversState._coversNotMineOnly && getToken()) items = items.filter(_isNotInMyBooks);
+  if (coversState._coversNotMineOnly && getToken()) {
+    const ownedIds = _getOwnedCoverBookIds();
+    items = items.filter(item => _isNotInMyBooks(item, ownedIds));
+  }
   return items;
 }
 

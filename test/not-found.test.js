@@ -28,22 +28,30 @@ test('direct visits to missing assets use the themed page while embedded assets 
   }
 });
 
-test('direct and legacy PDF downloads require explicit permission', async () => {
+test('direct and legacy PDF downloads honor file permission and private book visibility', async () => {
   const fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
   const source = fs.readFileSync(require.resolve('../server/static'), 'utf8');
   const ROOT = path.resolve('public');
-  let viewer, status, served;
+  let viewer, status, served, visible;
   const context = vm.createContext({
     ROOT, path, MIME: { '.pdf': 'application/pdf' }, getEtagCache: () => new Map(),
     legacyBookDownload: url => url === '/books/book.pdf' ? path.join(ROOT, 'books/pdfs/book.pdf') : null,
     authenticate: async () => viewer ? 1 : (status = 401, null),
     db: { getUserById: () => viewer }, send(_res, code) { status = code; },
+    connection: {},
+    canDownloadBookPdf(_connection, pdfPath, userId) {
+      assert.equal(pdfPath, 'pdfs/book.pdf');
+      assert.equal(userId, 1);
+      return visible;
+    },
     serveFile(_req, _res, file, options) { status = 200; served = { file, options }; },
     isDocumentNavigation: () => false, serveNotFoundPage,
   });
   vm.runInContext(source.slice(source.indexOf('async function serveStatic('), source.indexOf('function serveRobots(')), context);
-  for (const [role, expected] of [[null, 401], [{ is_admin: 1, pdf_access: 0 }, 403], [{ pdf_access: 1 }, 200]]) {
+  for (const [role, allowed, expected] of [[null, false, 401], [{ pdf_access: 0 }, true, 403],
+    [{ pdf_access: 1 }, false, 404], [{ pdf_access: 1 }, true, 200]]) {
     viewer = role;
+    visible = allowed;
     for (const url of ['/books/book.pdf', '/books/pdfs/book.pdf']) {
       served = null;
       await context.serveStatic({ url, method: 'HEAD', headers: {} }, {});

@@ -6,9 +6,32 @@ const vm = require('node:vm');
 const Database = require('better-sqlite3');
 const { initializeNsfw, getNsfwCatalog, markNsfwFeedEntries } = require('../server/db/nsfw');
 const { initializeReaderAdaptations, getPublicAdaptationSeriesIds } = require('../server/db/reader-adaptations');
-const { initializeBookAgeRatings } = require('../server/db/book-age-ratings');
+const { initializeBookAgeRatings, getPublicBookAgeRatings } = require('../server/db/book-age-ratings');
 
-test('sashii includes explicitly selected imported translations only through age 7', () => {
+test('public age labels distinguish checked books from unreviewed books and give reader ratings precedence', () => {
+  const db = new Database(':memory:');
+  try {
+    db.exec(`
+      CREATE TABLE books (id INTEGER PRIMARY KEY, is_public INTEGER, is_container INTEGER);
+      CREATE TABLE book_sections (book_id INTEGER);
+      INSERT INTO books VALUES (1,1,0),(2,1,0),(3,1,0),(4,1,0),(5,0,0),(6,1,1);
+      INSERT INTO book_sections VALUES (4);
+    `);
+    initializeBookAgeRatings(db);
+    const review = db.prepare('INSERT INTO book_unimported_rating_reviews (book_id, age, reason, source_url) VALUES (?, ?, ?, ?)');
+    review.run(1, null, 'No publisher guidance for this edition', null);
+    review.run(2, 7, 'Publisher lists ages seven and up', 'https://publisher.example/book');
+    review.run(4, 7, 'Former retailer guidance', 'https://publisher.example/earlier');
+    review.run(5, null, 'Private review', null);
+    review.run(6, null, 'Container review', null);
+    assert.deepEqual(getPublicBookAgeRatings(db), [[1,'nr'],[2,7]]);
+    db.exec("INSERT INTO book_age_ratings VALUES (4,12,'Verified against the reader')");
+    assert.deepEqual(getPublicBookAgeRatings(db), [[1,'nr'],[2,7],[4,12]]);
+    assert.throws(() => review.run(3, 12, 'Unsupported guess', null));
+  } finally { db.close(); }
+});
+
+test('public fan translation badges are independent of former cover search selection', () => {
   const db = new Database(':memory:');
   try {
     db.exec(`
@@ -30,8 +53,6 @@ test('sashii includes explicitly selected imported translations only through age
     const context = vm.createContext({ module: { exports: {} }, require: () => ({ db }) });
     vm.runInContext(readFileSync('server/db/custom-book-translations.js', 'utf8'), context);
     db.exec('INSERT INTO custom_book_translations (book_id) VALUES (7)');
-    assert.deepEqual(context.module.exports.resolveCoverSearchAlias(' Sashii '), [1, 2]);
-    assert.equal(context.module.exports.resolveCoverSearchAlias('other'), null);
     assert.deepEqual(context.module.exports.getPublicTranslationIds(), [1, 2, 3, 4, 5, 7, 8]);
   } finally { db.close(); }
 });
@@ -54,11 +75,11 @@ test('series adaptation badge requires at least one public book and no unadapted
   } finally { db.close(); }
 });
 
-test('collapsed feed headings are NSFW only when every grouped item is NSFW', () => {
+test('collapsed feed headings do not display aggregate NSFW tags', () => {
   const tag = flagged => flagged ? '<span class="feed-nsfw-tag">NSFW</span>' : '';
   const renderEntry = e => ({ html: `${e.type}:${e.bookId || ''}${tag(e.isNsfw)}`, extraClass: 'feed-entry--created' });
   const context = vm.createContext({
-    _hooks: {}, escapeHtml: String, publicName: String, t: String, nsfwTag: tag, renderFeedTime: () => '',
+    _hooks: {}, escapeHtml: String, publicName: String, t: String, renderFeedTime: () => '',
     renderEntry, _makeEntryHtml: (e, trailing = '') => `<div>${renderEntry(e).html}${trailing}</div>`,
   });
   vm.runInContext(readFileSync('public/js/feed/groups.js', 'utf8')
@@ -70,8 +91,8 @@ test('collapsed feed headings are NSFW only when every grouped item is NSFW', ()
       }));
       const html = context.createDayRenderer()(items, 'today');
       const heading = html.slice(0, html.indexOf('</button>'));
-      assert.equal(heading.includes('feed-nsfw-tag'), adultCount === 6, `${type}: ${adultCount}/6`);
-      assert.equal((html.match(/feed-nsfw-tag/g) || []).length, adultCount + (adultCount === 6 ? 1 : 0));
+      assert.equal(heading.includes('feed-nsfw-tag'), false, `${type}: ${adultCount}/6`);
+      assert.equal((html.match(/feed-nsfw-tag/g) || []).length, adultCount);
     }
   }
   for (const type of ['series_created', 'book_created']) {
@@ -235,11 +256,12 @@ test('switching NSFW visibility reuses cached catalog data without network reque
 test('cover preferences do not filter or alter the feed', async () => {
   const {context:c} = client();
   await c.loadNsfwCatalog();
-  Object.assign(c,{escapeHtml:String,t:String,createDayRenderer:()=>items=>items.map(e=>e.bookId).join(','),formatAnnBody:String});
+  Object.assign(c,{escapeHtml:String,t:String,createDayRenderer:()=>items=>[items.map(e=>e.bookId).join(',')],formatAnnBody:String,formatFeedDay:String});
   const source=readFileSync('public/js/feed/render.js','utf8').replace(/^import .*;\n/gm,'').replaceAll('export ','');
   vm.runInContext(source,c);
-  const entries=[{bookId:22,bookIsPublic:true,coverUrl:'/covers/adult.jpg',completedAt:1700000000000},
-    {bookId:23,bookIsPublic:true,coverUrl:'/covers/safe.jpg',completedAt:1700000000000}];
+  const completedAt = Date.now();
+  const entries=[{bookId:22,bookIsPublic:true,coverUrl:'/covers/adult.jpg',completedAt},
+    {bookId:23,bookIsPublic:true,coverUrl:'/covers/safe.jpg',completedAt}];
   const result=c.renderFeedContents(entries,null,'');
   assert.deepEqual(Array.from(result.dayCoverLists[0]),['/covers/adult.jpg','/covers/safe.jpg']);
   assert.match(result.html,/22,23/,'activity text is retained');

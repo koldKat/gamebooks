@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { discoveredSectionsFor, mappedCountFor } from '../../../public/js/core/state.js';
+import { discoveredSectionsFor, mappedCountFor, saveState, setCurrentBookId, state } from '../../../public/js/core/state.js';
 import sectionCounts from '../../../server/db/reading-section-counts.js';
 
 describe('discoveredSectionsFor', () => {
@@ -61,6 +61,31 @@ describe('discoveredSectionsFor', () => {
   });
 });
 
+test('the first arrival saves the planned section as mapped and preserves its choices', async t => {
+  let saved;
+  t.mock.method(globalThis, 'fetch', async (_url, { body }) => {
+    saved = JSON.parse(body);
+    return new Response(null, { status: 204 });
+  });
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => null } });
+  globalThis.window = new EventTarget();
+  t.after(() => {
+    if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+    else delete globalThis.localStorage;
+    delete globalThis.window;
+    setCurrentBookId(null);
+    delete state.graph[19];
+    state.playthroughs.pop();
+  });
+  state.graph[19] = { discovered: true, planned: true, choices: [90, 130] };
+  state.playthroughs.push({ path: [1, 19] });
+  setCurrentBookId(3558);
+  await saveState();
+  assert.deepEqual(saved.graph[19], { choices: [90, 130] });
+  assert.deepEqual(state.graph[19], { choices: [90, 130] });
+});
+
 describe('mappedCountFor', () => {
   test('an unnumbered reading entry remains drawable but does not inflate progress', () => {
     const graph = { prologue: { choices: [20, 140] }, 20: { choices: [] } };
@@ -79,6 +104,26 @@ describe('mappedCountFor', () => {
   test('does not count a discovered-but-unexplored node with no choices/portals', () => {
     const graph = { 1: { discovered: true, choices: [] } };
     assert.equal(mappedCountFor(graph), 0);
+  });
+
+  test('saving planned choices keeps the section discovered and out of mapped totals', () => {
+    const graph = { 19: { discovered: true, planned: true, choices: [90, 130] } };
+    assert.ok(discoveredSectionsFor(graph, []).has(19));
+    assert.equal(mappedCountFor(graph), 0);
+    assert.equal(sectionCounts.isMappedGraphNode(graph[19]), false);
+  });
+
+  test('a stale snapshot cannot remap a planned section, but arrival can', () => {
+    const previous = { graph: { 14: { discovered: true, planned: true, choices: [19] } } };
+    const next = { graph: { 14: { choices: [19, 21] } }, playthroughs: [{ path: [1, 4] }] };
+    assert.equal(sectionCounts.reconcilePlannedSections(previous, next), true);
+    assert.deepEqual(next.graph[14], { discovered: true, planned: true, choices: [19, 21] });
+    assert.equal(sectionCounts.isMappedGraphNode(next.graph[14]), false);
+
+    next.playthroughs[0].path.push(14);
+    assert.equal(sectionCounts.reconcilePlannedSections(previous, next), true);
+    assert.deepEqual(next.graph[14], { choices: [19, 21] });
+    assert.equal(sectionCounts.isMappedGraphNode(next.graph[14]), true);
   });
 
   test('unvisited ending hints do not count until the section is actually mapped', () => {

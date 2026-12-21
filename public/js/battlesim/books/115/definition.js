@@ -2,7 +2,7 @@
 export const definition = Object.freeze({
   "id": 115,
   "title": "Окото на дявола",
-  "family": "standalone",
+  "family": "devils-eye",
   "stateKey": "sim115",
   "i18nPrefix": "battlesim115"
 });

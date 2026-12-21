@@ -1,6 +1,7 @@
-import { _coverTooltipTitlePercent } from './filters.js';
+import { coverLanguageCodes, coverLanguageFlag } from './search-filters.js';
+import { syncCoverLanguageSettings, _coverTooltipTitlePercent } from './filters.js';
 import { _refreshCoversDisplay } from './grid.js';
-import { _persistLandingCoverPos, _applyLandingBgPosition, _canDragLandingBg, _updateLandingBgDragUi } from './background.js';
+import { _finishLandingBgDrag, _applyLandingBgPosition, _canDragLandingBg, _updateLandingBgDragUi } from './background.js';
 import { _applyCoverTooltipTitlePrefs, _persistCoverTooltipPrefs, _applyReduceMotionPref, _persistReduceMotionPref, _applyFeedDayCoversPref, _persistFeedDayCoversPref, _applyFeedGlassCardsPref, _persistFeedGlassCardsPref, _applyLandingBgHiddenPref, _persistLandingBgHiddenPref, _applyLandingCoverSourcePrefs, _persistLandingCoverSourcePref, _toggleCoverTooltipSettings } from './prefs.js';
 import { coversState } from './state.js';
 import { getToken } from '../core/state.js';
@@ -11,6 +12,47 @@ import { initTrackerDisplaySetting } from '../ui-helpers/tracker-display.js';
 import { initNsfwSettings } from '../content/nsfw.js';
 import { loadCovers, refreshNsfwCatalogDisplay } from './data.js';
 import { refreshLandingCoverVisibility } from './background.js';
+
+function initCoverLanguageSettings() {
+  const flags = document.getElementById('cover-language-settings-flags');
+  if (!flags) return;
+  const locale = document.documentElement.lang || 'en';
+  const displayNames = new Intl.DisplayNames(locale, { type: 'language' });
+  const languages = coverLanguageCodes.map(code => [code, displayNames.of(code === 'zh' ? 'cmn' : code)]);
+  languages.sort((a, b) => a[1].localeCompare(b[1], locale));
+  for (const [code, name] of languages) {
+    const label = document.createElement('label');
+    label.dataset.tooltip = name;
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.name = 'cover-display-language';
+    input.value = code;
+    input.setAttribute('aria-label', name);
+    input.dataset.tooltip = name;
+    input.setAttribute('data-tooltip-focus', '');
+    const image = document.createElement('img');
+    image.alt = '';
+    image.src = `https://flagcdn.com/w20/${coverLanguageFlag(code)}.png`;
+    label.append(input, image);
+    flags.append(label);
+  }
+  flags.addEventListener('change', event => {
+    const options = Array.from(flags.querySelectorAll('input[name="cover-display-language"]'));
+    const languages = event.target.id === 'cover-display-all-languages'
+      ? (event.target.checked ? [...coverLanguageCodes].sort() : null)
+      : options.filter(input => input.checked).map(input => input.value).sort();
+    if (getToken()) {
+      coversState._coverDisplayLanguages = languages;
+      coversState._hooks.savePrefs?.({ coverDisplayLanguages: languages });
+    } else {
+      coversState._guestCoverDisplayLanguages = languages;
+    }
+    syncCoverLanguageSettings();
+    _refreshCoversDisplay();
+    refreshLandingCoverVisibility();
+  });
+  syncCoverLanguageSettings();
+}
 
 export function _initCoverSettings() {
   initNsfwSettings(patch => coversState._hooks.savePrefs?.(patch));
@@ -29,24 +71,20 @@ export function _initCoverSettings() {
   _applyFeedGlassCardsPref();
   _applyLandingBgHiddenPref();
 
-  // Cover tooltip size/bold/cyrillic
+  initCoverLanguageSettings();
+
+  // Cover tooltip size and weight
   document.getElementById('cover-tooltip-size-dec')?.addEventListener('click', () => {
-    coversState._coverTooltipTitlePct = Math.max(100, _coverTooltipTitlePercent() - 1);
+    coversState._coverTooltipTitlePct = Math.max(100, _coverTooltipTitlePercent() - 10);
     _persistCoverTooltipPrefs();
   });
   document.getElementById('cover-tooltip-size-inc')?.addEventListener('click', () => {
-    coversState._coverTooltipTitlePct = Math.min(148, _coverTooltipTitlePercent() + 1);
+    coversState._coverTooltipTitlePct = Math.min(150, _coverTooltipTitlePercent() + 10);
     _persistCoverTooltipPrefs();
   });
   document.getElementById('cover-tooltip-bold-cb')?.addEventListener('change', e => {
     coversState._coverTooltipTitleBold = !!e.target.checked;
     _persistCoverTooltipPrefs();
-  });
-  document.getElementById('cover-tooltip-hide-cyrillic-cb')?.addEventListener('change', e => {
-    coversState._hideCyrillicCovers = !!e.target.checked;
-    _persistCoverTooltipPrefs();
-    _refreshCoversDisplay();
-    refreshLandingCoverVisibility();
   });
   document.getElementById('reduce-motion-cb')?.addEventListener('change', e => {
     coversState._reduceMotion = !!e.target.checked;
@@ -108,7 +146,7 @@ export function _initCoverSettings() {
   // Landing bg drag handlers
   const _landingWrapper = document.getElementById('landing-wrapper');
   _landingWrapper?.addEventListener('mousedown', e => {
-    if (!_canDragLandingBg()) return;
+    if (e.button !== 0 || !coversState._landingBgCurrentKey || !_canDragLandingBg()) return;
     if (e.target.closest('button, a, input, textarea, select, label, .cover-thumb, .feed-entry, .feed-user-group, .feed-pinned-card, .feed-day-card, #app-banner')) return;
     coversState._landingBgDragging = true;
     coversState._landingBgDragDirty = false;
@@ -120,11 +158,8 @@ export function _initCoverSettings() {
     coversState._landingBgDragDirty = true;
     _applyLandingBgPosition();
   });
-  window.addEventListener('mouseup', () => {
-    if (coversState._landingBgDragging && coversState._landingBgDragDirty) _persistLandingCoverPos();
-    coversState._landingBgDragging = false;
-    coversState._landingBgDragDirty = false;
-  });
+  window.addEventListener('mouseup', _finishLandingBgDrag);
+  window.addEventListener('blur', _finishLandingBgDrag);
   _updateLandingBgDragUi();
 
 }

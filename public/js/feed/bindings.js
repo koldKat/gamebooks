@@ -1,13 +1,16 @@
 import { openPublicProfile, openPublicSeriesRun, openPublicRun } from '../account/public-profile.js';
 import { openCoverActivity, openSeriesActivity } from '../covers.js';
 
-export function bindFeedInteractions(el, _expandedKeys) {
+export function bindFeedInteractions(el, _expandedKeys, onGroupToggle) {
   // Collapse toggles
   el.querySelectorAll('.feed-group-toggle').forEach(btn => {
     // Restore previously expanded state
     if (_expandedKeys.has(btn.dataset.groupKey)) {
       const target = document.getElementById(btn.dataset.target);
-      if (target) { target.hidden = false; btn.setAttribute('aria-expanded', 'true'); btn.querySelector('.feed-group-chevron').textContent = '▼'; }
+      if (target) {
+        target.hidden = false;
+        btn.setAttribute('aria-expanded', 'true');
+      }
     }
     btn.addEventListener('click', e => {
       // Username clicks open profiles without toggling the group; leave document cleanup propagation intact.
@@ -18,8 +21,8 @@ export function bindFeedInteractions(el, _expandedKeys) {
       if (expanded) _expandedKeys.delete(btn.dataset.groupKey);
       else _expandedKeys.add(btn.dataset.groupKey);
       btn.setAttribute('aria-expanded', String(!expanded));
-      btn.querySelector('.feed-group-chevron').textContent = expanded ? '▶' : '▼';
       target.hidden = expanded;
+      onGroupToggle?.(btn);
     });
   });
 

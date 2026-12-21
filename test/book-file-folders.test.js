@@ -7,7 +7,23 @@ const path = require('node:path');
 const os = require('node:os');
 const Database = require('better-sqlite3');
 const { migrateBookFiles } = require('../server/migrate-book-files');
-const { legacyBookDownload } = require('../server/book-files');
+const { legacyBookDownload, canDownloadBookPdf } = require('../server/book-files');
+
+test('the owner and authorized library members can see a private attached PDF', t => {
+  const db = new Database(':memory:');
+  t.after(() => db.close());
+  db.exec(`CREATE TABLE books (id INTEGER PRIMARY KEY, pdf_path TEXT, is_public INTEGER, created_by INTEGER);
+    CREATE TABLE user_books (user_id INTEGER, book_id INTEGER);
+    INSERT INTO books VALUES (1, 'pdfs/private.pdf', 0, 7), (2, 'pdfs/public.pdf', 1, 7);
+    INSERT INTO user_books VALUES (8, 1);`);
+  assert.equal(canDownloadBookPdf(db, 'pdfs/private.pdf', 7), true);
+  assert.equal(canDownloadBookPdf(db, 'pdfs/private.pdf', 8), true);
+  assert.equal(canDownloadBookPdf(db, 'pdfs/private.pdf', 9), false);
+  assert.equal(canDownloadBookPdf(db, 'pdfs/public.pdf', 9), true);
+  assert.equal(canDownloadBookPdf(db, 'pdfs/unattached.pdf', 9), true);
+  db.exec("INSERT INTO books VALUES (3, 'pdfs/private.pdf', 1, 7)");
+  assert.equal(canDownloadBookPdf(db, 'pdfs/private.pdf', 9), true);
+});
 
 function fixture(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'book-folders-'));

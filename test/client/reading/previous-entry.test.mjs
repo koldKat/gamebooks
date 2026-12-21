@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { bindReadingPreviousEntry } from '../../../public/js/reading/previous-entry.js';
+import { bindReadingHintEntry } from '../../../public/js/reading/map-entry.js';
 
 for (const [mode, file] of [
   ['desktop', '../../../public/js/reading/liveread.js'],
@@ -25,7 +26,7 @@ for (const [mode, file] of [
     const context = vm.createContext({ state, currentBookId: 1501, getToken: () => auth,
       currentPlaythrough: () => run, currentSection: () => run?.path.at(-1),
       _showToken: 1, _previewSec: null, _accessPending: false, _accessLocked: false,
-      bindReadingMapEntry() {}, bindReadingSourceFlipbooks() {}, bindReadingPreviousEntry,
+      bindReadingMapEntry() {}, bindReadingSourceFlipbooks() {}, bindReadingPreviousEntry, bindReadingHintEntry,
       navigate, _navigate: navigate, commitChoices, _commitChoices: commitChoices,
       suppressAutoNav() {}, _showSection() {} });
     vm.runInContext(binding, context);

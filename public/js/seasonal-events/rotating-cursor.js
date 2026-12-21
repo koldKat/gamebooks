@@ -6,7 +6,7 @@ export function createRotatingCursor(designs,{random=Math.random,preview=false,o
  function reportSeen(){
   if(seenFrame!=null)return;
   seenFrame=requestAnimationFrame(()=>{seenFrame=null;
-   if(!disposed&&!document.hidden&&!document.pointerLockElement&&!current.node.hidden&&getComputedStyle(current.node).opacity!=='0'){
+   if(!disposed&&!document.hidden&&!document.pointerLockElement&&!current.node.hidden&&!transition){
     arm();
     onSeen(designs[index].id);
    }

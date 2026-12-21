@@ -1,6 +1,7 @@
 'use strict';
 
 // Reward permanent, distinct rating votes with alternating ruby/diamond milestones.
+const { emeraldEarned } = require('./emeralds');
 const { isImpersonatingContext } = require('../impersonation-context');
 
 function initializeVoteGems(db) {
@@ -63,10 +64,11 @@ function awardRatingVote(db, userId, kind, ref) {
     const balance = () => db.prepare(`SELECT
       COALESCE((SELECT diamonds_earned FROM user_diamonds WHERE user_id=?),0) AS diamondDelta,
       COALESCE((SELECT rubies_earned FROM user_rubies WHERE user_id=?),0) AS rubyDelta`).get(userId,userId);
-    const before = balance();
+    const before = balance(), beforeEmeralds = emeraldEarned(db,userId);
     db.prepare('INSERT OR IGNORE INTO vote_gem_votes(user_id,kind,ref) VALUES(?,?,?)').run(userId,kind,String(Number(ref)));
     const after = balance();
-    return { diamondDelta: after.diamondDelta-before.diamondDelta, rubyDelta: after.rubyDelta-before.rubyDelta };
+    const emeraldDelta=emeraldEarned(db,userId)-beforeEmeralds;
+    return { diamondDelta: after.diamondDelta-before.diamondDelta, rubyDelta: after.rubyDelta-before.rubyDelta, ...(emeraldDelta>0?{emeraldDelta}:{}) };
   }).immediate();
 }
 

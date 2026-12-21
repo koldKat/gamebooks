@@ -21,6 +21,7 @@ export default {
     'battlesim130.ui.strength_initial': 'Начална Сила',
     'battlesim130.ui.life':           'Живот',
     'battlesim130.ui.life_initial':   'Начален Живот',
+    'battlesim130.ui.enemy':          'врагът',
     'battlesim130.ui.pick':           'Избери',
     'battlesim130.ui.enemy_strength': 'Вражеска Сила',
     'battlesim130.ui.enemy_life':     'Вражески Живот',

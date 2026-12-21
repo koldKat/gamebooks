@@ -2,6 +2,8 @@
 #app-tooltip {
   display: none;
   position: fixed;
+  inset: 0 auto auto 0;
+  width: max-content;
   background: #1f2937;
   border: 1px solid #374151;
   border-radius: 7px;
@@ -19,6 +21,9 @@
   max-width: min(260px, calc(100vw - 40px));
   overflow-wrap: anywhere;
   line-height: 1.6;
+}
+#app-tooltip.tip-age-rating {
+  max-width: min(299px, calc(100vw - 40px));
 }
 .tooltip-country-list {
   display: grid;

@@ -1,4 +1,5 @@
 'use strict';
+const { emeraldEarned } = require('./emeralds');
 
 // Reward distinct publicly shared runs with permanent alternating crystal milestones.
 const { isImpersonatingContext } = require('../impersonation-context');
@@ -120,9 +121,12 @@ function rebuildCanonicalShares(db) {
 function awardSharedRun(db, userId, ref) {
   if (isImpersonatingContext()) return {diamondDelta:0,rubyDelta:0};
   return db.transaction(() => {
+    const beforeEmeralds = emeraldEarned(db,userId);
     const before = db.prepare('SELECT runs FROM shared_run_gem_totals WHERE user_id=?').get(userId)?.runs || 0;
     const added = db.prepare('INSERT OR IGNORE INTO shared_run_gem_runs(user_id,ref) VALUES(?,?)').run(userId,ref).changes;
+    const emeraldDelta=emeraldEarned(db,userId)-beforeEmeralds;
     return {
+      ...(emeraldDelta>0 ? {emeraldDelta} : {}),
       diamondDelta: added ? Math.floor((before+51)/100)-Math.floor((before+50)/100) : 0,
       rubyDelta: added ? Math.floor((before+1)/100)-Math.floor(before/100) : 0,
     };

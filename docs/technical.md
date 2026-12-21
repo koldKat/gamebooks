@@ -258,9 +258,13 @@ Desktop and mobile load simulator modules and translations lazily. Launcher regi
 
 The Serpent King editions share the same combat engine, panel factory, and canonical database roster. Each edition retains its own panel identity, translation namespace, and saved-state key.
 
+The Castle of the Goblins editions use a shared Strength-ratio combat engine. Each edition reads its own opponent roster and stores combat history under its own existing or newly assigned run-state key.
+
+The Glowing Moss editions share an opposed-Strength combat engine and draw from the printed chance table carried in their database roster metadata. Each edition has its own localized controls and saved combat history.
+
 The Combat Heroes family keeps ground and aerial rules separate. The aerial roster supplies a firing grid and critical-hit charts for each ship. The panel resolves combat and records damage on the active run while players select their printed picture-views in the reader.
 
-Simulator panels access runs through `battlesim/run-context.js`. Localized editions can instantiate the original panel from their own definition, which supplies the book ID for opponent data, the translation prefix, and the saved-state key. A localized roster can use a stable roster key to link paired opponents within its edition or attach display names to the names used by existing combat rules. Army skirmishes load their casualty table and encounter sizes from the roster and keep troop counts separate from personal combat. With no active run, the run context supplies an isolated display copy and blocks saves and mutating requests. The shared layout disables editing controls while preserving close controls and expandable reports.
+Simulator panels access runs through `battlesim/run-context.js`. Localized editions can instantiate the original panel from their own definition, which supplies the book ID for opponent data, the translation prefix, and the saved-state key. A localized roster can use a stable roster key to link paired opponents within its edition or attach display names to the names used by existing combat rules. Army skirmishes load their casualty table and encounter sizes from the roster and keep troop counts separate from personal combat. The Devil’s Eye editions share the same opposed-total combat engine, with the printed Magic Dozen loaded from roster metadata. Ongoing legacy fights retain their saved resolution rules. With no active run, the run context supplies an isolated display copy and blocks saves and mutating requests. The shared layout disables editing controls while preserving close controls and expandable reports.
 
 The shared group battle panel applies optional `groupBattle` rules from the opponent preset at selection time and persists their progress in the run. A printed round or hit limit can stop an encounter without awarding victory. The reader handles the next story choice.
 
@@ -274,6 +278,10 @@ The percentile combat panel in `engines/cthulhu-solo/` is shared by its book ada
 Party encounters can define opening fire, reinforcement checks, damage allocation and opponent retreat conditions. The shared panel keeps these actions in the current fight and leaves section navigation to the reader.
 
 Extend an existing family when its combat model fits. Add family behavior through explicit options or encounter metadata rather than checks for a particular book ID. Separate setup values, captured encounter rules, mutable combat state, and confirmed outcomes. Undefined source values require explicit player input; rendering must not invent them.
+
+The Pontiac family shares its panel, saved-state access and combat rules across language editions. Each edition supplies its own identity, state key, translation prefix and database opponent roster. Its appendix resolves each side’s attack with two six-sided dice, includes the player’s weapon bonus on either turn and awards equal totals to the player.
+
+The Daemon’s Forest family shares its one-to-twelve random-number combat and saved-state logic across language editions. Each edition keeps its own controls, translation keys and opponent roster. Its separate tentacle encounter applies the printed two-point LIFE deduction and displays the reader’s outcome without navigating or recording an invented battle result.
 
 The Fighting Fantasy family accepts character profiles with separate starting dice and combat modifiers, exact or threshold Stamina outcomes, combat deadlines, and independent simultaneous attack rolls as explicit options. Its group controls let players change the target and, when specified, choose which opponent sits out the next round. Encounters can admit opponents on specified rounds, fill vacant places from a reserve, or replace a defeated opponent without stopping the other attacks. Roster entries can define opening, round-start and incoming-hit checks, optional attack tactics, and separate physical and poison damage. Combat outcomes can return control to the reader at the printed section. The Appointment with F.E.A.R., House of Hell, and Rings of Kether engines support multiple editions with separate identities, localized rosters, and saved-state keys. Appointment with F.E.A.R. encounter data can end a fight at the printed round or wound count without recording an outcome.
 
@@ -297,9 +305,15 @@ The Dark Eye solo engine resolves threshold rolls for attack and defense, then a
 
 The sLAng combat-check engine resolves an opposed difference of two dice with the selected combat skill, an encounter difficulty, applicable traits and optional action-point expenditure. Encounter presets carry difficulty ranges and printed outcome destinations, while the shared run-state adapter records the result once. Narrative choices remain in the reader.
 
+The drama-check engine uses the common run-state adapter for single combat checks with variable adjective bonuses, wound penalties and player-selected drama expenditure. Encounter definitions and outcome destinations come from the database.
+
+The Valsorth engine resolves round-based d20 attacks, opening archery, group attack bonuses, equipped weapons and armour, spells, and temporary combat effects. Its database roster provides encounter-specific limits, allies, immunities and transitions. Players can enter carried-over enemy resistance or wounds for explicit continuations without linking independent fights or advancing the reader automatically.
+
 Saved fights retain their rule version, turn, participants, resources, pending decisions, and history. Rendering does not migrate or reset them. Each completed outcome is recorded once; canceled or incomplete encounters must not be reported as victories.
 
 Custom encounters use the common opponent editor. Missing or derived source attributes remain explicitly unavailable until the appropriate engine resolves them; setup must not invent substitute values. Ordinary custom fights do not require a preset.
+
+The Desert of Fire engine shares its 1–12 chance-table combat between language editions. Optional modifiers and group encounters are selected within the panel, with roster presets supplied by the database and independent per-edition saved fight history.
 
 Controls and setup remain in the left column; results and history remain in the right. Panels use shared button styles and `--bsim-text-size`. Verify both lazy loaders and the architecture browser fixture when adding a simulator.
 

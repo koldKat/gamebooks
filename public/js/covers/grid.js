@@ -1,5 +1,6 @@
 import { _ensureThumbVisibilityObserver, _setSeriesCoverVisibility, showCoverTile } from './images.js';
-import { _visibleCoverItems, _sortedAllBooks, _randomizedCoverItems, _isNotInMyBooks } from './filters.js';
+import { _visibleCoverItems, _sortedAllBooks, _randomizedCoverItems, _getOwnedCoverBookIds, _isNotInMyBooks } from './filters.js';
+import { t } from '../i18n.js';
 import { _makeCoverThumbHTML } from './markup.js';
 import { _landingCoverPool, _startLandingCoverRotation } from './background.js';
 import { coversState } from './state.js';
@@ -14,8 +15,9 @@ export function _syncCoverLibraryMembership() {
   const grid = document.getElementById('covers-grid');
   if (!grid) return;
   const key = item => item.isSeries ? `series:${item.entityId}` : `book:${item.id}`;
+  const ownedIds = _getOwnedCoverBookIds();
   const owned = new Set([...coversState._allBooks, ...coversState._allSeriesCovers]
-    .filter(item => !_isNotInMyBooks(item)).map(key));
+    .filter(item => !_isNotInMyBooks(item, ownedIds)).map(key));
   if (_randomItems) _randomItems = _randomItems.filter(item => !owned.has(key(item)));
   if (coversState._lazyItems) {
     const loaded = coversState._lazyItems.slice(0, coversState._lazyOffset);
@@ -183,17 +185,15 @@ export function _renderCovers(covers) {
 export function _trimCoversToFit() {
   const panel  = document.getElementById('covers-panel');
   const grid   = document.getElementById('covers-grid');
-  const header = document.getElementById('covers-header');
   const generation = coversState._coversPanelGen;
   requestAnimationFrame(() => {
     if (!panel || !grid || generation !== coversState._coversPanelGen) return;
     const style    = getComputedStyle(panel);
-    const padTop   = parseFloat(style.paddingTop);
+    // Measure the full controls area, including language flags when expanded.
+    const topInset = grid.getBoundingClientRect().top - panel.getBoundingClientRect().top - panel.clientTop + panel.scrollTop;
     const padBot   = parseFloat(style.paddingBottom);
-    const headerH  = header ? header.getBoundingClientRect().height : 0;
-    const panelGap = parseFloat(style.gap) || 16;
     const cellGap  = parseFloat(getComputedStyle(grid).gap) || 8;
-    const available = panel.clientHeight - padTop - padBot - headerH - panelGap;
+    const available = panel.clientHeight - topInset - padBot;
     const thumbs    = grid.querySelectorAll('.cover-thumb');
     if (!thumbs.length) {
       const countEl = document.getElementById('covers-count');
@@ -240,11 +240,17 @@ export function _refreshCoversDisplay() {
     _searchEl.dispatchEvent(new Event('input'));
     return;
   }
+  const nsfw = coversState._coverRatings?.includes('nsfw');
   if (coversState._coversSortMode === 'random') {
-    _renderCovers(_randomizedCoverItems());
+    const items = _randomizedCoverItems();
+    if (!items.length && nsfw) {
+      _startLazy(items, t('covers.nsfw_no_matches'));
+      return;
+    }
+    _renderCovers(items);
     _trimCoversToFit();
   } else {
-    _startLazy(_sortedAllBooks());
+    _startLazy(_sortedAllBooks(), nsfw ? t('covers.nsfw_no_matches') : '');
   }
 }
 

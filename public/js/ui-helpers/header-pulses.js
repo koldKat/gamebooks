@@ -1,8 +1,15 @@
-const headerPulses = new Set(['notif-pulse', 'bonus-gc-pulse']);
+const pulseName = 'header-alert-pulse';
+
+function syncPulse(pulse) {
+  // Use one page-wide phase regardless of when the button becomes active.
+  if (pulse && pulse.timeline === document.timeline && pulse.startTime !== 0) pulse.startTime = 0;
+}
 
 document.addEventListener('animationstart', event => {
-  if (!headerPulses.has(event.animationName)) return;
-  const pulse = event.target.getAnimations?.().find(animation => animation.animationName === event.animationName);
-  // Start late arrivals on the page timeline so they join the current beat.
-  if (pulse && pulse.timeline === document.timeline && pulse.startTime !== 0) pulse.startTime = 0;
+  if (event.animationName !== pulseName) return;
+  syncPulse(event.target.getAnimations?.().find(animation => animation.animationName === pulseName));
 });
+
+for (const pulse of document.getAnimations?.() ?? []) {
+  if (pulse.animationName === pulseName) syncPulse(pulse);
+}

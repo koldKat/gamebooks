@@ -1,5 +1,6 @@
 import { _buildSeriesCoverEntries } from './series.js';
-import { _effectiveCoversKindMode, _visibleCoverItems } from './filters.js';
+import { coverLanguageCodes } from './search-filters.js';
+import { syncCoverLanguageSettings, selectedCoverLanguages, _effectiveCoversKindMode, _visibleCoverItems } from './filters.js';
 import { _refreshCoversDisplay, _stopLazy } from './grid.js';
 import { _resetLandingCoverQueue, _startLandingCoverRotation, refreshLandingCoverVisibility } from './background.js';
 import { coversState } from './state.js';
@@ -16,17 +17,19 @@ let _catalogSource = null;
 
 function _applyCatalogVisibility(covers, publicBooks, publicSeries) {
   coversState._allBooks = publicBooks;
+  coversState._coverMetadata = new Map(publicBooks.map(book => [String(book.id), book]));
   const openWorldIds = new Set(publicSeries.filter(s => s.is_open_world).map(s => s.id));
   for (const book of coversState._allBooks) book.isOpenWorld = openWorldIds.has(book.seriesId);
   _catalogSource = {
     allSeriesCovers: _buildSeriesCoverEntries(publicSeries, publicBooks),
     safeSeriesCovers: _buildSeriesCoverEntries(publicSeries, filterNsfwPublicBooks(publicBooks, true)),
   };
+  coversState._unfilteredSeriesCovers = _catalogSource.allSeriesCovers;
   coversState._allSeriesCovers = hideNsfwBooks() ? _catalogSource.safeSeriesCovers : _catalogSource.allSeriesCovers;
   coversState._allCovers = covers;
 }
 
-// Visibility changes reuse the already loaded catalog, just like the Cyrillic filter.
+// Visibility changes reuse the already loaded catalog, without fetching it again.
 export function refreshNsfwCatalogDisplay() {
   if (!_catalogSource) return false;
   coversState._allSeriesCovers = hideNsfwBooks() ? _catalogSource.safeSeriesCovers : _catalogSource.allSeriesCovers;
@@ -72,11 +75,11 @@ export function _coversFingerprint(covers, books, series) {
   });
   return JSON.stringify({
     nsfw: nsfwVisibilityKey(),
-    covers: sortRows((Array.isArray(covers) ? covers : []).map(c => [c.id, c.name, c.coverUrl || c.cover_path || '', c.createdAt || c.created_at || 0, c.isContainer ? 1 : 0])),
+    covers: sortRows((Array.isArray(covers) ? covers : []).map(c => [c.id, c.name, c.coverUrl || c.cover_path || '', c.createdAt || c.created_at || 0, c.isContainer ? 1 : 0, c.language || ''])),
     books: sortRows((Array.isArray(books) ? books : []).map(b => [
       b.id, b.name, b.coverUrl || b.cover_path || '', b.createdAt || b.created_at || 0,
       b.seriesId || b.series_id || 0, b.isContainer ? 1 : (b.is_container ? 1 : 0),
-      b.pdfPath || '', b.authors || '', b.seriesName || '', b.seriesNumber || '',
+      b.pdfPath || '', b.authors || '', b.seriesName || '', b.seriesNumber || '', b.description || '', b.language || '',
       !!b.hasPdf,
       b.childNames || [], b.childIds || [], b.totalSections || 0,
       !!b.hasBattleSim, !!b.hasLiveReading, b.restrictedReadingBadge || false,
@@ -119,13 +122,11 @@ export async function loadCovers({ force = true } = {}) {
       return;
     }
     if (![covers, publicBooks, publicSeries].every(Array.isArray)) throw new Error('Invalid catalog response');
-    const hideGuestCyrillic = coversRes.headers.get('X-Hide-Cyrillic-Covers') !== '0';
-    const guestVisibilityChanged = !requestToken && hideGuestCyrillic !== coversState._hideGuestCyrillicCovers;
-    coversState._hideGuestCyrillicCovers = hideGuestCyrillic;
-    if (!requestToken) {
-      const checkbox = document.getElementById('cover-tooltip-hide-cyrillic-cb');
-      if (checkbox) checkbox.checked = hideGuestCyrillic;
-    }
+    const previousLanguages = selectedCoverLanguages().join(',');
+    const detected = (coversRes.headers.get('X-Default-Cover-Languages') ?? '').split(',');
+    coversState._detectedCoverLanguages = [...new Set(['en', ...detected.filter(code => coverLanguageCodes.includes(code))])];
+    const languageVisibilityChanged = previousLanguages !== selectedCoverLanguages().join(',');
+    if (languageVisibilityChanged) syncCoverLanguageSettings();
     const nextFingerprint = _coversFingerprint(covers, publicBooks, publicSeries);
     // Empty caches must be populated even if their fingerprint matches.
     // Commit the fingerprint only after applying data to a visible landing
@@ -138,7 +139,7 @@ export async function loadCovers({ force = true } = {}) {
       if (_isLandingBooksViewVisible() && (covers.length || coversState._allBooks.length || coversState._allSeriesCovers.length)) {
         panel.classList.add('active');
         document.getElementById('covers-toggle')?.classList.add('visible');
-        if (guestVisibilityChanged) {
+        if (languageVisibilityChanged) {
           _refreshCoversDisplay();
           refreshLandingCoverVisibility();
         }
@@ -147,6 +148,7 @@ export async function loadCovers({ force = true } = {}) {
     }
     if (!_isLandingBooksViewVisible()) return;
     _applyCatalogVisibility(covers, publicBooks, publicSeries);
+    window.dispatchEvent(new Event('covers-catalog-updated'));
     if (!covers.length && !coversState._allBooks.length && !coversState._allSeriesCovers.length) {
       _stopLazy();
       grid.innerHTML = '';
@@ -173,7 +175,7 @@ export async function loadCovers({ force = true } = {}) {
     _refreshCoversDisplay();
     _coversDataFingerprint = nextFingerprint;
     if (dataChanged) _resetLandingCoverQueue();
-    if (guestVisibilityChanged) refreshLandingCoverVisibility();
+    if (languageVisibilityChanged) refreshLandingCoverVisibility();
     else _startLandingCoverRotation();
   } catch (_) {
     if (!coversState._allBooks.length && !coversState._allCovers.length && !coversState._allSeriesCovers.length) panel.classList.remove('active');

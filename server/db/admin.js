@@ -8,6 +8,7 @@ const { db, _naturalCompareByName, _getPdfSize } = require('./connection');
 const { computeLevel, getTitleForLevel, getUserXpInfo, getAllUsersXpInfo, getXpAmount, awardXp, processStateXp, coinBalance, _insertNotif, SIM_HISTORY_KEYS, RETIRED_SIM_HISTORY_KEYS = [] } = require('./xp');
 const { purgeExpiredSessions } = require('./auth');
 const { rubyInfoForUser } = require('./rubies');
+const { emeraldRate } = require('./emeralds');
 const { getAdminCrystalRewardSources, getAdminCrystalRewardHistory } = require('./admin-crystal-rewards');
 const { getJobTitle } = require('./job-xp');
 const { seasonalXpMultiplier } = require('../seasonal-events');
@@ -643,6 +644,8 @@ function adminGetUser(userId) {
       WHERE user_id=? AND type='ruby_gain' ORDER BY created_at DESC,id DESC LIMIT 20`).all(userId),
     rubyRewards: db.prepare(`SELECT r.book_id,r.kind,r.created_at,b.name FROM ruby_rewards r
       LEFT JOIN books b ON b.id=r.book_id WHERE r.user_id=? ORDER BY r.created_at DESC,r.book_id DESC LIMIT 20`).all(userId),
+    emeraldRewards: db.prepare(`SELECT payload,created_at FROM notifications WHERE user_id=? AND type='emerald_gain' ORDER BY created_at DESC,id DESC LIMIT 20`).all(userId),
+    emeraldTrades: db.prepare(`SELECT emeralds,rate,gold_coins,direction,created_at FROM emerald_exchanges WHERE user_id=? ORDER BY created_at DESC,rowid DESC LIMIT 20`).all(userId),
     rubyTrades: db.prepare(`SELECT rubies,rate,gold_coins,direction,created_at FROM ruby_exchanges
       WHERE user_id=? ORDER BY created_at DESC,rowid DESC LIMIT 20`).all(userId),
     diamondTrades: db.prepare(`SELECT diamonds,rate,gold_coins,direction,created_at FROM diamond_exchanges
@@ -772,6 +775,10 @@ function adminGetStats(gameplayExtras) {
     COALESCE(SUM(rubies_earned+rubies_bought-rubies_spent),0) AS rubiesAvailable,
     COALESCE(SUM(rubies_spent),0) AS rubiesSold,COALESCE(SUM(rubies_bought),0) AS rubiesBought,
     COALESCE(SUM(rubies_lucky_coins),0) AS luckyRubiesEarned FROM user_rubies`).get();
+  const emeralds = db.prepare(`SELECT COALESCE(SUM(emeralds_earned),0) AS emeraldsEarned,
+    COALESCE(SUM(emeralds_earned+emeralds_bought-emeralds_spent),0) AS emeraldsAvailable,
+    COALESCE(SUM(emeralds_spent),0) AS emeraldsSold, COALESCE(SUM(emeralds_bought),0) AS emeraldsBought FROM user_emeralds`).get();
+  const {emeralds:marketEmeralds,emeralds_mined:marketEmeraldsMined} = db.prepare('SELECT emeralds,emeralds_mined FROM emerald_market WHERE id=1').get();
   const rubyMarket = db.prepare('SELECT rubies,rubies_generated,completions FROM ruby_market WHERE id=1').get();
   const metals = db.prepare(`SELECT COALESCE(SUM(heartbeat_count%100),0) AS bronzeAvailable,
     COALESCE(SUM((heartbeat_count/100)%100),0) AS silverAvailable FROM user_heartbeat_coins`).get();
@@ -779,7 +786,7 @@ function adminGetStats(gameplayExtras) {
   const battleWinRate    = battlesFought > 0 ? Math.round((battlesWon / battlesFought) * 100) : 0;
   return { onlineUsers: userTotals.onlineUsers || 0, activeUsers1h: userTotals.activeUsers1h || 0, activeUsers24h: userTotals.activeUsers24h || 0,
     newUsers7d: userTotals.newUsers7d || 0, newUsers30d: userTotals.newUsers30d || 0, playableBooks: catalog.playableBooks || 0,
-    readingBooks: catalog.readingBooks || 0, ...diamonds, ...metals, ...rubies,
+    readingBooks: catalog.readingBooks || 0, ...diamonds, ...metals, ...rubies, ...emeralds, marketEmeralds, marketEmeraldsMined, emeraldRate:emeraldRate(db),
     rubyRate: users, marketRubies: rubyMarket.rubies, marketRubiesGenerated: rubyMarket.rubies_generated, rubyCompletions: rubyMarket.completions,
     marketDiamonds: market?.diamonds || 0, marketDiamondsMined: market?.diamonds_mined || 0,
     users, books, anthologies, series: seriesCount, sessions, totalSections, mappedSections, discoveredSections, playthroughs, activePlaythroughs, finishedPlaythroughs, wins, deaths, battleCount, publicRuns, dbSize, feedbackUnread, totalCoinsEarned, totalCoinsSpent, totalCoinsAvailable, pdfCount, luckyGcGenerated, luckyGcClaimed, battleSims, battlesFought, battlesWon, battlesLost, battleWinRate, ...getShopPurchaseTotals(db, computeLevel) };
@@ -813,6 +820,7 @@ function getSiteStats() {
   `).get();
   Object.assign(companions, getCompanionProgression(db).levelStats());
   companions.averageTitle = getTitleForLevel(Math.floor(companions.averageLevel));
+  companions.averageJobTitle = getJobTitle(Math.floor(companions.averageJobLevel));
 
   // Books: unique books in DB vs total user-library entries
   const uniqueBooks  = base.books; // COUNT(*) FROM standalone books
@@ -865,31 +873,32 @@ function getSiteStats() {
     : 0;
 
   // XP & levels
-  const xpRow = db.prepare(`SELECT SUM(u.xp) AS total, AVG(u.xp) AS avg,
-    COALESCE(SUM(j.xp), 0) AS totalJobXp
-    FROM users u LEFT JOIN user_job_xp j ON j.user_id=u.id`).get();
-  const avgLevelRow = db.prepare(`
-    SELECT AVG(
-      CASE
-        WHEN xp <= 0 THEN 0
-        ELSE CAST(floor((-1 + sqrt(1 + 8.0 * xp / 1000.0)) / 2) AS INTEGER)
-      END
-    ) AS avg
-    FROM users
+  const xpRow = db.prepare(`
+    WITH player_xp AS (
+      SELECT u.xp, COALESCE(j.xp, 0) AS jobXp
+      FROM users u LEFT JOIN user_job_xp j ON j.user_id = u.id
+    ), player_levels AS (
+      SELECT xp, jobXp,
+        CAST((sqrt(1 + 8.0 * MAX(xp, 0) / 1000.0) - 1) / 2 AS INTEGER) AS playerLevel,
+        CAST((sqrt(1 + 8.0 * MAX(jobXp, 0) / 1000.0) - 1) / 2 AS INTEGER) AS jobLevel
+      FROM player_xp
+    )
+    SELECT SUM(xp) AS total, SUM(jobXp) AS totalJobXp,
+      AVG(playerLevel) AS avgLevel, AVG(jobLevel) AS avgJobLevel,
+      SUM(playerLevel) AS totalLevels, SUM(jobLevel) AS totalJobLevels
+    FROM player_levels
   `).get();
-  const totalXp    = xpRow?.total || 0;
-  const avgXp      = xpRow?.avg   || 0;
+  const totalXp = xpRow.total || 0;
   const appLevelScale = Math.max(1, (base.users || 0) * 1000);
   const appLevel   = totalXp <= 0 ? 0 : Math.floor((-1 + Math.sqrt(1 + 8 * totalXp / appLevelScale)) / 2);
   const appTitle   = getTitleForLevel(appLevel);
-  const appJob = appJobProgression(xpRow?.totalJobXp || 0, base.users || 0);
-  const avgLevel   = Number(avgLevelRow?.avg || 0);
-  const avgTitle   = getTitleForLevel(Math.floor(avgLevel));
-  // Sum current player levels, not deduplicated level-up events, to agree with the app summary.
-  const levelUps   = db.prepare(`
-    SELECT COALESCE(SUM(CASE WHEN xp <= 0 THEN 0 ELSE CAST(floor((-1 + sqrt(1 + 8.0 * xp / 1000.0)) / 2) AS INTEGER) END), 0) AS n
-    FROM users
-  `).get().n;
+  const appJob = appJobProgression(xpRow.totalJobXp || 0, base.users || 0);
+  const avgLevel = xpRow.avgLevel || 0;
+  const avgTitle = getTitleForLevel(Math.floor(avgLevel));
+  const avgJobLevel = xpRow.avgJobLevel || 0;
+  const avgJobTitle = getJobTitle(Math.floor(avgJobLevel));
+  const levelUps = xpRow.totalLevels || 0;
+  const totalJobLevels = xpRow.totalJobLevels || 0;
   const xpEvents      = db.prepare("SELECT COUNT(*) AS n FROM xp_events WHERE event NOT IN ('level_up','idle_heartbeat','lucky_coin_xp_backfill')").get().n;
   const xpEventTypes  = db.prepare("SELECT COUNT(DISTINCT event) AS n FROM xp_events WHERE event NOT IN ('level_up','idle_heartbeat','lucky_coin_xp_backfill')").get().n;
   const booksFullyVisited    = db.prepare("SELECT COUNT(DISTINCT CAST(ref AS INTEGER)) AS n FROM xp_events WHERE event = 'visit_all'").get().n;
@@ -992,13 +1001,15 @@ function getSiteStats() {
     heartbeatMinutes, avgPlayMinutesPerPlayer, companions,
     // XP & progression
     totalXp, appLevel, appTitle, appJobLevel: appJob.jobLevel, appJobTitle: appJob.jobTitle, totalJobXp: appJob.jobXp,
-    avgLevel, avgTitle, levelUps, xpEvents, xpEventTypes, booksFullyVisited, booksFullyDiscovered,
+    avgLevel, avgTitle, avgJobLevel, avgJobTitle, levelUps, totalJobLevels,
+    xpEvents, xpEventTypes, booksFullyVisited, booksFullyDiscovered,
     // Coins & shop
     totalCoinsEarned: base.totalCoinsEarned, totalCoinsSpent: goldShopSpent(db), totalCoinsAvailable: base.totalCoinsAvailable,
     totalUpgrades, upgradeUndos, upgradeFastTravels, upgradeHeartbeatXp, upgradeGcChance, upgradeGcMint, upgradeXpBoosts, upgradeDiamondDig, upgradeDiamondExchange,
     // Newly generated crystals only; exchanging existing stock does not mine more.
     diamondsMined: base.diamondsEarned + base.marketDiamondsMined,
     rubiesMined: base.rubiesEarned + base.marketRubiesGenerated,
+    emeraldsMined:base.emeraldsEarned+base.marketEmeraldsMined,
     // Parties
     partyTotal, partyActive, partyInvites, partyInvitesAccepted, partyInvitesDeclined, partyUsersTotal,
     // Forum
@@ -1044,10 +1055,7 @@ function getAppXpSummary() {
               THEN MIN(CAST(floor(u.heartbeatBase) AS INTEGER),
                 MAX(0, 1000 * (u.heartbeatLevel + 1) * (u.heartbeatLevel + 2) / 2 - 1 - u.xp))
               ELSE u.heartbeatBase * (1 + u.xp_boost_pct / 1000.0)
-            END), 0) AS heartbeatRatePerMin,
-            COALESCE(SUM(CASE WHEN u.xp <= 0 THEN 0 ELSE CAST(floor((-1 + sqrt(1 + 8.0 * u.xp / 1000.0)) / 2) AS INTEGER) END), 0) AS sumLevels,
-            COALESCE(MIN(CASE WHEN u.xp <= 0 THEN 0 ELSE CAST(floor((-1 + sqrt(1 + 8.0 * u.xp / 1000.0)) / 2) AS INTEGER) END), 0) AS minLevel,
-            COALESCE(MAX(CASE WHEN u.xp <= 0 THEN 0 ELSE CAST(floor((-1 + sqrt(1 + 8.0 * u.xp / 1000.0)) / 2) AS INTEGER) END), 0) AS maxLevel
+            END), 0) AS heartbeatRatePerMin
      FROM heartbeat u LEFT JOIN (
        SELECT user_id, xp, CAST(floor((-1 + sqrt(1 + 8.0 * xp / 1000.0)) / 2) AS INTEGER) AS jobDigLevel
        FROM user_job_xp
@@ -1065,15 +1073,6 @@ function getAppXpSummary() {
   const xpBoostPct = Math.round(row.totalXpBoostPct) / 10;
   const heartbeatRatePerMin = row.heartbeatRatePerMin;
 
-  // Average individual levels, not the level computed from average XP.
-  const sumLevels    = row.sumLevels || 0;
-  const avgLevel     = users > 0 ? sumLevels / users : 0;
-  const avgLevelFloor = Math.floor(avgLevel);
-  const avgLevelTitle = getTitleForLevel(avgLevelFloor);
-  const avgLevelFraction = avgLevel - avgLevelFloor;
-  const nextAvgThresholdSum = (avgLevelFloor + 1) * users;
-  const levelsNeededForNextAvg = Math.max(0, nextAvgThresholdSum - sumLevels);
-
   return {
     ...appJobProgression(row.totalJobXp || 0, users),
     jobRubyMiningEvents: row.jobRubyMiningEvents || 0,
@@ -1082,8 +1081,6 @@ function getAppXpSummary() {
     // current free and purchased digging bonuses across all players.
     jobAverageEventsPerRuby: 10000000 / (1000 + (users > 0 ? row.totalJobDigBonus / users : 0)),
     users, level, title, xp: totalXp, levelXp, nextLevelXp, xpFromBoost: totalXpFromBoost, xpBoostPct, heartbeatRatePerMin,
-    sumLevels, minLevel: row.minLevel || 0, maxLevel: row.maxLevel || 0,
-    avgLevel: avgLevelFloor, avgLevelTitle, avgLevelFraction, levelsNeededForNextAvg,
   };
 }
 
@@ -1095,6 +1092,7 @@ function adminGetUsers() {
            CAST(COALESCE(h.heartbeat_count, 0) / 100 AS INTEGER) % 100 AS silverBalance,
            COALESCE(d.diamonds_earned, 0) + COALESCE(d.diamonds_bought, 0) - COALESCE(d.diamonds_spent, 0) AS diamondsBalance,
            COALESCE(r.rubies_earned, 0) + COALESCE(r.rubies_bought, 0) - COALESCE(r.rubies_spent, 0) AS rubiesBalance,
+           COALESCE(e.emeralds_earned, 0) + COALESCE(e.emeralds_bought, 0) - COALESCE(e.emeralds_spent, 0) AS emeraldsBalance,
            u.active_country, u.active_city, u.failed_login_attempts, u.locked_until, u.is_protected, u.is_admin,
            COALESCE(p.desktop_minutes, 0) AS desktop_minutes, COALESCE(p.mobile_minutes, 0) AS mobile_minutes,
            COALESCE(library.book_count, 0) AS book_count,
@@ -1109,6 +1107,7 @@ function adminGetUsers() {
     LEFT JOIN user_heartbeat_coins h ON h.user_id=u.id
     LEFT JOIN user_diamonds d ON d.user_id=u.id
     LEFT JOIN user_rubies r ON r.user_id=u.id
+    LEFT JOIN user_emeralds e ON e.user_id=u.id
     LEFT JOIN user_platform_usage p ON p.user_id=u.id
     LEFT JOIN (SELECT user_id, COUNT(DISTINCT token) AS session_count FROM sessions
       WHERE is_impersonation = 0 AND expires_at > strftime('%s','now') GROUP BY user_id) s ON s.user_id=u.id
@@ -1159,8 +1158,10 @@ function adminGetUsers() {
 }
 
 function updateUserGeo(userId, country, city) {
-  db.prepare('UPDATE users SET last_country = ?, last_city = ? WHERE id = ?')
-    .run(country || null, city || null, userId);
+  if (!country) return;
+  db.prepare(`UPDATE users SET last_city = CASE WHEN last_country = ? THEN COALESCE(?, last_city) ELSE ? END,
+    last_country = ? WHERE id = ?`)
+    .run(country, city || null, city || null, country, userId);
 }
 
 const ACTIVE_THROTTLE_S = 60; // 1 minute
@@ -1173,10 +1174,11 @@ function updateUserLastActive(userId) {
 
 const ACTIVE_GEO_THROTTLE_S = 10 * 60; // 10 minutes
 function updateUserActiveGeo(userId, country, city) {
+  if (!country) return;
   const row = db.prepare('SELECT active_country, active_city, active_loc_at FROM users WHERE id = ?').get(userId);
   const now = Math.floor(Date.now() / 1000);
   if (row?.active_loc_at && (now - row.active_loc_at) < ACTIVE_GEO_THROTTLE_S) return;
-  const c = country || null, ci = city || null;
+  const c = country, ci = city || (row?.active_country === c ? row.active_city : null);
   if (row?.active_country === c && row?.active_city === ci) return;
   db.prepare('UPDATE users SET active_country = ?, active_city = ?, active_loc_at = ? WHERE id = ?')
     .run(c, ci, now, userId);

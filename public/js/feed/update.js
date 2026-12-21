@@ -1,4 +1,33 @@
 const snapshots = new WeakMap();
+const headerStructure = html => html.replace(/aria-pressed="(?:true|false)"/g, '');
+
+function parseBlock(html) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  return template.content.firstElementChild;
+}
+
+function updateDayRows(content, previous, rows, changedRoots) {
+  const oldRows = new Map();
+  for (const [index, node] of Array.from(content.children).entries()) {
+    const html = previous[index];
+    if (!oldRows.has(html)) oldRows.set(html, []);
+    oldRows.get(html).push(node);
+  }
+  const next = rows.map(html => {
+    const existing = oldRows.get(html)?.shift();
+    if (existing) return existing;
+    const node = parseBlock(html);
+    changedRoots.push(node);
+    return node;
+  });
+  for (const remaining of oldRows.values()) for (const node of remaining) node.remove();
+  let cursor = content.firstElementChild;
+  for (const node of next) {
+    if (node !== cursor) content.insertBefore(node, cursor);
+    else cursor = cursor.nextElementSibling;
+  }
+}
 
 function anchorContent(element) {
   if (!element) return undefined;
@@ -40,36 +69,32 @@ export function updateFeedContents(root, blocks, reset = false) {
   for (const block of blocks) {
     const old = previous.get(block.key);
     const coversChanged = JSON.stringify(old?.covers) !== JSON.stringify(block.covers);
+    const sameFilterControls = old && block.key === 'header'
+      && headerStructure(old.html) === headerStructure(block.html);
     let node = old?.node;
-    if (!old || old.html !== block.html || coversChanged) {
-      const template = document.createElement('template');
-      template.innerHTML = block.html;
-      const incoming = template.content.firstElementChild;
-      if (node?.classList.contains('feed-day-card') && incoming.classList.contains('feed-day-card')) {
-        node.className = incoming.className;
-        if (incoming.hasAttribute('data-day-index')) node.dataset.dayIndex = incoming.dataset.dayIndex;
-        else node.removeAttribute('data-day-index');
+    if (!old || (old.html !== block.html && !sameFilterControls) || coversChanged) {
+      if (node && block.rows) {
+        if (node.className !== block.cardCls) node.className = block.cardCls;
+        if (block.dayIndex === null) node.removeAttribute('data-day-index');
+        else if (node.dataset.dayIndex !== String(block.dayIndex)) node.dataset.dayIndex = block.dayIndex;
         const stack = node.querySelector('.feed-day-cover-stack');
-        const newStack = incoming.querySelector('.feed-day-cover-stack');
-        if (stack && old.covers?.some(url => !block.covers?.includes(url))) stack.replaceChildren();
-        if (!newStack) stack?.remove();
-        else if (!stack) node.prepend(newStack);
-        if (old.html !== block.html) {
-          const content = incoming.querySelector('.feed-day-content');
-          node.querySelector('.feed-day-content').replaceWith(content);
-          changedRoots.push(content);
+        if (block.dayIndex === null) stack?.remove();
+        else if (!stack) node.prepend(parseBlock('<div class="feed-day-cover-stack"></div>'));
+        else if (old.covers.some(url => !block.covers.includes(url))) stack.replaceChildren();
+        if (old.rows.length !== block.rows.length || old.rows.some((row, i) => row !== block.rows[i])) {
+          updateDayRows(node.querySelector('.feed-day-content'), old.rows, block.rows, changedRoots);
         }
-        if (coversChanged) structureChanged = true;
+        structureChanged = true;
       } else {
         if (node === cursor) cursor = node.nextElementSibling;
         node?.remove();
-        node = incoming;
+        node = parseBlock(block.html);
         changedRoots.push(node);
       }
     }
     if (node !== cursor) { root.insertBefore(node, cursor); structureChanged = true; }
     else cursor = cursor.nextElementSibling;
-    next.set(block.key, { node, html: block.html, covers: block.covers });
+    next.set(block.key, { ...block, node });
   }
   for (const [key, record] of previous) if (!next.has(key)) { record.node.remove(); structureChanged = true; }
   snapshots.set(root, next);

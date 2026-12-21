@@ -11,7 +11,9 @@ import { t } from '../../js/i18n.js';
 import { initMainAppReturn, returnToMainApp } from './navigation.js';
 import { applyTrackerDisplayPreference, initTrackerDisplay } from '../../js/ui-helpers/tracker-display.js';
 import { applyFloatiesPreference } from '../../js/progression/floaties.js';
+import { retireLegacyLibraryCache } from '../../js/books/legacy-cache.js';
 
+retireLegacyLibraryCache();
 initMainAppReturn();
 initTrackerDisplay();
 

@@ -71,6 +71,27 @@ test('app job progression mirrors app XP thresholds and includes players without
   assert.equal(context.getAppXpSummary().xpBoostPct,10.1);
 });
 
+test('the aggregate App XP endpoint uses the existing viewer permission', async () => {
+  const source = fs.readFileSync('server/routes/feedback.js', 'utf8');
+  const { testerAccountIds } = require('../server/tester-accounts');
+  const context = vm.createContext({
+    authenticate: req => req.userId,
+    db: {
+      canSeeAppXp: id => id === 1 || testerAccountIds.includes(id),
+      getAppXpSummary: () => ({ jobLevel: 1 }),
+    },
+    send: (response, status, data) => Object.assign(response, { status, data }),
+  });
+  vm.runInContext(source.slice(source.indexOf('async function handleGetAppXpSummary('),
+    source.indexOf('async function handleGetMyFeedback(')), context);
+  for (const [userId, status] of [[1, 200], ...testerAccountIds.map(id => [id, 200]), [99, 403]]) {
+    const response = {};
+    await context.handleGetAppXpSummary({ userId }, response);
+    assert.equal(response.status, status);
+    if (status === 200) assert.equal(response.data.jobLevel, 1);
+  }
+});
+
 test('app SSE sends only aggregate refreshes to the restricted non-admin viewer', () => {
   const source = fs.readFileSync('server/sse.js','utf8'); let onReward;
   const context = vm.createContext({ db: { setAppXpHook(fn) { onReward=fn; }, getAdminUsername:()=> 'admin',

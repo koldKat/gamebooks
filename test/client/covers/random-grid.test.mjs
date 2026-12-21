@@ -34,7 +34,7 @@ function setup(size = 2000) {
     querySelectorAll: () => thumbs.slice(),
     insertAdjacentHTML(position, html) { thumbs.push(thumb(Number(html.match(/\d+/)[0]))); },
   };
-  const state = { _coversPanelGen: 0, _coversSortMode: 'random' };
+  const state = { _coversPanelGen: 0, _coversSortMode: 'random', _coverRatings: [] };
   const context = {
     coversState: state,
     document: {
@@ -53,7 +53,8 @@ function setup(size = 2000) {
     _ensureThumbVisibilityObserver: () => null,
     _visibleCoverItems: () => items,
     _randomizedCoverItems: () => items,
-    _isNotInMyBooks: item => item.id !== 2,
+    _getOwnedCoverBookIds: () => new Set([2]),
+    _isNotInMyBooks: (item, ownedIds) => !ownedIds.has(item.id),
   };
   runInNewContext(source + '\nglobalThis.api = { _refreshCoversDisplay, _trimCoversToFit, _stopLazy, _syncCoverLibraryMembership, _startLazy };', context);
   return { api: context.api, state, items, panel, frames, requests, built, count, total, thumbs: () => thumbs,

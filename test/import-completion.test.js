@@ -12,6 +12,7 @@ function fixture() {
     sim_applicable: 0, sim_registered: 0, has_battle_sim: 0, has_matter_record: 1,
     ...Object.fromEntries(checks.map(key => [key, 1])) };
   let queries = 0;
+  let credits = 0;
   const events = [], libraryEvents = [], feedEvents = [], replies = [];
   const context = { module: { exports: {} }, require: name => {
     if (name === '../db/connection') return { db: { prepare: sql => {
@@ -27,13 +28,38 @@ function fixture() {
       publicCatalogPush: event => events.push(JSON.parse(JSON.stringify(event))),
       userBadgePush: (id, event) => libraryEvents.push([id, event.type]),
     };
+    if (name === '../impersonation-context') return { isImpersonatingContext: () => false };
+    if (name === '../db/book-contribution-xp') return {
+      creditPublishedBook: () => ({ granted: credits++ ? [] : ['add_book'], unavailable: [], xpDelta: 0, jobXpDelta: 1 }),
+    };
     throw Error(name);
   } };
   vm.runInNewContext(fs.readFileSync(require.resolve('../server/routes/import-completion'), 'utf8'), context);
   return { call: (local = true) => context.module.exports.handleImportComplete({ local }, {}, 1073),
+    credit: (local = true) => context.module.exports.handleBookContributionCredit({ local }, {}, 1073),
     matter: (local = true) => context.module.exports.handleReadingMatterUpdated({ local }, {}, 1073),
     set: value => { row = value; }, current: () => row, events, libraryEvents, feedEvents, replies, queries: () => queries };
 }
+
+test('staff contribution credit refreshes the creator rewards when events were added', () => {
+  const f = fixture();
+  f.credit(false);
+  assert.equal(f.queries(), 0);
+  f.credit();
+  f.credit();
+  assert.deepEqual(f.libraryEvents, [[7, 'badge_state_changed']]);
+  assert.deepEqual(Array.from(f.replies[0].body.granted), ['add_book']);
+  assert.deepEqual(Array.from(f.replies[1].body.granted), []);
+});
+
+test('import completion automatically records contribution credit for the public owner edition', () => {
+  const f = fixture();
+  f.set({ ...f.current(), contribution_owner: 1, published_at: 1700000000 });
+  f.call();
+  assert.equal(f.replies[0].status, 200);
+  assert.deepEqual(Array.from(f.replies[0].body.credit.granted), ['add_book']);
+  assert.deepEqual(f.libraryEvents, [[7, 'badge_state_changed'], [7, 'library_changed']]);
+});
 
 test('completed public imports notify the creator’s library, public catalog and activity feed', () => {
   const f = fixture(); f.call();

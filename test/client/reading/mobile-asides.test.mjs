@@ -32,7 +32,7 @@ function setup(matterHrefs = ['#section-100', '#section-81'], { recordGraph = fa
     saveState() {},
     isSectionMapped: sec => sec === 100, navigated, previewed,
     bindReadingMapEntry() {}, mountReadingSourceSheets() {}, bindReadingSourceFlipbooks() {},
-    bindReadingPreviousEntry() {},
+    bindReadingPreviousEntry() {}, bindReadingHintEntry() {},
     renderReadingMatter(mount) { mount.links = matterHrefs.map(makeLink); return true; },
     apiFetch: async url => {
       requests.push(url);

@@ -2,7 +2,7 @@
 export const definition = Object.freeze({
   "id": 83,
   "title": "Войната на Понтиак",
-  "family": "standalone",
+  "family": "pontiac",
   "stateKey": "sim83",
   "i18nPrefix": "battlesim83"
 });

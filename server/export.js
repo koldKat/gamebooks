@@ -128,6 +128,7 @@ const SLOT_LABELS = {
   head: 'Head', neck: 'Neck', chest: 'Chest', belt: 'Belt', legs: 'Legs', feet: 'Feet',
   cloak: 'Cloak', ring1: 'Ring 1', ring2: 'Ring 2', ring3: 'Ring 3', ring4: 'Ring 4',
   primary: 'Weapon', secondary: 'Off-hand', hands: 'Hands', back: 'Back',
+  leftWrist: 'Left wrist', rightWrist: 'Right wrist',
   item1: 'Item 1', item2: 'Item 2', item3: 'Item 3', item4: 'Item 4', item5: 'Item 5',
 };
 
@@ -347,8 +348,7 @@ function buildBookHtml(book, username, itemsById = new Map()) {
   const _isTerminal = v => v === -1 || v === 0 || v === '-1' || v === '0';
   const _isRealSec  = v => v != null && !_isTerminal(v);
 
-  // Count recorded choices and portal-only nodes as mapped, not merely discovered stubs.
-  const _isMappedNode = k => !graph[k]?.discovered || (graph[k]?.choices?.length > 0) || (graph[k]?.portals?.length > 0);
+  const _isMappedNode = k => !graph[k]?.planned && (!graph[k]?.discovered || graph[k]?.choices?.length > 0 || graph[k]?.portals?.length > 0);
   const mapped = Object.keys(graph).filter(k => _isRealSec(k) && _isMappedNode(k)).length;
 
   // Known = all sections referenced anywhere (visited + seen as choices + in paths)

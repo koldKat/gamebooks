@@ -2,11 +2,12 @@
 // Use shared positions/colors, deterministic placement, and grid-snapped dragging; physics stays off.
 
 import {
-  state, currentBookId, currentPlaythrough, viewingPt, isTerminal, parseSecId, graphSections, savePositions,
+  state, currentBookId, currentPlaythrough, viewingPt, isTerminal, parseSecId, graphSections, savePositions, isSectionMapped,
 } from '../../js/core/state.js';
 import { sectionLabel } from '../../js/core/section-labels.js';
 import { handleCancelledGraphDrag } from '../../js/graph/drag-cancel.js';
 import { COLORS } from '../../js/core/constants.js';
+import { terminalChoiceOutline } from '../../js/graph/helpers.js';
 import { t } from '../../js/i18n.js';
 import { _getPositionedNeighbors } from '../../js/graph/layout-helpers.js';
 import { _chooseOpenPosition } from '../../js/graph/layout-placement.js';
@@ -211,26 +212,18 @@ function _withHighlight(c) {
 }
 
 function _nodeColor(id, startSec, curSec, everVisitedSecs, finalNode, finalResult) {
-  if (id === startSec) return _withHighlight(COLORS.start);
-  if (id === curSec)   return _withHighlight(COLORS.current);
+  const node = state.graph[id];
+  const hint = terminalChoiceOutline(node?.choices);
+  const withBorder = (color, border = hint?.border) => _withHighlight(border ? { ...color, border } : color);
+  if (id === startSec) return withBorder(COLORS.start);
+  if (id === curSec) return withBorder(COLORS.current);
   if (id === finalNode) {
     if (finalResult === 'success') return _withHighlight(COLORS.victory);
     if (finalResult === 'battle')  return _withHighlight(COLORS.battleDeath);
     return _withHighlight(COLORS.death);
   }
-  // Color from permanent mVisited, not the undoable live path; battle outlines remain visible.
-  const withBorder = color => _withHighlight(state.graph[id]?.battle
-    ? {...color, border:COLORS.battleOutline.border} : color);
-  if (everVisitedSecs.has(id)) return withBorder(COLORS.visitedRun);
-  const choices    = (state.graph[id]?.choices || []).map(parseSecId);
-  const hasDeath   = choices.includes(-1);
-  const hasVictory = choices.includes(0);
-  if (hasDeath && hasVictory) return withBorder(COLORS.bothOutline);
-  if (hasDeath)                return withBorder(COLORS.deathOutline);
-  if (hasVictory)              return withBorder(COLORS.victoryOutline);
-  // Use mapped colors for recorded choices and discovered colors for metadata-only placeholders.
-  if (state.graph[id] && (!state.graph[id].discovered || state.graph[id].portals?.length > 0)) return withBorder(COLORS.mapped);
-  return withBorder(COLORS.discovered);
+  const base = everVisitedSecs.has(id) ? COLORS.visitedRun : hint || (isSectionMapped(id) ? COLORS.mapped : COLORS.discovered);
+  return withBorder(base, hint?.border || (node?.battle ? COLORS.battleOutline.border : undefined));
 }
 
 // Use the browser's contextmenu event for touch-and-hold.

@@ -644,9 +644,6 @@ a.book-modal-child-row {
   background: rgba(167, 139, 250, 0.1);
   border: 1px solid rgba(167, 139, 250, 0.3);
   border-radius: 4px;
-  transition:
-    background 0.12s,
-    color 0.12s;
   /* Allow flex items to shrink so long names and actions wrap inside the dialog. */
   min-width: 0;
   max-width: 100%;
@@ -673,26 +670,26 @@ a.book-modal-child-row {
   padding: 0.5rem 1rem 0.35rem;
 }
 .book-modal-children-list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(9, max-content);
 }
 .book-modal-child-row {
-  display: flex;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 1rem;
-  background: none;
+  padding: 0.5rem 0;
+  background-color: transparent;
   border: none;
   border-top: 1px solid #1f2937;
   cursor: pointer;
   font-family: inherit;
   text-align: left;
-  transition: background 0.1s;
   color: #d1d5db;
   width: 100%;
 }
-.book-modal-child-row:hover {
-  background: #1f2937;
+.book-modal-child-row:is(:hover, :focus-visible) {
+  background-color: #293547;
 }
 .child-row-num {
   color: #6b7280;
@@ -700,57 +697,108 @@ a.book-modal-child-row {
   margin-left: 0.2em;
 }
 .book-modal-anthology-row {
-  display: flex;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
   border-top: 1px solid #1f2937;
 }
 .book-modal-anthology-row .book-modal-child-row {
+  grid-column: 1 / 10;
   border-top: none;
-  flex: 1;
 }
 .anthology-toggle-btn {
-  flex-shrink: 0;
+  grid-column: 10;
+  grid-row: 1;
   background: none;
   border: none;
   color: #6b7280;
   font-size: 0.85rem;
   cursor: pointer;
   padding: 0.5rem 0.75rem;
-  transition: color 0.15s;
 }
 .anthology-toggle-btn:hover {
   color: #d1d5db;
 }
+.anthology-children-list {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
 .anthology-children-list .book-modal-child-row {
-  padding-left: 2rem;
-  background: rgba(17, 24, 39, 0.4);
+  background-color: rgba(17, 24, 39, 0.4);
   border-top: 1px solid #1a2035;
 }
-.anthology-children-list .book-modal-child-row:hover {
-  background: #1f2937;
+.anthology-children-list .book-modal-child-row:is(:hover, :focus-visible) {
+  background-color: #293547;
 }
 .child-row-name {
-  flex: 1;
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  margin-inline: 1rem 0.35rem;
+  overflow-wrap: anywhere;
   font-size: 0.88rem;
   font-weight: 700;
 }
-.child-row-badges {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
+.anthology-children-list .child-row-name {
+  margin-inline-start: 2rem;
 }
-.child-row-badges :is(.pub-nsfw-tag, .book-ft-tag, .book-adaptation-tag, .book-age-tag):not(:first-child) {
-  margin-left: 0.25rem;
+.child-row-badges {
+  display: contents;
+}
+.child-row-badges > :is(.pub-nsfw-tag, .book-ft-tag, .book-adaptation-tag, .book-age-tag) {
+  grid-row: 1;
+  margin-inline: 0.15rem 0;
+  text-align: center;
+}
+.child-row-badges > .book-ft-tag {
+  grid-column: 2;
+}
+.child-row-badges > .book-adaptation-tag {
+  grid-column: 3;
+}
+.child-row-badges > :is(.pub-nsfw-tag, .book-age-tag) {
+  grid-column: 4;
+  justify-self: end;
+}
+.child-row-badges:has(> .pub-nsfw-tag) > .book-age-tag {
+  display: none;
+}
+/* Each available media type contributes its own shared column. Empty tracks collapse. */
+.child-row-media {
+  display: contents;
+}
+.child-row-media > span {
+  grid-row: 1;
+  justify-self: center;
+  margin-inline: 0.2rem 0;
+}
+.child-row-media > .book-battlesim-badge {
+  grid-column: 5;
+}
+.child-row-media > .book-livereading-badge {
+  grid-column: 6;
+}
+.child-row-media > .book-pdf-badge {
+  grid-column: 7;
 }
 .child-row-sections {
+  grid-column: 8;
+  grid-row: 1;
+  margin-inline-start: 0.35rem;
   font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
   color: #6b7280;
-  flex-shrink: 0;
 }
 .child-row-arrow {
+  grid-column: 9;
+  grid-row: 1;
+  margin-inline: 0.5rem 1rem;
   color: #4b5563;
   font-size: 1rem;
-  flex-shrink: 0;
 }
 
 .feed-anthology-tag {
@@ -765,16 +813,16 @@ a.book-modal-child-row {
   margin-left: 0.2rem;
   text-decoration: none;
   cursor: pointer;
-  transition: background 0.12s;
 }
 .feed-anthology-tag:hover {
   background: rgba(167, 139, 250, 0.2);
 }
 .feed-series-tag {
+  display: inline-block;
   font-size: 0.72rem;
   color: #f5a623;
-  background: rgba(245, 166, 35, 0.1);
-  border: 1px solid rgba(245, 166, 35, 0.25);
+  background-color: #373633;
+  border: 1px solid #554833;
   border-radius: 4px;
   padding: 0.05rem 0.35rem;
   white-space: nowrap;
@@ -782,10 +830,12 @@ a.book-modal-child-row {
   margin-left: 0.2rem;
   text-decoration: none;
   cursor: pointer;
-  transition: background 0.12s;
+  transition: none;
 }
-.feed-series-tag:hover {
-  background: rgba(245, 166, 35, 0.2);
+a.feed-series-tag:is(:hover, :focus-visible) {
+  color: #ffe2aa;
+  background-color: #614315;
+  border-color: #d9972f;
 }
 .book-modal-series-btn {
   background: rgba(245, 166, 35, 0.1);
@@ -797,7 +847,6 @@ a.book-modal-child-row {
   padding: 0.15rem 0.45rem;
   cursor: pointer;
   font-family: inherit;
-  transition: background 0.12s;
 }
 .book-modal-series-btn:hover {
   background: rgba(245, 166, 35, 0.2);
@@ -822,6 +871,7 @@ a.book-modal-child-row {
   margin-top: 0.25rem;
   white-space: pre-wrap;
   text-align: justify;
+  text-align-last: start;
 }
 
 /* ── Star rating widget ───────────────────────────────────────── */
@@ -1136,7 +1186,7 @@ a.book-modal-child-row {
 .feed-user-pub {
   background: none;
   border: none;
-  font-weight: 600;
+  font-weight: 400;
   color: #f5a623;
   cursor: pointer;
   padding: 0;
@@ -1211,6 +1261,8 @@ a.book-modal-child-row {
 /* Feed image preview */
 #feed-img-preview {
   position: fixed;
+  top: 0;
+  left: 0;
   z-index: 9999;
   display: none;
   background: #111827;
@@ -1231,7 +1283,8 @@ a.book-modal-child-row {
   bottom: 0;
   left: 0;
   height: 3px;
-  width: 0;
+  width: 100%;
+  transform-origin: left center;
   background: linear-gradient(90deg, #0891b2, #67e8f9);
   opacity: 0;
   pointer-events: none;

@@ -11,7 +11,7 @@ const js = resolve(root, 'js');
 test('community relocation preserves each module implementation without root wrappers', () => {
   // Includes feedback fixes, purchase notifications and the Gamemaster role label.
   const digests = {
-    inbox: '29c252f34e0b8e7fb803705f404130c7e520e01df68c9688c7e2eccbc2102478',
+    inbox: 'a61c893929d54c38bf55c55c05b4a2a0ad86d0bfcb773910a650fb54161bd78b',
     feedback: 'cb26d728a3b4c4afdf5bbb37c568c0f3f0ebfaed4c7e2b746fcea497e04fde8d',
     notif: 'acecbf011f8fdc6be9e17dfd563c4f81e8c55e6bc90ab98c1ea54989fdd62d60',
   };

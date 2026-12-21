@@ -23,8 +23,14 @@ export function setViewingPt(pt, clearStorage = false) {
   viewingPt      = pt;
   viewingPtIndex = pt ? state.playthroughs.indexOf(pt) : -1;
   if (currentBookId) {
-    if (viewingPtIndex >= 0) localStorage.setItem(`vw_${currentBookId}`, viewingPtIndex);
-    else if (clearStorage)   localStorage.removeItem(`vw_${currentBookId}`);
+    const key = `vw_${currentBookId}`;
+    try {
+      if (viewingPtIndex >= 0) localStorage.setItem(key, viewingPtIndex);
+      else if (clearStorage) localStorage.removeItem(key);
+    } catch (error) {
+      // Remembering the selection across reloads is optional.
+      if (error?.name !== 'QuotaExceededError' && error?.name !== 'SecurityError') throw error;
+    }
   }
   if (_onViewingPtChange) _onViewingPtChange(pt);
 }
@@ -185,10 +191,17 @@ export function mappedCountFor(graph, excluded = []) {
     .length;
 }
 
-function isMappedGraphNode(node) {
-  return !!node && (!node.discovered
+export function isMappedGraphNode(node) {
+  return !!node && !node.planned && (!node.discovered
     || (node.choices || []).some(choice => Number(choice) !== 0 && Number(choice) !== -1)
     || (node.portals || []).length > 0);
+}
+
+export function hasVisitedSection(secId) {
+  const section = String(secId);
+  return [state.playthroughs, state.preSeriesRuns].some(runs => runs?.some(run =>
+    run.path?.some(id => String(id) === section) || run.mVisited?.some(id => String(id) === section)
+  ));
 }
 
 // Only mapped sections may be previewed; knowing a destination must not reveal unread text.
@@ -207,6 +220,11 @@ let _stateEditVersion = 0;
 
 export function saveState() {
   if (!currentBookId) return Promise.resolve();
+  for (const [section, node] of Object.entries(state.graph)) {
+    if (!node.planned || !hasVisitedSection(section)) continue;
+    delete node.planned;
+    if (node.choices?.length || node.portals?.length) delete node.discovered;
+  }
   _stateEditVersion++;
   _pendingSaves.set(currentBookId, JSON.stringify(state));
   _saveOwners.set(currentBookId, getToken());
@@ -296,14 +314,15 @@ export function resetBookProgress() {
     .catch(() => false);
 }
 
-export async function loadState(bookId, { strict = true, isCurrent = () => true, preservePositions = false, protectLocalChanges = false } = {}) {
+export async function loadState(bookId, { strict = true, isCurrent = () => true, preservePositions = false, protectLocalChanges = false, signal } = {}) {
   try {
     if (protectLocalChanges) await flushStateSaves();
     const editVersion = _stateEditVersion;
-    const res = await apiFetch(`/api/books/${bookId}/state`);
+    const res = await apiFetch(`/api/books/${bookId}/state`, { signal });
     if (!res.ok) throw new Error('Book state unavailable');
     const loaded = await res.json();
     if (!loaded || typeof loaded !== 'object' || Array.isArray(loaded)) throw new Error('Invalid book state');
+    signal?.throwIfAborted();
     if (!isCurrent()) return;
     if (protectLocalChanges && (editVersion !== _stateEditVersion || _failedSaves.has(bookId))) {
       throw new Error('Local edits changed during party refresh');

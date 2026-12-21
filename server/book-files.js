@@ -13,4 +13,14 @@ function legacyBookDownload(urlPath, directory = BOOKS_DIR) {
   return fs.existsSync(target) ? target : null;
 }
 
-module.exports = { legacyBookDownload };
+function canDownloadBookPdf(db, pdfPath, userId) {
+  return db.prepare(`
+    SELECT COALESCE(MAX(CASE WHEN b.is_public = 1 OR b.created_by = ? OR EXISTS (
+      SELECT 1 FROM user_books ub WHERE ub.book_id = b.id AND ub.user_id = ?
+    ) THEN 1 ELSE 0 END), 1)
+    FROM books b
+    WHERE b.pdf_path = ?
+  `).pluck().get(userId, userId, pdfPath) === 1;
+}
+
+module.exports = { legacyBookDownload, canDownloadBookPdf };

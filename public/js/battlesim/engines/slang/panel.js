@@ -10,7 +10,9 @@ export function createSlangPanel(getContext, definition, encounters) {
   const ui = createD20Forms(document, id, key => context().t(`${definition.i18nPrefix}.${key}`));
   const store = createQuestState(() => ({...context(), definition}), {validateFight: validateCombatCheck});
   const fields = {}, traits = {};
-  const defaults = {combat: 0, firearms: 0, actionPoints: 3, difficultyLevel: 0};
+  const availableSkills = definition.combatSkills ?? combatSkills;
+  const availableModifiers = definition.modifiers ?? adjectives;
+  const defaults = {...Object.fromEntries(availableSkills.map(skill => [skill, 0])), actionPoints: 3, difficultyLevel: 0};
   let overlay, launcher, editor, note, report, roll, reset, custom, token, mountedRun, mountedOriginal;
 
   const close = () => overlay?.classList.remove('active');
@@ -38,6 +40,9 @@ export function createSlangPanel(getContext, definition, encounters) {
       const skill = fight.opponent.skill;
       ui.text(log, `${fight.dice[0]} − ${fight.dice[1]} + ${fight.player[skill]} (${ui.tr(skill)}) + (${fight.difficulty}) (${ui.tr('difficulty')}) + ${fight.matched.length * 2} (${ui.tr('modifiers')}) + ${fight.spent * 2} (${ui.tr('actionPoints')}) + (${fight.player.difficultyLevel}) = ${fight.total}`)
         .className = `bsim-log-${fight.status === 'win' ? 'success' : 'danger'}`;
+      if (fight.opponent.successThreshold || fight.opponent.reverseOutcome) {
+        ui.text(log, ui.tr(fight.opponent.reverseOutcome ? 'reversedBranch' : 'positiveRequired'));
+      }
       if (fight.destination) ui.text(report, `${ui.tr('continue')} ${fight.destination}`).className = 'bsim-log-accent';
       ui.text(report, `${ui.tr('actionPoints')}: ${fight.player.actionPoints}`);
     }
@@ -77,7 +82,7 @@ export function createSlangPanel(getContext, definition, encounters) {
       const row = editor.read()[0];
       const preset = currentPreset(row);
       const encounter = preset ?? {name: row.displayName || ui.tr('custom'), skill: row.skill,
-        difficultyMin: row.difficultyMin, difficultyMax: row.difficultyMax, modifiers: adjectives};
+        difficultyMin: row.difficultyMin, difficultyMax: row.difficultyMax, modifiers: availableModifiers};
       const player = Object.fromEntries(Object.keys(defaults).map(key => [key, ui.number(fields[key])]));
       const owned = Object.keys(traits).filter(key => traits[key].checked);
       const dice = fields.first.value || fields.second.value ? [ui.number(fields.first), ui.number(fields.second)] : undefined;
@@ -110,7 +115,7 @@ export function createSlangPanel(getContext, definition, encounters) {
     });
     const labels = {opponents: 'encounter', name: 'name', add: 'add', remove: 'remove'};
     editor = createOpponentEditor({document, id, t: key => ui.tr(labels[key.split('.').at(-1)]),
-      fields: [{key: 'skill', label: ui.tr('skill'), options: combatSkills.map(value => ({value, label: ui.tr(value)}))},
+      fields: [{key: 'skill', label: ui.tr('skill'), options: availableSkills.map(value => ({value, label: ui.tr(value)}))},
         {key: 'difficultyMin', label: ui.tr('difficultyMin'), min: -20, max: 20},
         {key: 'difficultyMax', label: ui.tr('difficultyMax'), min: -20, max: 20}],
       presets: encounters.map(entry => ({...entry, displayName: caption(entry)})), onSelect: showSetup});
@@ -119,7 +124,7 @@ export function createSlangPanel(getContext, definition, encounters) {
     editor.element.addEventListener('input', showSetup); editor.element.addEventListener('change', showSetup);
     custom = ui.button(left, 'custom', () => {if (!context().isReadOnly()) {editor.set([customEncounter()]); showSetup();}});
     const modifiers = ui.group(left, 'modifiers', true);
-    for (const key of adjectives) traits[key] = ui.checkbox(modifiers, key);
+    for (const key of availableModifiers) traits[key] = ui.checkbox(modifiers, key);
     const manual = ui.group(left, 'manualDice');
     fields.first = ui.field(manual, 'positiveDie', {type: 'number', min: 1, max: 6, optional: true});
     fields.second = ui.field(manual, 'negativeDie', {type: 'number', min: 1, max: 6, optional: true});

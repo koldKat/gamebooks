@@ -1,5 +1,6 @@
 // English translations: simulator 115.
 export default {
+    'battlesim115.ui.enemy': 'врагът',
     'battlesim115.ui.title':          'Симулатор - Окото на дявола',
     'battlesim115.status.fallen':     'Ти падна в битката. Нулирай, за да опиташ отново.',
     'battlesim115.status.defeated':   '{enemy} е победен.',

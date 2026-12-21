@@ -2,7 +2,7 @@ import { getToken, apiFetch } from '../core/state.js';
 import { t } from '../i18n.js';
 import { feedHooks as _hooks } from './state.js';
 import { renderFeedContents } from './render.js';
-import { replaceDayCoverLists, _applyDayCoverFlows } from './day-covers.js';
+import { replaceDayCoverLists, scheduleDayCoverFrame } from './day-covers.js';
 import { bindFeedInteractions } from './bindings.js';
 import { bindFeedPreviews, _hideFeedPreview } from './previews.js';
 import { updateFeedContents } from './update.js';
@@ -11,6 +11,7 @@ import { FEED_FILTERS, filterFeedEntries, feedHeaderHtml, bindFeedFilters } from
 
 // Reuse the in-flight feed refresh to avoid duplicate requests and DOM rebuilds.
 let _loadFeedInFlight = null;
+let _loadFeedFollowUp = null;
 let _loadFeedToken = null;
 let _loadFeedGeneration = 0;
 let _renderedFeedToken;
@@ -18,59 +19,133 @@ const _expandedGroupKeys = new Set();
 const _disabledFilters = new Set();
 let _filterToken;
 let _cachedFeed = null;
+let _feedMidnightTimer = null;
+const FIRST_FEED_DAYS = 2;
+const ADDITIONAL_FEED_DAYS = 3;
+let _visibleFeedDays = FIRST_FEED_DAYS;
+let _moreDaysButton = null;
+let _moreDaysObserver = null;
 
 export function refreshFeedFilters() {
   if (_cachedFeed && _cachedFeed.token === getToken()) _renderFeed(_cachedFeed);
 }
 
+function scheduleFeedMidnight() {
+  if (_feedMidnightTimer !== null) return;
+  const now = new Date();
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  _feedMidnightTimer = setTimeout(() => {
+    _feedMidnightTimer = null;
+    refreshFeedFilters();
+  }, midnight - now);
+}
+
 export function applyFeedFilterPrefs(prefs) {
   _filterToken = getToken();
-  const disabled = FEED_FILTERS.filter(key => prefs?.[key] === false);
+  let disabled = FEED_FILTERS.filter(key => prefs?.[key] === false);
+  if (disabled.length === FEED_FILTERS.length) disabled = [];
   if (disabled.length === _disabledFilters.size && disabled.every(key => _disabledFilters.has(key))) return;
   _disabledFilters.clear();
   for (const key of disabled) _disabledFilters.add(key);
   refreshFeedFilters();
 }
 
+function showMoreFeedDays() {
+  if (!_cachedFeed || _cachedFeed.token !== getToken()) return;
+  _visibleFeedDays += ADDITIONAL_FEED_DAYS;
+  _renderFeed(_cachedFeed);
+}
+
+function bindMoreFeedDays(root) {
+  const button = root.querySelector('.feed-more-days');
+  if (button === _moreDaysButton) return;
+  _moreDaysObserver?.disconnect();
+  _moreDaysButton = button;
+  if (!button) return;
+  button.addEventListener('click', showMoreFeedDays);
+  if (typeof IntersectionObserver === 'undefined') return;
+  _moreDaysObserver ??= new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting && entry.target === _moreDaysButton)) showMoreFeedDays();
+  }, { root: document.getElementById('landing-wrapper'), rootMargin: '0px 0px 240px' });
+  _moreDaysObserver.observe(button);
+}
+
+function renderToggledGroup(button) {
+  if (!_cachedFeed || _cachedFeed.token !== getToken()) return;
+  const focused = document.activeElement === button;
+  _renderFeed(_cachedFeed);
+  if (focused && !button.isConnected) {
+    const selector = `.feed-group-toggle[data-target="${CSS.escape(button.dataset.target)}"]`;
+    document.getElementById('feed-content')?.querySelector(selector)?.focus({ preventScroll: true });
+  }
+}
+
 function _renderFeed({ entries, pinned, token }) {
   const el = document.getElementById('feed-content');
   if (!el || token !== getToken()) return;
+  scheduleFeedMidnight();
   if (_filterToken !== token) {
     _disabledFilters.clear();
     _filterToken = token;
   }
   const disabled = _disabledFilters;
-  const visible = filterFeedEntries(entries, disabled);
+  const visible = disabled.size ? filterFeedEntries(entries, disabled) : entries;
+  const accountChanged = _renderedFeedToken !== token;
+  if (accountChanged) {
+    _expandedGroupKeys.clear();
+    _visibleFeedDays = FIRST_FEED_DAYS;
+  }
   const { blocks, dayCoverLists } = renderFeedContents(visible,
     pinned, feedHeaderHtml(true, disabled),
-    disabled.size ? t('feed.filter.empty') : undefined);
+    disabled.size ? t('feed.filter.empty') : undefined,
+    { dayLimit: _visibleFeedDays, expandedGroups: _expandedGroupKeys });
   // Keep expansion intent through filtering and live regrouping, but not account changes.
-  if (_renderedFeedToken !== token) _expandedGroupKeys.clear();
-  const update = updateFeedContents(el, blocks, _renderedFeedToken !== token);
+  const update = updateFeedContents(el, blocks, accountChanged);
   _renderedFeedToken = token;
+  for (const button of el.querySelectorAll('[data-feed-filter]')) {
+    const pressed = String(!disabled.has(button.dataset.feedFilter));
+    if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+  }
   updateFeedTimes(el, update.changedRoots);
   if (!update.changed) return;
   replaceDayCoverLists(dayCoverLists);
   _hideFeedPreview();
   for (const root of update.changedRoots) {
-    bindFeedInteractions(root, _expandedGroupKeys);
+    bindFeedInteractions(root, _expandedGroupKeys, renderToggledGroup);
     bindFeedPreviews(root);
-    bindFeedFilters(root, key => {
+    bindFeedFilters(root, (key, button) => {
       if (token !== getToken() || !FEED_FILTERS.includes(key)) return;
       if (_disabledFilters.has(key)) _disabledFilters.delete(key);
       else _disabledFilters.add(key);
-      if (token) _hooks.savePrefs?.({ feedFilters: { [key]: !_disabledFilters.has(key) } });
+      if (_disabledFilters.size === FEED_FILTERS.length) {
+        _disabledFilters.clear();
+        if (token) _hooks.savePrefs?.({ feedFilters: Object.fromEntries(FEED_FILTERS.map(filter => [filter, true])) });
+      } else if (token) {
+        _hooks.savePrefs?.({ feedFilters: { [key]: !_disabledFilters.has(key) } });
+      }
       refreshFeedFilters();
-      el.querySelector(`[data-feed-filter="${key}"]`)?.focus({ preventScroll: true });
+      button.focus({ preventScroll: true });
     });
   }
   update.restoreScroll();
-  _applyDayCoverFlows(el);
+  bindMoreFeedDays(el);
+  scheduleDayCoverFrame();
 }
 
-export function loadFeed() {
+export function loadFeed({ afterMutation = false } = {}) {
   const token = getToken();
-  if (_loadFeedInFlight && _loadFeedToken === token) return _loadFeedInFlight;
+  if (_loadFeedInFlight && _loadFeedToken === token) {
+    if (!afterMutation) return _loadFeedInFlight;
+    if (_loadFeedFollowUp?.token === token) return _loadFeedFollowUp.promise;
+    // Let a read that raced the mutation finish, then fetch the settled feed.
+    const followUp = { token };
+    followUp.promise = _loadFeedInFlight.then(() => {
+      if (_loadFeedFollowUp === followUp) _loadFeedFollowUp = null;
+      if (getToken() === token) return loadFeed();
+    });
+    _loadFeedFollowUp = followUp;
+    return followUp.promise;
+  }
   const generation = ++_loadFeedGeneration;
   _loadFeedToken = token;
   _loadFeedInFlight = _loadFeedImpl(token, generation).finally(() => {

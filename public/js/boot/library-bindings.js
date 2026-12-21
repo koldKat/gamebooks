@@ -4,6 +4,7 @@ import { state, getToken, clearToken, clearUsername, apiFetch, currentBookId, ma
 import { render, setDiscoverableLimit } from '../play.js';
 import { openEditBookModal, closeEditBookModal, maxSectionInUse } from '../edit-book.js';
 import { clearBooksCache, _applySavedBookResponse } from '../books.js';
+import { clearLibraryCache } from '../books/library-cache.js';
 import { getCurrentBookCover, _updateSidebarBookInfo } from '../play/bg.js';
 import { showLogin, showBooks } from './screens.js';
 import { initLibraryCurrencyLayout } from './library-currencies.js';
@@ -13,7 +14,7 @@ export function initLibraryBindings() {
   initLibraryCurrencyLayout();
   function showGuest() {
     clearBooksCache();
-    localStorage.removeItem('books_list_v1'); localStorage.removeItem('series_list_v1'); localStorage.removeItem('stashes_list_v1');
+    void clearLibraryCache();
     bootState._isAdmin = false;
     bootState._canSeeAppXp = false;
     showLogin();
@@ -53,6 +54,7 @@ export function initLibraryBindings() {
       initialPdfPath:              bootState._currentBook.pdfPath     || null,
       initialPages:                bootState._currentBook.pages       ? String(bootState._currentBook.pages) : '',
       initialAuthors:              bootState._currentBook.authors     || '',
+      initialLanguage: bootState._currentBook.language,
       initialDescription:          bootState._currentBook.description || '',
       initialDiscoverableSections: bootState._currentBook.discoverableSections,
       showDiscoverableSections:    hitWall,
@@ -64,10 +66,10 @@ export function initLibraryBindings() {
       initialIsContainer:          bootState._currentBook.isContainer,
       initialParentBookId:         bootState._currentBook.parentBookId,
       initialBookOrder:            bootState._currentBook.bookOrder,
-      onSave: async (name, sections, isbn, issn, asin, pages, authors, description, discoverableSections, isPublic, seriesName, seriesNumber, isContainer, parentId, bookOrder, maxSectionNumber) => {
+      onSave: async (name, sections, isbn, issn, asin, pages, authors, description, discoverableSections, isPublic, seriesName, seriesNumber, isContainer, parentId, bookOrder, maxSectionNumber, language) => {
         const res = await apiFetch(`/api/books/${currentBookId}`, {
           method: 'PATCH',
-          body:   JSON.stringify({ name, total_sections: isContainer ? 0 : sections, max_section_number: maxSectionNumber, isbn: isbn || null, issn: issn || null, asin: asin || null, pages: pages || null, authors: authors || null, description: description || null, discoverable_sections: discoverableSections ?? null, is_public: isPublic, series_name: seriesName || null, series_number: seriesNumber || null, is_container: isContainer ? 1 : 0, parent_book_id: parentId || null, book_order: bookOrder ?? null }),
+          body:   JSON.stringify({ name, total_sections: isContainer ? 0 : sections, max_section_number: maxSectionNumber, isbn: isbn || null, issn: issn || null, asin: asin || null, pages: pages || null, authors: authors || null, description: description || null, language, discoverable_sections: discoverableSections ?? null, is_public: isPublic, series_name: seriesName || null, series_number: seriesNumber || null, is_container: isContainer ? 1 : 0, parent_book_id: parentId || null, book_order: bookOrder ?? null }),
         });
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t('err.save'));
         await _applySavedBookResponse(res);
@@ -77,6 +79,7 @@ export function initLibraryBindings() {
         bootState._currentBook.pages                = pages       || null;
         bootState._currentBook.authors              = authors     || null;
         bootState._currentBook.description          = description || null;
+        bootState._currentBook.language             = language;
         bootState._currentBook.isPublic             = !!isPublic;
         bootState._currentBook.discoverableSections = discoverableSections ?? null;
         setDiscoverableLimit(discoverableSections ?? null);

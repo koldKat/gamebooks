@@ -2,13 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+globalThis.localStorage = { getItem: () => null };
+const { bookRatingTags } = await import('../../../public/js/content/book-labels.js');
 
 test('a device reduced-motion preference does not check the app setting by default', () => {
   const source = readFileSync(new URL('../../../public/js/covers/state.js', import.meta.url), 'utf8')
+    .replace(/^import .*;$/gm, '')
     .replace('export const coverBrowseDefaults', 'const coverBrowseDefaults')
     .replace('export const coversState', 'globalThis.coversState');
   for (const saved of [null, '0', '1']) {
     const context = vm.createContext({
+      bookRatingTags,
       localStorage: { getItem: key => key === 'reduce-motion' ? saved : null },
       window: { matchMedia: () => ({ matches: true }) },
     });
@@ -28,6 +32,8 @@ test('restoring enabled feed covers redraws them without saving preferences agai
     _hooks: { refreshDayCovers: () => refreshes++, savePrefs: () => saves++ } };
   const context = vm.createContext({ coversState,
     localStorage: { setItem() {} }, getToken: () => 'player',
+    syncCoverLanguageSettings() {},
+    selectedCoverLanguages: () => coversState._coverDisplayLanguages ?? ['en'],
     _setCoverFavoritesFromPrefs() {}, _effectiveLandingCoverSource: () => 'public',
     _landingCoverPool: () => [],
     _refreshCoversDisplay() {},
@@ -45,9 +51,9 @@ test('restoring enabled feed covers redraws them without saving preferences agai
   assert.equal(checkbox.checked, true);
   assert.equal(refreshes, 1, 'restoring the enabled state must repopulate unloaded stacks');
   assert.equal(saves, 0);
-  context.setCoversPrefsState({ hideCyrillicCovers: '1' });
-  assert.equal(backgroundRefreshes, 1, 'a synced Cyrillic preference refreshes the wallpaper immediately');
-  context.setCoversPrefsState({ hideCyrillicCovers: '1' });
+  context.setCoversPrefsState({ coverDisplayLanguages: ['bg'] });
+  assert.equal(backgroundRefreshes, 1, 'a synced language preference refreshes the wallpaper immediately');
+  context.setCoversPrefsState({ coverDisplayLanguages: ['bg'] });
   assert.equal(backgroundRefreshes, 1, 'an unchanged preference does not restart rotation');
   assert.equal(saves, 0, 'synced preferences are not saved again');
   coversState._feedDayCovers = false;

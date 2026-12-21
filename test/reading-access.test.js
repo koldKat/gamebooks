@@ -9,7 +9,7 @@ const { visibleReadingBook } = require('../server/reading-availability');
 function fixture({ tester = false } = {}) {
   const db = new Database(':memory:');
   db.pragma('foreign_keys = ON');
-  db.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, xp INTEGER, bonus_coins INTEGER, coins_spent INTEGER, bonus_gc_mint_purchased INTEGER NOT NULL DEFAULT 0, is_admin INTEGER NOT NULL DEFAULT 0, is_moderator INTEGER NOT NULL DEFAULT 0, username TEXT);
+  db.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, xp INTEGER, bonus_coins INTEGER, coins_spent INTEGER, bonus_gc_mint_purchased INTEGER NOT NULL DEFAULT 0, is_admin INTEGER NOT NULL DEFAULT 0, is_moderator INTEGER NOT NULL DEFAULT 0, is_author INTEGER NOT NULL DEFAULT 0, is_contributor INTEGER NOT NULL DEFAULT 0, is_squire INTEGER NOT NULL DEFAULT 0, username TEXT);
     CREATE TABLE admin_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE books (id INTEGER PRIMARY KEY, name TEXT, total_sections INTEGER, has_live_reading INTEGER, is_public INTEGER DEFAULT 1, created_by INTEGER, cover_path TEXT, description TEXT, authors TEXT, parent_book_id INTEGER, is_container INTEGER DEFAULT 0);
     CREATE TABLE book_sources (book_id INTEGER PRIMARY KEY, url TEXT, kind TEXT);
@@ -24,8 +24,9 @@ function fixture({ tester = false } = {}) {
     INSERT INTO book_frontmatter VALUES (263, 'Intro <script>', 'Rules');
     INSERT INTO user_books VALUES (1, 202, '{"playthroughs":[{"path":[1,2]}]}'),
       (2, 202, 'broken json');`);
-  db.prepare('UPDATE users SET username=? WHERE id=2').run(tester ? 'sashii' : 'player2');
-  return { db, access: createReadingAccess(db) };
+  const access = createReadingAccess(db);
+  if (tester) db.prepare('INSERT INTO reading_paid_testers (user_id) VALUES (2)').run();
+  return { db, access };
 }
 
 test('adaptations are priced against their playable reader, with the original catalog count intact', () => {
@@ -76,7 +77,6 @@ test('restricted books require an explicit reader even with an existing unlock',
   }
 });
 
-test('only verified online editions get the external reader and admin overrides take precedence', () => {
 test('a reader denial hides one book for one account and preserves its unlock and runs', () => {
   const { db, access } = fixture();
   try {
@@ -98,6 +98,7 @@ test('a reader denial hides one book for one account and preserves its unlock an
   } finally { db.close(); }
 });
 
+test('only verified online editions get the external reader and admin overrides take precedence', () => {
   const { db, access } = fixture();
   try {
     db.exec(`INSERT INTO restricted_book_readers VALUES (2);
@@ -322,7 +323,7 @@ test('legacy entry migration retains its start, count policy and saved state', (
   db.close();
 });
 
-test('Sashii pays before threshold and keeps existing reading runs',()=>{
+test('reading testers pay before threshold and retain permanent unlocks',()=>{
   const {db,access}=fixture({tester:true});
   assert.equal(access.getAccess(2,263).locked,true);
   assert.equal(access.getAccess(2,263).cost,4);
@@ -332,6 +333,20 @@ test('Sashii pays before threshold and keeps existing reading runs',()=>{
   assert.equal(db.prepare('SELECT coins_spent FROM users WHERE id=2').get().coins_spent,4);
   assert.equal(access.getAccess(2,999).locked,false);
   db.close();
+});
+
+test('paid reader testing follows authorized account IDs after a rename', () => {
+  const { db } = fixture();
+  try {
+    db.exec(`INSERT INTO users (id, username, xp, bonus_coins, coins_spent)
+      VALUES (17,'renamed-first',0,0,0),(174,'renamed-second',0,0,0),(999,'sashii',0,0,0);`);
+    const access = createReadingAccess(db);
+    for (const id of [17,174]) {
+      assert.equal(access.getAccess(id,263).cost,4);
+      assert.equal(access.getAccess(id,263).locked,true);
+    }
+    assert.equal(access.getAccess(999,263).locked,false);
+  } finally { db.close(); }
 });
 
 test('Lorekeepers use real coin purchases before threshold and keep permanent unlocks',()=>{
@@ -351,24 +366,56 @@ test('Lorekeepers use real coin purchases before threshold and keep permanent un
   db.close();
 });
 
-test('updated free-run triggers preserve older unlocks while excluding Lorekeeper runs',()=>{
+test('upgrading an existing database revokes legacy free role unlocks once',()=>{
   const {db,access}=fixture();
   db.prepare('INSERT INTO user_books VALUES (2,202,?)').run(JSON.stringify({playthroughs:[{path:[1]}]}));
   assert.equal(access.getAccess(2,202).purchased,true);
+  db.exec(`DROP TRIGGER reading_revoke_free_unlocks_on_role_assignment;
+    DELETE FROM reading_access_migrations WHERE name = 'paid-roles-revoke-free-unlocks-v1';`);
   for(const suffix of ['insert','update']){
     const sql=db.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get('reading_free_run_'+suffix).sql;
     db.exec('DROP TRIGGER reading_free_run_'+suffix);
-    db.exec(sql.replace(' AND is_moderator = 0',''));
+    db.exec(sql.replace(/ AND NOT \(u\.is_author[^)]+\)/, ''));
   }
-  db.exec('UPDATE users SET is_moderator=1 WHERE id=2');
+  db.exec(`UPDATE users SET is_moderator=1 WHERE id=2;
+    INSERT INTO reading_unlocks (user_id, book_id, cost_gc) VALUES (2, 999, 4);`);
   const updated=createReadingAccess(db);
-  assert.equal(updated.getAccess(2,202).purchased,true,'existing free-period ownership remains');
+  assert.equal(updated.getAccess(2,202).purchased,false);
+  assert.equal(updated.getAccess(2,999).purchased,true);
+  assert.equal(updated.getAccess(1,202).purchased,true);
   db.prepare('INSERT INTO user_books VALUES (2,263,?)').run(JSON.stringify({playthroughs:[{path:[]}]}));
   db.prepare('UPDATE user_books SET state_data=? WHERE user_id=2 AND book_id=263').run(JSON.stringify({playthroughs:[{path:[1]}]}));
   assert.equal(updated.getAccess(2,263).purchased,false,'old trigger definitions were upgraded');
   assert.equal(updated.getAccess(2,263).locked,true);
   db.close();
 });
+
+for (const role of ['author', 'contributor', 'moderator', 'squire']) {
+test(`assigning the ${role} role revokes free unlocks and enables paid reading immediately`, () => {
+  const { db, access } = fixture();
+  try {
+    const savedProgress = JSON.stringify({ playthroughs: [{ path: [1, 2] }] });
+    const saveProgress = db.prepare('UPDATE user_books SET state_data = ? WHERE user_id = 2 AND book_id = 202');
+    saveProgress.run(savedProgress);
+    db.exec('INSERT INTO reading_unlocks (user_id, book_id, cost_gc) VALUES (2, 263, 4)');
+    assert.equal(access.getAccess(2, 202).purchased, true);
+
+    db.exec(`UPDATE users SET is_${role} = 1 WHERE id = 2`);
+
+    const gated = access.getAccess(2, 202);
+    assert.equal(gated.locked, true);
+    assert.equal(gated.cost, 4);
+    assert.equal(access.getAccess(2, 263).purchased, true);
+    assert.equal(access.getAccess(2, 999).locked, false);
+    assert.equal(access.getAccess(1, 202).purchased, true);
+    assert.equal(db.prepare('SELECT state_data FROM user_books WHERE user_id = 2 AND book_id = 202').pluck().get(), savedProgress);
+
+    saveProgress.run(JSON.stringify({ playthroughs: [{ path: [1, 2, 3] }] }));
+    access.setThreshold(0);
+    assert.equal(access.getAccess(2, 202).purchased, false);
+  } finally { db.close(); }
+});
+}
 
 test('a run started during free reading retains its permanent unlock after the run is removed',()=>{
   const {db,access}=fixture();

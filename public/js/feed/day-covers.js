@@ -158,13 +158,17 @@ export async function _applyDayCoverFlows(root, dayCoverLists = _lastDayCoverLis
 
 let _dayCoverResizeRaf = null;
 let _dayCoverSettleTimer = null;
-function _scheduleDayCoverRecompute() {
-  if (_dayCoverResizeRaf) cancelAnimationFrame(_dayCoverResizeRaf);
+export function scheduleDayCoverFrame() {
+  if (_dayCoverResizeRaf !== null) return;
   _dayCoverResizeRaf = requestAnimationFrame(() => {
     _dayCoverResizeRaf = null;
     const el = document.getElementById('feed-content');
     if (el) _applyDayCoverFlows(el);
   });
+}
+
+function _scheduleDayCoverRecompute() {
+  scheduleDayCoverFrame();
   // Recheck after fullscreen transitions that can outlast the first animation frame.
   if (_dayCoverSettleTimer) clearTimeout(_dayCoverSettleTimer);
   _dayCoverSettleTimer = setTimeout(() => {

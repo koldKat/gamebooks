@@ -179,9 +179,7 @@ export async function loadPartyInvites() {
         const r = await apiFetch(`/api/party-invites/${btn.dataset.id}/accept`, { method: 'POST' });
         if (r.ok) {
           btn.closest('.party-invite-card').remove();
-          _hooks.scheduleRewardProfileRefresh?.(80);
-          await _hooks.refreshBooksListOnly?.();
-          loadPartyInvites();
+          await Promise.allSettled([_hooks.refreshLibraryUi?.({ feed: true }), loadPartyInvites()]);
         }
         else { const j = await r.json().catch(() => ({})); showAlert(j.error || t('party.accept_failed')); btn.disabled = false; }
       })
@@ -227,6 +225,7 @@ function wirePartyInvite(bookId, hasPartners) {
         body: JSON.stringify(hasPartners ? { username } : { usernames: [username] }),
       });
       const result = await response.json().catch(() => ({}));
+      if (!hasPartners && response.ok) _hooks.refreshLibraryUi?.({ feed: true });
       const error = result.errors?.[0]?.error || (!response.ok && (result.error || t('party.invite_failed')));
       if (error) {
         const missing = error === 'user_not_found' || error === 'Player not found';
@@ -235,6 +234,7 @@ function wirePartyInvite(bookId, hasPartners) {
         message.textContent = missing ? t('party.user_not_found') :
           error === 'already_tracking' ? t('party.already_tracking') :
           error === 'already_invited' ? t('party.already_invited') :
+          error === 'already_member' ? t('party.already_member') :
           error === 'cannot_invite_self' ? t('party.cannot_invite_self') : error;
         return;
       }
@@ -271,6 +271,7 @@ function _renderPartyModal(bookId, party) {
     document.getElementById('party-cancel-btn')?.addEventListener('click', async () => {
       const r = await apiFetch(`/api/books/${bookId}/party`, { method: 'DELETE' });
       if (!r.ok) { showAlert(t('party.cancel_failed')); return; }
+      _hooks.refreshLibraryUi?.({ feed: true });
       closePartyModal();
       await connectPartySSE(bookId);
     });
@@ -293,6 +294,7 @@ function _renderPartyModal(bookId, party) {
       showConfirm(t('party.stop_confirm'), async () => {
         const r = await apiFetch(`/api/books/${bookId}/party`, { method: 'DELETE' });
         if (!r.ok) { showAlert(t('party.leave_failed')); return; }
+        _hooks.refreshLibraryUi?.({ feed: true });
         closePartyModal();
         await connectPartySSE(bookId);
       });

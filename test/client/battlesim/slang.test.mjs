@@ -44,3 +44,16 @@ test('custom combat has no printed destination and repeated saves record one out
   assert.equal(run.sim1.history.length, 1);
   assert.equal(saved, 2);
 });
+
+test("Bangkok applies equipment and athletics modifiers and preserves authored result exceptions", () => {
+  const extended = {...player, athletics: 2, stealth: 1};
+  const tied = {...encounter, section: 5, skill: "firearms", modifiers: [], difficultyMin: -3, difficultyMax: -3, successThreshold: 1, win: 134, loss: 367};
+  const failure = resolveCombatCheck(extended, tied, {dice: [3, 3]});
+  assert.equal(failure.total, 0); assert.equal(failure.destination, 367); validateCombatCheck(failure);
+  const reversed = {...tied, section: 179, modifiers: ["submachineGun"], successThreshold: 0, reverseOutcome: true, win: 54, loss: 280};
+  const success = resolveCombatCheck(extended, reversed, {dice: [1, 4], adjectives: ["submachineGun"]});
+  assert.equal(success.total, -1); assert.equal(success.destination, 54); assert.equal(success.status, "win"); validateCombatCheck(success);
+  const evade = {...encounter, skill: "athletics", modifiers: ["agile"], difficultyMin: -3, difficultyMax: -3};
+  const result = resolveCombatCheck(extended, evade, {dice: [1, 2], adjectives: ["agile"]});
+  assert.equal(result.total, 0); assert.equal(result.status, "win"); validateCombatCheck(result);
+});

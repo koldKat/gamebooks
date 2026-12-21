@@ -33,14 +33,23 @@ class Element {
     for (const fn of [...(this.listeners.get(type) || [])]) await fn({ target: this, currentTarget: this, preventDefault() {}, stopPropagation() {}, ...event });
   }
   closest() { return null; }
+  querySelector() { return null; }
+  getClientRects() { return []; }
   focus() {}
   blur() {}
   select() {}
   setAttribute(name, value) { this[name] = value; }
+  hasAttribute(name) { return Object.hasOwn(this, name) && this[name] !== undefined; }
+  removeAttribute(name) { delete this[name]; }
+  pause() {}
+  load() {}
+  play() { return Promise.resolve(); }
   removeAttribute(name) { delete this[name]; }
   insertAdjacentHTML() {}
   appendChild() {}
   append() {}
+  before() {}
+  after() {}
   remove() {}
   scrollTo() {}
 }
@@ -49,6 +58,7 @@ const document = new Element('document');
 Object.assign(document, { body: new Element('body'), activeElement: null, getElementById: el, querySelector: () => null, querySelectorAll: () => [], createElement: () => new Element() });
 const window = new Element('window');
 window.innerWidth = scenario.mobile ? 500 : 1280;
+window.matchMedia = () => ({ matches: !!scenario.mobile, addEventListener() {} });
 const location = { pathname: scenario.pathname || '/', search: scenario.search || '', hash: scenario.hash || '', origin: 'https://example.test' };
 const history = {
   state: null,
@@ -58,9 +68,12 @@ const history = {
 };
 let token = scenario.token || null, username = 'Player', cachedBooks = null, cachedSeries = [];
 const book = { id: 1, name: 'Alpha', total_sections: 20, cover_path: 'alpha.jpg', pdf_path: 'alpha.pdf', parent_book_id: scenario.parentId || null, created_by: scenario.creatorId ?? 9, is_public: !!scenario.public, bgPosY: 35 };
-const profile = { id: scenario.userId || 9, username, level: 12, coinsBalance: 7, pdfAccess: scenario.pdfAccess !== false, isAdmin: !!scenario.admin };
+const profile = {
+  id: scenario.userId || 9, username, level: 12, coinsBalance: 7,
+  pdfAccess: scenario.pdfAccess !== false, isAdmin: !!scenario.admin,
+  canSeeAppXp: !!scenario.admin || scenario.userId === 17,
+};
 let releaseLibrary;
-if (scenario.cached) storage.set('books_list_v1', JSON.stringify([book]));
 window.appStartup = { ready: () => calls.push(['startupReady']), fail: () => calls.push(['startupFailed']) };
 let heartbeatResult = { awarded: true };
 const playState = { graph: {}, positions: {}, playthroughs: [], totalSections: 20, bookName: 'Alpha', startSection: 1 };
@@ -73,6 +86,9 @@ const overrides = {
   getCachedBooks: () => cachedBooks, setCachedBooks: books => { cachedBooks = books; }, clearBooksCache: () => { cachedBooks = null; },
   renderBooksList: (...args) => { calls.push(['renderBooksList', ...args]); cachedBooks = args[0]; },
   getCachedAllSeries: () => cachedSeries, setCachedAllSeries: series => { cachedSeries = series; }, getCachedStashes: () => [],
+  readLibraryCache: async () => scenario.cached ? { books: [book], series: [], stashes: [] } : null,
+  showBattleSimForBook: async id => { calls.push(['showBattleSimForBook', id]); },
+  loadNotesForBook: async id => { calls.push(['loadNotesForBook', id]); },
   currentBookId: null, viewingPt: null,
   currentSection: () => null, currentPlaythrough: () => null,
   getVisibleEquippedItems: async () => [],
@@ -93,7 +109,13 @@ const overrides = {
     return response;
   },
 };
-const context = createContext({ window, document, location, history, navigator: { userAgent: 'Test', maxTouchPoints: 0 }, HTMLElement: Element, URLSearchParams, Event: class {}, MutationObserver: class { observe() {} }, localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) }, setTimeout: () => 1, requestAnimationFrame: fn => fn(), console });
+const context = createContext({
+  window, document, location, history, navigator: { userAgent: 'Test', maxTouchPoints: 0 },
+  HTMLElement: Element, URLSearchParams, Event: class {}, AbortController,
+  MutationObserver: class { observe() {} }, IntersectionObserver: class { observe() {} },
+  localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
+  setTimeout: () => 1, clearTimeout() {}, requestAnimationFrame: fn => fn(), console,
+});
 const moduleSources = new Map(readdirSync(resolve(root, 'boot')).filter(n => n.endsWith('.js')).map(n => [resolve(root, 'boot', n), readFileSync(resolve(root, 'boot', n), 'utf8')]));
 moduleSources.set(resolve(root, 'boot.js'), readFileSync(resolve(root, 'boot.js'), 'utf8'));
 const stubNames = new Map();
@@ -276,7 +298,7 @@ await screens.navigateToBook(1);
 assert.equal(el('main-screen').style.display, 'none', 'mobile cannot open desktop play view');
 await el('mobile-addbook-btn').emit('click');
 assert.ok(document.body.classList.contains('mobile-addbook-open'));
-assert.ok(calls.some(c => c[0] === '_refillLazyIfShort'));
+assert.ok(calls.some(c => c[0] === '_refreshCoversDisplay'));
 assert.equal(history.state.mobilePanel, 'addbook');
 await document.emit('keydown', { key: 'x', code: 'KeyX', ctrlKey: true });
 assert.ok(calls.filter(c => c[0] === '_toggleAllLandingPanelsCollapsed').length > count, 'shortcut survives logout and login');

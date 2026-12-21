@@ -3,9 +3,15 @@
 const { coinBalance } = require('./xp');
 const { createReadingRestrictions } = require('./reading-restrictions');
 const { initializeReaderAdaptations } = require('./reader-adaptations');
+const { testerAccountIds } = require('../tester-accounts');
 
 const DEFAULT_READING_THRESHOLD = 482;
 const READING_THRESHOLD_KEY = 'reading_paid_user_threshold';
+const PAID_READING_ROLES = ['is_author', 'is_contributor', 'is_moderator', 'is_squire'];
+const HAS_PAID_READING_ROLE = PAID_READING_ROLES.map(column => `u.${column} = 1`).join(' OR ');
+const PAID_READING_ROLE_ASSIGNED = PAID_READING_ROLES.map(column =>
+  `(OLD.${column} = 0 AND NEW.${column} = 1)`).join(' OR ');
+const REVOKE_LEGACY_ROLE_UNLOCKS = 'paid-roles-revoke-free-unlocks-v1';
 
 function createReadingAccess(db) {
   const restrictions = createReadingRestrictions(db);
@@ -41,8 +47,9 @@ function createReadingAccess(db) {
     db.exec(`INSERT OR IGNORE INTO reading_unlocks (user_id, book_id, cost_gc)
       SELECT DISTINCT ub.user_id, ub.book_id, 0 FROM user_books ub
       JOIN books b ON b.id = ub.book_id
+      JOIN users u ON u.id = ub.user_id
       JOIN json_each(CASE WHEN json_valid(ub.state_data) THEN ub.state_data ELSE '{}' END, '$.playthroughs') p
-      WHERE b.has_live_reading = 1
+      WHERE b.has_live_reading = 1 AND NOT (${HAS_PAID_READING_ROLE})
         AND json_array_length(CASE WHEN p.type = 'object' THEN p.value ELSE '{}' END, '$.path') > 0`);
     db.prepare('INSERT INTO reading_access_migrations (name) VALUES (?)').run('historical-runs-v1');
   })();
@@ -51,9 +58,10 @@ function createReadingAccess(db) {
     .run(READING_THRESHOLD_KEY, String(DEFAULT_READING_THRESHOLD));
   db.exec(`CREATE TABLE IF NOT EXISTS reading_paid_testers (
     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE
-  );
-  INSERT OR IGNORE INTO reading_paid_testers (user_id)
-    SELECT id FROM users WHERE lower(username) = 'sashii';`);
+  );`);
+  const addPaidTester = db.prepare(`INSERT OR IGNORE INTO reading_paid_testers (user_id)
+    SELECT id FROM users WHERE id = ?`);
+  for (const id of testerAccountIds) addPaidTester.run(id);
   function threshold() {
     const value = Number(db.prepare('SELECT value FROM admin_settings WHERE key = ?').get(READING_THRESHOLD_KEY)?.value);
     return Number.isSafeInteger(value) && value >= 0 ? value : DEFAULT_READING_THRESHOLD;
@@ -65,7 +73,8 @@ function createReadingAccess(db) {
       JOIN books b ON b.id = ub.book_id JOIN users u ON u.id = ub.user_id
       JOIN json_each(CASE WHEN json_valid(ub.state_data) THEN ub.state_data ELSE '{}' END) runs
       JOIN json_each(CASE WHEN runs.type = 'array' THEN runs.value ELSE '[]' END) p
-      WHERE b.has_live_reading = 1 AND (u.is_admin != 0 OR u.is_moderator != 0 OR EXISTS
+      WHERE b.has_live_reading = 1 AND NOT (${HAS_PAID_READING_ROLE})
+        AND (u.is_admin != 0 OR EXISTS
         (SELECT 1 FROM reading_paid_testers t WHERE t.user_id = u.id)) = ?
         AND runs.key IN ('playthroughs', 'preSeriesRuns')
         AND json_array_length(CASE WHEN p.type = 'object' THEN p.value ELSE '{}' END, '$.path') > 0`).run(admins ? 1 : 0);
@@ -84,6 +93,19 @@ function createReadingAccess(db) {
   });
   syncActivation();
   db.transaction(() => grandfather('free-player-historical-runs-v2', false))();
+  db.exec(`DROP TRIGGER IF EXISTS reading_revoke_free_unlocks_on_author_assignment;
+    CREATE TRIGGER IF NOT EXISTS reading_revoke_free_unlocks_on_role_assignment
+    AFTER UPDATE OF ${PAID_READING_ROLES.join(', ')} ON users
+    WHEN ${PAID_READING_ROLE_ASSIGNED}
+    BEGIN
+      DELETE FROM reading_unlocks WHERE user_id = NEW.id AND cost_gc = 0;
+    END`);
+  db.transaction(() => {
+    if (db.prepare('SELECT 1 FROM reading_access_migrations WHERE name = ?').get(REVOKE_LEGACY_ROLE_UNLOCKS)) return;
+    db.exec(`DELETE FROM reading_unlocks WHERE cost_gc = 0
+      AND user_id IN (SELECT u.id FROM users u WHERE ${HAS_PAID_READING_ROLE})`);
+    db.prepare('INSERT INTO reading_access_migrations (name) VALUES (?)').run(REVOKE_LEGACY_ROLE_UNLOCKS);
+  })();
   // Remember free-period ownership when a run starts, even if that run is deleted later.
   for (const operation of ['INSERT', 'UPDATE OF state_data']) {
     const suffix = operation === 'INSERT' ? 'insert' : 'update';
@@ -92,7 +114,7 @@ function createReadingAccess(db) {
       AFTER ${operation} ON user_books
       WHEN NOT EXISTS (SELECT 1 FROM reading_unlocks WHERE user_id = NEW.user_id AND book_id = NEW.book_id)
         AND EXISTS (SELECT 1 FROM books WHERE id = NEW.book_id AND has_live_reading = 1)
-        AND EXISTS (SELECT 1 FROM users WHERE id = NEW.user_id AND is_admin = 0 AND is_moderator = 0)
+        AND EXISTS (SELECT 1 FROM users u WHERE u.id = NEW.user_id AND u.is_admin = 0 AND NOT (${HAS_PAID_READING_ROLE}))
         AND NOT EXISTS (SELECT 1 FROM reading_paid_testers WHERE user_id = NEW.user_id)
         AND (SELECT COUNT(*) FROM users) < CAST((SELECT value FROM admin_settings WHERE key = '${READING_THRESHOLD_KEY}') AS INTEGER)
       BEGIN
@@ -126,8 +148,9 @@ function createReadingAccess(db) {
     const purchased = !!db.prepare('SELECT 1 FROM reading_unlocks WHERE user_id = ? AND book_id = ?').get(userId, bookId);
     const normalCost = Math.floor(Math.max(0, book.reading_section_count || 0) / 100);
     const tester = !!db.prepare('SELECT 1 FROM reading_paid_testers WHERE user_id = ?').get(userId);
-    const role = db.prepare('SELECT is_admin, is_moderator FROM users WHERE id = ?').get(userId);
-    const gated = !external && normalCost > 0 && (active || tester || !!role?.is_admin || !!role?.is_moderator);
+    const paidRole = db.prepare(`SELECT u.is_admin != 0 OR ${HAS_PAID_READING_ROLE} AS paid
+      FROM users u WHERE u.id = ?`).get(userId)?.paid;
+    const gated = !external && normalCost > 0 && (active || tester || !!paidRole);
     const locked = gated && !purchased;
     const user = includeFrontmatter ? db.prepare('SELECT xp, bonus_coins, coins_spent, bonus_gc_mint_purchased FROM users WHERE id = ?').get(userId) : null;
     const balance = user ? coinBalance(user) : null;
