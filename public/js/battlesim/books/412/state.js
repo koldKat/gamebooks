@@ -2,13 +2,13 @@
 export function createState(getContext) {
 // BEGIN EXTRACTED RULES
 function _data() {
-  const { _enemy, currentPlaythrough } = getContext();
+  const { _enemy, currentPlaythrough, stateKey = "sim412" } = getContext();
 
   const pt = currentPlaythrough();
   if (!pt) return null;
-  if (!pt.sim412) {
+  if (!pt[stateKey]) {
     const first = _enemy('e1');
-    pt.sim412 = {
+    pt[stateKey] = {
       enemyId: 'e1',
       player: { lp: 58, startLp: 58 },
       enemy: { str: first.str, hp: first.hp, startHp: first.hp },
@@ -16,7 +16,7 @@ function _data() {
       log: [], history: [],
     };
   }
-  const d = pt.sim412;
+  const d = pt[stateKey];
   if (!d.enemyId) d.enemyId = 'e1';
   if (!d.player) d.player = { lp: 58, startLp: 58 };
   if (typeof d.player.lp !== 'number') d.player.lp = 58;

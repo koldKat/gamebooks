@@ -933,11 +933,11 @@ body.cover-tooltip-title-bold #cover-tooltip-settings-preview {
   color: #fff;
   border-color: rgba(255, 255, 255, 0.45);
 }
-/* Shift past an existing battle-sim badge. */
-.cover-livereading-badge[data-badge-offset='1'] {
+/* Shift past an existing reading-availability badge. */
+.cover-battlesim-badge[data-badge-offset='1'] {
   left: 20px;
 }
-/* Stack after battle/reading badges; reserve bottom-right for open world. */
+/* Stack after reading and battle badges; reserve bottom-right for open world. */
 .cover-pdf-badge {
   position: absolute;
   bottom: 4px;

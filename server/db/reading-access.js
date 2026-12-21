@@ -150,7 +150,7 @@ function createReadingAccess(db) {
     const tester = !!db.prepare('SELECT 1 FROM reading_paid_testers WHERE user_id = ?').get(userId);
     const paidRole = db.prepare(`SELECT u.is_admin != 0 OR ${HAS_PAID_READING_ROLE} AS paid
       FROM users u WHERE u.id = ?`).get(userId)?.paid;
-    const gated = !external && normalCost > 0 && (active || tester || !!paidRole);
+    const gated = normalCost > 0 && (active || tester || !!paidRole);
     const locked = gated && !purchased;
     const user = includeFrontmatter ? db.prepare('SELECT xp, bonus_coins, coins_spent, bonus_gc_mint_purchased FROM users WHERE id = ?').get(userId) : null;
     const balance = user ? coinBalance(user) : null;

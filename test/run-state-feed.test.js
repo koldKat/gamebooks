@@ -27,6 +27,7 @@ function harness(playthroughs, graph = { 1: {} }) {
     require(name) {
       if (name === '../db') return db;
       if (name === '../db/run-endings') return require('../server/db/run-endings');
+      if (name === '../db/reading-section-counts') return require('../server/db/reading-section-counts');
       if (name === '../request-helpers') return {
         authenticate: async () => 1, readBody: async () => incoming,
         isRequestImpersonating: () => false,

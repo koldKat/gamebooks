@@ -118,7 +118,7 @@ function createReadingRestrictions(db) {
   function canOpenReader(userId, bookId) {
     if (userId != null && deniedReader.get(userId, bookId)) return false;
     const override = overrideFor.get(bookId);
-    if (override) return override.mode !== 'disabled';
+    if (override) return override.mode !== 'disabled' || isAllowedReader(userId);
     return isAllowedReader(userId) || !restrictedBook.get(bookId, bookId);
   }
 
@@ -136,7 +136,6 @@ function createReadingRestrictions(db) {
 
   function readingPolicies() {
     const disabled = new Set(restrictedBooks.all());
-    const fullyDisabled = new Set();
     const external = new Map();
     for (const book of onlineBooks.all()) {
       const url = playLink(book);
@@ -147,17 +146,16 @@ function createReadingRestrictions(db) {
       external.delete(id);
       if (mode === 'disabled') {
         disabled.add(id);
-        fullyDisabled.add(id);
       }
       if (mode === 'external') external.set(id, { url, language, message });
     }
-    return { disabled, fullyDisabled, external };
+    return { disabled, external };
   }
 
   function view(userId, admin = false) {
-    const { disabled, fullyDisabled, external } = readingPolicies();
+    const { disabled, external } = readingPolicies();
     const allowed = admin || isAllowedReader(userId);
-    const denied = allowed ? fullyDisabled : disabled;
+    const denied = allowed ? new Set() : disabled;
     const badges = new Map();
     if (allowed) for (const id of disabled) badges.set(id, true);
     for (const id of external.keys()) badges.set(id, 'external');

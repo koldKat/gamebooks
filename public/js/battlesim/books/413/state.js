@@ -1,7 +1,7 @@
 import { defaults } from './combat.js';
-import { definition } from './definition.js';
+import { definition as originalDefinition } from './definition.js';
 
-export function createState(getContext) {
+export function createState(getContext, definition = originalDefinition) {
   function read() {
     const { run, bookId } = getContext();
     return Number(bookId) === definition.id && run ? run[definition.stateKey] : undefined;

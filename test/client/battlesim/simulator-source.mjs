@@ -36,6 +36,18 @@ export function readFileSync(file, options) {
     panel = "const stateKey = 'sim286', locale = 'bg-BG', enemyFallback = 'противникът', book = { id: 286 };\n" +
       panel.slice(panel.indexOf('  const SVG_SKULL'), panel.indexOf('  return { init: initSim286'));
   }
+  if (match[1] === '399') {
+    panel = "const stateKey = 'sim399', elementId = id => id, getById = id => document.getElementById(id);\n" +
+      panel.slice(panel.indexOf('const SVG_SKULL'), panel.indexOf('  return { init: initSim399'));
+  }
+  if (match[1] === '412') {
+    panel = "const stateKey = 'sim412', elementId = id => id, getById = id => document.getElementById(id);\nconst language = 'bg', readRoster = () => ({ ROSTER, COMPANION_RULES });\n" +
+      panel.slice(panel.indexOf('const SVG_SKULL'), panel.indexOf('  return { init: initSim412'));
+  }
+  if (match[1] === '414') {
+    panel = "const stateKey = 'sim414';\n" +
+      panel.slice(panel.indexOf('  const SVG_SKULL'), panel.indexOf('  return { init: initSim414'));
+  }
   if (match[1] === '534') {
     const body = panel.slice(panel.indexOf('  const tk ='), panel.indexOf('  return { init: initSim534'));
     panel = "const bookId = 534, edition = { i18nPrefix: 'battlesim534' };\nlet customSetup;\n" +

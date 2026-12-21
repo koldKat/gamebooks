@@ -55,12 +55,12 @@ export function updateStats() {
     }
   }
 
-  // Missing: only shown when mapped == discovered (all found sections are fully mapped)
+  // Missing: show only after a counted section has been mapped and all discoveries are mapped.
   const notFoundRow  = document.getElementById('not-found-row');
   const countEl      = document.getElementById('not-found-count');
   const notFoundTotal = document.getElementById('not-found-total');
   if (!notFoundRow || !countEl) return;
-  if (total > 0 && mapped === normalDiscovered) {
+  if (total > 0 && mapped > 0 && mapped === normalDiscovered) {
     const sparse = state.alphanumericSections || (state.maxSectionNumber ?? rawTotal) !== rawTotal;
     const missing = [];
     for (let i = 1; !sparse && i <= total; i++) {

@@ -572,6 +572,28 @@ for(const id of BOOK_IDS){
     check(run.sim413.player.endurance === 50 && run.sim413.player.magic === 14,
       'healing spends a point and respects the initial endurance cap');
   }
+  if ([414, 4564, 4566, 4568].includes(id) && !PRESENTATION_ONLY) {
+    const field = key => document.getElementById('sim' + id + '-' + key);
+    const run = app.currentPlaythrough();
+    const data = run['sim' + id];
+    check(overlay.querySelector('.inv-modal-title').textContent === (id === 414 ? 'Симулатор - Вълшебният капан' : id === 4568 ? 'Simulator - The Ancient Enemy' : id === 4566 ? 'Simulator - Lake City' : 'Simulator - The Magic Trap'), 'Magic Trap edition-specific title');
+    check(data.player.skill === 10 && data.player.endurance === 50 && data.chanceRollRange === 12, 'Magic Trap printed defaults');
+    const set = (key, value) => { field(key).value = String(value); field(key).dispatchEvent(new Event('change', { bubbles: true })); };
+    set('player-skill', 100);
+    set('enemy-skill', 1);
+    set('enemy-endurancemax', 2);
+    set('enemy-endurance', 2);
+    field('exchange').click();
+    check(data.enemy.endurance === 0 && data.history.length === 1 && data.history[0].outcome === 'win', 'Magic Trap custom fight works without choosing a preset');
+    field('reset').click();
+    check(data.enemy.endurance === 2 && data.player.endurance === 50, 'Magic Trap reset preserves printed defaults');
+    field('enemy-pick').dispatchEvent(new Event('focus'));
+    for (let attempt = 0; attempt < 20 && !field('enemy-pick-dropdown').querySelector('li'); attempt++) await new Promise(resolve => setTimeout(resolve, 10));
+    check(requestedRosters.has(id) && field('enemy-pick-dropdown').querySelectorAll('li').length === (id === 4568 ? 28 : id === 4566 ? 24 : 41), 'Magic Trap localized installed roster '+id+' requested='+requestedRosters.has(id)+' count='+field('enemy-pick-dropdown').querySelectorAll('li').length);
+    field('enemy-pick-dropdown').querySelector('li').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    check(data.enemy.name && data.enemy.enduranceMax > 0, 'Magic Trap roster selection sets opponent stats');
+    check(!run['sim' + (id === 4568 ? 416 : id === 4566 ? 415 : id === 414 ? 4564 : 414)], 'Magic Trap editions keep independent saved state');
+  }
   if (id === 1307 && !PRESENTATION_ONLY) {
     const run = app.currentPlaythrough();
     const field = key => overlay.querySelector('[data-field="' + key + '"]');
@@ -3400,9 +3422,9 @@ for(const id of BOOK_IDS){
       check(state().combatEffects.route===229&&state().roundsThisBattle===4,'Torgar escape resolves damage round once');
     }finally{Math.random=random;}
   }
-  if(id===399){
-    const el=key=>document.getElementById('sim399-'+key), name=el('enemy-pick');
-    const rows=rosterSeeds[id], state=()=>app.currentPlaythrough().sim399;
+  if([399,4557].includes(id)){
+    const el=key=>document.getElementById('sim'+id+'-'+key), name=el('enemy-pick');
+    const rows=rosterSeeds[id], state=()=>app.currentPlaythrough()['sim'+id];
     for(const row of rows){
       name.value=row.name;name.dispatchEvent(new FocusEvent('focus'));name.dispatchEvent(new Event('input',{bubbles:true}));
       let option;
@@ -11380,7 +11402,7 @@ for(const id of BOOK_IDS){
     check(run[key].roundsThisBattle === 0 && [...left.querySelectorAll('input')].every(input => !input.disabled), 'Pontiac reset unlocks setup');
     check(run[siblingKey] === sibling, 'Pontiac reset preserves sibling save');
   }
-  if ([86, 4440].includes(id) && !PRESENTATION_ONLY) {
+  if ([86, 4440, 4554, 4556, 4558, 4560, 4562, 4565, 4567, 4570].includes(id) && !PRESENTATION_ONLY) {
     const run = app.currentPlaythrough(), key = 'sim' + id;
     const siblingKey = id === 86 ? 'sim4440' : 'sim86';
     const sibling = {history: [{enemy: 'Earlier fight', outcome: 'win', ts: 42}]};
@@ -11392,10 +11414,10 @@ for(const id of BOOK_IDS){
       const random = Math.random;
       try { Math.random = () => values.shift() ?? 0; field('round').click(); } finally { Math.random = random; }
     };
-    check(id === 86 ? /Гората на демона/.test(overlay.textContent) : /The Daemon’s Forest/.test(overlay.textContent), 'Daemon Forest edition language');
+    check(overlay.textContent.includes(module.definition.title), 'Daemon Forest edition language');
     field('enemy-pick').dispatchEvent(new FocusEvent('focus'));
     await new Promise(resolve => setTimeout(resolve, 0));
-    check(requestedRosters.has(id), 'Daemon Forest loads its actual edition roster');
+    check(requestedRosters.has(id) && rosterSeeds[id].length === 37, 'Daemon Forest loads its actual edition roster');
     change('strength', 12); change('life', 20); change('enemy-strength', 12); change('enemy-life', 4);
     check(!field('round').disabled, 'Daemon Forest accepts custom stats without roll or roster selection');
     rolls([.45,.45]);

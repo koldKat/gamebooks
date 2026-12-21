@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bindReadingMapEntry, bindReadingReferenceLookup, readingChoices } from '../../../public/js/reading/map-entry.js';
+import { reconcileRunEndings } from '../../../server/db/run-endings.js';
 
 function fixture() {
   const input = { value: '12', max: '150', disabled: false, addEventListener() {}, setCustomValidity() {}, removeAttribute() {} };
@@ -196,6 +197,25 @@ test('manual map edges survive revisits without changing normal choice replaceme
   assert.deepEqual(readingChoices({ html: '<form data-reading-map-entry-extra>', choices: [45] }, existing), [45]);
   assert.deepEqual(readingChoices({ html: '<form data-reading-map-entry>' }, existing), existing);
   assert.deepEqual(readingChoices({ html: '<p>Map aside entry</p>', choices: [45] }, existing, true), [25,35,45]);
+});
+
+test('reading an episode with printed links retains recorded win and loss markers', () => {
+  const data = { html: '<p>End or try another adventure</p>', choices: [3] };
+  assert.deepEqual(readingChoices(data, [3, 0]), [3, 0]);
+  assert.deepEqual(readingChoices(data, [7, -1]), [3, -1]);
+  assert.deepEqual(readingChoices(data, [3, '0', '-1']), [3, 0, -1]);
+  assert.deepEqual(readingChoices({ ...data, choices: [3, 0] }, [3, '0']), [3, 0]);
+  assert.deepEqual(readingChoices(data, [3]), [3]);
+
+  const previous = {
+    graph: { 115: { choices: [3, 0] } },
+    playthroughs: [{ startedAt: 100, path: [25, 115], completed: true, result: 'success', completedAt: 200 }],
+  };
+  const next = structuredClone(previous);
+  next.graph[115].choices = readingChoices(data, previous.graph[115].choices);
+  next.playthroughs.push({ startedAt: 300, path: [71, 115], completed: false, result: null });
+  assert.equal(reconcileRunEndings(previous, next).size, 0);
+  assert.deepEqual(next.playthroughs[0], previous.playthroughs[0]);
 });
 
 test('source codes map only to explicitly configured numeric destinations', () => {

@@ -19,11 +19,16 @@ test('PDF badges respect book access for initial cards and in-place updates', ()
     const context = { booksState:{_cachedBooks:[book],_activeSeriesRuns:[],_hooks:{
       getIsAdmin:()=>isAdmin,getHasPdfAccess:()=>hasAccess}},
       _isMobile:()=>false,escapeHtml:String,t:(key, args)=>args ? `${args.n} sections` : key,publicBookTags:()=>'',
+      liveReadingBadge:()=>'<span class="book-livereading-badge"></span>',combinedReadingBadge:()=>false,
       _patchCachedBook:(_id,patch)=>Object.assign(book,patch),
       document:{querySelectorAll:()=>[card]} };
     runInNewContext(markup,context);
     const html=context._bookItemHtml(book,false,false,0,null,isAdmin);
     assert.equal(html.includes('book-pdf-badge'),hasAccess);
+    const mediaHtml = context._bookItemHtml({ ...book, hasLiveReading: true, has_battle_sim: true, isOpenWorld: true },false,false,0,null,isAdmin);
+    assert.deepEqual(mediaHtml.match(/book-(?:livereading|battlesim|open-world|pdf)-badge/g), [
+      'book-livereading-badge', 'book-battlesim-badge', 'book-open-world-badge', ...(hasAccess ? ['book-pdf-badge'] : []),
+    ]);
     assert.match(context._bookItemHtml({ ...book, total_sections: 1201, pages: 1562 },false,false,0,null,isAdmin), /1,201 sections · .*1,562 pages/);
     context._syncPdfBadgeOnCards(42,'pdfs/new.pdf',123);
     assert.equal(inserted.length,hasAccess?1:0);

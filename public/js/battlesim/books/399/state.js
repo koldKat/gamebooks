@@ -2,12 +2,12 @@
 export function createState(getContext) {
 // BEGIN EXTRACTED RULES
 function _data() {
-  const { _emptySide, currentPlaythrough } = getContext();
+  const { _emptySide, currentPlaythrough, stateKey } = getContext();
 
   const pt = currentPlaythrough();
   if (!pt) return null;
-  if (!pt.sim399) {
-    pt.sim399 = {
+  if (!pt[stateKey]) {
+    pt[stateKey] = {
       player: { ..._emptySide(), speed: 2, str: 2, acc: 2, reflex: 2, resil: 2, endurance: 15, enduranceInitial: 15, enduranceCritical: 6 },
       enemy: { ..._emptySide(), name: '' },
       roundsThisBattle: 0,
@@ -15,7 +15,7 @@ function _data() {
       history: [],
     };
   }
-  const d = pt.sim399;
+  const d = pt[stateKey];
   for (const side of [d.player, d.enemy]) {
     const blank = _emptySide();
     for (const k of Object.keys(blank)) {

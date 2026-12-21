@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from './simulator-source.mjs';
 import vm from 'node:vm';
+import { drawNumber, strikeDamage } from '../../../public/js/battlesim/engines/magic-of-darkness/core.js';
 
 function fixture(id, saved) {
   const pt = saved ? { ['sim' + id]: structuredClone(saved) } : {};
@@ -9,7 +10,7 @@ function fixture(id, saved) {
     .replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
   const math = Object.create(Math);
   math.random = () => 0.5;
-  const context = vm.createContext({ Math: math, currentPlaythrough: () => pt, saveState() {}, t: key => key, escapeHtml: value => value });
+  const context = vm.createContext({ Math: math, drawNumber: () => drawNumber(math.random), strikeDamage, currentPlaythrough: () => pt, saveState() {}, t: key => key, escapeHtml: value => value });
   vm.runInContext(source + '\n_renderAll = () => {}; globalThis.sim = { data: _data, exchange: _exchange, reset: _resetBattle, roll: () => _rollTable(_data()) };', context);
   return { sim: context.sim, data: context.sim.data(), setRandom: value => { math.random = () => value; } };
 }

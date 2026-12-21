@@ -774,10 +774,10 @@ a.book-modal-child-row {
   justify-self: center;
   margin-inline: 0.2rem 0;
 }
-.child-row-media > .book-battlesim-badge {
+.child-row-media > .book-livereading-badge {
   grid-column: 5;
 }
-.child-row-media > .book-livereading-badge {
+.child-row-media > .book-battlesim-badge {
   grid-column: 6;
 }
 .child-row-media > .book-pdf-badge {

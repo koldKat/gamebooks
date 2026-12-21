@@ -150,7 +150,7 @@ export function _bookItemHtml(b, isChild, containerExpanded, childCount, aggrSta
     `<div class="book-info">` +
       `<div class="book-name-row">` +
         `<span class="book-name-text" data-id="${b.id}" data-name="${escapeHtml(b.name)}" data-tooltip="${escapeHtml(b.name)}">${escapeHtml(b.name)}</span>` +
-        publicBookTags(b) + openWorldBadge + battleSimBadge + readingBadge + pdfBadge +
+        publicBookTags(b) + readingBadge + battleSimBadge + openWorldBadge + pdfBadge +
         activeBadge +
       `</div>` +
       subtitle +

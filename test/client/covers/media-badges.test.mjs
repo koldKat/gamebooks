@@ -58,3 +58,29 @@ test('anthology cover badges include contained media', async () => {
     }
   }
 });
+
+
+test('reading availability precedes battle simulators and PDF badges', async () => {
+  const saved = { window: globalThis.window, localStorage: globalThis.localStorage };
+  globalThis.window = { innerWidth: 1280, matchMedia: () => ({ matches: false }) };
+  globalThis.localStorage = { getItem: () => null };
+  try {
+    const { _makeCoverThumbHTML } = await import('../../../public/js/covers/markup.js');
+    const { _seriesRowBadges } = await import('../../../public/js/covers/badges.js');
+    const book = { id: 1, name: 'Book', hasBattleSim: true, hasLiveReading: true, pdfPath: 'book.pdf' };
+    const cover = _makeCoverThumbHTML(book);
+    assert.deepEqual(cover.match(/cover-(?:livereading|battlesim|pdf)-badge/g), [
+      'cover-livereading-badge', 'cover-battlesim-badge', 'cover-pdf-badge',
+    ]);
+    assert.match(cover, /cover-battlesim-badge" data-badge-offset="1"/);
+    assert.match(cover, /cover-pdf-badge" data-badge-offset="2"/);
+    assert.doesNotMatch(_makeCoverThumbHTML({ ...book, hasLiveReading: false }), /cover-battlesim-badge" data-badge-offset/);
+    assert.deepEqual(_seriesRowBadges(book).match(/book-(?:livereading|battlesim|pdf)-badge/g), [
+      'book-livereading-badge', 'book-battlesim-badge', 'book-pdf-badge',
+    ]);
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[key]; else globalThis[key] = value;
+    }
+  }
+});

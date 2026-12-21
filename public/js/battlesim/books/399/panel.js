@@ -1,12 +1,8 @@
-import { MODES, ENEMY_MODE, ENEMY_STATS, ENEMY_STOP_RULES } from './definition.js';
+import { definition, MODES, ENEMY_MODE, ENEMY_STATS, ENEMY_STOP_RULES } from './definition.js';
 import { createState } from './state.js';
 import { createCombat } from './combat.js';
 
-// BEGIN SIMULATOR WIRING
-const simulatorContext = () => ({ ALL_PANEL_OVERLAY_IDS, ENEMY_MODE, ENEMY_STATS, ENEMY_STOP_RULES, MODES, SVG_SKULL, SVG_TROPHY, _appendLog, _applyCritCheck, _applyEnemy, _applyEnemyDefeat, _applyPlayerFall, _attack, _attackSum, _battleOver, _belowStopRule, _captureStopRule, _data, _defenceSum, _emptySide, _enemyDefeated, _enemyList, _enemyName, _enemyNameSafe, _loadEnemyList, _modeSelect, _numField, _orderVal, _playerDefeated, _recordOutcome, _renderAll, _renderHistory, _renderInputs, _renderLog, _renderSide, _resetBattle, _roll1d6, _setVal, _setupAutocomplete, _sideFields, _strike, apiFetch, closeSim399, currentBookId, currentPlaythrough, escapeHtml, getPlayBtnRow, initSim399, openSim399, registerPanelShortcut, renderSim399, saveState, setSim399Visible, shortcutLabel, showAlert, t });
-const { _data, _appendLog, _battleOver, _recordOutcome } = createState(simulatorContext);
-const { _captureStopRule, _applyEnemy, _emptySide, _roll1d6, _enemyName, _enemyNameSafe, _orderVal, _attackSum, _defenceSum, _applyCritCheck, _belowStopRule, _playerDefeated, _enemyDefeated, _applyEnemyDefeat, _applyPlayerFall, _strike, _attack, _resetBattle, _sideFields } = createCombat(simulatorContext);
-// END SIMULATOR WIRING
+
 // Battle Simulator (Роди се сянка, book 399, Хроники на Орм)
 // Five combat modes can differ between player and enemy.
 // Damage uses the attacker's mode formula for both sides, not the defender's own mode.
@@ -15,8 +11,19 @@ import { currentPlaythrough, saveState, apiFetch, currentBookId } from "../../ru
 import { showAlert } from "../../../ui-helpers/confirm.js";
 import { getPlayBtnRow } from "../../../play/charsheet.js";
 import { escapeHtml, registerPanelShortcut, shortcutLabel, ALL_PANEL_OVERLAY_IDS } from "../../../core/util.js";
-import { t } from "../../../i18n.js";
+import { t as translate } from "../../../i18n.js";
 
+export function createChroniclesOfOrmPanel(book, readRoster) {
+  const stateKey = book.stateKey;
+  const elementId = id => id.replace(/^sim399(?=-)/, stateKey);
+  const getById = id => document.getElementById(elementId(id));
+  const t = (key, values) => translate(key.replace(/^battlesim399(?=\.)/, book.i18nPrefix), values);
+
+// BEGIN SIMULATOR WIRING
+const simulatorContext = () => ({ ALL_PANEL_OVERLAY_IDS, ...readRoster(), MODES, stateKey, SVG_SKULL, SVG_TROPHY, _appendLog, _applyCritCheck, _applyEnemy, _applyEnemyDefeat, _applyPlayerFall, _attack, _attackSum, _battleOver, _belowStopRule, _captureStopRule, _data, _defenceSum, _emptySide, _enemyDefeated, _enemyList, _enemyName, _enemyNameSafe, _loadEnemyList, _modeSelect, _numField, _orderVal, _playerDefeated, _recordOutcome, _renderAll, _renderHistory, _renderInputs, _renderLog, _renderSide, _resetBattle, _roll1d6, _setVal, _setupAutocomplete, _sideFields, _strike, apiFetch, closeSim399, currentBookId, currentPlaythrough, escapeHtml, getPlayBtnRow, initSim399, openSim399, registerPanelShortcut, renderSim399, saveState, setSim399Visible, shortcutLabel, showAlert, t });
+const { _data, _appendLog, _battleOver, _recordOutcome } = createState(simulatorContext);
+const { _captureStopRule, _applyEnemy, _emptySide, _roll1d6, _enemyName, _enemyNameSafe, _orderVal, _attackSum, _defenceSum, _applyCritCheck, _belowStopRule, _playerDefeated, _enemyDefeated, _applyEnemyDefeat, _applyPlayerFall, _strike, _attack, _resetBattle, _sideFields } = createCombat(simulatorContext);
+// END SIMULATOR WIRING
 const SVG_SKULL  = `<svg class="sim-icon sim-icon-dead"  viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a8 8 0 0 0-8 8c0 2.8 1.4 5.3 3.6 6.8V20a1 1 0 0 0 1 1h6.8a1 1 0 0 0 1-1v-2.2C18.6 16.3 20 13.8 20 11a8 8 0 0 0-8-8zm-2.5 13v-1.5a.5.5 0 0 0-.5-.5H8l-.5-1 1-1-1-1 1-1H9a2.5 2.5 0 0 1 5 0h.5l1 1-1 1 1 1-.5 1h-1a.5.5 0 0 0-.5.5V16h-4z"/></svg>`;
 const SVG_TROPHY = `<svg class="sim-icon sim-icon-win"   viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v7a6 6 0 0 1-12 0V2zm-2 1H2v4a4 4 0 0 0 4 4v-1a3 3 0 0 1-3-3V3zm16 0h2v4a4 4 0 0 1-4 4v-1a3 3 0 0 0 3-3V3zm-7 13v2H9v2h6v-2h-2v-2a6 6 0 0 0 5-5.92V2H6v8.08A6 6 0 0 0 13 16z"/></svg>`;
 
@@ -41,8 +48,9 @@ async function _loadEnemyList() {
 }
 
 function _setupAutocomplete(inputId, dropdownId, onSelect) {
-  const input    = document.getElementById(inputId);
-  const dropdown = document.getElementById(dropdownId);
+  dropdownId = elementId(dropdownId);
+  const input    = getById(inputId);
+  const dropdown = getById(dropdownId);
   let matches   = [];
   let activeIdx = -1;
 
@@ -100,7 +108,7 @@ function _setupAutocomplete(inputId, dropdownId, onSelect) {
 
 // ── Render ───────────────────────────────────────────────────────────────
 
-function _setVal(id, v) { const el = document.getElementById(id); if (el) el.value = v; }
+function _setVal(id, v) { const el = getById(id); if (el) el.value = v; }
 
 function _renderSide(prefix, side, skipNamePick) {
   _setVal(`${prefix}-mode`, side.mode);
@@ -127,9 +135,9 @@ function _renderInputs(skipEnemyPick) {
   _renderSide('sim399-enemy', d.enemy, skipEnemyPick);
 
   const over = _battleOver(d);
-  document.getElementById('sim399-attack').disabled = over;
+  getById('sim399-attack').disabled = over;
 
-  const status = document.getElementById('sim399-status');
+  const status = getById('sim399-status');
   if (_playerDefeated(d)) status.innerHTML = t(d.player.endurance > 0 ? 'battlesim399.status.stopped_loss' : 'battlesim399.status.fallen', { skull: SVG_SKULL, n: d.stopBelowEndurance });
   else if (_enemyDefeated(d)) status.innerHTML = t('battlesim399.status.victory', { trophy: SVG_TROPHY });
   else status.innerHTML = '';
@@ -137,15 +145,15 @@ function _renderInputs(skipEnemyPick) {
 
 function _renderLog() {
   const d = _data();
-  const el = document.getElementById('sim399-log');
+  const el = getById('sim399-log');
   if (!el || !d) return;
   el.innerHTML = d.log.slice().reverse().join('<br>');
 }
 
 function _renderHistory() {
   const d      = _data();
-  const sumEl  = document.getElementById('sim399-history-summary');
-  const listEl = document.getElementById('sim399-history-list');
+  const sumEl  = getById('sim399-history-summary');
+  const listEl = getById('sim399-history-list');
   if (!d || !sumEl || !listEl) return;
   sumEl.textContent = t('battlesim399.history.summary', { n: d.history.length });
   if (!d.history.length) {
@@ -169,8 +177,8 @@ function _renderAll() {
   _renderHistory();
 }
 
-export function renderSim399() {
-  const overlay = document.getElementById('sim399-overlay');
+function renderSim399() {
+  const overlay = getById('sim399-overlay');
   if (!overlay || !overlay.classList.contains('active')) return;
   if (!_data()) { closeSim399(); return; }
   _renderAll();
@@ -182,24 +190,24 @@ function openSim399() {
     return;
   }
   _renderAll();
-  document.getElementById('sim399-overlay').classList.add('active');
+  getById('sim399-overlay').classList.add('active');
 }
 
 function closeSim399() {
-  document.getElementById('sim399-overlay')?.classList.remove('active');
+  getById('sim399-overlay')?.classList.remove('active');
 }
 
-export function setSim399Visible(visible) {
-  const btn = document.getElementById('sim399-btn');
+function setSim399Visible(visible) {
+  const btn = getById('sim399-btn');
   if (btn) btn.style.display = visible ? '' : 'none';
   if (!visible) closeSim399();
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────
 
-export function initSim399() {
+function initSim399() {
   const overlay = document.createElement('div');
-  overlay.id        = 'sim399-overlay';
+  overlay.id        = elementId('sim399-overlay');
   overlay.className = 'inv-overlay';
   overlay.innerHTML = `
     <div class="inv-modal bsim-modal">
@@ -239,23 +247,24 @@ export function initSim399() {
         </div>
       </div>
     </div>`;
+  overlay.innerHTML = overlay.innerHTML.replaceAll('sim399-', `${stateKey}-`);
   document.body.appendChild(overlay);
 
   const btn = document.createElement('button');
-  btn.id            = 'sim399-btn';
+  btn.id            = elementId('sim399-btn');
   btn.innerHTML     = shortcutLabel(t('battlesim.title'));
   btn.style.display = 'none';
   getPlayBtnRow().appendChild(btn);
 
   btn.addEventListener('click', openSim399);
-  document.getElementById('sim399-close').addEventListener('click', closeSim399);
+  getById('sim399-close').addEventListener('click', closeSim399);
   let _mdOnOverlay = false;
   overlay.addEventListener('mousedown', e => { _mdOnOverlay = e.target === overlay; });
   overlay.addEventListener('click', e => { if (e.target === overlay && _mdOnOverlay) closeSim399(); });
   registerPanelShortcut('KeyS', {
     getButton:  () => btn,
     getOverlay: () => overlay,
-    otherOverlayIds: ALL_PANEL_OVERLAY_IDS.filter(id => id !== 'sim399-overlay'),
+    otherOverlayIds: ALL_PANEL_OVERLAY_IDS.filter(id => id !== elementId('sim399-overlay')),
     open:  openSim399,
     close: closeSim399,
   });
@@ -263,10 +272,10 @@ export function initSim399() {
     if (e.key === 'Escape' && overlay.classList.contains('active')) closeSim399();
   });
 
-  document.getElementById('sim399-attack').addEventListener('click', _attack);
-  document.getElementById('sim399-reset').addEventListener('click', _resetBattle);
+  getById('sim399-attack').addEventListener('click', _attack);
+  getById('sim399-reset').addEventListener('click', _resetBattle);
 
-  document.getElementById('sim399-enemy-pick').addEventListener('input', e => {
+  getById('sim399-enemy-pick').addEventListener('input', e => {
     const d = _data();
     if (!d) return;
     d.enemy.name = e.target.value;
@@ -298,7 +307,7 @@ export function initSim399() {
     fieldMap[`${prefix}-endurancecrit`] = [side, 'enduranceCritical'];
   }
   for (const [id, path] of Object.entries(fieldMap)) {
-    const input = document.getElementById(id);
+    const input = getById(id);
     input.addEventListener('change', () => {
       const d = _data();
       if (!d) return;
@@ -310,7 +319,7 @@ export function initSim399() {
   }
   for (const prefix of ['sim399-player', 'sim399-enemy']) {
     const side = prefix === 'sim399-player' ? 'player' : 'enemy';
-    document.getElementById(`${prefix}-mode`).addEventListener('change', e => {
+    getById(`${prefix}-mode`).addEventListener('change', e => {
       const d = _data();
       if (!d) return;
       d[side].mode = e.target.value;
@@ -319,7 +328,7 @@ export function initSim399() {
   }
   overlay.querySelectorAll('.inv-qty-btn').forEach(btn2 => {
     btn2.addEventListener('click', () => {
-      const input = document.getElementById(btn2.dataset.id);
+      const input = getById(btn2.dataset.id);
       if (!input) return;
       const delta = parseInt(btn2.dataset.delta, 10);
       input.value = (parseInt(input.value, 10) || 0) + delta;
@@ -356,4 +365,9 @@ function _modeSelect(prefix) {
     </div>`;
 }
 
+  return { init: initSim399, render: renderSim399, setVisible: setSim399Visible };
+}
+
+const original = createChroniclesOfOrmPanel(definition, () => ({ ENEMY_MODE, ENEMY_STATS, ENEMY_STOP_RULES }));
+export const initSim399 = original.init, renderSim399 = original.render, setSim399Visible = original.setVisible;
 export { initSim399 as init, renderSim399 as render, setSim399Visible as setVisible };

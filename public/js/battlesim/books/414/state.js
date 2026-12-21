@@ -1,13 +1,13 @@
 // Saved-state access and compatibility; UI and persistence callbacks are injected.
-export function createState(getContext) {
+export function createState(getContext, stateKey = 'sim414') {
 // BEGIN EXTRACTED RULES
 function _data() {
   const { _emptyEnemy, currentPlaythrough } = getContext();
 
   const pt = currentPlaythrough();
   if (!pt) return null;
-  if (!pt.sim414) {
-    pt.sim414 = {
+  if (!pt[stateKey]) {
+    pt[stateKey] = {
       player: { skill: 10, endurance: 50, enduranceInitial: 50, unarmed: false },
       enemy: _emptyEnemy(),
       log: [],
@@ -16,7 +16,7 @@ function _data() {
       chanceRollRange: 12,
     };
   }
-  const d = pt.sim414;
+  const d = pt[stateKey];
   const p = d.player;
   if (p.skill === undefined) p.skill = 10;
   if (p.endurance === undefined) p.endurance = 50;

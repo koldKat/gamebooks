@@ -7,7 +7,12 @@ export function isReadingMapSection(data) {
 
 export function readingChoices(data, existing = [], manualNavigation = false) {
   const choices = data.choices || [];
-  if (!manualNavigation && !isReadingMapSection(data)) return choices;
+  if (!manualNavigation && !isReadingMapSection(data)) {
+    // Imported links never supersede a player's recorded story ending.
+    const endings = existing.filter(choice => choice === 0 || choice === -1 || choice === '0' || choice === '-1');
+    const missingEndings = endings.map(Number).filter(ending => !choices.some(choice => String(choice) === String(ending)));
+    return [...new Set([...choices, ...missingEndings])];
+  }
   return [...new Set([...existing, ...choices])];
 }
 

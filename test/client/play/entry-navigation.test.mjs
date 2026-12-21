@@ -145,3 +145,32 @@ test('loading legacy imported paths normalizes numeric IDs and removes existing 
   assert.deepEqual(result.graph[1].choices,[2]);
   assert.deepEqual(original.playthroughs[0].path,['opening','1'],'source snapshot is not mutated');
 });
+
+
+test('missing sections stay hidden until counted sections have been mapped', () => {
+  const elements = new Map();
+  const context = vm.createContext({
+    document: { getElementById(id) {
+      if (!elements.has(id)) elements.set(id, { style: {}, dataset: {}, textContent: '' });
+      return elements.get(id);
+    } },
+    playContext: {}, t: key => key,
+  });
+  for (const file of ['core/state', 'play/stats']) {
+    const source = readFileSync(new URL(`../../../public/js/${file}.js`, import.meta.url), 'utf8');
+    vm.runInContext(source.replace(/^import .*;$/gm, '').replace(/^export /gm, ''), context);
+  }
+  const update = state => vm.runInContext(`${state}; updateStats()`, context);
+  const row = () => elements.get('not-found-row');
+  update("Object.assign(state, { totalSections: 77, maxSectionNumber: 77, startSection: 'Start', readingStartSection: 'Start', uncountedSections: ['Start'], graph: {}, playthroughs: [] })");
+  assert.equal(row().style.display, 'none');
+  assert.equal(elements.get('mapped-count').textContent, 0);
+  assert.equal(elements.get('discovered-count').textContent, 0);
+  update("state.graph = { Start: { choices: [1] } }; state.playthroughs = [{ path: ['Start'], completed: false }]");
+  assert.equal(row().style.display, 'none');
+  update("state.graph[1] = { choices: [-1] }; state.playthroughs[0].path.push(1)");
+  assert.equal(row().style.display, '');
+  assert.equal(elements.get('not-found-count').textContent, 76);
+  update("state.graph = {}; state.playthroughs = []; state.startSection = 1; state.uncountedSections = []");
+  assert.equal(row().style.display, 'none');
+});

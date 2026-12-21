@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const Database = require('better-sqlite3');
 const { createReadingAccess } = require('../server/db/reading-access');
-const { visibleReadingBook } = require('../server/reading-availability');
+const { readingAvailability, visibleReadingBook } = require('../server/reading-availability');
 
 function fixture({ tester = false } = {}) {
   const db = new Database(':memory:');
@@ -152,8 +152,21 @@ test('only verified online editions get the external reader and admin overrides 
     assert.equal(access.getAccess(1, 1001).sourceLanguage, 'fr');
     assert.equal(access.getAccess(1, 1001).externalNotice, external.message);
     assert.equal(access.setMode(1001, { mode: 'disabled' }).mode, 'disabled');
-    assert.equal(access.getAccess(2, 1001), null);
-    assert.equal(access.view(2).denied.has(1001), true);
+    assert.equal(access.getAccess(2, 1001).bookId, 1001);
+    assert.equal(access.canRead(2, 1001), true);
+    assert.equal(access.getAccess(1, 1001), null);
+    assert.equal(access.view(2).denied.has(1001), false);
+    const disabledBook = { id: 1001, hasLiveReading: true };
+    const privilegedView = visibleReadingBook(disabledBook, access.deniedBookIds(2), access.badgeBookIds(2));
+    assert.equal(privilegedView.hasLiveReading, true);
+    assert.equal(privilegedView.restrictedReadingBadge, true);
+    assert.deepEqual(readingAvailability([1001], access.deniedBookIds(2), access.badgeBookIds(2)),
+      { hasLiveReading: true, restrictedReadingBadge: true });
+    assert.deepEqual(readingAvailability([1001, 999], access.deniedBookIds(2), access.badgeBookIds(2)),
+      { hasLiveReading: true, restrictedReadingBadge: false });
+    const ordinaryView = visibleReadingBook(disabledBook, access.deniedBookIds(1), access.badgeBookIds(1));
+    assert.equal(ordinaryView.hasLiveReading, false);
+    assert.equal(ordinaryView.restrictedReadingBadge, undefined);
     assert.equal(access.setMode(1001, { mode: 'regular' }).mode, 'regular');
     assert.equal(access.getAccess(1, 1001).externalOnly, undefined);
   } finally {
@@ -178,6 +191,26 @@ test('admin pays real coins before 482 users, while ordinary players and short b
   assert.equal(createReadingAccess(db).getAccess(1,263).locked,false);
   assert.equal(db.prepare('SELECT received FROM admin_reading_gold').get().received,4);
   db.close();
+});
+
+test('privileged red and white readers use normal purchase rules', () => {
+  const { db, access } = fixture();
+  try {
+    db.exec('INSERT INTO restricted_book_readers VALUES (1)');
+    access.setMode(263, { mode: 'disabled' });
+    access.setMode(202, { mode: 'external', url: 'https://example.com/play/book' });
+    assert.equal(access.getAccess(1, 263).cost, 4);
+    assert.equal(access.getAccess(1, 263).locked, true);
+    assert.equal(access.getAccess(1, 202).cost, 4);
+    assert.equal(access.getAccess(1, 202).purchased, true);
+    db.exec('DELETE FROM reading_unlocks WHERE user_id = 1 AND book_id = 202');
+    assert.equal(access.getAccess(1, 202).locked, true);
+    assert.equal(access.getAccess(2, 263), null);
+    assert.equal(access.getAccess(2, 202).externalOnly, true);
+    assert.equal(access.getAccess(2, 202).cost, 0);
+    assert.equal(access.unlock(1, 263, 4).cost, 4);
+    assert.equal(access.getAccess(1, 263).locked, false);
+  } finally { db.close(); }
 });
 
 test('activation occurs exactly at threshold and freezes historical run ownership once', () => {
