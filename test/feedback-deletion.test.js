@@ -17,11 +17,13 @@ function load(file, dependencies, globals = {}) {
 function fixture() {
   const db = new Database(':memory:');
   db.pragma('foreign_keys = ON');
-  db.exec(`CREATE TABLE feedback (id INTEGER PRIMARY KEY, user_id INTEGER, deleted_by_user INTEGER DEFAULT 0, deleted_by_admin INTEGER DEFAULT 0, user_unread INTEGER DEFAULT 0, admin_unread INTEGER DEFAULT 0);
-    CREATE TABLE feedback_messages (id INTEGER PRIMARY KEY, thread_id INTEGER REFERENCES feedback(id) ON DELETE CASCADE, created_at INTEGER);
+  db.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, is_admin INTEGER DEFAULT 0);
+    INSERT INTO users VALUES (1,'Admin One',1),(2,'Admin Two',1),(7,'Reader',0),(8,'Other Reader',0);
+    CREATE TABLE feedback (id INTEGER PRIMARY KEY, user_id INTEGER, username TEXT, email TEXT, message TEXT, created_at INTEGER DEFAULT 0, deleted_by_user INTEGER DEFAULT 0, deleted_by_admin INTEGER DEFAULT 0, user_unread INTEGER DEFAULT 0, admin_unread INTEGER DEFAULT 0);
+    CREATE TABLE feedback_messages (id INTEGER PRIMARY KEY, thread_id INTEGER REFERENCES feedback(id) ON DELETE CASCADE, created_at INTEGER DEFAULT 0, sender TEXT, body TEXT);
     CREATE TABLE attachments (id INTEGER PRIMARY KEY, filename TEXT, original_name TEXT, mime_type TEXT, size INTEGER, kind TEXT, linked_id INTEGER, created_at INTEGER);
     INSERT INTO feedback (id,user_id) VALUES (1,7),(2,8),(3,NULL);
-    INSERT INTO feedback_messages VALUES (10,1,0),(11,1,1),(20,2,0);
+    INSERT INTO feedback_messages (id,thread_id,created_at) VALUES (10,1,0),(11,1,1),(20,2,0);
     INSERT INTO attachments VALUES (1,'first.png','','',1,'feedback_message',10,0),(2,'reply.png','','',1,'feedback_message',11,0),
       (3,'other.png','','',1,'feedback_message',20,0),(4,'forum.png','','',1,'forum_post',10,0),(5,'unlinked.png','','',1,NULL,NULL,0);
     ALTER TABLE attachments ADD COLUMN uploaded_by INTEGER;`);
@@ -59,6 +61,38 @@ test('deleting hides one side; only once both sides delete is the thread and its
     assert.deepEqual(Array.from(result.filenames), []);
     assert.equal(db.prepare('SELECT deleted_by_admin FROM feedback WHERE id=2').get().deleted_by_admin, 1);
     assert.equal(db.prepare('SELECT COUNT(*) n FROM feedback WHERE id=2').get().n, 1);
+  } finally { db.close(); }
+});
+
+test('feedback is shared by administrators with independent unread and deletion state', () => {
+  const { db, api } = fixture();
+  try {
+    const { threadId } = api.createFeedbackThread(7, 'Reader', 'reader@example.test', 'Initial feedback');
+    const inbox = id => api.getThreadsForAdmin(id).find(thread => thread.id === threadId);
+    assert.equal(inbox(1).user_unread, 1);
+    assert.equal(inbox(2).user_unread, 1);
+    api.markThreadReadByAdmin(threadId, 1);
+    assert.equal(inbox(1).user_unread, 0);
+    assert.equal(inbox(2).user_unread, 1);
+    api.addFeedbackMessage(threadId, 'admin', 'Reply from the first admin', 1);
+    assert.equal(inbox(1).user_unread, 0);
+    assert.equal(inbox(2).user_unread, 2);
+    assert.equal(inbox(2).messages.at(-1).admin_username, 'Admin One');
+    assert.equal(api.getThreadsForUser(7).find(thread => thread.id === threadId).user_unread, 1);
+    assert.equal(api.getThreadsForUser(8).some(thread => thread.id === threadId), false);
+    assert.equal(api.deleteFeedbackForAdmin(threadId, 1).ok, true);
+    assert.equal(inbox(1), undefined);
+    assert.ok(inbox(2));
+    api.addFeedbackMessage(threadId, 'admin', 'Reply from the second admin', 2);
+    assert.equal(inbox(1).user_unread, 1);
+    assert.equal(inbox(2).user_unread, 0);
+    assert.equal(inbox(1).messages.at(-1).admin_username, 'Admin Two');
+    api.deleteFeedbackForUser(threadId, 7);
+    api.deleteFeedbackForAdmin(threadId, 1);
+    assert.ok(inbox(2));
+    assert.ok(api.getFeedbackThreadById(threadId));
+    api.deleteFeedbackForAdmin(threadId, 2);
+    assert.equal(api.getFeedbackThreadById(threadId), undefined);
   } finally { db.close(); }
 });
 
@@ -194,7 +228,7 @@ test('inbox keeps failed deletes visible and captures the confirmed thread ID', 
   const source = fs.readFileSync(require.resolve('../public/js/community/inbox.js'), 'utf8').replace(/^import .*;$/gm, '').replace('export function initInbox', 'function initInbox');
   vm.runInContext(source, context);
   context.initInbox(() => null);
-  vm.runInContext('_inboxThreads=[{id:7},{id:8}];_currentThreadId=7;', context);
+  vm.runInContext('_inboxThreads=[{id:7,created_at:1},{id:8,created_at:2}];_currentThreadId=7;', context);
   element('inbox-conv-delete-btn').listeners.click();
   await confirm();
   assert.equal(alerts.length, 1);

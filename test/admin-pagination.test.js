@@ -86,7 +86,9 @@ test('book metadata editing never reads saved gameplay and retains private antho
 test('feedback pagination bounds loaded messages and preserves the legacy inbox response and unread data',t=>{
   const fs=require('node:fs'),vm=require('node:vm');
   const db=new Database(':memory:');t.after(()=>db.close());
-  db.exec(`CREATE TABLE feedback(id INTEGER PRIMARY KEY,user_id,username,email,message,created_at,deleted_by_admin DEFAULT 0,admin_unread DEFAULT 1);
+  db.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY,username,is_admin DEFAULT 0);
+    INSERT INTO users VALUES(1,'Admin',1);
+    CREATE TABLE feedback(id INTEGER PRIMARY KEY,user_id,username,email,message,created_at,deleted_by_admin DEFAULT 0,admin_unread DEFAULT 1);
     CREATE TABLE feedback_messages(id INTEGER PRIMARY KEY,thread_id,sender,body,created_at);
     CREATE TABLE attachments(id,filename,original_name,mime_type,size,kind,linked_id,created_at,uploaded_by);`);
   db.transaction(()=>{for(let id=1;id<=52;id++){

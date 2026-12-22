@@ -68,6 +68,7 @@ export async function refreshInboxBadge() {
     btn.textContent = unread > 0 ? `${t('btn.inbox')} (${unread})` : t('btn.inbox');
     btn.dataset.unread = unread > 0 ? String(unread) : '';
     btn.classList.toggle('inbox-btn--active', unread > 0);
+    window.dispatchEvent(new CustomEvent('feedback-inbox-updated', { detail: threads }));
   } catch {}
 }
 

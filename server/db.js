@@ -920,7 +920,7 @@ const {
 
 const {
   getAttachments, createAttachment, linkAttachments,
-  createFeedbackThread, addFeedbackMessage, getThreadsForUser, getAllThreads,
+  createFeedbackThread, addFeedbackMessage, getThreadsForUser, getThreadsForAdmin, getAllThreads,
   getFeedbackThreadById, markThreadReadByUser, markThreadReadByAdmin, markThreadUnreadByUser,
   deleteFeedbackThread, deleteFeedbackForUser, deleteFeedbackForAdmin,
 } = require('./db/feedback');
@@ -1001,7 +1001,7 @@ module.exports = {
   getBookRating, setBookRating, getSeriesRating, setSeriesRating, canUserRateBook, canUserRateSeries, setBookBgPref, getBookBgPref,
   awardXp, awardCoins, awardIdleHeartbeatXp, getUserXpInfo, claimBonusGc, processStateXp, runXpMigration, migratePublicBookXp, migrateEquipmentXp, setXpFeedHook, setAppXpHook, getProgressionSnapshot,
   getXpAmount, getXpConfig, setXpAmount,
-  createFeedbackThread, addFeedbackMessage, getThreadsForUser, getAllThreads,
+  createFeedbackThread, addFeedbackMessage, getThreadsForUser, getThreadsForAdmin, getAllThreads,
   getFeedbackThreadById, markThreadReadByUser, markThreadReadByAdmin, markThreadUnreadByUser,
   deleteFeedbackThread, deleteFeedbackForUser, deleteFeedbackForAdmin,
   createAttachment, linkAttachments, getAttachments,

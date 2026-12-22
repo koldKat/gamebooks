@@ -85,7 +85,7 @@ function _renderConversation(thread) {
     return `
     <div class="inbox-msg inbox-msg--${m.sender}">
       <div class="inbox-msg-body">${_formatMsgBody(m.body)}${_renderAttachments(m.attachments)}</div>
-      <div class="inbox-msg-time">${formatInboxDate(date)} ${time}</div>
+      <div class="inbox-msg-time">${m.admin_username ? escapeHtml(m.admin_username) + ' · ' : ''}${formatInboxDate(date)} ${time}</div>
     </div>`;
   }).join('');
   requestAnimationFrame(() => { msgs.scrollTop = msgs.scrollHeight; });
@@ -124,6 +124,27 @@ export function initInbox(mousedownOnOverlayRef) {
   const list = document.getElementById('inbox-list');
   let loadSequence = 0;
   let loadController = null;
+  // The badge SSE refresh already fetched the conversations. Reuse that data
+  // while the inbox is open, including replies sent by another administrator.
+  globalThis.window?.addEventListener('feedback-inbox-updated', event => {
+    if (!overlay.classList.contains('active') || !Array.isArray(event.detail)) return;
+    const previous = _inboxThreads.find(thread => thread.id === _currentThreadId);
+    const updated = event.detail.find(thread => thread.id === _currentThreadId);
+    if (previous && updated && (updated.messages?.at(-1)?.id ?? 0) < (previous.messages?.at(-1)?.id ?? 0)) return;
+    _inboxThreads = event.detail;
+    if (!_currentThreadId) {
+      _renderInboxList();
+    } else if (updated && updated.messages?.at(-1)?.id !== previous?.messages?.at(-1)?.id) {
+      _renderConversation(updated);
+      if (updated.user_unread && !document.hidden) {
+        updated.user_unread = 0;
+        apiFetch(`/api/feedback/${updated.id}/read`, { method: 'POST' }).catch(() => {});
+      }
+    } else if (!updated) {
+      _showThreadList();
+      _renderInboxList();
+    }
+  });
   const openInbox = async () => {
     const sequence = ++loadSequence;
     loadController?.abort();

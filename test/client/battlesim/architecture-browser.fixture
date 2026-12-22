@@ -11402,7 +11402,7 @@ for(const id of BOOK_IDS){
     check(run[key].roundsThisBattle === 0 && [...left.querySelectorAll('input')].every(input => !input.disabled), 'Pontiac reset unlocks setup');
     check(run[siblingKey] === sibling, 'Pontiac reset preserves sibling save');
   }
-  if ([86, 4440, 4554, 4556, 4558, 4560, 4562, 4565, 4567, 4570].includes(id) && !PRESENTATION_ONLY) {
+  if ([86, 4440, 4554, 4556, 4558, 4560, 4562, 4565, 4567, 4570, 4573, 4575].includes(id) && !PRESENTATION_ONLY) {
     const run = app.currentPlaythrough(), key = 'sim' + id;
     const siblingKey = id === 86 ? 'sim4440' : 'sim86';
     const sibling = {history: [{enemy: 'Earlier fight', outcome: 'win', ts: 42}]};

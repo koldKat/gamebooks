@@ -212,7 +212,7 @@ const { handleGetSiteStats, handleGetNotifications, handleMarkNotificationsSeen 
 const { handleWatchState } = require('./server/routes/watch');
 const {
   handleSubmitFeedback, handleGetAppXpSummary, handleGetMyFeedback, handleUserReply, handleMarkThreadRead,
-  handleAdminGetFeedback, handleAdminReply, handleAdminMarkRead, handleDeleteFeedback, handleAdminDeleteFeedback,
+  handleAdminGetFeedback, handleDeleteFeedback, handleAdminDeleteFeedback,
 } = require('./server/routes/feedback');
 const {
   handleAdminGetAnnouncements, handleAdminCreateAnnouncement, handleAdminUpdateAnnouncement,
@@ -281,8 +281,6 @@ const adminBookRatingDelRe   = /^\/api\/admin\/books\/(\d+)\/ratings\/(\d+)$/;
 const feedbackReplyRe      = /^\/api\/feedback\/(\d+)\/reply$/;
 const feedbackReadRe       = /^\/api\/feedback\/(\d+)\/read$/;
 const feedbackIdRe         = /^\/api\/feedback\/(\d+)$/;
-const adminFeedbackReplyRe = /^\/api\/admin\/feedback\/(\d+)\/reply$/;
-const adminFeedbackReadRe  = /^\/api\/admin\/feedback\/(\d+)\/read$/;
 const adminFeedbackIdRe        = /^\/api\/admin\/feedback\/(\d+)$/;
 const adminAnnouncementIdRe    = /^\/api\/admin\/announcements\/(\d+)$/;
 const adminAnnouncementPubRe   = /^\/api\/admin\/announcements\/(\d+)\/publish$/;
@@ -615,8 +613,6 @@ const _routeRequest = async (req, res) => {
     if (method === 'DELETE' && urlPath === '/api/admin/backups') return await handleAdminDeleteBackups(req, res);
     if (method === 'POST' && urlPath === '/api/admin/vacuum') return await handleAdminVacuum(req, res);
     if (method === 'GET'  && urlPath === '/api/admin/feedback') return await handleAdminGetFeedback(req, res);
-    if ((m = urlPath.match(adminFeedbackReplyRe)) && method === 'POST') return await handleAdminReply(req, res, +m[1]);
-    if ((m = urlPath.match(adminFeedbackReadRe))  && method === 'POST')   return await handleAdminMarkRead(req, res, +m[1]);
     if ((m = urlPath.match(adminFeedbackIdRe))    && method === 'DELETE') return await handleAdminDeleteFeedback(req, res, +m[1]);
 
     if (method === 'GET'  && urlPath === '/api/admin/announcements')               return await handleAdminGetAnnouncements(req, res);

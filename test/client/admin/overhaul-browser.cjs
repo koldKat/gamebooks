@@ -129,9 +129,11 @@ try {
   check(!document.querySelectorAll('.fmsg').length,'closed feedback messages are not rendered');
   document.querySelector('.feedback-card-header').click();await wait(25);
   check(document.querySelectorAll('.fmsg').length===1,'only opened feedback messages rendered');
-  check(mutations.length===1&&mutations[0].p==='/api/admin/feedback/1/read','only opened feedback marked read');
-  const reply=document.querySelector('#reply-1');reply.value='Unsaved reply';document.getElementById('feedback-page-next').click();await wait(40);
-  document.getElementById('feedback-page-prev').click();await wait(40);check(document.querySelector('#reply-1').value==='Unsaved reply','pagination preserves unsent feedback reply');
+  check(!mutations.length,'admin overview does not change individual inbox read state');
+  check(!document.querySelector('[id^="reply-"]'),'reply form removed from admin');
+  document.getElementById('feedback-page-next').click();await wait(40);
+  document.getElementById('feedback-page-prev').click();await wait(40);
+  check(document.querySelectorAll('.fmsg').length===1,'pagination preserves open feedback card');
   await tab('announcements');check(document.querySelectorAll('#ann-drafts-list .ann-card').length===10,'drafts paginated');
   check(document.querySelectorAll('#ann-published-list .ann-card').length===10,'published notices paginated');
   check(document.querySelector('#ann-published-list .ann-card-pinned'),'pinned notice remains first');

@@ -43,9 +43,7 @@ async function handleGetMyFeedback(req, res) {
   const userId = await authenticate(req, res);
   if (userId === null) return;
   if (db.isUserAdmin(userId)) {
-    // Admin sees all threads; map admin_unread → user_unread so the inbox badge works
-    const threads = db.getAllThreads().map(t => ({ ...t, user_unread: t.admin_unread || 0 }));
-    return send(res, 200, threads);
+    return send(res, 200, db.getThreadsForAdmin(userId));
   }
   send(res, 200, db.getThreadsForUser(userId));
 }
@@ -60,11 +58,9 @@ async function handleUserReply(req, res, id) {
   if (!message?.trim()) return send(res, 400, { error: 'message required' });
   const safeAttIds1 = Array.isArray(attachment_ids) ? attachment_ids.filter(Number.isInteger) : [];
   if (isAdmin) {
-    const msgId = db.addFeedbackMessage(id, 'admin', message.trim());
+    const msgId = db.addFeedbackMessage(id, 'admin', message.trim(), userId);
     if (safeAttIds1.length) db.linkAttachments(safeAttIds1, 'feedback_message', msgId, userId);
-    db.markThreadReadByAdmin(id);
     if (thread.email) sendReplyEmail(thread.email, thread.username, thread.message, message.trim(), db.getAttachments('feedback_message', msgId)).catch(() => {});
-    db.markThreadUnreadByUser(id);
   } else {
     const msgId = db.addFeedbackMessage(id, 'user', message.trim());
     if (safeAttIds1.length) db.linkAttachments(safeAttIds1, 'feedback_message', msgId, userId);
@@ -83,7 +79,9 @@ async function handleUserReply(req, res, id) {
 async function handleMarkThreadRead(req, res, id) {
   const userId = await authenticate(req, res);
   if (userId === null) return;
-  if (db.isUserAdmin(userId)) db.markThreadReadByAdmin(id);
+  const thread = db.getFeedbackThreadById(id);
+  if (!thread || (!db.isUserAdmin(userId) && thread.user_id !== userId)) return send(res, 404, { error: 'Not found' });
+  if (db.isUserAdmin(userId)) db.markThreadReadByAdmin(id, userId);
   else db.markThreadReadByUser(id, userId);
   send(res, 200, { ok: true });
   userBadgePushAll();
@@ -95,29 +93,10 @@ async function handleAdminGetFeedback(req, res) {
   send(res, 200, db.getAllThreads(params.has('page') ? Object.fromEntries(params) : undefined));
 }
 
-async function handleAdminReply(req, res, id) {
-  if (!requireLocalhost(req, res)) return;
-  const { reply } = await readBody(req);
-  if (!reply?.trim()) return send(res, 400, { error: 'reply required' });
-  if (!db.getFeedbackThreadById(id)) return send(res, 404, { error: 'Not found' });
-  db.addFeedbackMessage(id, 'admin', reply.trim());
-  db.markThreadReadByAdmin(id);
-  const thread = db.getFeedbackThreadById(id);
-  if (thread?.email) sendReplyEmail(thread.email, thread.username, thread.message, reply.trim()).catch(() => {});
-  send(res, 200, { ok: true });
-  userBadgePushAll();
-}
-
-async function handleAdminMarkRead(req, res, id) {
-  if (!requireLocalhost(req, res)) return;
-  db.markThreadReadByAdmin(id);
-  send(res, 200, { ok: true });
-}
-
 async function handleDeleteFeedback(req, res, id) {
   const userId = await authenticate(req, res);
   if (userId === null) return;
-  const result = db.isUserAdmin(userId) ? db.deleteFeedbackForAdmin(id) : db.deleteFeedbackForUser(id, userId);
+  const result = db.isUserAdmin(userId) ? db.deleteFeedbackForAdmin(id, userId) : db.deleteFeedbackForUser(id, userId);
   if (!result.ok) return send(res, 404, { error: 'Not found' });
   userBadgePushAll();
   await cleanupFeedbackAttachments(result.filenames);
@@ -140,8 +119,6 @@ module.exports = {
   handleUserReply,
   handleMarkThreadRead,
   handleAdminGetFeedback,
-  handleAdminReply,
-  handleAdminMarkRead,
   handleDeleteFeedback,
   handleAdminDeleteFeedback,
 };

@@ -823,30 +823,31 @@ html:has(#tab-book-sources.active) {
 #users-table th:nth-child(7),
 #users-table th:nth-child(8),
 #users-table th:nth-child(9),
-#users-table th:nth-child(10) {
+#users-table th:nth-child(10),
+#users-table th:nth-child(11) {
   width: 44px;
 } /* Run stats */
-#users-table th:nth-child(11),
-#users-table th:nth-child(12) {
+#users-table th:nth-child(12),
+#users-table th:nth-child(13) {
   width: 50px;
 } /* Earned, Spent */
-#users-table th:nth-child(13),
-#users-table th:nth-child(14) {
+#users-table th:nth-child(14),
+#users-table th:nth-child(15) {
   width: 44px;
 } /* Gifted, Lucky */
-#users-table th:nth-child(15) {
+#users-table th:nth-child(16) {
   width: 42px;
 } /* Sess */
-#users-table th:nth-child(16) {
+#users-table th:nth-child(17) {
   width: 90px;
 } /* Location */
-#users-table th:nth-child(17),
-#users-table td:nth-child(17) {
-  width: 1%;
-  white-space: nowrap;
-} /* Domain */
 #users-table th:nth-child(18),
 #users-table td:nth-child(18) {
+  width: 1%;
+  white-space: nowrap;
+} /* Platform */
+#users-table th:nth-child(19),
+#users-table td:nth-child(19) {
   min-width: 430px;
   width: 430px;
 } /* Actions */
@@ -1482,37 +1483,11 @@ tr:hover td {
 .att-file-link:hover {
   text-decoration: underline;
 }
-.feedback-reply-form textarea {
-  width: 100%;
-  box-sizing: border-box;
-  margin-top: 2px;
-  background: #111827;
-  color: #e5e7eb;
-  border: 1px solid #374151;
-  border-radius: 4px;
-  padding: 0.25rem 0.4rem;
-  font-family: inherit;
-  font-size: 0.85rem;
-  resize: vertical;
-}
-.feedback-reply-btns {
+.feedback-thread-actions {
   display: flex;
-  gap: 4px;
-  margin-top: 3px;
+  justify-content: flex-end;
+  margin-top: 0.5rem;
   flex-wrap: wrap;
-}
-.feedback-reply-form button {
-  background: #1d4ed8;
-  color: #fff;
-  border: none;
-  border-radius: 4px;
-  padding: 0.2rem 0.6rem;
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 0.8rem;
-}
-.feedback-reply-form button:hover {
-  background: #2563eb;
 }
 .feedback-delete-btn {
   background: #dc2626 !important;

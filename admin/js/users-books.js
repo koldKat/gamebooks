@@ -354,11 +354,13 @@ function renderUserRow(tbody, u) {
     const winsCell    = appendCell(tr, u.wins    || 0, 'muted');
     const deathsCell  = appendCell(tr, u.deaths  || 0, 'muted');
     const battlesCell = appendCell(tr, u.battles || 0, 'muted');
+    const simsCell = appendCell(tr, (u.simBattlesFought || 0).toLocaleString('en-US'), 'muted');
     if (u.runs    > 0) runsCell.style.color    = '#f5a623';
     if (u.active  > 0) activeCell.style.color  = '#60a5fa';
     if (u.wins    > 0) winsCell.style.color    = '#4ade80';
     if (u.deaths  > 0) deathsCell.style.color  = '#f87171';
     if (u.battles > 0) battlesCell.style.color = '#fb923c';
+    if (u.simBattlesFought > 0) simsCell.style.color = '#fb923c';
 
     const earnedCell = tr.insertCell();
     if (u.coinsEarned > 0) {

@@ -1,17 +1,15 @@
-// Feedback threads, replies, attachments, and read status.
+// Shared feedback overview. Replies and individual inbox state live in the app.
 
 import { api, esc, fmtMsgBody, fmtAttachments, showAlert, showConfirm, renderPaginationControls } from './core.js';
 
 let page = 0, request = 0;
-const replies = new Map();
 const openThreads = new Set();
 let threadRows = new Map();
 function renderThreadMessages(thread) {
-  return (thread?.messages || []).map(m => `<div class="fmsg fmsg--${m.sender}"><div class="fmsg-body">${fmtMsgBody(m.body)}</div>${fmtAttachments(m.attachments)}<div class="fmsg-time">${new Date(m.created_at * 1000).toLocaleString()}</div></div>`).join('');
+  return (thread?.messages || []).map(m => `<div class="fmsg fmsg--${m.sender}"><div class="fmsg-body">${fmtMsgBody(m.body)}</div>${fmtAttachments(m.attachments)}<div class="fmsg-time">${m.admin_username ? esc(m.admin_username) + ' · ' : ''}${new Date(m.created_at * 1000).toLocaleString()}</div></div>`).join('');
 }
 export async function loadFeedback() {
   const generation = ++request;
-  document.querySelectorAll('.feedback-reply-form textarea').forEach(ta => replies.set(ta.id, ta.value));
   const meta = document.getElementById('feedback-meta');
   try {
     const params = new URLSearchParams({ page, pageSize: 20, query: document.getElementById('feedback-search').value.trim() });
@@ -43,17 +41,12 @@ export async function loadFeedback() {
         </div>
         <div class="feedback-card-body">
           <div class="feedback-msgs">${msgsHtml}</div>
-          <div class="feedback-reply-form">
-            <textarea id="reply-${t.id}" rows="6" placeholder="Reply…"></textarea>
-            <div class="feedback-reply-btns">
-              <button class="btn btn-info" onclick="sendReply(${t.id})">Send Reply</button>
-              <button class="btn btn-danger" onclick="deleteFeedbackMsg(${t.id})">Delete thread</button>
-            </div>
+          <div class="feedback-thread-actions">
+            <button class="btn btn-danger" onclick="deleteFeedbackMsg(${t.id})">Delete for all admins</button>
           </div>
         </div>
       </div>`;
     }).join('') || '<div class="admin-empty">No feedback found.</div>';
-    list.querySelectorAll('textarea').forEach(ta => { ta.value = replies.get(ta.id) || ''; });
     renderPaginationControls('feedback',page,Math.max(1,Math.ceil(pagination.total/pagination.pageSize)),pagination.total,next => { page=next; loadFeedback(); });
   } catch (e) { meta.textContent = 'Error loading feedback.'; console.error(e); }
 }
@@ -66,20 +59,10 @@ async function toggleFeedbackCard(headerEl) {
   else openThreads.delete(threadId);
   card.querySelector('.feedback-msgs').innerHTML = openThreads.has(threadId) ? renderThreadMessages(threadRows.get(threadId)) : '';
   headerEl.setAttribute('aria-expanded', String(card.classList.contains('feedback-card--open')));
-  if (card.classList.contains('feedback-card--open') && card.classList.contains('feedback-card--unread')) {
-    try {
-      await api('POST', `/api/admin/feedback/${card.id.slice(3)}/read`);
-      card.classList.remove('feedback-card--unread');
-      if (threadRows.has(threadId)) threadRows.get(threadId).admin_unread = 0;
-      const badge = document.getElementById('feedback-unread-badge');
-      const n = Math.max(0,(parseInt(badge.textContent,10)||0)-1);
-      badge.textContent = n ? String(n) : ''; badge.style.display = n ? '' : 'none';
-    } catch (error) { showAlert('Could not mark this thread as read.'); }
-  }
 }
 
 async function deleteFeedbackMsg(id) {
-  showConfirm('Delete this thread from your inbox? Messages and attachments are permanently removed only after both sides delete it.', async () => {
+  showConfirm('Delete this thread from every administrator’s inbox? Messages and attachments are permanently removed only after the player also deletes it.', async () => {
     try {
       await api('DELETE', `/api/admin/feedback/${id}`);
       loadFeedback();
@@ -87,25 +70,9 @@ async function deleteFeedbackMsg(id) {
   }, { label: 'Delete', variant: 'danger' });
 }
 
-async function sendReply(id) {
-  const ta    = document.getElementById('reply-' + id);
-  const reply = ta?.value?.trim();
-  if (!reply) return;
-  const button = ta.closest('.feedback-card').querySelector('.feedback-reply-btns button');
-  if (button.disabled) return;
-  button.disabled = true;
-  try {
-    await api('POST', `/api/admin/feedback/${id}/reply`, { reply });
-    ta.value = ''; replies.delete(ta.id);
-    loadFeedback();
-  } catch (e) { showAlert('Failed to send reply.'); }
-  finally { button.disabled = false; }
-}
-
 // Inline onclick handlers resolve through window, not module scope.
 window.toggleFeedbackCard = toggleFeedbackCard;
 window.deleteFeedbackMsg  = deleteFeedbackMsg;
-window.sendReply          = sendReply;
 
 let searchTimer;
 document.getElementById('feedback-search').addEventListener('input', () => {

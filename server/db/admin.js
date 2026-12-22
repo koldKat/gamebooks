@@ -1096,6 +1096,7 @@ function adminGetUsers() {
            u.active_country, u.active_city, u.failed_login_attempts, u.locked_until, u.is_protected, u.is_admin,
            COALESCE(p.desktop_minutes, 0) AS desktop_minutes, COALESCE(p.mobile_minutes, 0) AS mobile_minutes,
            COALESCE(library.book_count, 0) AS book_count,
+           COALESCE(sim.sim_battles_fought, 0) AS simBattlesFought,
            COALESCE(s.session_count, 0) AS session_count,
            COALESCE(u.last_active_at, library.updated_at, u.created_at) AS last_active
     FROM users u
@@ -1109,6 +1110,8 @@ function adminGetUsers() {
     LEFT JOIN user_rubies r ON r.user_id=u.id
     LEFT JOIN user_emeralds e ON e.user_id=u.id
     LEFT JOIN user_platform_usage p ON p.user_id=u.id
+    LEFT JOIN (SELECT user_id, COUNT(*) AS sim_battles_fought FROM sim_battle_gem_battles
+      GROUP BY user_id) sim ON sim.user_id=u.id
     LEFT JOIN (SELECT user_id, COUNT(DISTINCT token) AS session_count FROM sessions
       WHERE is_impersonation = 0 AND expires_at > strftime('%s','now') GROUP BY user_id) s ON s.user_id=u.id
     ORDER BY last_active DESC, u.created_at DESC
