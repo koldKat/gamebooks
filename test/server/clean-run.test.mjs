@@ -25,14 +25,18 @@ test('undo or fast travel disqualifies clean run, including previous and related
   assert.equal(policy.isCleanRun(win, win, [win]), true);
 });
 
-test('state XP awards clean runs once per book across winning and losing runs', () => {
+test('state XP awards each clean run once across winning and losing runs', () => {
   const source = readFileSync(new URL('../../server/db/xp.js', import.meta.url), 'utf8');
   const code = source.slice(source.indexOf('function processStateXp('), source.indexOf('function migrateXpForUser('));
   const ledger = new Set();
   const awards = [];
   const context = {
     isCleanRun: policy.isCleanRun,
-    db: { prepare: sql => ({ get: () => sql.includes('FROM books') ? {} : { n: 100 } }) },
+    db: { prepare: sql => ({
+      get: (_userId, ref) => sql.includes('FROM books') ? {}
+        : sql.includes('COUNT(*)') ? { n: 100 }
+        : ['win_run', 'death_run', 'battle_run'].some(event => ledger.has(`${event}:${ref}`)) ? { found: 1 } : undefined,
+    }) },
     awardXp(_userId, event, ref) {
       const key = `${event}:${ref}`;
       if (ledger.has(key)) return false;
@@ -41,16 +45,19 @@ test('state XP awards clean runs once per book across winning and losing runs', 
       return true;
     },
     awardCoins() {}, getXpAmount: () => 50,
+    uncountedReadingSections: () => new Set(),
+    isImpersonatingContext: () => false,
     _discoveredSet: () => new Set(), _visitedSet: () => new Set(), _mappedSet: () => new Set(),
     _checkGroupWonAll() {}, SIM_HISTORY_KEYS: [], _xpRefSeq: 0,
   };
   runInNewContext(code, context);
-  for (const result of ['death', 'success', 'battle']) {
-    const run = { ...win, result, startedAt: Date.now() };
+  const runs = ['death', 'success', 'battle'].map((result, index) => ({ ...win, result, startedAt: 123 + index }));
+  for (const run of runs) {
+    context.processStateXp(1, 42, { playthroughs: [{ ...run, completed: false }] }, { playthroughs: [run] }, 0);
     context.processStateXp(1, 42, { playthroughs: [{ ...run, completed: false }] }, { playthroughs: [run] }, 0);
   }
-  assert.deepEqual(awards.filter(row => row.event === 'clean_run'), [{ event: 'clean_run', ref: '42' }]);
+  assert.deepEqual(awards.filter(row => row.event === 'clean_run'), runs.map(run => ({ event: 'clean_run', ref: `42:${run.startedAt}` })));
   const used = { ...win, undosUsed: 1 };
   context.processStateXp(1, 43, { playthroughs: [{ ...used, completed: false }] }, { playthroughs: [used] }, 0);
-  assert.equal(awards.filter(row => row.event === 'clean_run').length, 1);
+  assert.equal(awards.filter(row => row.event === 'clean_run').length, 3);
 });

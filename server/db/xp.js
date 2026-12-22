@@ -637,7 +637,7 @@ function userXpInfoFromRow(row, bonusGcClaimed, nonEarnings) {
     jobTitle: getJobTitle(computeLevel(row?.job_xp || 0)),
     jobLevelCap: row?.job_level_cap || 0,
     levelXp:           xpForLevel(level),
-    nextLevelXp:       level < 100 ? xpForLevel(level + 1) : null,
+    nextLevelXp:       xpForLevel(level + 1),
     coinsEarned,
     coinCredits,
     coinsBalance,
@@ -910,7 +910,7 @@ function processStateXp(userId, bookId, oldState, newState, totalSections) {
   const oldPts   = oldState?.playthroughs || [];
   const newPts   = newState?.playthroughs || [];
 
-  function awardCleanRun(run, index) {
+  function awardCleanRun(run, index, ref) {
     const previous = oldPts.find(pt => pt?.startedAt === run.startedAt);
     if (!isCleanRun(run, previous)) return;
     const related = [];
@@ -927,7 +927,7 @@ function processStateXp(userId, bookId, oldState, newState, totalSections) {
         if (pt?.startedAt) related.push(pt);
       }
     }
-    if (isCleanRun(run, previous, related)) awardXp(userId, 'clean_run', String(bookId));
+    if (isCleanRun(run, previous, related)) awardXp(userId, 'clean_run', ref);
   }
 
   // Discovered nodes - always per-book (genuinely different work in each book)
@@ -987,7 +987,7 @@ function processStateXp(userId, bookId, oldState, newState, totalSections) {
     if (newPt?.completed && !oldRunsByStart.get(newPt.startedAt)?.completed
         && !runOutcomeLogged.get(userId, ref)) {
       _anyRunJustCompleted = true;
-      awardCleanRun(newPt, i);
+      awardCleanRun(newPt, i, ref);
       if (newPt.result === 'death') {
         awardXp(userId, 'death_run', ref);
         // First outcomes deduplicate per book, with higher amounts for open-world completions.
@@ -1075,7 +1075,7 @@ function processStateXp(userId, bookId, oldState, newState, totalSections) {
             }
           }
           if (awarded) {
-            awardCleanRun(newPt, i);
+            awardCleanRun(newPt, i, ref);
             _anyRunJustCompleted = true;
           }
         }
