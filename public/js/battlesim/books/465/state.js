@@ -2,12 +2,12 @@
 export function createState(getContext) {
 // BEGIN EXTRACTED RULES
 function _data() {
-  const { currentPlaythrough } = getContext();
+  const { currentPlaythrough, ID } = getContext();
 
   const pt = currentPlaythrough();
   if (!pt) return null;
-  if (!pt.sim465) {
-    pt.sim465 = {
+  if (!pt[ID]) {
+    pt[ID] = {
       player: { field: 50, fieldInitial: 50, woundDamage: 1 },
       enemy: { name: '', woundDamage: 1, stamina: 0, staminaMax: 0 },
       roundsThisBattle: 0,
@@ -15,7 +15,7 @@ function _data() {
       history: [],
     };
   }
-  const d = pt.sim465;
+  const d = pt[ID];
   if (d.roundsThisBattle === undefined) d.roundsThisBattle = 0;
   if (!d.history) d.history = [];
   if (d.player.woundDamage === undefined) d.player.woundDamage = 1;

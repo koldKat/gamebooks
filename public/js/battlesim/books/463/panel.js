@@ -1,7 +1,15 @@
-import { ID, K } from './definition.js';
+import { definition as originalDefinition } from './definition.js';
 import { createState } from './state.js';
 import { createCombat } from './combat.js';
 
+import { currentPlaythrough, saveState, apiFetch, currentBookId } from "../../run-context.js";
+import { showAlert } from "../../../ui-helpers/confirm.js";
+import { getPlayBtnRow } from "../../../play/charsheet.js";
+import { escapeHtml, registerPanelShortcut, shortcutLabel, ALL_PANEL_OVERLAY_IDS } from "../../../core/util.js";
+import { t } from "../../../i18n.js";
+
+export function createTestPanel(definition = originalDefinition) {
+  const ID = definition.stateKey, K = definition.i18nPrefix;
 // BEGIN SIMULATOR WIRING
 const simulatorContext = () => ({ ALL_PANEL_OVERLAY_IDS, ID, K, SVG_SKULL, SVG_TROPHY, _applyEnemy, _blow, _close, _data, _enemyList, _enemyName, _fighting, _half, _loadEnemyList, _log, _newFight, _numField, _open, _over, _record, _renderAll, _renderHistory, _renderInputs, _renderLog, _renderStatus, _runBlow, _runToEnd, _setVal, _setupEnemyAutocomplete, _startFight, _tableRoll, apiFetch, currentBookId, currentPlaythrough, el, escapeHtml, getPlayBtnRow, initSim463, registerPanelShortcut, renderSim463, saveState, setSim463Visible, shortcutLabel, showAlert, t, tk });
 const { _data } = createState(simulatorContext);
@@ -15,12 +23,6 @@ const { _log, _startFight, _record, _blow, _runBlow, _runToEnd, _newFight, _appl
 //   |diff| ≤ 1 → both lose 1 energy;
 //   your blow ≥ +2 → enemy loses 3; his blow ≥ +2 → you lose 3.
 // Repeat until one side's energy hits 0. Enemies come from book_enemies.
-import { currentPlaythrough, saveState, apiFetch, currentBookId } from "../../run-context.js";
-import { showAlert } from "../../../ui-helpers/confirm.js";
-import { getPlayBtnRow } from "../../../play/charsheet.js";
-import { escapeHtml, registerPanelShortcut, shortcutLabel, ALL_PANEL_OVERLAY_IDS } from "../../../core/util.js";
-import { t } from "../../../i18n.js";
-
 const tk = (suffix, params) => t(`${K}.${suffix}`, params);
 const el = id => document.getElementById(`${ID}-${id}`);
 
@@ -59,6 +61,10 @@ function _renderInputs(d) {
   _setVal('e-energy', d.enemy.curEnergy);
   const pick = el('enemy-pick');
   if (pick && document.activeElement !== pick) pick.value = d.enemy.name;
+  const locked = _fighting(d);
+  for (const control of el('overlay')?.querySelectorAll('.inv-qty-input, .inv-qty-btn, .bsim-enemy-ac input') ?? []) {
+    control.disabled = locked;
+  }
   _renderStatus(d);
 }
 
@@ -79,7 +85,7 @@ function _renderHistory(d) {
 
 function _renderAll() { const d = _data(); if (!d) { _close(); return; } _renderInputs(d); _renderLog(d); _renderHistory(d); }
 
-export function renderSim463() {
+function renderSim463() {
   const overlay = el('overlay');
   if (!overlay || !overlay.classList.contains('active')) return;
   if (!_data()) { _close(); return; }
@@ -88,13 +94,13 @@ export function renderSim463() {
 
 function _open() { if (!_data()) { showAlert(t('battlesim.no_active_playthrough')); return; } _renderAll(); el('overlay').classList.add('active'); }
 function _close() { el('overlay')?.classList.remove('active'); }
-export function setSim463Visible(value) { if (el('btn')) el('btn').style.display = value ? '' : 'none'; if (!value) _close(); }
+function setSim463Visible(value) { if (el('btn')) el('btn').style.display = value ? '' : 'none'; if (!value) _close(); }
 
 // ── Enemy autocomplete (book_enemies) ────────────────────────────────────────
 let _enemyList = null;
 async function _loadEnemyList() {
   if (_enemyList) return _enemyList;
-  try { const res = await apiFetch(`/api/books/${currentBookId}/enemies`); _enemyList = res.ok ? await res.json() : []; }
+  try { const res = await apiFetch(`/api/books/${definition.id}/enemies`); _enemyList = res.ok ? await res.json() : []; }
   catch (_) { _enemyList = []; }
   return _enemyList;
 }
@@ -111,12 +117,19 @@ function _setupEnemyAutocomplete() {
     activeIdx = -1; dropdown.classList.add('open'); input.setAttribute('aria-expanded', 'true'); input.removeAttribute('aria-activedescendant');
   }
   function select(enemy) {
-    const d = _data(); if (!d || !enemy) return;
+    const d = _data(); if (!d || !enemy || _fighting(d)) return;
     input.value = enemy.name; _applyEnemy(d, enemy); closeDropdown(); saveState(); _renderAll();
   }
   dropdown.addEventListener('mousedown', e => { const li = e.target.closest('li'); if (!li) return; select(matches[+li.dataset.idx]); e.preventDefault(); });
   input.addEventListener('focus', async () => { input.removeAttribute('readonly'); await _loadEnemyList(); renderList(input.value); });
   input.addEventListener('input', async () => { await _loadEnemyList(); renderList(input.value); });
+  input.addEventListener('change', () => {
+    const d = _data();
+    if (!d || _fighting(d)) return;
+    d.enemy.name = input.value.trim();
+    saveState();
+    _renderInputs(d);
+  });
   input.addEventListener('blur', () => setTimeout(closeDropdown, 150));
   input.addEventListener('keydown', e => {
     const items = dropdown.querySelectorAll('li'); if (!items.length) return;
@@ -133,7 +146,7 @@ function _setupEnemyAutocomplete() {
 
 // ── Init ──────────────────────────────────────────────────────────────────
 
-export function initSim463() {
+function initSim463() {
   if (el('overlay')) return;
   const overlay = document.createElement('div');
   overlay.id = `${ID}-overlay`;
@@ -183,11 +196,12 @@ export function initSim463() {
     [`${ID}-e-energy`]: ['enemy', 'curEnergy'],
   };
   function _applyField(id, val) {
-    const d = _data(); if (!d) return;
+    const d = _data(); if (!d || _fighting(d)) return;
     const map = FIELD_MAP[id]; if (!map) return;
     val = Math.max(0, val);
     if (map[0] === 'enemy') { d.enemy.hasStats = true; if (id === `${ID}-e-sila`) d.enemy.sila = val; if (id === `${ID}-e-energy`) d.enemy.energy = val; }
     d[map[0]][map[1]] = val;
+    d.fight.ready = false;
     saveState(); _renderInputs(d);
   }
   overlay.querySelectorAll('.inv-qty-input').forEach(input => {
@@ -214,4 +228,8 @@ function _numField(label, id) {
   return `<div class="inv-edit-row"><span class="inv-edit-label bsim-stat-label">${label}</span><div class="inv-qty-wrap"><button class="inv-qty-btn" data-id="${id}" data-delta="-1">−</button><input id="${id}" class="inv-edit-input inv-qty-input" type="text" inputmode="numeric"><button class="inv-qty-btn" data-id="${id}" data-delta="1">+</button></div></div>`;
 }
 
+return { init: initSim463, render: renderSim463, setVisible: setSim463Visible };
+}
+const originalPanel = createTestPanel();
+export const { init: initSim463, render: renderSim463, setVisible: setSim463Visible } = originalPanel;
 export { initSim463 as init, renderSim463 as render, setSim463Visible as setVisible };

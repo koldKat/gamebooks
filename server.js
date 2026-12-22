@@ -412,15 +412,16 @@ const _routeRequest = async (req, res) => {
     if (method === 'GET'    && urlPath === '/api/public/covers') {
       const country = geoip.lookup(getClientIp(req))?.country;
       res.setHeader('X-Default-Cover-Languages', defaultCoverLanguages(country).join(','));
-      return send(res, 200, db.getPublicCovers());
+      return send(res, 200, db.getPublicCovers(new URL(req.url, 'http://x').searchParams.get('view') === 'shelf'));
     }
     if (method === 'GET' && urlPath === '/api/public/books') {
       const userId = authenticateOptional(req);
       const user = userId ? db.getUserById(userId) : null;
       const { denied, badges } = db.readingAccess.view(userId);
-      return send(res, 200, db.getAllPublicBooks(user?.pdf_access === 1, denied, badges));
+      return send(res, 200, db.getAllPublicBooks(user?.pdf_access === 1, denied, badges,
+        new URL(req.url, 'http://x').searchParams.get('view') === 'shelf'));
     }
-    if (method === 'GET'    && urlPath === '/api/public/series')      return send(res, 200, db.getAllPublicSeries());
+    if (method === 'GET'    && urlPath === '/api/public/series')      return send(res, 200, db.getAllPublicSeries(new URL(req.url, 'http://x').searchParams.get('view') === 'shelf'));
     if (method === 'GET'    && urlPath === '/api/public/anthologies') return send(res, 200, db.getAllPublicAnthologies());
     if (method === 'GET' && (m = urlPath.match(/^\/api\/public\/series\/(\d+)$/))) return await handleGetPublicSeriesInfo(req, res, +m[1]);
     if (method === 'GET' && (m = urlPath.match(publicUserRe)))        return await handlePublicUser(req, res, m[1]);

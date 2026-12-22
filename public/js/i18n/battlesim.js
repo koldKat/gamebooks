@@ -154,6 +154,11 @@ EDITION_LANGUAGES.set(4533, 'en');
 EDITION_LANGUAGES.set(4545, 'en');
 EDITION_LANGUAGES.set(4509, 'en');
 EDITION_LANGUAGES.set(4506, 'en');
+EDITION_LANGUAGES.set(4600, 'en');
+EDITION_LANGUAGES.set(4601, 'en');
+EDITION_LANGUAGES.set(4613, 'en');
+EDITION_LANGUAGES.set(4618, 'en');
+EDITION_LANGUAGES.set(4622, 'en');
 
 export function loadBattleSimTranslations(bookId) {
   const id = Number(bookId);

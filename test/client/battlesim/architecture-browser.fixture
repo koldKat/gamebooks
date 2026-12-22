@@ -572,6 +572,67 @@ for(const id of BOOK_IDS){
     check(run.sim413.player.endurance === 50 && run.sim413.player.magic === 14,
       'healing spends a point and respects the initial endurance cap');
   }
+  if ([463, 4600].includes(id) && !PRESENTATION_ONLY) {
+    const field = key => document.getElementById('sim' + id + '-' + key);
+    const run = app.currentPlaythrough();
+    const data = run['sim' + id];
+    check(overlay.querySelector('.inv-modal-title').textContent ===
+      (id === 463 ? 'Симулатор на битки - Изпитанието' : 'Battle simulator - The Test'), 'The Test edition-specific title');
+    const set = (key, value) => {
+      field(key).value = String(value);
+      field(key).dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    set('player-sila', 100);
+    set('player-energy', 16);
+    set('e-sila', 1);
+    set('e-energy', 3);
+    field('reset').click();
+    check(data.fight.ready && field('e-sila').disabled, 'The Test custom fight and locked setup');
+    field('strike').click();
+    check(data.enemy.curEnergy === 0 && data.history.length === 1 && data.history[0].outcome === 'win',
+      'The Test custom fight awards one victory');
+    field('strike').click();
+    check(data.history.length === 1 && !field('e-sila').disabled, 'The Test completed fight cannot be repeated');
+    field('enemy-pick').dispatchEvent(new Event('focus'));
+    for (let attempt = 0; attempt < 20 && !field('enemy-pick-dropdown').querySelector('li'); attempt++) await new Promise(resolve => setTimeout(resolve, 10));
+    check(requestedRosters.has(id) && field('enemy-pick-dropdown').querySelectorAll('li').length === 28,
+      'The Test edition-specific roster');
+    field('enemy-pick-dropdown').querySelector('li').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    check(data.enemy.name && data.enemy.energy > 0 && data.fight.ready, 'The Test encounter selection starts combat');
+    check(!run['sim' + (id === 463 ? 4600 : 463)], 'The Test editions keep independent saved state');
+  }
+  if ([465, 4601].includes(id) && !PRESENTATION_ONLY) {
+    const field = key => document.getElementById('sim' + id + '-' + key);
+    const run = app.currentPlaythrough();
+    const data = run['sim' + id];
+    check(overlay.querySelector('.inv-modal-title').textContent ===
+      (id === 465 ? 'Симулатор на битки - Свръхразум' : 'Battle simulator - Superintellect'), 'Superintellect edition-specific title');
+    check(data.player.field === 50 && data.player.fieldInitial === 50, 'Superintellect original field capacity');
+    const set = (key, value) => {
+      field(key).value = String(value);
+      field(key).dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    set('enemy-staminamax', 2);
+    set('enemy-stamina', 2);
+    field('reset').click();
+    const originalRandom = Math.random;
+    try {
+      let rolls = [0.99,0.99,0,0,0.99,0.99,0,0];
+      Math.random = () => rolls.shift() ?? 0;
+      field('round').click();
+      check(data.enemy.stamina === 1 && field('enemy-staminamax').disabled, 'Superintellect manual battle locks setup after first round');
+      field('round').click();
+      check(data.enemy.stamina === 0 && data.history.length === 1 && data.history[0].outcome === 'win', 'Superintellect records one win');
+      field('round').click();
+      check(data.history.length === 1 && !field('enemy-staminamax').disabled, 'Superintellect prevents repeated results and unlocks setup');
+    } finally { Math.random = originalRandom; }
+    field('enemy-pick').dispatchEvent(new Event('focus'));
+    for (let attempt = 0; attempt < 20 && !field('enemy-pick-dropdown').querySelector('li'); attempt++) await new Promise(resolve => setTimeout(resolve, 10));
+    check(requestedRosters.has(id) && field('enemy-pick-dropdown').querySelectorAll('li').length === 30, 'Superintellect edition-specific roster');
+    field('enemy-pick-dropdown').querySelector('li').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    check(data.enemy.name && data.enemy.staminaMax > 0 && data.roundsThisBattle === 0, 'Superintellect preset selection');
+    check(!run['sim' + (id === 465 ? 4601 : 465)], 'Superintellect editions keep independent saved state');
+  }
   if ([414, 4564, 4566, 4568].includes(id) && !PRESENTATION_ONLY) {
     const field = key => document.getElementById('sim' + id + '-' + key);
     const run = app.currentPlaythrough();
@@ -1253,8 +1314,8 @@ for(const id of BOOK_IDS){
     check(overlay.querySelectorAll('.bsim-opponent-row').length===2,'Craven custom encounters allow paired opponents');
     action('start').click();check(run[stateKey].fight.enemies===2&&run[stateKey].fight.opponent.section===0,'Craven custom paired battle starts without a preset');
   }
-  if(id===481){
-    const el=key=>document.getElementById('sim481-'+key),run=app.currentPlaythrough();
+  if([481,4613].includes(id)){
+    const stateKey='sim'+id,el=key=>document.getElementById(stateKey+'-'+key),run=app.currentPlaythrough();
     const choose=async row=>{
       const input=el('enemy-pick');input.value=row.name;
       input.dispatchEvent(new FocusEvent('focus'));input.dispatchEvent(new Event('input',{bubbles:true}));
@@ -1266,10 +1327,11 @@ for(const id of BOOK_IDS){
       check(option,'Royal Blood actual roster option '+row.name);
       option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
     };
-    check(/[А-Яа-я]/.test(overlay.querySelector('.inv-modal-title').textContent),'Royal Blood Bulgarian source UI');
+    const modalTitle=overlay.querySelector('.inv-modal-title').textContent;
+    check(id===481?/[А-Яа-я]/.test(modalTitle):modalTitle.includes('Royal Blood'),'Royal Blood edition-language UI');
     for(const row of rosterSeeds[id]){
       await choose(row);
-      check(run.sim481.enemy.sila===row.attack&&run.sim481.enemy.curIzd===row.hp,'Royal Blood exact installed stats '+row.name);
+      check(run[stateKey].enemy.sila===row.attack&&run[stateKey].enemy.curIzd===row.hp,'Royal Blood exact installed stats '+row.name);
     }
     const group=rosterSeeds[id].find(row=>row.stats?.groupMode==='alternating');
     check(group?.stats.groupCount===3,'Royal Blood source33 has three alternating orcs');await choose(group);
@@ -1278,19 +1340,20 @@ for(const id of BOOK_IDS){
     try{
       for(let round=1;round<=15;round++){
         el('strike').click();
-        check(run.sim481.enemy.group.reduce((sum,hp)=>sum+hp,0)===15-round,'Royal Blood separate group HP '+round);
-        check(run.sim481.history.length===(round===15?1:0),'Royal Blood one outcome for all three '+round);
+        check(run[stateKey].enemy.group.reduce((sum,hp)=>sum+hp,0)===15-round,'Royal Blood separate group HP '+round);
+        check(run[stateKey].history.length===(round===15?1:0),'Royal Blood one outcome for all three '+round);
       }
-      check(run.sim481.history[0].outcome==='win'&&el('strike').disabled,'Royal Blood ends only after all three opponents');
-      const saved=JSON.stringify(run.sim481);run.sim481=JSON.parse(saved);module.render();
-      check(JSON.stringify(run.sim481)===saved,'Royal Blood grouped save reload preserves all HP/history');
-      el('reset').click();check(run.sim481.enemy.group.every(hp=>hp===5)&&run.sim481.enemy.activeIndex===0,'Royal Blood explicit reset restores the full group');
+      check(run[stateKey].history[0].outcome==='win'&&el('strike').disabled,'Royal Blood ends only after all three opponents');
+      const saved=JSON.stringify(run[stateKey]);run[stateKey]=JSON.parse(saved);module.render();
+      check(JSON.stringify(run[stateKey])===saved,'Royal Blood grouped save reload preserves all HP/history');
+      el('reset').click();check(run[stateKey].enemy.group.every(hp=>hp===5)&&run[stateKey].enemy.activeIndex===0,'Royal Blood explicit reset restores the full group');
       await choose(rosterSeeds[id].find(row=>!row.stats?.groupCount));
-      check(!run.sim481.enemy.group&&run.sim481.history.length===1,'Royal Blood ordinary fights remain independent');
+      check(!run[stateKey].enemy.group&&run[stateKey].history.length===1,'Royal Blood ordinary fights remain independent');
+      check(!run[id===481?'sim4613':'sim481'],'Royal Blood editions use independent combat state');
     }finally{Math.random=random;}
   }
-  if(id===486){
-    const el=key=>document.getElementById('sim486-'+key),run=app.currentPlaythrough();
+  if([486,4622].includes(id)){
+    const stateKey='sim'+id,el=key=>document.getElementById(stateKey+'-'+key),run=app.currentPlaythrough();
     const choose=async row=>{
       const input=el('enemy-pick');input.value=row.name;input.dispatchEvent(new FocusEvent('focus'));input.dispatchEvent(new Event('input',{bubbles:true}));let option;
       for(let attempt=0;attempt<50;attempt++){
@@ -1299,25 +1362,26 @@ for(const id of BOOK_IDS){
       }
       check(option,'Royal Blood continuation roster '+row.name);option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
     };
-    for(const row of rosterSeeds[id]){await choose(row);check(run.sim486.enemy.sila===row.attack&&run.sim486.enemy.curIzd===row.hp,'Royal Blood continuation exact installed stats '+row.name);}
+    for(const row of rosterSeeds[id]){await choose(row);check(run[stateKey].enemy.sila===row.attack&&run[stateKey].enemy.curIzd===row.hp,'Royal Blood continuation exact installed stats '+row.name);}
     const group=rosterSeeds[id].find(row=>row.stats?.groupMode==='sequential');
     check(group?.stats.groupCount===5&&group.attack===6&&group.hp===1,'Royal Blood source8five one-hit skeletons');await choose(group);
     el('player-sila').value='100';el('player-sila').dispatchEvent(new Event('input',{bubbles:true}));
     const random=Math.random;Math.random=()=>0;
     try{
       for(let defeated=1;defeated<=5;defeated++){
-        el('strike').click();check(run.sim486.enemy.group.filter(hp=>hp===0).length===defeated,'Royal Blood five separate skeleton HP');
-        check(run.sim486.history.length===(defeated===5?1:0),'Royal Blood no win before all five skeletons');
+        el('strike').click();check(run[stateKey].enemy.group.filter(hp=>hp===0).length===defeated,'Royal Blood five separate skeleton HP');
+        check(run[stateKey].history.length===(defeated===5?1:0),'Royal Blood no win before all five skeletons');
       }
-      check(run.sim486.history[0].outcome==='win'&&el('strike').disabled,'Royal Blood five-skeleton encounter has one final outcome');
-      const saved=JSON.stringify(run.sim486);run.sim486=JSON.parse(saved);module.render();check(JSON.stringify(run.sim486)===saved,'Royal Blood five-skeleton reload preserves state');
-      el('reset').click();check(run.sim486.enemy.group.every(hp=>hp===1)&&run.sim486.enemy.activeIndex===0,'Royal Blood reset restores five opponents');
-      await choose(rosterSeeds[id].find(row=>!row.stats?.groupCount));check(!run.sim486.enemy.group&&run.sim486.history.length===1,'Royal Blood continuation ordinary duels preserved');
+      check(run[stateKey].history[0].outcome==='win'&&el('strike').disabled,'Royal Blood five-skeleton encounter has one final outcome');
+      const saved=JSON.stringify(run[stateKey]);run[stateKey]=JSON.parse(saved);module.render();check(JSON.stringify(run[stateKey])===saved,'Royal Blood five-skeleton reload preserves state');
+      el('reset').click();check(run[stateKey].enemy.group.every(hp=>hp===1)&&run[stateKey].enemy.activeIndex===0,'Royal Blood reset restores five opponents');
+      await choose(rosterSeeds[id].find(row=>!row.stats?.groupCount));check(!run[stateKey].enemy.group&&run[stateKey].history.length===1,'Royal Blood continuation ordinary duels preserved');
+      check(!run[id===486?'sim4622':'sim486'],'Royal Blood continuation editions have independent saved state');
     }finally{Math.random=random;}
   }
-  if(id===491){
-    const el=key=>document.getElementById('sim491-'+key),run=app.currentPlaythrough();
-    const data=()=>run.sim491;
+  if([491,4618].includes(id)){
+    const stateKey='sim'+id,el=key=>document.getElementById(stateKey+'-'+key),run=app.currentPlaythrough();
+    const data=()=>run[stateKey];
     const choose=async row=>{
       const input=el('enemy-pick');input.value=row.name;
       input.dispatchEvent(new FocusEvent('focus'));input.dispatchEvent(new Event('input',{bubbles:true}));
@@ -1330,7 +1394,8 @@ for(const id of BOOK_IDS){
       option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
     };
     const setStrength=value=>{el('player-sila').value=String(value);el('player-sila').dispatchEvent(new Event('input',{bubbles:true}));};
-    check(/[А-Яа-я]/.test(overlay.querySelector('.inv-modal-title').textContent),'Royal Blood second part uses Bulgarian source UI');
+    const modalTitle=overlay.querySelector('.inv-modal-title').textContent;
+    check(id===491?/[А-Яа-я]/.test(modalTitle):modalTitle.includes('Royal Blood'),'Royal Blood second part uses edition language');
     for(const row of rosterSeeds[id]){
       await choose(row);check(data().enemy.sila===row.attack&&data().enemy.curIzd===row.hp,'Royal Blood second part original stats '+row.name);
     }
@@ -1345,16 +1410,17 @@ for(const id of BOOK_IDS){
       }
       const poison=rosterSeeds[id].find(row=>row.stats?.incomingDamage===2);check(poison,'Royal Blood source40poison');
       await choose(poison);setStrength(0);const hp=data().player.izd;
-      check(el('protection-row').style.display!== 'none'&&el('protection-label').textContent.includes('мъченика'),'Royal Blood themed herb control');
+      check(el('protection-row').style.display!== 'none'&&el('protection-label').textContent.includes(id===491?'мъченика':"Martyr's grass"),'Royal Blood themed herb control');
       el('strike').click();check(data().player.izd===hp-2,'Royal Blood unprotected poison double damage');
-      check(el('log').textContent.includes('губиш 2 т.'),'Royal Blood poison log actual damage');
+      check(el('log').textContent.includes(id===491?'губиш 2 т.':'lose 2 Endurance'),'Royal Blood poison log actual damage');
       el('protection').checked=true;el('protection').dispatchEvent(new Event('change',{bubbles:true}));
       el('strike').click();check(data().player.izd===hp-3,'Royal Blood protected poison normal damage');
-      const saved=JSON.stringify(data());run.sim491=JSON.parse(saved);module.render();
+      const saved=JSON.stringify(data());run[stateKey]=JSON.parse(saved);module.render();
       check(JSON.stringify(data())===saved&&el('protection').checked,'Royal Blood reload preserves herb/fight/history');
       setStrength(4);el('strike').click();check(data().player.izd===hp-3,'Royal Blood poison tie harmless');
       await choose(rosterSeeds[id].find(row=>!row.stats?.incomingDamage&&!row.stats?.groupCount));
       check(el('protection-row').style.display==='none'&&!data().enemy.group&&!data().enemy.incomingDamage,'Royal Blood ordinary encounter clears optional effects');
+      check(!run[id===491?'sim4618':'sim491'],'Royal Blood part two editions have independent saved state');
     }finally{Math.random=random;}
   }
   if(id===233||id===4211){

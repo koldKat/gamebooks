@@ -1182,13 +1182,15 @@ function getProfileStats(userId) {
     ...getPlayerRatingStats(db, userId), ...getSimulatorBattleStats(db, userId) };
 }
 
-function getPublicCovers() {
+function getPublicCovers(compact = false) {
   return db.prepare(
     `SELECT id, name, isbn, issn, asin, cover_path, created_at, published_at, language
      FROM books
      WHERE cover_path IS NOT NULL AND trim(cover_path) <> '' AND is_public = 1
      ORDER BY RANDOM()`
-  ).all().map(r => ({ id: r.id, name: r.name, isbn: r.isbn || null, issn: r.issn || null, asin: r.asin || null, coverUrl: `/covers/${r.cover_path}`, createdAt: r.published_at || r.created_at || 0, language: r.language }));
+  ).all().map(r => compact
+    ? { id: r.id, coverUrl: `/covers/${r.cover_path}`, language: r.language }
+    : { id: r.id, name: r.name, isbn: r.isbn || null, issn: r.issn || null, asin: r.asin || null, coverUrl: `/covers/${r.cover_path}`, createdAt: r.published_at || r.created_at || 0, language: r.language });
 }
 
 function getBooksForSitemap() {
@@ -1271,7 +1273,7 @@ function getPublicBookMeta(bookId) {
   return result;
 }
 
-function getAllPublicBooks(hasPdfAccess = false, deniedReading = new Set(), markedReading = new Set()) {
+function getAllPublicBooks(hasPdfAccess = false, deniedReading = new Set(), markedReading = new Set(), compact = false) {
   const externalIds = JSON.stringify([...markedReading.keys()].filter(id => markedReading.get?.(id) === 'external'));
   const rows = db.prepare(
     `WITH online_books AS (SELECT value AS id FROM json_each(?)), readable_members AS (
@@ -1313,7 +1315,7 @@ function getAllPublicBooks(hasPdfAccess = false, deniedReading = new Set(), mark
     const readerIds = r.readable_child_ids?.split(',').map(Number) ?? [];
     if (r.has_live_reading || markedReading.get?.(r.id) === 'external') readerIds.push(r.id);
     const reading = readingAvailability(readerIds, deniedReading, markedReading);
-    return {
+    const book = {
       id: r.id, name: r.name,
       ...(r.language ? { language: r.language } : {}),
       coverUrl: r.cover_path ? `/covers/${r.cover_path}` : null,
@@ -1340,6 +1342,16 @@ function getAllPublicBooks(hasPdfAccess = false, deniedReading = new Set(), mark
       pdfPath: hasPdfAccess ? (r.pdf_path || null) : null,
       hasPdf: hasPdfAccess && !!(r.pdf_path || r.child_has_pdf),
     };
+    if (!compact) return book;
+    // The shelf only needs search, sorting, badges and cover placement. The
+    // public activity dialog fetches full details for the selected book.
+    const { id, name, language, coverUrl, createdAt, authors, isContainer,
+      totalSections, libraryCount, seriesId, seriesName, childNames, childIds,
+      hasBattleSim, hasLiveReading, restrictedReadingBadge, hasPdf } = book;
+    return { id, name, language, coverUrl, createdAt, authors, isContainer,
+      totalSections, libraryCount, seriesId, seriesName, hasBattleSim, hasLiveReading,
+      restrictedReadingBadge, hasPdf,
+      ...(childIds.length ? { childIds, childNames } : {}) };
   });
 }
 
@@ -1358,7 +1370,7 @@ function getPublicBooksInSeries(seriesId) {
   `).all(seriesId, seriesId);
 }
 
-function getAllPublicSeries() {
+function getAllPublicSeries(compact = false) {
   const adaptedSeries = new Set(getPublicAdaptationSeriesIds(db));
   return db.prepare(`
     WITH child_stats AS (
@@ -1387,7 +1399,12 @@ function getAllPublicSeries() {
     createdAt: ((r.published_at || r.created_at || 0) * 1000),
     total_sections: r.total_sections || 0,
     library_count: r.library_count || 0,
-  })).sort(_naturalCompareByName);
+  })).sort(_naturalCompareByName).map(series => {
+    if (!compact) return series;
+    const { id, name, is_open_world, is_adaptation, createdAt, book_count,
+      total_sections, library_count } = series;
+    return { id, name, is_open_world, is_adaptation, createdAt, book_count, total_sections, library_count };
+  });
 }
 
 function getAllPublicAnthologies() {

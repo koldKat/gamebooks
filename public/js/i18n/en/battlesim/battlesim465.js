@@ -1,5 +1,6 @@
 // English translations: simulator 465.
 export default {
+    'battlesim465.title': 'Симулатор на битки - Свръхразум',
     'battlesim465.status.fallen':     '{skull} Защитното ти поле е изчерпано.',
     'battlesim465.status.victory':    '{trophy} Победа!',
     'battlesim465.log.round':         'Рунд {round}: ти {playerRoll} срещу {enemy} {enemyRoll}.',

@@ -107,9 +107,9 @@ export async function loadCovers({ force = true } = {}) {
     // Send the auth token for gated per-player PDF metadata.
     const _auth = requestToken ? { headers: { Authorization: `Bearer ${requestToken}` } } : {};
     const [coversRes, booksRes, seriesRes] = await Promise.all([
-      publicFetch('/api/public/covers', noStore),
-      publicFetch('/api/public/books', { ...noStore, ..._auth }),
-      publicFetch('/api/public/series', noStore),
+      publicFetch('/api/public/covers?view=shelf', noStore),
+      publicFetch('/api/public/books?view=shelf', { ...noStore, ..._auth }),
+      publicFetch('/api/public/series?view=shelf', noStore),
       loadNsfwCatalog({ force: true }),
     ]);
     if (![coversRes, booksRes, seriesRes].every(res => res.ok)) throw new Error('Catalog request failed');

@@ -978,7 +978,7 @@
   background: #2c3644;
 }
 
-.emeralds-display, .exchange-shop-emeralds, .reward-float--emeralds, .app-reward-float.app-reward-float--emeralds { color:#86efac; background:#142c20; border-color:#166534; }
+.emeralds-display, .exchange-shop-emeralds { color:#86efac; background:#142c20; border-color:#166534; }
 .emeralds-display:hover, .black-market-tabs #exchange-shop-emerald-tab[aria-selected='true'] { color:#86efac; background:#1b3d2c; border-color:#4ade80; }
 #exchange-shop-modal[data-currency='emerald'] .exchange-shop-stock-value {color:#86efac;}
 #exchange-shop-modal[data-currency='emerald'] .exchange-shop-amount-row .cs-val-num:focus {outline-color:#4ade80;border-color:#4ade80;}

@@ -69,6 +69,16 @@
   opacity: 0;
   animation: reward-float-rise 4.6s ease-out forwards;
 }
+
+.reward-float.reward-float--emeralds,
+.app-reward-float.app-reward-float--emeralds {
+  color: #86efac;
+  background: #142c20;
+  border-color: #166534;
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.38),
+    0 0 18px rgba(74, 222, 128, 0.18);
+}
 @keyframes reward-float-rise {
   0% {
     opacity: 0;

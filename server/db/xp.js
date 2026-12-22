@@ -277,7 +277,7 @@ function getTitleForLevel(level) {
   const lv = Math.max(level, 0);
   const top = TITLES.length - 1;
   if (lv <= top) return TITLES[lv];
-  return TITLES[top] + ' ' + toRoman(lv - top + 1);
+  return TITLES[top] + ' ' + toRoman(lv - top);
 }
 
 const _insertNotif = db.prepare(
@@ -888,6 +888,8 @@ SIM_HISTORY_KEYS.push('sim4374', 'sim4375', 'sim4376', 'sim4377', 'sim4378', 'si
 SIM_HISTORY_KEYS.push('sim70', 'sim442', 'sim4245', 'sim4246', 'sim4247', 'sim4248', 'sim4249', 'sim4250', 'sim4251', 'sim4252', 'sim4253', 'sim4254', 'sim4255', 'sim4256', 'sim4257', 'sim4258', 'sim4259', 'sim4260', 'sim4261', 'sim4262', 'sim4263', 'sim4264', 'sim4265', 'sim4267', 'sim4268', 'sim4269', 'sim4270', 'sim4271', 'sim4272', 'sim4273', 'sim4274', 'sim4275', 'sim4290', 'sim4292', 'sim4316');
 SIM_HISTORY_KEYS.push('sim4506');
 SIM_HISTORY_KEYS.push('sim4509');
+SIM_HISTORY_KEYS.push('sim4600', 'sim4601');
+SIM_HISTORY_KEYS.push('sim4613', 'sim4618', 'sim4622');
 const RETIRED_SIM_HISTORY_KEYS = ['sim758', 'sim2116'];
 const CUSTOM_NODE_SHAPES = new Set(['roundedSquare', 'hexagon', 'triangle', 'octagon', 'trapezoid']);
 
