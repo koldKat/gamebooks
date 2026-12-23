@@ -1,13 +1,9 @@
 import { formatDisplayDate } from '../../../core/date-format.js';
-import { CREATURE_ATTRIBUTES } from './definition.js';
+import { definition, CREATURE_ATTRIBUTES } from './definition.js';
 import { createState } from './state.js';
 import { createCombat } from './combat.js';
 
-// BEGIN SIMULATOR WIRING
-const simulatorContext = () => ({ ALL_PANEL_OVERLAY_IDS, CREATURE_ATTRIBUTES, SVG_SKULL, SVG_TROPHY, _appendLog, _battleOver, _data, _enemyDefeated, _enemyList, _enemyName, _enemyNameSafe, _hasEnemy, _loadEnemyList, _numField, _playerDefeated, _recordOutcome, _renderAll, _renderHistory, _renderInputs, _renderLog, _renderStatus, _resetBattle, _rollChance, _runRound, _setupEnemyAutocomplete, apiFetch, closeSim696, currentBookId, currentPlaythrough, escapeHtml, getPlayBtnRow, initSim696, openSim696, registerPanelShortcut, renderSim696, saveState, setSim696Visible, shortcutLabel, showAlert, t });
-const { _data, _appendLog, _battleOver, _recordOutcome } = createState(simulatorContext);
-const { _rollChance, _enemyName, _enemyNameSafe, _hasEnemy, _playerDefeated, _enemyDefeated, _runRound, _resetBattle } = createCombat(simulatorContext);
-// END SIMULATOR WIRING
+
 // Battle Simulator (Вампирите на Флавия: Вкусът на кръвта, book 696)
 // Strike uses Chance+Strength+Attack; defense uses Chance+Reflex+Defense.
 // Resolve minor/major damage separately; turn changes follow the source's exchange rules.
@@ -16,7 +12,19 @@ import { currentPlaythrough, saveState, apiFetch, currentBookId } from "../../ru
 import { showAlert } from "../../../ui-helpers/confirm.js";
 import { getPlayBtnRow } from "../../../play/charsheet.js";
 import { escapeHtml, registerPanelShortcut, shortcutLabel, ALL_PANEL_OVERLAY_IDS } from "../../../core/util.js";
-import { t } from "../../../i18n.js";
+import { t as translate } from "../../../i18n.js";
+
+export function createTasteOfBloodPanel(edition, readAttributes) {
+const stateKey = edition.stateKey;
+const elementId = id => id.replace('sim696', stateKey);
+const originalId = id => id.replace(stateKey, 'sim696');
+const getById = id => document.getElementById(elementId(id));
+const t = (key, values) => translate(key.replace('battlesim696.', `${edition.i18nPrefix}.`), values);
+// BEGIN SIMULATOR WIRING
+const simulatorContext = () => ({ stateKey, ALL_PANEL_OVERLAY_IDS, readAttributes, SVG_SKULL, SVG_TROPHY, _appendLog, _battleOver, _data, _enemyDefeated, _enemyList, _enemyName, _enemyNameSafe, _hasEnemy, _loadEnemyList, _numField, _playerDefeated, _recordOutcome, _renderAll, _renderHistory, _renderInputs, _renderLog, _renderStatus, _resetBattle, _rollChance, _runRound, _setupEnemyAutocomplete, apiFetch, closeSim696, currentBookId, currentPlaythrough, escapeHtml, getPlayBtnRow, initSim696, openSim696, registerPanelShortcut, renderSim696, saveState, setSim696Visible, shortcutLabel, showAlert, t });
+const { _data, _appendLog, _battleOver, _recordOutcome } = createState(simulatorContext);
+const { _rollChance, _enemyName, _enemyNameSafe, _hasEnemy, _playerDefeated, _enemyDefeated, _runRound, _resetBattle } = createCombat(simulatorContext);
+// END SIMULATOR WIRING
 
 const SVG_SKULL  = `<svg class="sim-icon sim-icon-dead"  viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a8 8 0 0 0-8 8c0 2.8 1.4 5.3 3.6 6.8V20a1 1 0 0 0 1 1h6.8a1 1 0 0 0 1-1v-2.2C18.6 16.3 20 13.8 20 11a8 8 0 0 0-8-8zm-2.5 13v-1.5a.5.5 0 0 0-.5-.5H8l-.5-1 1-1-1-1 1-1H9a2.5 2.5 0 0 1 5 0h.5l1 1-1 1 1 1-.5 1h-1a.5.5 0 0 0-.5.5V16h-4z"/></svg>`;
 const SVG_TROPHY = `<svg class="sim-icon sim-icon-win"   viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v7a6 6 0 0 1-12 0V2zm-2 1H2v4a4 4 0 0 0 4 4v-1a3 3 0 0 1-3-3V3zm16 0h2v4a4 4 0 0 1-4 4v-1a3 3 0 0 0 3-3V3zm-7 13v2H9v2h6v-2h-2v-2a6 6 0 0 0 5-5.92V2H6v8.08A6 6 0 0 0 13 16z"/></svg>`;
@@ -29,20 +37,20 @@ const SVG_TROPHY = `<svg class="sim-icon sim-icon-win"   viewBox="0 0 24 24" ari
 
 function _renderStatus() {
   const d  = _data();
-  const el = document.getElementById('sim696-status');
+  const el = getById('sim696-status');
   if (!d || !el) return;
   const notReady = d.player.lifeInitial <= 0;
   if (notReady)                                  el.innerHTML = t('battlesim696.status.not_ready');
   else if (_playerDefeated(d))                   el.innerHTML = `${SVG_SKULL} ${t('battlesim696.status.fallen')}`;
   else if (_hasEnemy(d) && _enemyDefeated(d))    el.innerHTML = `${SVG_TROPHY} ${t('battlesim696.status.victory')}`;
   else                                            el.innerHTML = '';
-  document.getElementById('sim696-round').disabled = _battleOver(d);
+  getById('sim696-round').disabled = _battleOver(d);
 }
 
 function _renderHistory() {
   const d      = _data();
-  const sumEl  = document.getElementById('sim696-history-summary');
-  const listEl = document.getElementById('sim696-history-list');
+  const sumEl  = getById('sim696-history-summary');
+  const listEl = getById('sim696-history-list');
   if (!d || !sumEl || !listEl) return;
   sumEl.textContent = t('battlesim696.history.summary', { n: d.history.length });
   if (!d.history.length) {
@@ -62,7 +70,7 @@ function _renderHistory() {
 
 function _renderLog() {
   const d  = _data();
-  const el = document.getElementById('sim696-log');
+  const el = getById('sim696-log');
   if (!el || !d) return;
   el.innerHTML = d.log.slice().reverse().join('<br>');
 }
@@ -71,24 +79,24 @@ function _renderInputs() {
   const d = _data();
   if (!d) return;
 
-  document.getElementById('sim696-player-sila').value    = d.player.sila;
-  document.getElementById('sim696-player-refleks').value = d.player.refleks;
-  document.getElementById('sim696-player-izdrazhlivost').value = d.player.izdrazhlivost;
-  document.getElementById('sim696-player-ataka').value   = d.player.ataka;
-  document.getElementById('sim696-player-zashtita').value = d.player.zashtita;
-  document.getElementById('sim696-player-life').value     = Math.min(d.player.life, d.player.lifeInitial);
-  document.getElementById('sim696-player-lifemax').value  = d.player.lifeInitial;
+  getById('sim696-player-sila').value    = d.player.sila;
+  getById('sim696-player-refleks').value = d.player.refleks;
+  getById('sim696-player-izdrazhlivost').value = d.player.izdrazhlivost;
+  getById('sim696-player-ataka').value   = d.player.ataka;
+  getById('sim696-player-zashtita').value = d.player.zashtita;
+  getById('sim696-player-life').value     = Math.min(d.player.life, d.player.lifeInitial);
+  getById('sim696-player-lifemax').value  = d.player.lifeInitial;
 
-  document.getElementById('sim696-enemy-pick').value  = d.enemy.name;
-  document.getElementById('sim696-enemy-sila').value    = d.enemy.sila;
-  document.getElementById('sim696-enemy-refleks').value = d.enemy.refleks;
-  document.getElementById('sim696-enemy-izdrazhlivost').value = d.enemy.izdrazhlivost;
-  document.getElementById('sim696-enemy-ataka').value   = d.enemy.ataka;
-  document.getElementById('sim696-enemy-zashtita').value = d.enemy.zashtita;
-  document.getElementById('sim696-enemy-life').value    = Math.min(d.enemy.life, d.enemy.lifeMax);
-  document.getElementById('sim696-enemy-lifemax').value = d.enemy.lifeMax;
+  getById('sim696-enemy-pick').value  = d.enemy.name;
+  getById('sim696-enemy-sila').value    = d.enemy.sila;
+  getById('sim696-enemy-refleks').value = d.enemy.refleks;
+  getById('sim696-enemy-izdrazhlivost').value = d.enemy.izdrazhlivost;
+  getById('sim696-enemy-ataka').value   = d.enemy.ataka;
+  getById('sim696-enemy-zashtita').value = d.enemy.zashtita;
+  getById('sim696-enemy-life').value    = Math.min(d.enemy.life, d.enemy.lifeMax);
+  getById('sim696-enemy-lifemax').value = d.enemy.lifeMax;
 
-  document.getElementById('sim696-turn').textContent = d.attackerIsPlayer
+  getById('sim696-turn').textContent = d.attackerIsPlayer
     ? t('battlesim696.ui.turn_you')
     : t('battlesim696.ui.turn_enemy', { enemy: _enemyNameSafe(d) });
 
@@ -101,8 +109,8 @@ function _renderAll() {
   _renderHistory();
 }
 
-export function renderSim696() {
-  const overlay = document.getElementById('sim696-overlay');
+function renderSim696() {
+  const overlay = getById('sim696-overlay');
   if (!overlay || !overlay.classList.contains('active')) return;
   if (!_data()) { closeSim696(); return; }
   _renderAll();
@@ -114,15 +122,15 @@ function openSim696() {
     return;
   }
   _renderAll();
-  document.getElementById('sim696-overlay').classList.add('active');
+  getById('sim696-overlay').classList.add('active');
 }
 
 function closeSim696() {
-  document.getElementById('sim696-overlay')?.classList.remove('active');
+  getById('sim696-overlay')?.classList.remove('active');
 }
 
-export function setSim696Visible(visible) {
-  const btn = document.getElementById('sim696-btn');
+function setSim696Visible(visible) {
+  const btn = getById('sim696-btn');
   if (btn) btn.style.display = visible ? '' : 'none';
   if (!visible) closeSim696();
 }
@@ -133,7 +141,7 @@ let _enemyList = null;
 async function _loadEnemyList() {
   if (_enemyList) return _enemyList;
   try {
-    const res = await apiFetch(`/api/books/${currentBookId}/enemies`);
+    const res = await apiFetch(`/api/books/${edition.id}/enemies`);
     _enemyList = res.ok ? await res.json() : [];
   } catch (_) {
     _enemyList = [];
@@ -142,8 +150,8 @@ async function _loadEnemyList() {
 }
 
 function _setupEnemyAutocomplete() {
-  const input    = document.getElementById('sim696-enemy-pick');
-  const dropdown = document.getElementById('sim696-enemy-pick-dropdown');
+  const input    = getById('sim696-enemy-pick');
+  const dropdown = getById('sim696-enemy-pick-dropdown');
   let matches   = [];
   let activeIdx = -1;
 
@@ -159,7 +167,7 @@ function _setupEnemyAutocomplete() {
     matches = ql ? list.filter(e => e.name.toLowerCase().includes(ql)) : list;
     if (!matches.length) { closeDropdown(); return; }
     dropdown.innerHTML = matches.map((e, i) =>
-      `<li role="option" id="sim696-enemy-pick-opt-${i}" data-idx="${i}">${escapeHtml(e.name)}<span class="ac-sub">А:${e.attack ?? '?'} З:${e.defense ?? '?'} Ж:${e.hp ?? '?'} И:${e.pb ?? '?'}</span></li>`
+      `<li role="option" id="${elementId(`sim696-enemy-pick-opt-${i}`)}" data-idx="${i}">${escapeHtml(e.name)}<span class="ac-sub">${t('battlesim696.ui.ataka')}: ${e.attack ?? '?'} ${t('battlesim696.ui.zashtita')}: ${e.defense ?? '?'} ${t('battlesim696.ui.life')}: ${e.hp ?? '?'} ${t('battlesim696.ui.izdrazhlivost')}: ${e.pb ?? '?'}</span></li>`
     ).join('');
     activeIdx = -1;
     dropdown.classList.add('open');
@@ -176,7 +184,7 @@ function _setupEnemyAutocomplete() {
     if (enemy.defense != null) d.enemy.zashtita = enemy.defense;
     if (enemy.hp != null)      { d.enemy.life = enemy.hp; d.enemy.lifeMax = enemy.hp; }
     if (enemy.pb != null)      d.enemy.izdrazhlivost = enemy.pb;
-    const attributes = CREATURE_ATTRIBUTES[enemy.name];
+    const attributes = readAttributes()[enemy.name];
     if (attributes) [d.enemy.sila, d.enemy.refleks] = attributes;
     d.attackerIsPlayer = true;
     d.roundsThisBattle = 0;
@@ -213,9 +221,9 @@ function _setupEnemyAutocomplete() {
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 
-export function initSim696() {
+function initSim696() {
   const overlay = document.createElement('div');
-  overlay.id        = 'sim696-overlay';
+  overlay.id        = elementId('sim696-overlay');
   overlay.className = 'inv-overlay';
   overlay.innerHTML = `
     <div class="inv-modal bsim-modal">
@@ -267,24 +275,24 @@ export function initSim696() {
           <div id="sim696-log" class="bsim-log"></div>
         </div>
       </div>
-    </div>`;
+    </div>`.replaceAll('sim696-', `${stateKey}-`);
   document.body.appendChild(overlay);
 
   const btn = document.createElement('button');
-  btn.id            = 'sim696-btn';
+  btn.id            = elementId('sim696-btn');
   btn.innerHTML     = shortcutLabel(t('battlesim.title'));
   btn.style.display = 'none';
   getPlayBtnRow().appendChild(btn);
 
   btn.addEventListener('click', openSim696);
-  document.getElementById('sim696-close').addEventListener('click', closeSim696);
+  getById('sim696-close').addEventListener('click', closeSim696);
   let _mdOnOverlay = false;
   overlay.addEventListener('mousedown', e => { _mdOnOverlay = e.target === overlay; });
   overlay.addEventListener('click', e => { if (e.target === overlay && _mdOnOverlay) closeSim696(); });
   registerPanelShortcut('KeyS', {
     getButton:  () => btn,
     getOverlay: () => overlay,
-    otherOverlayIds: ALL_PANEL_OVERLAY_IDS.filter(id => id !== 'sim696-overlay'),
+    otherOverlayIds: ALL_PANEL_OVERLAY_IDS.filter(id => id !== overlay.id),
     open:  openSim696,
     close: closeSim696,
   });
@@ -292,10 +300,10 @@ export function initSim696() {
     if (e.key === 'Escape' && overlay.classList.contains('active')) closeSim696();
   });
 
-  document.getElementById('sim696-round').addEventListener('click', _runRound);
-  document.getElementById('sim696-reset').addEventListener('click', _resetBattle);
+  getById('sim696-round').addEventListener('click', _runRound);
+  getById('sim696-reset').addEventListener('click', _resetBattle);
 
-  document.getElementById('sim696-enemy-pick').addEventListener('input', e => {
+  getById('sim696-enemy-pick').addEventListener('input', e => {
     const d = _data();
     if (!d) return;
     d.enemy.name = e.target.value;
@@ -322,6 +330,7 @@ export function initSim696() {
   function _applyField(id, val) {
     const d = _data();
     if (!d) return;
+    id = originalId(id);
     const map = FIELD_MAP[id];
     if (!map) return;
     val = Math.max(0, val);
@@ -333,18 +342,18 @@ export function initSim696() {
     saveState();
     _renderInputs();
   }
-  overlay.querySelectorAll('.inv-qty-input[id^="sim696-"]').forEach(input => {
-    if (!FIELD_MAP[input.id]) return;
+  overlay.querySelectorAll(`.inv-qty-input[id^="${stateKey}-"]`).forEach(input => {
+    if (!FIELD_MAP[originalId(input.id)]) return;
     input.addEventListener('input', () => {
       const raw = String(input.value).replace(/[^0-9]/g, '');
       if (raw !== input.value) input.value = raw;
       _applyField(input.id, Number(raw) || 0);
     });
   });
-  overlay.querySelectorAll('.inv-qty-btn[data-id^="sim696-"]').forEach(btnEl => {
+  overlay.querySelectorAll(`.inv-qty-btn[data-id^="${stateKey}-"]`).forEach(btnEl => {
     btnEl.addEventListener('click', () => {
       const input = document.getElementById(btnEl.dataset.id);
-      if (!input || !FIELD_MAP[btnEl.dataset.id]) return;
+      if (!input || !FIELD_MAP[originalId(btnEl.dataset.id)]) return;
       const next = Math.max(0, (Number(input.value) || 0) + Number(btnEl.dataset.delta));
       _applyField(btnEl.dataset.id, next);
     });
@@ -366,4 +375,8 @@ function _numField(label, id) {
     </div>`;
 }
 
-export { initSim696 as init, renderSim696 as render, setSim696Visible as setVisible };
+return { init: initSim696, render: renderSim696, setVisible: setSim696Visible };
+}
+
+export const { init, render, setVisible } = createTasteOfBloodPanel(definition, () => CREATURE_ATTRIBUTES);
+export { init as initSim696, render as renderSim696, setVisible as setSim696Visible };

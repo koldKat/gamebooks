@@ -204,7 +204,7 @@ const startup = await harness();
 const displayDefaults = {
   coverTooltipTitlePct: '100', coverTooltipTitleBold: '0', coverDisplayLanguages: null, coverDisplayLanguageDefaults: null,
   hideNsfwBooks: '1', feedDayCovers: '1', feedGlassCards: '1', landingCoverSource: 'public',
-  disableFloaties: '0', simplifyTracker: '0', seasonalEvents: '1', reduceMotion: '0',
+  disableFloaties: '0', simplifyTracker: '0', seasonalEvents: '1', reduceMotion: '1',
   companionView: 'grid',
 };
 startup.respond(async () => ({ ok: true, json: async () => ({ stashExpanded: { 3: '0' } }) }));
@@ -226,24 +226,24 @@ motion.storage.set('reduce-motion', '1');
 motion.storage.set('cover-tooltip-title-bold', '1');
 motion.api.restoreCachedPrefs();
 assert.deepEqual(plain(motion.effects), [['cover-prefs', displayDefaults]], 'fresh account ignores previous browser display settings');
-motion.storage.set('ui_prefs_v1:Player', JSON.stringify({ reduceMotion: '1' }));
+motion.storage.set('ui_prefs_v1:Player', JSON.stringify({ reduceMotion: '0' }));
 motion.effects.length = 0; motion.api.restoreCachedPrefs();
-assert.equal(motion.effects.find(e => e[0] === 'cover-prefs')[1].reduceMotion, '1', 'saved account opt-in is restored');
-motion.respond(async () => ({ ok: true, json: async () => ({ reduceMotion: '1' }) }));
+assert.equal(motion.effects.find(e => e[0] === 'cover-prefs')[1].reduceMotion, '1', 'cached opt-out is overridden');
+motion.respond(async () => ({ ok: true, json: async () => ({ reduceMotion: '0' }) }));
 await motion.api.syncPrefs();
-assert.equal(motion.effects.findLast(e => e[0] === 'cover-prefs')[1].reduceMotion, '1', 'server opt-in stays enabled');
+assert.equal(motion.effects.findLast(e => e[0] === 'cover-prefs')[1].reduceMotion, '1', 'old server opt-out is overridden');
 motion.state.username = 'Fresh'; motion.state.token = 'fresh-session';
 motion.respond(async () => ({ ok: true, json: async () => ({}) }));
 await motion.api.syncPrefs();
-assert.equal(motion.effects.findLast(e => e[0] === 'cover-prefs')[1].reduceMotion, '0', 'new account with empty server preferences defaults off');
+assert.equal(motion.effects.findLast(e => e[0] === 'cover-prefs')[1].reduceMotion, '1', 'new account with empty server preferences defaults on');
 assert.equal(motion.effects.findLast(e => e[0] === 'cover-prefs')[1].coverDisplayLanguages, null, 'new account uses detected language defaults');
 assert.equal(motion.effects.findLast(e => e[0] === 'cover-prefs')[1].coverTooltipTitleBold, '0', 'new account does not inherit bold cover titles');
 const oldMotionGet = deferred();
 motion.respond(options => options ? Promise.resolve({ ok: true }) : oldMotionGet.promise);
 const motionSync = motion.api.syncPrefs();
-motion.api.savePrefs({ reduceMotion: '1' });
+motion.api.savePrefs({ reduceMotion: '0' });
 await Promise.resolve(); oldMotionGet.resolve({ ok: true, json: async () => ({}) }); await motionSync;
-assert.equal(motion.effects.findLast(e => e[0] === 'cover-prefs')[1].reduceMotion, '1', 'an intentional click wins over an older preference response');
+assert.equal(motion.effects.findLast(e => e[0] === 'cover-prefs')[1].reduceMotion, '1', 'legacy preference updates cannot disable reduced motion');
 
 const switching = await harness();
 const previousSession = deferred();

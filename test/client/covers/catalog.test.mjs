@@ -143,6 +143,17 @@ test('shared catalog filters and background preferences retain their behavior', 
     coversState._coverLanguages = null;
     assert.deepEqual(_visibleCoverItems().find(b => b.id === 'series_11').coverSources, ['/covers/english.jpg'],
       'All respects the guest language preference when choosing series artwork');
+    coversState._coversKindMode = 'series';
+    coversState._coverLanguages = ['pl'];
+    assert.deepEqual(_visibleCoverItems().map(b => b.id), ['series_11']);
+    assert.deepEqual(_visibleCoverItems()[0].coverSources, ['/covers/polish.jpg'],
+      'an explicit language selection shows series with matching covers only');
+    const languageSearch = _visibleCoverItems({ searchLanguages: new Set(['en']) });
+    assert.deepEqual(languageSearch.map(b => b.id), ['series_10', 'series_11']);
+    assert.deepEqual(languageSearch[1].coverSources, ['/covers/english.jpg']);
+    coversState._coverLanguages = ['bg'];
+    assert.deepEqual(_visibleCoverItems(), [], 'series without matching editions are excluded');
+    coversState._coverLanguages = null;
     await _persistLandingCoverPos();
     assert.equal(prefs.length, 1, 'logged-out position changes are not saved to an account');
   } finally {

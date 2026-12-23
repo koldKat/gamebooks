@@ -41,10 +41,13 @@ test('a missing tile thumbnail never requests the original', () => {
 test('hover previews load thumbnails on demand and release them when dismissed', () => {
   const savedDocument = globalThis.document;
   const panelEvents = {};
+  const dialogEvents = {}, libraryEvents = {};
   const img = image();
   const popup = { style: {}, classList: img.classList };
   const elements = {
     'covers-panel': { addEventListener: (type, handler) => { panelEvents[type] = handler; } },
+    'public-modal-overlay': { addEventListener: (type, handler) => { dialogEvents[type] = handler; } },
+    'books-list': { addEventListener: (type, handler) => { libraryEvents[type] = handler; } },
     'cover-preview-popup': popup,
     'cover-preview-popup-img': img,
     'cover-preview-popup-series': { innerHTML: '' },
@@ -71,6 +74,21 @@ test('hover previews load thumbnails on demand and release them when dismissed',
     assert.match(elements['cover-preview-popup-series'].innerHTML, /src="\/cover-thumbs\/series\.jpg"/);
     panelEvents.mouseleave();
     assert.equal(elements['cover-preview-popup-series'].innerHTML, '');
+
+    for (const events of [dialogEvents, libraryEvents]) {
+      const row = { dataset: { coverPreviewUrl: '/covers/anthology.jpg', coverPreviewTitle: 'Anthology' },
+        getBoundingClientRect: () => ({ left: 30, right: 90, top: 0 }) };
+      const target = { closest: selector => selector.includes('[data-cover-preview-url]') ? row : null };
+      events.mouseover({ target });
+      assert.equal(img.src, '/cover-thumbs/anthology.jpg');
+      assert.equal(elements['cover-preview-popup-title'].textContent, 'Anthology');
+      events.mouseout({ relatedTarget: target });
+      assert.equal(img.src, '/cover-thumbs/anthology.jpg');
+      events.click();
+      assert.equal(img.src, undefined);
+      events.mouseover({ target: { closest: () => null } });
+      assert.equal(img.src, undefined);
+    }
   } finally {
     globalThis.document = savedDocument;
   }

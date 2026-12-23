@@ -93,6 +93,9 @@ export function _isNotInMyBooks(item, ownedIds) {
 export function _visibleCoverItems({ includeNonReadableOnMobile = false, searchLanguages, explicitNsfwSearch = false, authorBookIds } = {}) {
   const languages = searchLanguages?.size ? searchLanguages : new Set(coversState._coverLanguages);
   const preferredLanguages = new Set(selectedCoverLanguages());
+  const matchesLanguage = book => languages.size
+    ? matchesCoverLanguages(book, languages)
+    : coverMatchesLanguagePreference(book, preferredLanguages);
   const ratings = coversState._coverRatings ?? [];
   const ages = new Set(ratings.map(ageRatingFromTag).filter(age => age !== undefined));
   const allAgeBands = bookAgeRatingTags.every(tag => ages.has(ageRatingFromTag(tag)));
@@ -111,15 +114,14 @@ export function _visibleCoverItems({ includeNonReadableOnMobile = false, searchL
     (!authorBookIds || (!item.isSeries && (authorBookIds.has(item.id) || item.childIds?.some(id => authorBookIds.has(id))))) &&
     !isHiddenNsfwBook(item, includeNsfw) &&
     (item.isSeries || !!item.coverUrl?.trim()) &&
-    (languages.size ? matchesCoverLanguages(item, languages)
-      : item.isSeries || coverMatchesLanguagePreference(item, preferredLanguages)) &&
+    (item.isSeries || matchesLanguage(item)) &&
     matchesRating(item)).flatMap(item => {
-    if (!item.isSeries || languages.size) return [item];
+    if (!item.isSeries) return [item];
     const candidates = item.coverCandidates ?? [];
-    const coverSources = candidates.filter(book => coverMatchesLanguagePreference(book, preferredLanguages))
-      .slice(0, 4).map(book => book.coverUrl);
-    if (!coverSources.length && (candidates.length || !coverMatchesLanguagePreference(item, preferredLanguages))) return [];
-    return [{ ...item, coverSources }];
+    const coverCandidates = candidates.filter(matchesLanguage);
+    const coverSources = coverCandidates.slice(0, 4).map(book => book.coverUrl);
+    if (!coverSources.length && (candidates.length || !matchesLanguage(item))) return [];
+    return [{ ...item, coverSources, coverCandidates }];
   });
   const mode = _effectiveCoversKindMode();
   let items;

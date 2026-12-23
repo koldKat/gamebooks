@@ -51,9 +51,10 @@ export function renderSeriesActivity(data) {
     html += `<div class="book-modal-children-section"><div class="book-modal-children-header">${t('covers.books_in_series')}</div><div class="book-modal-children-list">`;
     for (const b of data.books) {
       const num = b.seriesNumber ? ` <span class="child-row-num">#${escapeHtml(b.seriesNumber)}</span>` : '';
+      const previewAttrs = b.coverUrl ? ` data-cover-preview-url="${escapeHtml(b.coverUrl)}" data-cover-preview-title="${escapeHtml(b.name)}"` : '';
       if (b.isContainer) {
         html += `<div class="book-modal-anthology-row" data-anthology-id="${b.id}">
-          <button class="book-modal-child-row anthology-name-btn" data-book-id="${b.id}" data-book-name="${escapeHtml(b.name)}">
+          <button class="book-modal-child-row anthology-name-btn" data-book-id="${b.id}" data-book-name="${escapeHtml(b.name)}"${previewAttrs}>
             <span class="child-row-name">${escapeHtml(b.name)}${num}</span>
             ${childBookRowDetails(b, b.childCount, b.childCount === 1 ? 'book' : 'books')}
             <span class="child-row-arrow">&#x203a;</span>
@@ -72,7 +73,7 @@ export function renderSeriesActivity(data) {
           html += `</div>`;
         }
       } else {
-        html += `<button class="book-modal-child-row" data-book-id="${b.id}" data-book-name="${escapeHtml(b.name)}">
+        html += `<button class="book-modal-child-row" data-book-id="${b.id}" data-book-name="${escapeHtml(b.name)}"${previewAttrs}>
           <span class="child-row-name">${escapeHtml(b.name)}${num}</span>
           ${childBookRowDetails(b, b.totalSections, 'sections')}
           <span class="child-row-arrow">&#x203a;</span>

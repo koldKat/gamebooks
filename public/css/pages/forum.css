@@ -590,10 +590,7 @@ textarea.forum-input {
   border-left: 3px solid #16a34a;
   animation: forum-unread-pulse 2s ease-in-out infinite;
 }
-/* Same reduce-motion opt-out as the main app (public/css/base/reduce-motion.css) -
-   this page is a separate document (served in its own iframe), so it can't
-   see the parent's body.reduce-motion class directly and has to re-check the
-   same localStorage flag itself (see the body.reduce-motion.<script> below). */
+/* Apply reduced motion in the separate forum document as well. */
 body.reduce-motion .thread-card.has-unread,
 body.reduce-motion .cat-card.has-unread,
 body.reduce-motion .post-card.is-new {

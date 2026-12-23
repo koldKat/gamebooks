@@ -2,12 +2,12 @@
 export function createState(getContext) {
 // BEGIN EXTRACTED RULES
 function _data() {
-  const { currentPlaythrough } = getContext();
+  const { currentPlaythrough, stateKey } = getContext();
 
   const pt = currentPlaythrough();
   if (!pt) return null;
-  if (!pt.sim696) {
-    pt.sim696 = {
+  if (!pt[stateKey]) {
+    pt[stateKey] = {
       player: {
         sila: 0, refleks: 0, izdrazhlivost: 0,
         life: 0, lifeInitial: 0,
@@ -21,7 +21,7 @@ function _data() {
       history: [],
     };
   }
-  const d = pt.sim696;
+  const d = pt[stateKey];
   if (d.attackerIsPlayer === undefined) d.attackerIsPlayer = true;
   if (d.roundsThisBattle === undefined) d.roundsThisBattle = 0;
   if (!d.log) d.log = [];

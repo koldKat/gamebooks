@@ -10,7 +10,7 @@ const source = readFileSync(new URL('../../../public/js/battlesim/battlesim696.j
 const roundSource = source.slice(source.indexOf('function _runRound()'), source.indexOf('function _resetBattle()'));
 const resetSource = simulatorFunctions(source,['_resetBattle']);
 const dataSource = source.slice(source.indexOf('function _data()'), source.indexOf('function _appendLog('));
-const attributesSource = 'const CREATURE_ATTRIBUTES = ' + JSON.stringify(CREATURE_ATTRIBUTES) + ';';
+const attributesSource = 'const readAttributes = () => (' + JSON.stringify(CREATURE_ATTRIBUTES) + ');';
 const selectSource = source.slice(source.indexOf('  function select(enemy)'), source.indexOf("  dropdown.addEventListener('mousedown'"));
 const fighter = () => ({ sila: 0, refleks: 0, izdrazhlivost: 2, ataka: 0, zashtita: 0, life: 20, lifeMax: 20, lifeInitial: 20 });
 const battle = version => ({ player: fighter(), enemy: fighter(), attackerIsPlayer: true, roundsThisBattle: 0, log: [], history: [], ...(version ? { exchangeRulesVersion: version } : {}) });
@@ -53,12 +53,15 @@ test('successful attacks still alternate in both rule versions', () => {
 
 test('new simulator state uses corrected rules without upgrading saved state on read', () => {
   const fresh = {};
-  const load = pt => new Function('currentPlaythrough', `${dataSource}; return _data;`)(() => pt)();
+  const load = (pt, stateKey = 'sim696') => new Function('currentPlaythrough', 'stateKey', `${dataSource}; return _data;`)(() => pt, stateKey)();
   assert.equal(load(fresh).exchangeRulesVersion, 2);
   const saved = { sim696: battle() };
   const before = structuredClone(saved);
   load(saved);
   assert.deepEqual(saved, before);
+  load(saved, 'sim4685');
+  assert.notEqual(saved.sim696, saved.sim4685);
+  assert.deepEqual(saved.sim696, before.sim696);
 });
 
 test('explicit reset opts into corrected exchange rules', () => {

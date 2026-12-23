@@ -20,7 +20,7 @@ export let CHECKS = Object.freeze({});
 export const MONEY_RULES = {};
 let UNARMED_ROSTERS = {};
 let SHOOTING_ROSTERS = {};
-export const loadRoster = createRosterLoader(700, 'CATALOG', entries => {
+export function installMoneyRoster(entries) {
   const support = entries.find(entry=>entry.support)?.support;
   if (!support?.checks || !support.rules?.checkRules) throw new Error('Incomplete Money and Gangsters settings');
   CHECKS = Object.freeze(support.checks);
@@ -31,7 +31,8 @@ export const loadRoster = createRosterLoader(700, 'CATALOG', entries => {
   SHOOTING_ROSTERS = Object.fromEntries(shooting.map(entry => [entry.origin, entry.source]));
   UNARMED_RETURNS = Object.freeze(Object.fromEntries(unarmed.map(entry => [entry.origin, entry.returns])));
   SHOOTING_RETURNS = Object.freeze(Object.fromEntries(shooting.map(entry => [entry.origin, entry.returns])));
-});
+}
+export const loadRoster = createRosterLoader(700, 'CATALOG', installMoneyRoster);
 
 export function unarmedPresetOptions(origin) {
   const source = UNARMED_ROSTERS[Number(origin)];

@@ -11,7 +11,7 @@ const books = [
   { name: 'El castillo', language: 'es', description: 'Eres el guardián del castillo. Elige tu aventura y encuentra la salida.', age_rating: 7 },
   { name: 'La Forteresse du Chaudron Noir', language: 'fr', description: 'Dans la contrée, vous traversez la forêt.', age_rating: 7 },
   { name: 'Покемон', language: 'bg', isContainer: true },
-  { name: 'Покемон', language: 'bg', isSeries: true },
+  { name: 'Покемон', isSeries: true, coverCandidates: [{ language: 'bg' }] },
 ];
 
 function results(input) {
@@ -30,7 +30,7 @@ test('cover search intersects exact age, edition language, and author', () => {
 test('standalone language codes leave unrelated titles out', () => {
   assert.deepEqual(results('en'), [books[2]]);
   assert.deepEqual(results('es'), [books[3]]);
-  assert.deepEqual(results('bg'), [books[0], books[1], books[5]]);
+  assert.deepEqual(results('bg'), [books[0], books[1], books[5], books[6]]);
   assert.deepEqual(results('sashii'), []);
   assert.deepEqual(results('mandarinka'), []);
 });

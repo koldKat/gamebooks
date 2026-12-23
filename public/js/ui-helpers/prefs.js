@@ -13,7 +13,7 @@ export function setPrefsHooks(h) { _hooks = h || {}; }
 const accountDisplayDefaults = {
   coverTooltipTitlePct: '100', coverTooltipTitleBold: '0', coverDisplayLanguages: null, coverDisplayLanguageDefaults: null,
   hideNsfwBooks: '1', feedDayCovers: '1', feedGlassCards: '1', landingCoverSource: 'public',
-  disableFloaties: '0', simplifyTracker: '0', seasonalEvents: '1', reduceMotion: '0',
+  disableFloaties: '0', simplifyTracker: '0', seasonalEvents: '1', reduceMotion: '1',
   companionView: 'grid',
 };
 
@@ -68,6 +68,7 @@ function mergePrefs(base, patch) {
 
 export function savePrefs(patch) {
   if (!getToken()) return Promise.resolve(false);
+  if ('reduceMotion' in patch) patch = { ...patch, reduceMotion: '1' };
   if (_prefOwner !== getUsername()) {
     _pendingPrefWrites = new Set();
     _prefOwner = getUsername();
@@ -186,7 +187,7 @@ export function restoreCachedPrefs() {
   try {
     const prefs = JSON.parse(localStorage.getItem(`ui_prefs_v1:${getUsername()}`) || 'null');
     if (prefs && typeof prefs === 'object' && !Array.isArray(prefs)) {
-      applyPrefs({ ...accountDisplayDefaults, ...prefs }, { renderBooks: false });
+      applyPrefs({ ...accountDisplayDefaults, ...prefs, reduceMotion: '1' }, { renderBooks: false });
     } else setCoversPrefsState({ ...accountDisplayDefaults });
   } catch { setCoversPrefsState({ ...accountDisplayDefaults }); }
 }
@@ -210,6 +211,7 @@ export async function syncPrefs(options) {
     lastAppliedPrefRead = sequence;
     // Protect clicks made during this GET, even if their PATCH already finished.
     const prefs = sync.patches.reduce(mergePrefs, { ...accountDisplayDefaults, ...serverPrefs });
+    prefs.reduceMotion = '1';
     applyPrefs(prefs, options);
     try { localStorage.setItem(`ui_prefs_v1:${username}`, JSON.stringify(prefs)); } catch {}
   } catch {} finally {

@@ -30,6 +30,10 @@ test('PDF badges respect book access for initial cards and in-place updates', ()
       'book-livereading-badge', 'book-battlesim-badge', 'book-open-world-badge', ...(hasAccess ? ['book-pdf-badge'] : []),
     ]);
     assert.match(context._bookItemHtml({ ...book, total_sections: 1201, pages: 1562 },false,false,0,null,isAdmin), /1,201 sections · .*1,562 pages/);
+    const covered = { ...book, cover_path: 'book.jpg' };
+    assert.match(context._bookItemHtml(covered,false,false,0,null,isAdmin), /data-cover-preview-url="\/covers\/book\.jpg" data-cover-preview-title="Book"/);
+    assert.match(context._bookItemHtml({ ...covered, is_container: true },false,false,1,null,isAdmin), /data-cover-preview-url="\/covers\/book\.jpg" data-cover-preview-title="Book"/);
+    assert.doesNotMatch(context._bookItemHtml(covered,true,false,0,null,isAdmin), /data-cover-preview-url=/);
     context._syncPdfBadgeOnCards(42,'pdfs/new.pdf',123);
     assert.equal(inserted.length,hasAccess?1:0);
     assert.equal(book.pdf_path,'pdfs/new.pdf');

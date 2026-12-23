@@ -1,16 +1,16 @@
 import { definition } from './definition.js';
 
-export function createState(getContext) {
+export function createState(getContext, edition = definition) {
   function read() {
     const { currentBookId, currentPlaythrough } = getContext();
-    return Number(currentBookId) === definition.id ? currentPlaythrough()?.[definition.stateKey] ?? null : null;
+    return Number(currentBookId) === edition.id ? currentPlaythrough()?.[edition.stateKey] ?? null : null;
   }
   function change(update) {
     const context = getContext();
-    if (Number(context.currentBookId) !== definition.id) return false;
+    if (Number(context.currentBookId) !== edition.id) return false;
     const run = context.currentPlaythrough();
     if (!run) return false;
-    const previous = run[definition.stateKey];
+    const previous = run[edition.stateKey];
     const next = structuredClone(previous ?? {
       schemaVersion: 1, character: { endurance: 40, silver: 40 }, fight: null,
       naval: null, deployment: {}, equipment: {}, history: [],
@@ -18,7 +18,7 @@ export function createState(getContext) {
     if (next.schemaVersion !== 1 || !Array.isArray(next.history)) throw new RangeError('Unsupported simulator state');
     if (update(next)?.then) throw new TypeError('Updates must be synchronous');
     const live = getContext();
-    if (Number(live.currentBookId) !== definition.id || live.currentPlaythrough() !== run || run[definition.stateKey] !== previous) return false;
+    if (Number(live.currentBookId) !== edition.id || live.currentPlaythrough() !== run || run[edition.stateKey] !== previous) return false;
     for (const fight of [next.naval]) {
       if (fight?.outcome && !fight.recorded) {
         fight.recorded = true;
@@ -29,7 +29,7 @@ export function createState(getContext) {
         }
       }
     }
-    run[definition.stateKey] = next;
+    run[edition.stateKey] = next;
     live.saveState();
     return true;
   }

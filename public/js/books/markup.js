@@ -94,6 +94,9 @@ export function _bookItemHtml(b, isChild, containerExpanded, childCount, aggrSta
   const extraClass  = (b.is_container ? ' book-item--container' : (isChild ? ' book-item--child' : '')) + (inParty ? ' book-item--party' : '');
   const experimentalCoverCards = true;
   const ownCoverUrl   = b.cover_path ? `/covers/${b.cover_path}` : '';
+  const previewAttrs = !isChild && ownCoverUrl
+    ? ` data-cover-preview-url="${escapeHtml(ownCoverUrl)}" data-cover-preview-title="${escapeHtml(b.name)}"`
+    : '';
   // Inherit the cover from the rendered anthology, not always the primary parent.
   const effectiveContainerId = containerId ?? b.parent_book_id;
   const parentContainer = isChild && effectiveContainerId ? (booksState._cachedBooks || []).find(x => x.id === effectiveContainerId && x.is_container) : null;
@@ -147,9 +150,9 @@ export function _bookItemHtml(b, isChild, containerExpanded, childCount, aggrSta
     pendingCoverAttr = ` data-pending-cover="${escapeHtml(coverUrl)}"`;
   }
   return `<div class="book-item${extraClass}${coverCardClass}"${expandedAttr}${containerIdAttr}${anthologyFlowAttr}${pendingCoverAttr} style="${cardStyle}">` +
-    `<div class="book-info">` +
+    `<div class="book-info"${previewAttrs}>` +
       `<div class="book-name-row">` +
-        `<span class="book-name-text" data-id="${b.id}" data-name="${escapeHtml(b.name)}" data-tooltip="${escapeHtml(b.name)}">${escapeHtml(b.name)}</span>` +
+        `<span class="book-name-text" data-id="${b.id}" data-name="${escapeHtml(b.name)}"${previewAttrs ? '' : ` data-tooltip="${escapeHtml(b.name)}"`}>${escapeHtml(b.name)}</span>` +
         publicBookTags(b) + readingBadge + battleSimBadge + openWorldBadge + pdfBadge +
         activeBadge +
       `</div>` +

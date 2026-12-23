@@ -11,16 +11,17 @@ import { showAlert, showConfirm } from '../../../ui-helpers/confirm.js';
 import { registerPanelShortcut, shortcutLabel, ALL_PANEL_OVERLAY_IDS } from '../../../core/util.js';
 import { t } from '../../../i18n.js';
 
-const ID = definition.stateKey;
 const STATS = Object.keys(PLAYER_DEFAULTS);
 const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const active = fight => Boolean(fight && !fight.outcome);
 
 export function createMoneyPanel({ document, t, getRun, getBookId, saveState, showAlert, showConfirm,
-  getButtonRow, registerShortcut = () => {} }) {
-  const tk = (key, params) => t('battlesim700.' + key, params);
+  getButtonRow, registerShortcut = () => {}, edition = definition }) {
+  const ID = edition.stateKey;
+  const language = edition.language ?? 'bg';
+  const tk = (key, params) => t(edition.i18nPrefix + '.' + key, params);
   const el = key => document.getElementById(ID + '-' + key);
-  const store = createState(() => ({ currentBookId: getBookId(), currentPlaythrough: getRun, saveState }));
+  const store = createState(() => ({ currentBookId: getBookId(), currentPlaythrough: getRun, saveState }), edition);
   let shownData, shownRun, editors, editorRun, conversionActive;
   const mode = () => el('mode').value;
   const origin = () => Number(el('encounter').value);
@@ -69,7 +70,7 @@ export function createMoneyPanel({ document, t, getRun, getBookId, saveState, sh
   }
   function encounterOptions(selected) {
     const ids = ['0', ...Object.keys(mode() === 'unarmed' ? UNARMED_RETURNS : SHOOTING_RETURNS)];
-    el('encounter').innerHTML = ids.map(id => `<option value="${id}">${escape(id === '0' ? t('battlesim.editor.bg.custom') : tk('encounter.' + id) + ' (' + id + ')')}</option>`).join('');
+    el('encounter').innerHTML = ids.map(id => `<option value="${id}">${escape(id === '0' ? t('battlesim.editor.' + (language === 'bg' ? 'bg.' : '') + 'custom') : tk('encounter.' + id) + ' (' + id + ')')}</option>`).join('');
     el('encounter').value = ids.includes(String(selected)) ? String(selected) : ids[0];
   }
   function preset() {
@@ -166,7 +167,7 @@ export function createMoneyPanel({ document, t, getRun, getBookId, saveState, sh
     const run = getRun(), original = store.read(), fight = original?.fight;
     if (!active(fight)) return;
     showConfirm(tk('cancelConfirm'), () => {
-      if (Number(getBookId()) !== 700 || getRun() !== run || store.read() !== original || original.fight !== fight) return;
+      if (Number(getBookId()) !== edition.id || getRun() !== run || store.read() !== original || original.fight !== fight) return;
       action(d => { d.fight.outcome = 'cancelled'; d.character = { ...d.fight.player }; d.decision = null; });
     });
   }
@@ -200,7 +201,7 @@ export function createMoneyPanel({ document, t, getRun, getBookId, saveState, sh
   }
   function render(force = false) {
     if (!el('overlay')?.classList.contains('active')) return;
-    if (Number(getBookId()) !== 700 || !getRun()) { close(); return; }
+    if (Number(getBookId()) !== edition.id || !getRun()) { close(); return; }
     const d = store.read();
     if (!d) { close(); return; }
     if (!force && d === shownData && getRun() === shownRun) return;
@@ -280,7 +281,7 @@ export function createMoneyPanel({ document, t, getRun, getBookId, saveState, sh
     el('checkResult').textContent = '';
   }
   function calculateCheck() {
-    if (Number(getBookId()) !== 700 || !getRun()) return;
+    if (Number(getBookId()) !== edition.id || !getRun()) return;
     try {
       const id = el('checkType').value;
       const values = Object.fromEntries(CHECKS[id].map(key => {
@@ -301,7 +302,7 @@ export function createMoneyPanel({ document, t, getRun, getBookId, saveState, sh
     }
   }
   function open() {
-    if (Number(getBookId()) !== 700 || !getRun()) { showAlert(t('battlesim.no_active_playthrough')); return; }
+    if (Number(getBookId()) !== edition.id || !getRun()) { showAlert(t('battlesim.no_active_playthrough')); return; }
     try {
       const d = store.ensure();
       if (d.schemaVersion !== 1 || !d.character || !Array.isArray(d.history)) throw new RangeError('Unsupported state');
@@ -317,7 +318,7 @@ export function createMoneyPanel({ document, t, getRun, getBookId, saveState, sh
     const meleePresets=Object.keys(UNARMED_RETURNS).flatMap(id=>unarmedEncounter(id).map(e=>({...e,displayName:tk('encounter.'+id)})));
     const shootingPresets=Object.keys(SHOOTING_RETURNS).flatMap(id=>shootingEncounter(id).opponents.map(e=>({...e,displayName:tk('encounter.'+id)})));
     editors=Object.fromEntries(['unarmed','shooting','conversion'].map(key=>{
-      const editor=createOpponentEditor({document,id:ID+'-'+key,t,language:'bg',
+      const editor=createOpponentEditor({document,id:ID+'-'+key,t,language,
         fields:(key==='shooting'?shootingOpponentFields:meleeOpponentFields).map(f=>({...f,label:tk(f.key)})),
         presets:key==='shooting'?shootingPresets:meleePresets});
       el(key==='conversion'?'live':'options').before(editor.element);return [key,editor];
@@ -363,14 +364,17 @@ export function createMoneyPanel({ document, t, getRun, getBookId, saveState, sh
   } };
 }
 
-const panel = createMoneyPanel({ document, t, getRun: currentPlaythrough, getBookId: () => currentBookId,
+export function createMoneyEditionPanel(edition = definition) {
+  return createMoneyPanel({ edition, document, t, getRun: currentPlaythrough, getBookId: () => currentBookId,
   saveState, showAlert, showConfirm, getButtonRow: getPlayBtnRow,
   registerShortcut({ button, overlay, open, close }) {
     button.innerHTML = shortcutLabel(t('battlesim.title'));
     registerPanelShortcut('KeyS', { getButton: () => button, getOverlay: () => overlay,
       otherOverlayIds: ALL_PANEL_OVERLAY_IDS.filter(id => id !== overlay.id), open, close });
   },
-});
+  });
+}
+const panel = createMoneyEditionPanel();
 export function initSim700() { panel.init(); }
 export function renderSim700() { panel.render(); }
 export function setSim700Visible(visible) { panel.setVisible(visible); }

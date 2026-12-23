@@ -5,7 +5,7 @@ import vm from 'node:vm';
 globalThis.localStorage = { getItem: () => null };
 const { bookRatingTags } = await import('../../../public/js/content/book-labels.js');
 
-test('a device reduced-motion preference does not check the app setting by default', () => {
+test('reduced motion is enabled even if the device has an old opt-out', () => {
   const source = readFileSync(new URL('../../../public/js/covers/state.js', import.meta.url), 'utf8')
     .replace(/^import .*;$/gm, '')
     .replace('export const coverBrowseDefaults', 'const coverBrowseDefaults')
@@ -17,7 +17,7 @@ test('a device reduced-motion preference does not check the app setting by defau
       window: { matchMedia: () => ({ matches: true }) },
     });
     vm.runInContext(source, context);
-    assert.equal(context.coversState._reduceMotion, saved === '1');
+    assert.equal(context.coversState._reduceMotion, true);
   }
 });
 
@@ -66,6 +66,8 @@ test('restoring enabled feed covers redraws them without saving preferences agai
   coversState._reduceMotion = true;
   context.resetGuestCoversPrefs();
   assert.deepEqual(guestPrefs, { nsfw: '1', seasonal: '1' });
-  assert.equal(coversState._reduceMotion, false, 'logout clears the previous account motion preference');
-  assert.equal(classes.has('reduce-motion'), false);
+  assert.equal(coversState._reduceMotion, true, 'logout preserves reduced motion');
+  assert.equal(classes.has('reduce-motion'), true);
+  context.setCoversPrefsState({ reduceMotion: '0' });
+  assert.equal(classes.has('reduce-motion'), true, 'stale account settings cannot re-enable animations');
 });

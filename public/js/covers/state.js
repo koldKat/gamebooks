@@ -37,7 +37,7 @@ export const coversState = {
   _guestCoverDisplayLanguages: null,
   _detectedCoverLanguages: ['en'],
   _coverMetadata: new Map(),
-  _reduceMotion: localStorage.getItem('reduce-motion') === '1',
+  _reduceMotion: true,
   _feedDayCovers: localStorage.getItem('feed-day-covers') !== '0',
   _feedGlassCards: localStorage.getItem('feed-glass-cards') !== '0',
   _landingCoverSource: localStorage.getItem('landing-cover-source') === 'mine' ? 'mine' : 'public',

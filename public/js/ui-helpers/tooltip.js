@@ -9,6 +9,11 @@ export function dismissTooltip() {
 export function setTooltipContent(element, render) {
   contentRenderers.set(element, render);
 }
+export function feedPreviewWidth() {
+  const thumb = document.querySelector('#covers-grid .cover-thumb');
+  const width = Math.round(thumb?.getBoundingClientRect?.().width || 0);
+  return width > 0 ? width : 90;
+}
 export function initTooltip() {
   if (initialized) return;
   initialized = true;
@@ -43,6 +48,7 @@ export function initTooltip() {
     if (tip.parentElement !== host) host.append(tip);
     const render = contentRenderers.get(el);
     portraitShown = !!el.dataset.authorPortrait;
+    const feedPortrait = portraitShown && !!el.closest('#feed-content');
     if (portraitShown) {
       const image = document.createElement('img');
       image.className = 'tooltip-author-portrait';
@@ -54,6 +60,8 @@ export function initTooltip() {
     } else if (render) { tip.replaceChildren(); render(tip); }
     else tip.textContent = el.dataset.tooltip;
     tip.classList.toggle('tip-author-portrait', portraitShown);
+    tip.classList.toggle('tip-feed-author-portrait', feedPortrait);
+    tip.style.width = feedPortrait ? `${feedPreviewWidth()}px` : '';
     tip.classList.toggle('tip-wrap', !!el.dataset.tooltipWrap);
     tip.classList.toggle('tip-wrap-wide', el.dataset.tooltipWrap === 'wide');
     tip.classList.toggle('tip-age-rating', el.matches('.book-age-tag[data-age]'));

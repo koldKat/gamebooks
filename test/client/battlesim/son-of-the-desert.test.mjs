@@ -1,14 +1,17 @@
 import { loadFixtureRoster } from './roster-fixtures.mjs';
 await loadFixtureRoster(706);
+await loadFixtureRoster(4698);
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { definition } from '../../../public/js/battlesim/books/706/definition.js';
-import { enduranceAfter, defendShip, retakeShip, attackShip } from '../../../public/js/battlesim/books/706/combat.js';
+import { enduranceAfter, defendShip, retakeShip, attackShip, createDesertCombat } from '../../../public/js/battlesim/books/706/combat.js';
 import { createState } from '../../../public/js/battlesim/books/706/state.js';
 import en from '../../../public/js/i18n/en/battlesim/battlesim706.js';
 import bg from '../../../public/js/i18n/bg/battlesim/battlesim706.js';
+import { definition as english, POSITIONS as englishPositions, DESERT_RULES as englishRules } from '../../../public/js/battlesim/books/4698/definition.js';
+import englishLabels from '../../../public/js/i18n/en/battlesim/battlesim4698.js';
 
 const deploy = points => {
   const force = Object.values(points).reduce((n, p) => n + p.force, 0);
@@ -29,19 +32,33 @@ test('706: the real backend rewards battle outcomes once and ignores retreat', (
     if (name === './job-xp') return { getJobTitle: () => '' };
     if (name === '../impersonation-context') return { isImpersonatingContext: () => false };
     if (name === '../clean-run') return { isCleanRun: () => false };
+    if (name === './emeralds') return { emeraldInfoForUser: () => ({}), emeraldEarned() {} };
+    if (name === './capped-activity-gems') return { recordCappedActivityGems() {} };
+    if (name === './companion-progression') return { getCompanionProgression: () => null };
+    if (name === './coin-statistics') return {};
+    if (name === './lucky-coin-xp') return { luckyCoinClaimXp: () => 0 };
+    if (name === '../seasonal-events') return { seasonalXpMultiplier: () => 1 };
+    if (name === '../seasonal-party-context') return { withPartyXpContext: (_db, _user, _book, callback) => callback() };
+    if (name === './season-participation') return { recordSeasonParticipation() {} };
+    if (name === './seasonal-contributions') return { seasonalContributionEligible: () => false };
+    if (name === './reading-section-counts') return { uncountedReadingSections: () => new Set(), supplementalSectionSql: () => '0', isMappedGraphNode: () => false };
     throw Error('Unexpected dependency: ' + name);
   } };
   runInNewContext(readFileSync(new URL('../../../server/db/xp.js', import.meta.url), 'utf8')
     + '\nawardXp = (...args) => events.push(args);', context);
-  assert.equal(context.module.exports.SIM_HISTORY_KEYS.filter(key => key === 'sim706').length, 1);
-  const state = history => ({ graph: {}, playthroughs: [{ startedAt: 123, path: [1], sim706: { history } }] });
-  const before = state([]), after = state(['win', 'loss', 'retreat', 'cancelled'].map((outcome, i) => ({ outcome, ts: i + 10 })));
-  context.module.exports.processStateXp(1, 706, before, after);
-  assert.deepEqual(events.filter(e => e[1].startsWith('battlesim_')).map(e => [...e]),
-    [[1, 'battlesim_win', 'sim706:10'], [1, 'battlesim_loss', 'sim706:11']]);
-  events.length = 0;
-  context.module.exports.processStateXp(1, 706, after, after);
-  assert.ok(events.every(e => !e[1].startsWith('battlesim_')));
+  for (const id of [706, 4698]) {
+    const key = 'sim' + id;
+    assert.equal(context.module.exports.SIM_HISTORY_KEYS.filter(value => value === key).length, 1);
+    const state = history => ({ graph: {}, playthroughs: [{ startedAt: 123, path: [1], [key]: { history } }] });
+    const before = state([]), after = state(['win', 'loss', 'retreat', 'cancelled'].map((outcome, i) => ({ outcome, ts: i + 10 })));
+    context.module.exports.processStateXp(1, id, before, after);
+    assert.deepEqual(events.filter(e => e[1].startsWith('battlesim_')).map(e => [...e]),
+      [[1, 'battlesim_win', key + ':10'], [1, 'battlesim_loss', key + ':11']]);
+    events.length = 0;
+    context.module.exports.processStateXp(1, id, after, after);
+    assert.ok(events.every(e => !e[1].startsWith('battlesim_')));
+    events.length = 0;
+  }
 });
 
 test('706: naval simulator translations match; narrative penalty helper is removed', () => {
@@ -125,4 +142,23 @@ test('706: state transactions refuse stale runs and unrelated books', () => {
   id = 700;
   assert.equal(store.change(() => {}), false);
   assert.equal(saves, 0);
+});
+
+
+test('4698: English map letters, rules and saved state stay independent of the Bulgarian edition', () => {
+  const combat = createDesertCombat(() => englishPositions, englishRules);
+  assert.deepEqual(Object.keys(englishPositions), [...'ABCDEFGHIJKL']);
+  for (const key of Object.keys(englishPositions)) assert.ok(englishLabels['battlesim4698.position.' + key]);
+  const bgResult = defendShip({ А: { force: 25 }, Д: { force: 6, pots: 1 } });
+  const enResult = combat.defendShip({ A: { force: 25 }, E: { force: 6, pots: 1 } });
+  assert.equal(enResult.survivors, bgResult.survivors);
+  assert.equal(enResult.score, bgResult.score);
+  assert.equal(enResult.results.find(r => r.key === 'E').survivors, 4);
+  assert.equal(combat.attackShip({ survivors: 16 }).destination, 68);
+  const run = { sim706: { preserved: true } };
+  const store = createState(() => ({ currentBookId: 4698, currentPlaythrough: () => run, saveState() {} }), english);
+  store.ensure();
+  store.change(d => { d.naval = { outcome: 'win', name: 'Sea Wolf' }; });
+  assert.equal(run.sim4698.history.length, 1);
+  assert.deepEqual(run.sim706, { preserved: true });
 });

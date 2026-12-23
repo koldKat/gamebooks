@@ -258,6 +258,8 @@ Desktop and mobile load simulator modules and translations lazily. Launcher regi
 
 The Shadows of Darkness editions share the same form-comparison panel and combat rules, with independent translation namespaces, database opponent rosters and saved-state keys. Encounter-specific totals and outcomes remain player-controlled.
 
+The Taste of Blood editions share their combat panel, state handling and exchange rules. Each edition has its own localized database roster, translation namespace and saved-state key. Initiative, surprise and multi-opponent scheduling remain player-controlled.
+
 The Serpent King editions share the same combat engine, panel factory, and canonical database roster. Each edition retains its own panel identity, translation namespace, and saved-state key.
 
 The Castle of the Goblins editions use a shared Strength-ratio combat engine. Each edition reads its own opponent roster and stores combat history under its own existing or newly assigned run-state key.
@@ -284,6 +286,8 @@ The percentile combat panel in `engines/cthulhu-solo/` is shared by its book ada
 Party encounters can define opening fire, reinforcement checks, damage allocation and opponent retreat conditions. The shared panel keeps these actions in the current fight and leaves section navigation to the reader.
 
 Extend an existing family when its combat model fits. Add family behavior through explicit options or encounter metadata rather than checks for a particular book ID. Separate setup values, captured encounter rules, mutable combat state, and confirmed outcomes. Undefined source values require explicit player input; rendering must not invent them.
+
+The Son of the Desert editions share the naval combat, panel and state logic. Each edition loads its own position keys and battle rules so that localized map letters match the printed chart while saved fights retain independent state keys.
 
 The Pontiac family shares its panel, saved-state access and combat rules across language editions. Each edition supplies its own identity, state key, translation prefix and database opponent roster. Its appendix resolves each side’s attack with two six-sided dice, includes the player’s weapon bonus on either turn and awards equal totals to the player.
 

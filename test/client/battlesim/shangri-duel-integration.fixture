@@ -1,0 +1,51 @@
+localStorage.setItem('gamebook_lang', 'LANGUAGE');
+const app = await import('REPO/public/js/core/state.js');
+const desktop = await import('REPO/public/js/battlesim/loader.js');
+const mobile = await import('REPO/public/mobile/js/battlesim-dispatch.js');
+const seeds = ROSTER_SEEDS;
+const check = (condition, label) => {if (!condition) throw Error(label);};
+window.fetch = async url => new Response(JSON.stringify(seeds[String(url).match(/\/api\/books\/(\d+)\/enemies$/)?.[1]] ?? {}), {headers:{'Content-Type':'application/json'}});
+const books = [];
+for (const id of BOOK_IDS) {
+  const key = 'sim' + id;
+  const run = {startedAt:1, path:[1], inventory:[], equipment:{}};
+  app.setCurrentBookId(id); app.state.playthroughs = [run]; app.state.activePtIndex = 0;
+  if ('MODE' === 'mobile') await mobile.openSimForBook(id);
+  else {
+    await desktop.showBattleSimForBook(id);
+    document.getElementById(key + '-btn').click();
+  }
+  const mod = await import('REPO/public/js/battlesim/battlesim' + id + '.js');
+  const definition = await import('REPO/public/js/battlesim/books/' + id + '/definition.js');
+  const overlay = document.getElementById(key + '-overlay');
+  check(overlay.classList.contains('active'), 'real launcher');
+  check(definition.OPPONENTS.length === 2, 'printed profiles');
+  const field = name => overlay.querySelector('[data-field="' + name + '"]');
+  const button = name => overlay.querySelector('[data-action="' + name + '"]');
+  const enemy = name => overlay.querySelector('[data-stat="' + name + '"]');
+  check(overlay.querySelector('.inv-modal-title').textContent.includes(id === 705 ? 'Шангри' : 'Shangri'), 'source language');
+  check(!overlay.textContent.includes('battlesim' + id + '.'), 'translated controls');
+  for (const [name, value] of Object.entries({attack:5, defence:6, hp:4, shuriken:2, daggers:1})) field(name).value = value;
+  for (const [name, value] of Object.entries({attack:0, defence:0, hp:2})) enemy(name).value = value;
+  button('start').click();
+  check(run[key].fight.phase === 'opening', 'custom battle without preset');
+  check(field('hp').disabled && enemy('hp').disabled, 'setup locked');
+  Math.random = () => 0.99;
+  button('throwShuriken').click();
+  check(run[key].fight.status === 'win' && run[key].fight.player.shuriken === 0, 'throw win and expense');
+  check(run[key].history.length === 1, 'one saved result');
+  for (const [name, value] of Object.entries({attack:5, defence:6, hp:1, shuriken:0, daggers:0})) field(name).value = value;
+  for (const [name, value] of Object.entries({attack:100, defence:6, hp:8})) enemy(name).value = value;
+  button('start').click();
+  check(run[key].fight.phase === 'enemy', 'opponent strikes first');
+  button('attackRoll').click();
+  check(run[key].fight.status === 'loss' && run[key].history.length === 2, 'no counterattack after death');
+  const saved = JSON.stringify(run[key]); mod.render();
+  check(JSON.stringify(run[key]) === saved, 'render preserves outcome history');
+  check(run.path.length === 1 && run.inventory.length === 0, 'reader state preserved');
+  check(!overlay.querySelector('.bsim-col-right input'), 'results separated from setup');
+  check(overlay.querySelector('.inv-close-btn'), 'close control');
+  overlay.querySelector('.inv-close-btn').click();
+  books.push(id);
+}
+document.body.dataset.test = JSON.stringify({mode:'MODE',language:'LANGUAGE',width:innerWidth,books,customFight:true,openingWeapons:true,historyOnce:true,productionWrites:0});

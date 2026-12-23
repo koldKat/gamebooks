@@ -9,7 +9,7 @@ const dir = new URL('../../../public/js/', import.meta.url);
 test('UI helper relocation preserves implementations and lightweight dependencies', () => {
   const digests = {
     confirm: 'fdc845e22cc97e023e845feae9bbb95705421622107ad444669bb7e66126cc14',
-    tooltip: '5737b124e78f617cbc687aa5aea32584c21274694a911b7497552b79eb2ed290',
+    tooltip: '1a34247c62223ecbde9ef2b2dd54df8c8a93827ebc07398018fd27b909967965',
   };
   for (const [name, digest] of Object.entries(digests)) {
     assert.equal(existsSync(new URL(name + '.js', dir)), false);

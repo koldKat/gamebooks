@@ -13,7 +13,11 @@ export function coverLanguage(book) {
 }
 
 export function matchesCoverLanguages(book, languages) {
-  return !languages.size || (!book.isSeries && languages.has(coverLanguage(book)));
+  if (!languages.size) return true;
+  if (book.isSeries && book.coverCandidates?.length) {
+    return book.coverCandidates.some(child => languages.has(coverLanguage(child)));
+  }
+  return languages.has(coverLanguage(book));
 }
 
 export function availableCoverLanguages(publicBooks) {

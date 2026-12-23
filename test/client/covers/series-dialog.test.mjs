@@ -42,10 +42,14 @@ test('mixed public series label only flagged members, and flagged series label t
 test('public series dialog uses original covers for books and anthologies', () => {
   const { body } = render({ books: [
     { id: 1, name: 'Book', coverUrl: '/covers/book.jpg' },
-    { id: 2, name: 'Anthology', coverUrl: '/covers/anthology.jpg', isContainer: true, children: [] },
+    { id: 2, name: 'Anthology', coverUrl: '/covers/anthology.jpg', isContainer: true,
+      children: [{ id: 3, name: 'Child', coverUrl: '/covers/child.jpg' }] },
   ] });
   assert.match(body.html, /class="book-modal-cover" src="\/covers\/book\.jpg"/);
   assert.match(body.html, /class="book-modal-cover" src="\/covers\/anthology\.jpg"/);
+  assert.match(body.html, /data-cover-preview-url="\/covers\/book\.jpg" data-cover-preview-title="Book"/);
+  assert.match(body.html, /data-cover-preview-url="\/covers\/anthology\.jpg" data-cover-preview-title="Anthology"/);
+  assert.doesNotMatch(body.html, /data-cover-preview-url="\/covers\/child\.jpg"/);
 });
 
 test('series show role labels only when editing another owner\'s series', () => {

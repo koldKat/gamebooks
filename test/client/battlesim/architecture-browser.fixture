@@ -135,6 +135,10 @@ for(const id of BOOK_IDS){
     check(/[А-Яа-я]/.test(title),'Bulgarian book has Bulgarian simulator title '+id+':'+title);
     check(!/\b(?:Character|Encounter|Programs|Save|Full Moon|Alpha versus Omega)\b/.test(overlay.textContent),'no English UI in Bulgarian simulator '+id);
   }
+  if(id===4689) {
+    check(overlay.querySelector('.inv-modal-title').textContent.includes('Money and Gangsters 3'),'English edition simulator title');
+    check(!/[А-Яа-я]/.test(overlay.textContent),'English edition simulator labels');
+  }
   if ([4496, 4498, 4499, 4502, 4503, 4505, 4507, 4508, 4510, 4513, 4515, 4516, 4519, 4521, 4522, 4524, 4527].includes(id) && !PRESENTATION_ONLY) {
     const expected = id === 4496
       ? {language:'de', title:'Der Krieg der Schatten', modes:'Nahkampf|Feuergefecht|Fahrzeugkampf|Standardgefechte', company:'Vulkan'}
@@ -3178,8 +3182,8 @@ for(const id of BOOK_IDS){
     check(current().character.endurance===17&&current().character.silver===29&&current().character.extension.keep&&current().fight.extension.keep,'Desert naval victory preserves all unrelated character and legacy battle fields');
     const history=current().history.length;module.render();check(current().history.length===history,'Desert reload does not duplicate victory history');
   }
-  if(id===696){
-    const el=key=>document.getElementById('sim696-'+key), name=el('enemy-pick'), state=()=>app.currentPlaythrough().sim696;
+  if(id===696||id===4685){
+    const key='sim'+id,el=field=>document.getElementById(key+'-'+field), name=el('enemy-pick'), state=()=>app.currentPlaythrough()[key];
     for(const row of rosterSeeds[id]){
       name.value=row.name;name.dispatchEvent(new FocusEvent('focus'));name.dispatchEvent(new Event('input',{bubbles:true}));
       let option;
@@ -7574,7 +7578,7 @@ for(const id of BOOK_IDS){
     el('encounter').dispatchEvent(new Event('change', {bubbles:true}));
     module.render();
   }
-  if([539,548,4290,550,4291,644,658,663,689,690,700].includes(id)){
+  if([539,548,4290,550,4291,644,658,663,689,690,700,4689].includes(id)){
     const el=key=>document.getElementById('sim'+id+'-'+key);
     if(id===644){el('context').value='manual';el('context').dispatchEvent(new Event('change',{bubbles:true}));}
     if(id===663)el('roll').click();
@@ -7619,16 +7623,16 @@ for(const id of BOOK_IDS){
       try{el('step').click();}finally{Math.random=random;}
       check(current().race.status==='loss'&&current().race.enemy===24&&current().race.player===22,'Freeway opponent finishes before another player roll');
     }
-    if(id===700){
+    if(id===700||id===4689){
       fight.outcome='cancelled';el('mode').value='shooting';el('mode').dispatchEvent(new Event('change'));
       const shooting=[...overlay.querySelectorAll('.bsim-opponent-editor')].find(e=>!e.hidden);
       shooting.querySelector('[role="combobox"]').value='Custom gunfighter';
       for(const field of shooting.querySelectorAll('[data-stat]'))field.value=1;
       for(const key of ['weapon-power','weapon-range','weapon-weight','setup-playerCover'])el(key).value=1;
       el('start').click();
-      const next=app.currentPlaythrough().sim700.fight;
+      const next=app.currentPlaythrough()[`sim${id}`].fight;
       check(next.mode==='shooting'&&next.custom&&next.opponents[0].displayName==='Custom gunfighter','custom shooting fight');
-      app.currentPlaythrough().sim700=structuredClone({...app.currentPlaythrough().sim700,
+      app.currentPlaythrough()[`sim${id}`]=structuredClone({...app.currentPlaythrough()[`sim${id}`],
         fight:{...next,pending:{kind:'conversion',reason:'manual-unarmed-stats'}}});module.render();
       const conversion=[...overlay.querySelectorAll('.bsim-opponent-editor')].find(e=>!e.hidden&&e!==shooting);
       check(conversion,'manual melee conversion setup');
@@ -7637,20 +7641,20 @@ for(const id of BOOK_IDS){
       check(conversion.querySelector('[data-stat="endurance"]').value==='15','stat edits preserve manual conversion draft');
     }
   }
-  if(id===700){
+  if(id===700||id===4689){
     const defs=await import('REPO/public/js/battlesim/books/700/definition.js');
-    const el=key=>document.getElementById('sim700-'+key),current=()=>app.currentPlaythrough().sim700;
-    app.currentPlaythrough().sim700=structuredClone({...current(),fight:null,decision:null,
+    const el=key=>document.getElementById(`sim${id}-`+key),current=()=>app.currentPlaythrough()[`sim${id}`];
+    app.currentPlaythrough()[`sim${id}`]=structuredClone({...current(),fight:null,decision:null,
       character:{...defs.PLAYER_DEFAULTS,strength:100,dexterity:100,speed:100,damageCode:100,endurance:17},
       setup:{mode:'unarmed',encounter:'102',count:'2'}});module.render();
     check([...el('count').options].map(o=>o.value).join(',')==='1,2','Gangsters preset count choices derive from roster');
     el('start').click();check(current().fight.opponents.length===2&&current().fight.enemy.damageCode===12,'Gangsters loaded opening damage for two pursuers');
     current().fight.rounds=4;current().fight.enemy.endurance=3;current().fight.extension={keep:true};
-    app.currentPlaythrough().sim700=JSON.parse(JSON.stringify(current()));module.render();const saved=JSON.stringify(current().fight);module.render();
+    app.currentPlaythrough()[`sim${id}`]=JSON.parse(JSON.stringify(current()));module.render();const saved=JSON.stringify(current().fight);module.render();
     check(JSON.stringify(current().fight)===saved,'Gangsters rendering preserves saved wounds and phase');
     overlay.querySelector('[data-action="begin"]').click();overlay.querySelector('[data-action="force"]').click();
     check(current().fight.enemyIndex===1&&current().fight.enemy.damageCode===8&&current().fight.rounds===5&&current().character.endurance===17&&current().fight.extension.keep,'Gangsters saved victory loads next damage without losing rounds, wounds or extension');
-    app.currentPlaythrough().sim700=structuredClone({...current(),fight:null,setup:{mode:'unarmed',encounter:'193'}});module.render();
+    app.currentPlaythrough()[`sim${id}`]=structuredClone({...current(),fight:null,setup:{mode:'unarmed',encounter:'193'}});module.render();
     check(!!el('wounded')&&!el('count'),'Gangsters wounded variant control comes from roster');
     el('encounter').value='177';el('encounter').dispatchEvent(new Event('change'));
     check(!!el('douglas')&&!el('wounded'),'Gangsters ally multiplier control comes from metadata');

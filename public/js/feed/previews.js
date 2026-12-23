@@ -1,6 +1,7 @@
 import { coverThumbnailUrl } from '../covers/thumbnail.js';
 import { escapeHtml } from '../core/util.js';
 import { t } from '../i18n.js';
+import { feedPreviewWidth } from '../ui-helpers/tooltip.js';
 
 let _previewLoadCleanup = null;
 let _previewSize = null;
@@ -48,12 +49,6 @@ function _positionFeedPreview(preview, ev) {
   preview.style.transform = `translate(${x}px, ${y}px)`;
 }
 
-function _feedHoverThumbWidth() {
-  const thumb = document.querySelector('#covers-grid .cover-thumb');
-  const width = Math.round(thumb?.getBoundingClientRect?.().width || 0);
-  return width > 0 ? width : 90;
-}
-
 export function bindFeedPreviews(el) {
   // Hover image previews (desktop only - touch devices have no reliable mouseleave)
   const preview = document.getElementById('feed-img-preview');
@@ -67,7 +62,7 @@ export function bindFeedPreviews(el) {
     const userTitle = item.dataset.userTitle || '';
     const showPreview = ev => {
       _clearPreviewLoad();
-      const thumbWidth = _feedHoverThumbWidth();
+      const thumbWidth = feedPreviewWidth();
       if (url) {
         previewImg.decoding = 'async';
         previewImg.src = url;

@@ -4,9 +4,10 @@ import { createRosterLoader } from '../../roster-data.js';
 export const definition = Object.freeze({
   "id": 696,
   "title": "Вампирите на Флавия: Вкусът на кръвта",
-  "family": "standalone",
+  "family": "taste-of-blood",
   "stateKey": "sim696",
-  "i18nPrefix": "battlesim696"
+  "i18nPrefix": "battlesim696",
+  "language": "bg"
 });
 
 export let CREATURE_ATTRIBUTES = {};

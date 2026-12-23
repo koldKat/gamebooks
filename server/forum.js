@@ -130,8 +130,7 @@ function shell(title, description, canonical, bodyHtml) {
   <link rel="stylesheet" href="/css/pages/forum.css">
 </head>
 
-<body>
-<script>if (localStorage.getItem('reduce-motion') === '1') document.body.classList.add('reduce-motion');</script>
+<body class="reduce-motion">
 ${bodyHtml}
 <script>
 (function() {

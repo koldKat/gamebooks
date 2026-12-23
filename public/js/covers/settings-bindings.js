@@ -2,7 +2,7 @@ import { coverLanguageCodes, coverLanguageFlag } from './search-filters.js';
 import { syncCoverLanguageSettings, _coverTooltipTitlePercent } from './filters.js';
 import { _refreshCoversDisplay } from './grid.js';
 import { _finishLandingBgDrag, _applyLandingBgPosition, _canDragLandingBg, _updateLandingBgDragUi } from './background.js';
-import { _applyCoverTooltipTitlePrefs, _persistCoverTooltipPrefs, _applyReduceMotionPref, _persistReduceMotionPref, _applyFeedDayCoversPref, _persistFeedDayCoversPref, _applyFeedGlassCardsPref, _persistFeedGlassCardsPref, _applyLandingBgHiddenPref, _persistLandingBgHiddenPref, _applyLandingCoverSourcePrefs, _persistLandingCoverSourcePref, _toggleCoverTooltipSettings } from './prefs.js';
+import { _applyCoverTooltipTitlePrefs, _persistCoverTooltipPrefs, _applyReduceMotionPref, _applyFeedDayCoversPref, _persistFeedDayCoversPref, _applyFeedGlassCardsPref, _persistFeedGlassCardsPref, _applyLandingBgHiddenPref, _persistLandingBgHiddenPref, _applyLandingCoverSourcePrefs, _persistLandingCoverSourcePref, _toggleCoverTooltipSettings } from './prefs.js';
 import { coversState } from './state.js';
 import { getToken } from '../core/state.js';
 import { t } from '../i18n.js';
@@ -85,12 +85,6 @@ export function _initCoverSettings() {
   document.getElementById('cover-tooltip-bold-cb')?.addEventListener('change', e => {
     coversState._coverTooltipTitleBold = !!e.target.checked;
     _persistCoverTooltipPrefs();
-  });
-  document.getElementById('reduce-motion-cb')?.addEventListener('change', e => {
-    coversState._reduceMotion = !!e.target.checked;
-    _persistReduceMotionPref();
-    // The 60s landing rotation keeps running either way (reduce-motion only
-    // calms the transition via CSS) - nothing to start/stop here.
   });
   document.getElementById('feed-day-covers-cb')?.addEventListener('change', e => {
     coversState._feedDayCovers = !!e.target.checked;

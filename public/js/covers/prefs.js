@@ -32,17 +32,9 @@ export function _persistCoverTooltipPrefs() {
 }
 
 export function _applyReduceMotionPref() {
-  document.body.classList.toggle('reduce-motion', !!coversState._reduceMotion);
-  const cb = document.getElementById('reduce-motion-cb');
-  if (cb) cb.checked = !!coversState._reduceMotion;
-}
-
-export function _persistReduceMotionPref() {
-  localStorage.setItem('reduce-motion', coversState._reduceMotion ? '1' : '0');
-  _applyReduceMotionPref();
-  if (getToken()) {
-    coversState._hooks.savePrefs?.({ reduceMotion: coversState._reduceMotion ? '1' : '0' });
-  }
+  coversState._reduceMotion = true;
+  document.body.classList.toggle('reduce-motion', true);
+  try { localStorage.setItem('reduce-motion', '1'); } catch {}
 }
 
 export function _applyFeedDayCoversPref() {
@@ -133,7 +125,7 @@ export function resetGuestCoversPrefs() {
     hideNsfwBooks: '1', coverDisplayLanguages: null, coverDisplayLanguageDefaults: null,
     coverTooltipTitlePct: '100', coverTooltipTitleBold: '0',
     landingCoverSource: 'public', landingCoverPos: {},
-    feedDayCovers: '1', feedGlassCards: '1', reduceMotion: '0',
+    feedDayCovers: '1', feedGlassCards: '1', reduceMotion: '1',
     disableFloaties: '0', seasonalEvents: '1',
   });
   refreshLandingCoverVisibility();
@@ -169,11 +161,7 @@ export function setCoversPrefsState(p) {
     coversState._landingCoverSource = p.landingCoverSource === 'mine' ? 'mine' : 'public';
     localStorage.setItem('landing-cover-source', coversState._landingCoverSource);
   }
-  if ('reduceMotion' in p) {
-    coversState._reduceMotion = p.reduceMotion === '1';
-    localStorage.setItem('reduce-motion', coversState._reduceMotion ? '1' : '0');
-    _applyReduceMotionPref();
-  }
+  _applyReduceMotionPref();
   if ('feedDayCovers' in p) {
     coversState._feedDayCovers = p.feedDayCovers !== '0';
     localStorage.setItem('feed-day-covers', coversState._feedDayCovers ? '1' : '0');

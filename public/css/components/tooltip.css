@@ -39,6 +39,13 @@
   object-fit: cover;
   border-radius: 4px;
 }
+#app-tooltip.tip-feed-author-portrait {
+  padding: 0;
+  border-radius: 6px;
+}
+#app-tooltip.tip-feed-author-portrait .tooltip-author-portrait {
+  border-radius: 5px;
+}
 .book-modal-author-name,
 .announcement-author {
   border: 0;
