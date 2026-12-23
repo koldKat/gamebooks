@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '../core/date-format.js';
 // Display announcement history only when the header version is clicked.
 import { formatAnnBody } from './formatting.js';
 import { escapeHtml } from '../core/util.js';
@@ -52,7 +53,7 @@ export function openChangelog() {
         const article = document.createElement('article');
         article.className = 'changelog-entry';
         const date = new Date(item.published_at * 1000);
-        article.innerHTML = `<h3>${escapeHtml(item.title)}</h3><time datetime="${date.toISOString()}">${escapeHtml(date.toLocaleDateString(undefined, { dateStyle: 'long' }))}</time><div class="feed-ann-body">${formatAnnBody(item.body, item.bookCovers, item.authorPortraits)}</div>`;
+        article.innerHTML = `<h3>${escapeHtml(item.title)}</h3><time datetime="${date.toISOString()}">${escapeHtml(formatDisplayDate(date))}</time><div class="feed-ann-body">${formatAnnBody(item.body, item.bookCovers, item.authorPortraits)}</div>`;
         body.append(article);
       }
       if (!body.querySelector('article')) {

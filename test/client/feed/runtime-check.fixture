@@ -149,7 +149,7 @@ if (!baseline) {
     assert.match(renderFeedTime(1780653600000), /<time.*datetime="2026-06-05T10:00:00.000Z"/);
     assert.match(renderFeedTime(1780653600000), /data-tooltip-focus tabindex="0"/);
     assert.doesNotMatch(renderFeedTime(1780653600000, { insideButton: true }), /tabindex/);
-    assert.equal(now.dataset.tooltip, new Date(now.dateTime).toLocaleString());
+    assert.equal(now.dataset.tooltip, '02-oct-2026 11:59:30');
     assert.equal(now.title, undefined);
     feed.getClientRects = () => [{}];
     feed.queries.set(selector, [minutes]);

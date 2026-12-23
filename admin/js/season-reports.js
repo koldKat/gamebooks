@@ -1,3 +1,4 @@
+import { formatDisplayDateTime } from '/js/core/date-format.js';
 // Display the permanent admin-pool payout record for each finished seasonal event.
 import { api } from './core.js';
 
@@ -26,9 +27,7 @@ export async function loadSeasonReports() {
       const summary = element('summary');
       summary.append(element('strong', `${report.name} · ${report.startsOn} to ${report.endsOn}`),
         element('span', `${report.paidGc.toLocaleString()} GC paid · ${report.status === 'paid' ? `${report.recipientCount} players` : 'Skipped: insufficient admin pool'}`));
-      const processed = new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'Europe/Sofia', dateStyle: 'medium', timeStyle: 'short',
-      }).format(new Date(report.processedAt * 1000));
+      const processed = formatDisplayDateTime(report.processedAt * 1000, { timeZone: 'Europe/Sofia' });
       details.append(summary, element('p', `Processed ${processed} (Sofia). ${report.status === 'paid'
         ? `${report.paidGc.toLocaleString()} gold coins deducted from the admin pool.`
         : `The event required ${report.eligibleGc.toLocaleString()} GC. No coins were deducted; this payout was permanently skipped.`}`));

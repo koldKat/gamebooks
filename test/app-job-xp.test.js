@@ -73,18 +73,22 @@ test('app job progression mirrors app XP thresholds and includes players without
 
 test('the aggregate App XP endpoint uses the existing viewer permission', async () => {
   const source = fs.readFileSync('server/routes/feedback.js', 'utf8');
-  const { testerAccountIds } = require('../server/tester-accounts');
+  const { testerAccountIds, isTesterAccount } = require('../server/tester-accounts');
+  const authSource = fs.readFileSync('server/db/auth.js', 'utf8');
+  const permission = vm.createContext({ isUserAdmin: id => id === 1, isTesterAccount });
+  vm.runInContext(authSource.slice(authSource.indexOf('function canSeeAppXp('), authSource.indexOf('function getAdminUsername(')), permission);
+  assert.equal(isTesterAccount(26), false);
   const context = vm.createContext({
     authenticate: req => req.userId,
     db: {
-      canSeeAppXp: id => id === 1 || testerAccountIds.includes(id),
+      canSeeAppXp: permission.canSeeAppXp,
       getAppXpSummary: () => ({ jobLevel: 1 }),
     },
     send: (response, status, data) => Object.assign(response, { status, data }),
   });
   vm.runInContext(source.slice(source.indexOf('async function handleGetAppXpSummary('),
     source.indexOf('async function handleGetMyFeedback(')), context);
-  for (const [userId, status] of [[1, 200], ...testerAccountIds.map(id => [id, 200]), [99, 403]]) {
+  for (const [userId, status] of [[1, 200], ...testerAccountIds.map(id => [id, 200]), [26, 200], [99, 403]]) {
     const response = {};
     await context.handleGetAppXpSummary({ userId }, response);
     assert.equal(response.status, status);

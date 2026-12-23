@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '../../../core/date-format.js';
 import { POTIONS, MAX_PROVISIONS, PROVISIONS_HEAL, RUM_STAMINA_BONUS, RUM_LUCK_BONUS, MAGICSWORD_SKILL_BONUS, RIVERSWORD_SKILL_BONUS, HELMET_SKILL_BONUS, INVIS_SKILL_BONUS, INVIS_PLAYER_DMG, HOLYWATER_STAMINA_PENALTY, HOLYWATER_SKILL_PENALTY, HOLYWATER_LUCK_BONUS } from './definition.js';
 import { createState } from './state.js';
 import { createCombat } from './combat.js';
@@ -116,7 +117,7 @@ function _renderHistory() {
   listEl.innerHTML = d.history.slice().reverse().map(h => {
     const icon   = h.outcome === 'win' ? SVG_TROPHY : SVG_SKULL;
     const result = h.outcome === 'win' ? t('battlesim198.history.won') : t('battlesim198.history.lost');
-    const date   = new Date(h.ts).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const date   = formatDisplayDate(h.ts);
     return `<div class="bsim-history-row">
       <span>${icon} ${escapeHtml(h.enemy)} - ${result}</span>
       <span class="bsim-history-meta">STAMINA ${h.playerStamina}/${h.playerStaminaMax} · ${date}</span>

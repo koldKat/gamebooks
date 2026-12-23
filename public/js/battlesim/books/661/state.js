@@ -2,12 +2,12 @@
 export function createState(getContext) {
 // BEGIN EXTRACTED RULES
 function _data() {
-  const { currentPlaythrough } = getContext();
+  const { currentPlaythrough, stateKey } = getContext();
 
   const pt = currentPlaythrough();
   if (!pt) return null;
-  if (!pt.sim661) {
-    pt.sim661 = {
+  if (!pt[stateKey]) {
+    pt[stateKey] = {
       player: {
         sila: 0, lovkost: 0, barzina: 0, umenie: 0,
         formType: 'rock', formSila: 0, formLovkost: 0, formBarzina: 0,
@@ -21,7 +21,7 @@ function _data() {
       history: [],
     };
   }
-  const d = pt.sim661;
+  const d = pt[stateKey];
   if (d.roundsThisBattle === undefined) d.roundsThisBattle = 0;
   if (!d.log) d.log = [];
   if (!d.history) d.history = [];

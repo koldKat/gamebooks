@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '/js/core/date-format.js';
 import { loadingHtml } from '/js/ui-helpers/loading.js';
 // Series editing and deletion; deletion unlinks books.
 
@@ -22,7 +23,7 @@ export function renderSeriesTable(series) {
     appendCell(tr, s.created_by_username || '-');
     appendCell(tr, badge(s.book_count, s.book_count > 0 ? 'badge-green' : 'badge-grey'));
     appendCell(tr, s.is_public ? badge('Public','badge-green') : badge('Private','badge-grey'));
-    appendCell(tr, s.created_at ? new Date(s.created_at * 1000).toLocaleDateString() : '-');
+    appendCell(tr, s.created_at ? formatDisplayDate(s.created_at * 1000) : '-');
     const descTd = tr.insertCell();
     descTd.style.cssText = 'max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9ca3af;font-size:0.8rem';
     descTd.textContent = s.description || '-';

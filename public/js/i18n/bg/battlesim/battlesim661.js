@@ -1,5 +1,10 @@
 // Bulgarian source-book translations: simulator 661.
 export default {
+    'battlesim661.ui.short_sila': 'С',
+    'battlesim661.ui.short_lovkost': 'Л',
+    'battlesim661.ui.short_barzina': 'Б',
+    'battlesim661.ui.short_umenie': 'У',
+
     'battlesim661.ui.title':          'Симулатор - Сенките на мрака',
     'battlesim661.ui.you':            'Ти',
     'battlesim661.ui.enemy':          'Противник',

@@ -1,4 +1,5 @@
 'use strict';
+const { formatDisplayDate } = require('../../public/js/core/date-format.js');
 
 // Unauthenticated profile/run APIs and public SSR pages.
 
@@ -178,7 +179,7 @@ function servePublicFeedPage(req, res) {
     const s = d.toDateString();
     if (s === todayStr) return 'Today';
     if (s === yestStr)  return 'Yesterday';
-    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    return formatDisplayDate(d);
   }
   const groups = [];
   let lastLabel = null;

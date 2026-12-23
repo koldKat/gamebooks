@@ -1,3 +1,4 @@
+import { formatDisplayDateTime } from '../core/date-format.js';
 // Render activity timestamps and keep their relative labels current without re-rendering the feed.
 import { t } from '../i18n.js';
 
@@ -17,7 +18,7 @@ function refreshLabels(root) {
     const minutes = Math.max(0, Math.floor((now - Date.parse(time.dateTime)) / 60000));
     const age = formatAge(minutes);
     if (time.textContent !== age) time.textContent = age;
-    if (!time.dataset.tooltip) time.dataset.tooltip = new Date(time.dateTime).toLocaleString();
+    if (!time.dataset.tooltip) time.dataset.tooltip = formatDisplayDateTime(time.dateTime, { seconds: true });
   }
 }
 

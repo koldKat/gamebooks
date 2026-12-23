@@ -256,6 +256,8 @@ public/js/battlesim/
 
 Desktop and mobile load simulator modules and translations lazily. Launcher registration, the database availability flag, and XP-history registration must agree. `scripts/check-battlesim-registration.js` checks installed registration.
 
+The Shadows of Darkness editions share the same form-comparison panel and combat rules, with independent translation namespaces, database opponent rosters and saved-state keys. Encounter-specific totals and outcomes remain player-controlled.
+
 The Serpent King editions share the same combat engine, panel factory, and canonical database roster. Each edition retains its own panel identity, translation namespace, and saved-state key.
 
 The Castle of the Goblins editions use a shared Strength-ratio combat engine. Each edition reads its own opponent roster and stores combat history under its own existing or newly assigned run-state key.

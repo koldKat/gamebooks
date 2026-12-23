@@ -8,6 +8,7 @@ import { initGraphBindings } from './graph-bindings.js';
 import { initDialogBindings } from './dialog-bindings.js';
 import { initRouting } from './routing.js';
 import { initVideoModal } from './video.js';
+import { initLoginPromoGraph } from './login-promo-graph.js';
 
 export async function initApp() {
   // Preserve startup order: all hooks and bindings precede initial navigation.
@@ -20,5 +21,6 @@ export async function initApp() {
   initGraphBindings();
   initDialogBindings(openForumModal);
   initVideoModal();
+  initLoginPromoGraph();
   await initRouting();
 }

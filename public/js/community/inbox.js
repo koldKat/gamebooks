@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '../core/date-format.js';
 import { loadingHtml } from '../ui-helpers/loading.js';
 // inbox.js - Inbox thread list, conversation view, and reply UI
 
@@ -12,21 +13,10 @@ let _currentThreadId = null;
 let _pendingAttIds   = [];
 let _attSession      = 0;
 
-const inboxDateFormat = new Intl.DateTimeFormat('en-US', {
-  day: '2-digit', month: 'short', year: 'numeric',
-});
-
-function formatInboxDate(date) {
-  const { day, month, year } = Object.fromEntries(
-    inboxDateFormat.formatToParts(date).map(({ type, value }) => [type, value]),
-  );
-  return `${day}-${month.toLowerCase()}-${year}`;
-}
-
 function renderThreadDates(thread) {
   const updatedAt = thread.messages?.at(-1)?.created_at ?? thread.created_at;
-  const created = formatInboxDate(new Date(thread.created_at * 1000));
-  const updated = formatInboxDate(new Date(updatedAt * 1000));
+  const created = formatDisplayDate(new Date(thread.created_at * 1000));
+  const updated = formatDisplayDate(new Date(updatedAt * 1000));
   return `<span>${escapeHtml(t('inbox.thread_created', { date: created }))}</span>
           <span>${escapeHtml(t('inbox.thread_updated', { date: updated }))}</span>`;
 }
@@ -85,7 +75,7 @@ function _renderConversation(thread) {
     return `
     <div class="inbox-msg inbox-msg--${m.sender}">
       <div class="inbox-msg-body">${_formatMsgBody(m.body)}${_renderAttachments(m.attachments)}</div>
-      <div class="inbox-msg-time">${m.admin_username ? escapeHtml(m.admin_username) + ' · ' : ''}${formatInboxDate(date)} ${time}</div>
+      <div class="inbox-msg-time">${m.admin_username ? escapeHtml(m.admin_username) + ' · ' : ''}${formatDisplayDate(date)} ${time}</div>
     </div>`;
   }).join('');
   requestAnimationFrame(() => { msgs.scrollTop = msgs.scrollHeight; });

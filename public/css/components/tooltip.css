@@ -23,7 +23,7 @@
   line-height: 1.6;
 }
 #app-tooltip.tip-age-rating {
-  max-width: min(299px, calc(100vw - 40px));
+  max-width: min(344px, calc(100vw - 40px));
 }
 #app-tooltip.tip-author-portrait,
 #app-tooltip.tip-author-portrait.tip-interactive {

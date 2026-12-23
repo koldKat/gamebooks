@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '../../../core/date-format.js';
 import { currentPlaythrough, saveState, apiFetch } from "../../run-context.js";
 import { showAlert } from "../../../ui-helpers/confirm.js";
 import { getPlayBtnRow } from "../../../play/charsheet.js";
@@ -68,7 +69,7 @@ export function createHouseOfHellPanel(definition, roster) {
     listEl.innerHTML = d.history.slice().reverse().map(h => {
       const icon   = h.outcome === 'win' ? SVG_TROPHY : SVG_SKULL;
       const result = h.outcome === 'win' ? t('houseOfHell.history.won') : t('houseOfHell.history.lost');
-      const date   = new Date(h.ts).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const date   = formatDisplayDate(h.ts);
       return `<div class="bsim-history-row">
         <span>${icon} ${escapeHtml(h.enemy)} - ${result}</span>
         <span class="bsim-history-meta">STAMINA ${h.playerStamina}/${h.playerStaminaMax} · ${date}</span>

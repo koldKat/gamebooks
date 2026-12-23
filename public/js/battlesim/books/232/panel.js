@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '../../../core/date-format.js';
 import { definition, POTIONS, MAX_PROVISIONS, PROVISIONS_HEAL, SIDE_WOUND_DMG } from './definition.js';
 import { createState } from './state.js';
 import { createCombat } from './combat.js';
@@ -81,7 +82,7 @@ export function createArmiesOfDeathPanel({ id: bookId, stateKey, i18nPrefix, lan
     listEl.innerHTML = d.history.slice().reverse().map(h => {
       const icon   = h.outcome === 'win' ? SVG_TROPHY : SVG_SKULL;
       const result = h.outcome === 'win' ? t('battlesim232.history.won') : t('battlesim232.history.lost');
-      const date   = new Date(h.ts).toLocaleDateString(language === 'bg' ? 'bg-BG' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const date   = formatDisplayDate(h.ts);
       const remaining = h.alliesInitial === undefined
         ? `${t('battlesim232.ui.stamina')} ${h.playerStamina}/${h.playerStaminaMax}`
         : `${t('battlesim232.skirmish.allies')} ${h.allies}/${h.alliesInitial}`;

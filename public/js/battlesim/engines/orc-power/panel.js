@@ -6,7 +6,6 @@ import { orcAttack, orcMagic, orcMove, nextOrcTurn } from './core.js';
 import { parseOrcStat, formatOrcStat, parseOrcInteger } from './fields.js';
 import { createOpponentEditor } from '../../opponents.js';
 
-const ID = 'sim654';
 const stats = ['attack', 'defence', 'shooting', 'damage', 'life', 'magicPower', 'magicDamage'];
 const equipment = ['armour', 'weaponAttack', 'weaponShooting', 'weaponDamage'];
 const editStats = ['attack', 'defence', 'shooting', 'magicPower'];
@@ -16,13 +15,15 @@ const escape = value => String(value).replace(/[&<>"']/g,
   c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 
 export function createOrcPowerPanel({ document, t, getRun, getBookId, saveState,
-  showAlert, showConfirm, getButtonRow, registerShortcut = () => {} }) {
-  const tk = (key, params) => t('battlesim654.' + key, params);
+  showAlert, showConfirm, getButtonRow, registerShortcut = () => {}, definition = { id: 654, stateKey: 'sim654', i18nPrefix: 'battlesim654', language: 'bg' } }) {
+  const { id: bookId, stateKey: ID, i18nPrefix, language } = definition;
+  const opponentNameKey = language === 'bg' ? 'battlesim.editor.bg.name' : 'battlesim.editor.name';
+  const tk = (key, params) => t(i18nPrefix + '.' + key, params);
   const el = key => document.getElementById(ID + '-' + key);
   const busy = game => game?.fight?.status === 'fighting';
   let shownRun, figureName;
   function data() {
-    if (Number(getBookId()) !== 654) return null;
+    if (Number(getBookId()) !== bookId) return null;
     const run = getRun();
     return run ? run[ID] ||= { ...newOrcGame(), setup:{}, log:[] } : null;
   }
@@ -41,7 +42,7 @@ export function createOrcPowerPanel({ document, t, getRun, getBookId, saveState,
     if (!original) return;
     try {
       const draft = structuredClone(original), result = update(draft) || draft;
-      if (run !== getRun() || Number(getBookId()) !== 654) return;
+      if (run !== getRun() || Number(getBookId()) !== bookId) return;
       result.log = (result.log || []).slice(-100);
       run[ID] = result; saveState(); render();
     } catch (_) { showAlert(tk('invalid')); }
@@ -143,9 +144,9 @@ export function createOrcPowerPanel({ document, t, getRun, getBookId, saveState,
     overlay.id = ID + '-overlay'; overlay.className = 'inv-overlay';
     overlay.innerHTML = `<div class="inv-modal bsim-modal bsim-compact-form"><div class="inv-modal-hdr"><span class="inv-modal-title">${escape(tk('title'))}</span><button class="inv-close-btn" id="${ID}-close" aria-label="${escape(t('btn.close'))}">&times;</button></div><div class="bsim-body"><div class="bsim-col bsim-col-left"><p>${escape(tk('note'))}</p><div id="${ID}-setup"><details><summary>${escape(tk('addFigure'))}</summary>${select('template', ORC_FIGURES.map(figure => figure.id), 'figure.')}${select('side', ['player','enemy'])}${stats.map(key => input(key)).join('')}${equipment.map(key => input(key, 0)).join('')}${button('add')}</details>${select('mode', ['tactical','strategic'])}${select('first', [])}${button('start')}</div><div id="${ID}-figures"></div><div class="bsim-status" id="${ID}-status"></div>${select('target', [])}${select('kind', ['melee','shoot','throw'])}${select('attackerMarker', markers, 'marker.')}${select('defenderMarker', markers, 'marker.')}${check('legal')}${check('weaponAvailable')}<div class="bsim-btn-row">${button('attackButton')}${button('move')}${button('leave')}</div><details><summary>${escape(tk('magic'))}</summary><p>${escape(tk('magicNote'))}</p>${input('modifier')}${input('spellDamage')}${check('spellAvailable')}${button('magicButton')}</details>${select('next', [])}<div class="bsim-btn-row">${button('nextTurn')}${button('cancel')}</div><details><summary>${escape(tk('adjust'))}</summary><p>${escape(tk('adjustNote'))}</p>${select('editFigure', [])}${editStats.map(key => input('edit-' + key)).join('')}${editNumbers.map(key => input('edit-' + key)).join('')}${select('edit-side', ['player','enemy'])}${check('edit-petrified')}${check('edit-removed')}${check('editConfirmed')}${button('applyEdit')}</details></div><div class="bsim-col bsim-col-right"><details class="bsim-history"><summary>${escape(tk('history'))}</summary><div class="bsim-history-list" id="${ID}-history"></div></details><div class="bsim-log" id="${ID}-log"></div></div></div></div>`;
     document.body.appendChild(overlay);
-    el('template').insertAdjacentHTML('afterbegin', `<option value="custom">${escape(t('battlesim.editor.bg.name'))}</option>`);
+    el('template').insertAdjacentHTML('afterbegin', `<option value="custom">${escape(t(opponentNameKey))}</option>`);
     el('template').value = 'custom';
-    figureName = createOpponentEditor({document, id: ID, t, language: 'bg', fields: [],
+    figureName = createOpponentEditor({document, id: ID, t, language, fields: [],
       presets: ORC_FIGURES.map(figure => ({id: figure.id, displayName: tk('figure.' + figure.id)})),
       onSelect(figure) { el('template').value = figure.id; fillTemplate(); }});
     figureName.fixCount(true); el('template').before(figureName.element);
@@ -173,7 +174,7 @@ export function createOrcPowerPanel({ document, t, getRun, getBookId, saveState,
     el('setup').addEventListener('change', () => { if (!busy(data())) action(snapshot); });
     el('add').addEventListener('click', () => action(game => {
       const next = addOrcGameFigure(game, el('template').value, { side:el('side').value,
-        displayName: figureName.read()[0].displayName || t('battlesim.editor.bg.name'),
+        displayName: figureName.read()[0].displayName || t(opponentNameKey),
         stats:Object.fromEntries(stats.map(key => [key, parseOrcStat(el(key).value)])),
         equipment:Object.fromEntries(equipment.map(key => [key, number(key, key !== 'weaponDamage')])),
       });

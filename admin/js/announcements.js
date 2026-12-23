@@ -1,3 +1,4 @@
+import { formatDisplayDateTime } from '/js/core/date-format.js';
 // Announcements: draft, publish, pin, and edit controls.
 
 import { api, mkBtn, showConfirm, showAlert, matchesQuery, renderPaged, _pageState } from './core.js';
@@ -30,7 +31,7 @@ function annFormatBody(s) {
 }
 
 function annFmt(ts) {
-  return ts ? new Date(ts * 1000).toLocaleString('en-GB', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '-';
+  return ts ? formatDisplayDateTime(ts * 1000) : '-';
 }
 
 function annResetCompose() {

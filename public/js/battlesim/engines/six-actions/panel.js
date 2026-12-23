@@ -5,19 +5,19 @@ import { newSixActionsCharacter, sixActionsCheck, startSixActionsFight,
   sixActionsRound, sixActionsPostCheck } from './core.js';
 import { SIX_ACTIONS_FIGHTS, SIX_ACTIONS_CHECKS, SIX_ACTIONS_WEAPONS, SIX_ACTIONS_RULES } from './roster.js';
 
-const ID = 'sim658';
 const escape = value => String(value).replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const contexts = [...SIX_ACTIONS_FIGHTS, ...SIX_ACTIONS_CHECKS].sort((a, b) => a.section - b.section);
 
 export function createSixActionsPanel({ document, t, getRun, getBookId, saveState,
-  showAlert, showConfirm, getButtonRow, registerShortcut = () => {} }) {
-  const tk = (key, params) => t('battlesim658.' + key, params);
+  showAlert, showConfirm, getButtonRow, registerShortcut = () => {}, definition = { id: 658, stateKey: 'sim658', i18nPrefix: 'battlesim658', language: 'bg' } }) {
+  const { id: bookId, stateKey: ID, i18nPrefix, language } = definition;
+  const contexts = [...SIX_ACTIONS_FIGHTS, ...SIX_ACTIONS_CHECKS].sort((a, b) => a.section - b.section);
+  const tk = (key, params) => t(i18nPrefix + '.' + key, params);
   const el = key => document.getElementById(ID + '-' + key);
   const busy = game => ['fighting', 'post-check'].includes(game?.fight?.status);
   let shownRun, customSetup;
   function data() {
-    if (Number(getBookId()) !== 658) return null;
+    if (Number(getBookId()) !== bookId) return null;
     const run = getRun();
     return run ? run[ID] ||= { character: newSixActionsCharacter(), fight: null,
       history: [], log: [], setup: {} } : null;
@@ -42,7 +42,7 @@ export function createSixActionsPanel({ document, t, getRun, getBookId, saveStat
     try {
       const next = structuredClone(original);
       update(next);
-      if (run !== getRun() || Number(getBookId()) !== 658) return;
+      if (run !== getRun() || Number(getBookId()) !== bookId) return;
       if (next.fight) {
         next.character = structuredClone(next.fight.character);
         if (!next.fight.recorded && ['win', 'loss'].includes(next.fight.status)) {
@@ -132,7 +132,7 @@ export function createSixActionsPanel({ document, t, getRun, getBookId, saveStat
     overlay.id = ID + '-overlay'; overlay.className = 'inv-overlay';
     overlay.innerHTML = `<div class="inv-modal bsim-modal bsim-compact-form"><div class="inv-modal-hdr"><span class="inv-modal-title">${escape(tk('title'))}</span><button class="inv-close-btn" id="${ID}-close" aria-label="${escape(t('btn.close'))}">&times;</button></div><div class="bsim-body"><div class="bsim-col bsim-col-left"><p>${escape(tk('note'))}</p><div id="${ID}-setup">${select('wounds', [0, 1, 2, 3].map(n => [n, 'health.' + n]))}${select('weapon', Object.keys(SIX_ACTIONS_WEAPONS).map(key => [key, 'weapon.' + key]))}${field('bombs', 12)}${field('grenades', 12)}${button('apply')}${select('context', contexts.map(c => [c.section, 'context.' + c.section]))}${field('secondThreshold', '', 12)}${field('remainingEnemies', '', 100)}<p id="${ID}-contextNote"></p>${button('start')}</div><div class="bsim-status" id="${ID}-status"></div>${select('target', [[0, 'firstEnemy'], [1, 'secondEnemy']])}${select('group', [['armour', 'armourGroup'], ['jeep', 'jeepGroup']])}${field('enemyShots', '', 100)}<label class="bsim-checkbox" id="${ID}-grenade-row"><input type="checkbox" id="${ID}-grenade">${escape(tk('grenade'))}</label><div class="bsim-btn-row">${button('step')}${button('postCheck')}${button('cancel')}</div></div><div class="bsim-col bsim-col-right"><details class="bsim-history"><summary>${escape(tk('history'))}</summary><div class="bsim-history-list" id="${ID}-history"></div></details><div class="bsim-log" id="${ID}-log"></div></div></div></div>`;
     document.body.appendChild(overlay);
-    customSetup=createCustomOpponentSetup({document,id:ID,t,getRun,getData:data,selectKey:'context',language:'bg',fixedCount:true,isBusy:busy,
+    customSetup=createCustomOpponentSetup({document,id:ID,t,getRun,getData:data,selectKey:'context',language,fixedCount:true,isBusy:busy,
       fields:sixActionsOpponentFields.map(f=>({...f,label:tk(f.key)})),defaults:{killsPerHit:1,modifier:0},
       presets:SIX_ACTIONS_FIGHTS.filter(f=>!f.kind&&f.enemies).map(f=>({...f,displayName:tk('context.'+f.section),killsPerHit:f.killsPerHit??1,modifier:0})),
     });

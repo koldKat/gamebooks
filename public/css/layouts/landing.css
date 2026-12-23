@@ -735,8 +735,8 @@ body.cover-tooltip-title-bold #cover-tooltip-settings-preview {
   top: 4px;
   right: 4px;
   z-index: 3;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 1px solid rgba(230, 180, 80, 0.34);
   border-radius: 5px;
@@ -854,7 +854,7 @@ body.cover-tooltip-title-bold #cover-tooltip-settings-preview {
   max-width: calc(100% - 8px);
 }
 .cover-fav-btn + .cover-content-tags {
-  right: 36px;
+  right: 30px;
 }
 .cover-thumb--series .cover-content-tags > :is(.cover-series-badge, .book-ft-tag) {
   padding-inline: 2px;
@@ -867,13 +867,19 @@ body.cover-tooltip-title-bold #cover-tooltip-settings-preview {
 .cover-thumb--series .cover-content-tags > :is(.pub-nsfw-tag, .book-adaptation-tag) {
   grid-column: 1 / -1;
 }
+@container (width < 120px) {
+  .cover-content-tags > :is(.pub-nsfw-tag, .book-ft-tag, .book-gte-tag, .book-adaptation-tag, .book-age-tag) {
+    font-size: 0.55rem;
+    padding-inline: 2px;
+  }
+}
 @container (width < 100px) {
   .cover-fav-btn {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
   }
   .cover-fav-btn + .cover-content-tags {
-    right: 30px;
+    right: 26px;
   }
   .cover-thumb--series .cover-content-tags > :is(.cover-series-badge, .book-ft-tag),
   .cover-anthology-badge {

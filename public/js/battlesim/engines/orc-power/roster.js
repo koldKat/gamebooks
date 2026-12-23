@@ -4,7 +4,7 @@ import { createRosterLoader } from '../../roster-data.js';
 
 export let ORC_FIGURES = [];
 export let ORC_MONSTER_FIGURINES = Object.freeze({});
-export const loadRoster = createRosterLoader(654, 'FIGURES', rows => {
+export const createOrcRosterLoader = bookId => createRosterLoader(bookId, 'FIGURES', rows => {
   const support = rows.find(row => row.support)?.support;
   if (!support?.figures?.length || !support.monsterFigurines) throw new Error('Incomplete Orc figure catalog');
   const entries = [...rows, ...support.figures].sort((a,b) => a.index-b.index);
@@ -12,6 +12,8 @@ export const loadRoster = createRosterLoader(654, 'FIGURES', rows => {
   ORC_FIGURES = entries.map(row => row.template);
   ORC_MONSTER_FIGURINES = Object.freeze(support.monsterFigurines);
 });
+
+export const loadRoster = createOrcRosterLoader(654);
 
 const statKeys = new Set(['attack', 'defence', 'shooting', 'damage', 'life', 'magicPower', 'magicDamage']);
 const equipmentKeys = new Set(['armour', 'weaponAttack', 'weaponShooting', 'weaponDamage']);

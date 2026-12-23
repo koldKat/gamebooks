@@ -1,3 +1,4 @@
+import { formatDisplayDateTime } from '/js/core/date-format.js';
 import { coverThumbnailUrl } from '/js/covers/thumbnail.js';
 // User/book drill-down views and the shared gift dialog.
 
@@ -808,7 +809,7 @@ export async function loadUserDetail(userId, edit = false) {
       history.appendChild(el('div', 'label', 'Recent identified rewards'));
       if (identified.length) {
         history.appendChild(currencyTable(['Source', 'Item', 'Date'], identified.map(reward =>
-          [reward.source, reward.name, new Date(reward.timestamp).toLocaleString()])));
+          [reward.source, reward.name, formatDisplayDateTime(reward.timestamp, { seconds: true })])));
       } else {
         history.appendChild(el('p', 'user-trade-empty', 'No identified rewards yet.'));
       }
@@ -818,7 +819,7 @@ export async function loadUserDetail(userId, edit = false) {
       history.appendChild(el('div', 'label', 'Recent wallet gains'));
       if (rewards.length) {
         const rows = rewards.map(reward => {
-          const date = new Date(reward.created_at * 1000).toLocaleString();
+          const date = formatDisplayDateTime(reward.created_at * 1000, { seconds: true });
           let gain = {};
           try { gain = JSON.parse(reward.payload); } catch (_) {}
           return [Number(gain.amount || 0).toLocaleString(), Number(gain.balance || 0).toLocaleString(), date];
@@ -931,7 +932,7 @@ export async function loadUserDetail(userId, edit = false) {
           const row = el('tr', '');
           for (const value of [item.direction === 'buy' ? 'Buy' : 'Sell',
             item[currency].toLocaleString(), item.rate.toLocaleString(), item.gold_coins.toLocaleString(),
-            new Date(item.created_at * 1000).toLocaleString()]) appendCell(row, value);
+            formatDisplayDateTime(item.created_at * 1000, { seconds: true })]) appendCell(row, value);
           body.appendChild(row);
         }
         table.appendChild(body);

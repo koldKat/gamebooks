@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '../core/date-format.js';
 import { loadingHtml } from '../ui-helpers/loading.js';
 // Record visible companions and present the account's animated collection.
 import {apiFetch,getToken} from '../core/state.js';
@@ -244,12 +245,11 @@ async function readCollection(token,reads){
    return;
   }
   if(!simple)body.insertAdjacentHTML('afterbegin','<p class="collectible-error" role="status" hidden></p>');
-  const dateFormat=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeZone:'Europe/Sofia'});
   stopPreviews=createDesignPreviews(body,collected,id=>claim(id,token),id=>{
    const season=Object.entries(cursorDesigns).find(([,entries])=>entries.some(d=>d.id===id))?.[0];
    const event=seasonalEvents.find(e=>e.id===season)?.title.replace(/ event active$/,'')||season;
    const timestamp=data.collectedAt?.[id];
-   return event+(Number.isFinite(timestamp)?'\n'+t('companions.claimed',{date:dateFormat.format(new Date(timestamp))}):'');
+   return event+(Number.isFinite(timestamp)?'\n'+t('companions.claimed',{date:formatDisplayDate(timestamp,{timeZone:'Europe/Sofia'})}):'');
   },simplified?null:(id,visible)=>{
    const entry=cards.get(id);
    if(!entry)return;

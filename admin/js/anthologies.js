@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '/js/core/date-format.js';
 import { loadingHtml } from '/js/ui-helpers/loading.js';
 // Anthology management. Deletion unlinks children via ON DELETE SET NULL.
 
@@ -22,7 +23,7 @@ export function renderAnthologiesTable(anthologies) {
     appendCell(tr, a.created_by_username || '-');
     appendCell(tr, badge(a.child_count, a.child_count > 0 ? 'badge-green' : 'badge-grey'));
     appendCell(tr, a.is_public ? badge('Public','badge-green') : badge('Private','badge-grey'));
-    appendCell(tr, a.created_at ? new Date(a.created_at * 1000).toLocaleDateString() : '-');
+    appendCell(tr, a.created_at ? formatDisplayDate(a.created_at * 1000) : '-');
     const descTd = tr.insertCell();
     descTd.style.cssText = 'max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9ca3af;font-size:0.8rem';
     descTd.textContent = a.description || '-';

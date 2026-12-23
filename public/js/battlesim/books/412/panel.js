@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '../../../core/date-format.js';
 import { definition, COMPANION_RULES, ROSTER } from './definition.js';
 import { createState } from './state.js';
 import { createCombat } from './combat.js';
@@ -74,7 +75,7 @@ function _renderHistory() {
   listEl.innerHTML = d.history.slice().reverse().map(h => {
     const icon = h.outcome === 'win' ? SVG_TROPHY : SVG_SKULL;
     const result = h.outcome === 'win' ? t('battlesim412.history.won') : t('battlesim412.history.lost');
-    const date = new Date(h.ts).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const date = formatDisplayDate(h.ts);
     return `<div class="bsim-history-row"><span>${icon} ${t('battlesim412.history.you')} ${t('battlesim412.history.vs')} ${escapeHtml(h.enemy)} - ${result}</span><span class="bsim-history-meta">${date}</span></div>`;
   }).join('');
 }

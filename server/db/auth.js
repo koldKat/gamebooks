@@ -48,7 +48,8 @@ function isUserAdmin(userId) {
 }
 
 function canSeeAppXp(userId) {
-  return isUserAdmin(userId) || isTesterAccount(userId);
+  // Retning has access to aggregate app progression, independently of tester permissions.
+  return isUserAdmin(userId) || isTesterAccount(userId) || userId === 26;
 }
 
 function getAdminUsername() {

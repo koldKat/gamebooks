@@ -5,5 +5,6 @@ export const definition = Object.freeze({
   "title": "Силата на орките",
   "family": "orc-power",
   "stateKey": "sim654",
-  "i18nPrefix": "battlesim654"
+  "i18nPrefix": "battlesim654",
+  "language": "bg"
 });

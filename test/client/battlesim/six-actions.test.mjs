@@ -29,20 +29,33 @@ test('backend awards simulator outcomes once and ignores cancelled/check results
     if (name === './rubies') return { rubyInfoForUser: () => ({}), createRubyCompletionChecker: () => () => 0 };
     if (name === './heartbeat-coins') return { advanceHeartbeatCoins: () => 0 };
     if (name === './job-xp') return { getJobTitle: () => 'test' };
+    if (name === './emeralds') return { emeraldInfoForUser: () => ({}), emeraldEarned() {} };
+    if (name === './capped-activity-gems') return { recordCappedActivityGems() {} };
+    if (name === './companion-progression') return { getCompanionProgression: () => null };
+    if (name === './coin-statistics') return {};
+    if (name === './lucky-coin-xp') return { luckyCoinClaimXp: () => 0 };
+    if (name === '../seasonal-events') return { seasonalXpMultiplier: () => 1 };
+    if (name === '../seasonal-party-context') return { withPartyXpContext: (_db, _user, _book, callback) => callback() };
+    if (name === './season-participation') return { recordSeasonParticipation() {} };
+    if (name === './seasonal-contributions') return { seasonalContributionEligible: () => false };
+    if (name === './reading-section-counts') return { uncountedReadingSections: () => new Set(), supplementalSectionSql: () => '0', isMappedGraphNode: () => false };
     throw new Error('Unexpected real dependency: ' + name);
   } };
   const source = readFileSync(new URL('../../../server/db/xp.js', import.meta.url), 'utf8');
   runInNewContext(source + '\nawardXp = (...args) => events.push(args);', context);
-  assert.ok(context.module.exports.SIM_HISTORY_KEYS.includes('sim658'));
-  const state = history => ({ graph: {}, playthroughs: [{ startedAt: 123, path: [1], sim658: { history } }] });
-  const previous = state([]), updated = state([{ outcome: 'win', ts: 10 }, { outcome: 'loss', ts: 11 },
-    { outcome: 'cancelled', ts: 12 }, { outcome: 'escaped', ts: 13 }]);
-  context.module.exports.processStateXp(1, 658, previous, updated);
-  assert.deepEqual(events.filter(e => e[1].startsWith('battlesim_')).map(e => [...e]),
-    [[1, 'battlesim_win', 'sim658:10'], [1, 'battlesim_loss', 'sim658:11']]);
-  events.length = 0;
-  context.module.exports.processStateXp(1, 658, updated, structuredClone(updated));
-  assert.equal(events.filter(e => e[1].startsWith('battlesim_')).length, 0);
+  for (const id of [658, 2672]) {
+    const key = 'sim' + id;
+    assert.equal(context.module.exports.SIM_HISTORY_KEYS.filter(value => value === key).length, 1);
+    const state = history => ({ graph: {}, playthroughs: [{ startedAt: 123, path: [1], [key]: { history } }] });
+    const previous = state([]), updated = state([{ outcome: 'win', ts: 10 }, { outcome: 'loss', ts: 11 },
+      { outcome: 'cancelled', ts: 12 }, { outcome: 'escaped', ts: 13 }]);
+    context.module.exports.processStateXp(1, id, previous, updated);
+    assert.deepEqual(events.filter(e => e[1].startsWith('battlesim_')).map(e => [...e]),
+      [[1, 'battlesim_win', key + ':10'], [1, 'battlesim_loss', key + ':11']]);
+    events.length = 0;
+    context.module.exports.processStateXp(1, id, updated, structuredClone(updated));
+    assert.equal(events.filter(e => e[1].startsWith('battlesim_')).length, 0);
+  }
 });
 
 test('source health, stealth and equipment values are independent modifiers', () => {

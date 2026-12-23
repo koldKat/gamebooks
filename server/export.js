@@ -1,4 +1,5 @@
 'use strict';
+const { formatDisplayDate } = require('../public/js/core/date-format.js');
 const zlib = require('zlib');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -395,8 +396,8 @@ function buildBookHtml(book, username, itemsById = new Map()) {
   const _runRow = (p, label) => {
     const path = (p.path || []).map(s => (s === -1 || s === '-1') ? '✝' : (s === 0 || s === '0') ? '★' : s).join(' → ');
     const date = p.completedAt
-      ? new Date(p.completedAt).toLocaleDateString()
-      : (p.startedAt ? new Date(p.startedAt).toLocaleDateString() : '-');
+      ? formatDisplayDate(p.completedAt)
+      : (p.startedAt ? formatDisplayDate(p.startedAt) : '-');
     const labelSuffix = p.portalEntry ? ' <em>(started via portal)</em>' : '';
     return `<tr><td>${esc(label)}${labelSuffix}</td><td>${esc(_runResult(p))}</td><td>${esc(date)}</td><td class="path-cell">${esc(path)}</td></tr>`;
   };
@@ -487,7 +488,7 @@ function buildBookHtml(book, username, itemsById = new Map()) {
 </head>
 <body>
 <h1>${esc(book.name)}</h1>
-<div class="sub">Exported ${new Date().toLocaleDateString()} · owner: ${esc(username)} · Gamebook Tracker</div>
+<div class="sub">Exported ${formatDisplayDate(new Date())} · owner: ${esc(username)} · Gamebook Tracker</div>
 
 ${book._hasGraph ? `<h2>Graph</h2><img src="graph.svg" style="max-width:100%;border:1px solid #ddd;border-radius:4px">${_exportLegendHtml()}` : ''}
 

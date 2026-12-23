@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '../../../core/date-format.js';
 import { WEAPONS } from './weapons.js';
 import { createState } from './state.js';
 import { createCombat } from './combat.js';
@@ -84,7 +85,7 @@ export function createZombiesBookPanel(definition) {
       const icon = h.outcome === 'win' ? SVG_TROPHY : SVG_SKULL;
       const result = h.outcome === 'win' ? bookText('history.won') : bookText('history.lost');
       const modeLabel = h.mode === 'duel' ? bookText('mode.duel') : bookText('mode.horde');
-      const date = new Date(h.ts).toLocaleDateString(definition.language === 'bg' ? 'bg-BG' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const date = formatDisplayDate(h.ts);
       return `<div class="bsim-history-row"><span>${icon} ${escapeHtml(modeLabel)} - ${result}</span><span class="bsim-history-meta">${date}</span></div>`;
     }).join('');
   }

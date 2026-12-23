@@ -2,7 +2,7 @@
 export const definition = Object.freeze({
   "id": 661,
   "title": "Сенките на мрака",
-  "family": "standalone",
+  "family": "shadows-of-darkness",
   "stateKey": "sim661",
   "i18nPrefix": "battlesim661"
 });

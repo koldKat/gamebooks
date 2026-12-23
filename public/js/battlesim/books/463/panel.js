@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '../../../core/date-format.js';
 import { definition as originalDefinition } from './definition.js';
 import { createState } from './state.js';
 import { createCombat } from './combat.js';
@@ -78,7 +79,7 @@ function _renderHistory(d) {
   list.innerHTML = d.history.slice().reverse().map(h => {
     const icon = h.outcome === 'win' ? SVG_TROPHY : SVG_SKULL;
     const res = h.outcome === 'win' ? tk('history.won') : tk('history.lost');
-    const date = new Date(h.ts).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const date = formatDisplayDate(h.ts);
     return `<div class="bsim-history-row"><span>${icon} ${escapeHtml(h.enemy)} - ${res}</span><span class="bsim-history-meta">${date}</span></div>`;
   }).join('');
 }

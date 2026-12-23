@@ -1,13 +1,10 @@
+import { formatDisplayDate } from '../core/date-format.js';
 import { escapeHtml } from '../core/util.js';
 import { t } from '../i18n.js';
 import { authorPortraitAttributes } from '../ui-helpers/author-portrait.js';
 
-const feedDayFormat = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric', month: 'long', year: 'numeric',
-});
-
 export function formatFeedDay(date) {
-  return Number.isNaN(date.getTime()) ? 'Invalid Date' : feedDayFormat.format(date);
+  return formatDisplayDate(date);
 }
 
 // Build lightweight run-preview tooltips; create the graph only on click.
@@ -51,7 +48,10 @@ export function formatAnnBody(str, bookCovers = {}, authorPortraits = {}) {
     .replace(/__(.+?)__/g,     '<u>$1</u>')
     .replace(/~~(.+?)~~/g,     '<s>$1</s>')
     .replace(/\{color:(red|orange|amber|green|teal|blue|purple|pink)\}(.+?)\{\/color\}/g,
-      (_, color, text) => `<span style="color:${ANN_COLORS[color]}">${text}</span>`)
+      (_, color, text) => {
+        const tooltip = text === 'GTE' ? ` data-tooltip="${escapeHtml(t('books.exclusive_tooltip'))}"` : '';
+        return `<span style="color:${ANN_COLORS[color]}"${tooltip}>${text}</span>`;
+      })
     .replace(/\{author:([^{}\n]+)\}/g, (_, name) => {
       const author = authorByLabel.get(name);
       return `<button type="button" class="announcement-author" data-author-filter="${name}"${authorPortraitAttributes(author, true)}>${name}</button>`;

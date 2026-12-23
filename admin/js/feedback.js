@@ -1,3 +1,4 @@
+import { formatDisplayDateTime } from '/js/core/date-format.js';
 // Shared feedback overview. Replies and individual inbox state live in the app.
 
 import { api, esc, fmtMsgBody, fmtAttachments, showAlert, showConfirm, renderPaginationControls } from './core.js';
@@ -6,7 +7,7 @@ let page = 0, request = 0;
 const openThreads = new Set();
 let threadRows = new Map();
 function renderThreadMessages(thread) {
-  return (thread?.messages || []).map(m => `<div class="fmsg fmsg--${m.sender}"><div class="fmsg-body">${fmtMsgBody(m.body)}</div>${fmtAttachments(m.attachments)}<div class="fmsg-time">${m.admin_username ? esc(m.admin_username) + ' · ' : ''}${new Date(m.created_at * 1000).toLocaleString()}</div></div>`).join('');
+  return (thread?.messages || []).map(m => `<div class="fmsg fmsg--${m.sender}"><div class="fmsg-body">${fmtMsgBody(m.body)}</div>${fmtAttachments(m.attachments)}<div class="fmsg-time">${m.admin_username ? esc(m.admin_username) + ' · ' : ''}${formatDisplayDateTime(m.created_at * 1000, { seconds: true })}</div></div>`).join('');
 }
 export async function loadFeedback() {
   const generation = ++request;
@@ -37,7 +38,7 @@ export async function loadFeedback() {
             <span><strong>${esc(t.username)}</strong>${t.email ? ` &lt;${esc(t.email)}&gt;` : ''}<span class="feedback-card-count">${msgs.length} msg${msgs.length !== 1 ? 's' : ''}</span></span>
             <div class="feedback-card-preview">${esc(preview)}</div>
           </div>
-          <span class="feedback-card-date">${new Date(t.created_at * 1000).toLocaleString()}</span>
+          <span class="feedback-card-date">${formatDisplayDateTime(t.created_at * 1000, { seconds: true })}</span>
         </div>
         <div class="feedback-card-body">
           <div class="feedback-msgs">${msgsHtml}</div>

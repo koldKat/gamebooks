@@ -1,3 +1,4 @@
+import { formatDisplayDateTime } from '/js/core/date-format.js';
 // Shared admin helpers and sortable, searchable, paginated tables.
 // The confirm overlay must exist before these bindings run.
 
@@ -80,22 +81,11 @@ export function fmtDuration(s) {
 }
 
 export function fmtDate(ts) {
-  if (!ts) return '-';
-  return new Date(ts * 1000).toLocaleString('en-GB', {
-    year: 'numeric', month: 'short', day: 'numeric',
-    hour: '2-digit', minute: '2-digit', second: '2-digit',
-  });
+  return ts ? formatDisplayDateTime(ts * 1000, { seconds: true }) : '-';
 }
 
 export function fmtDateTime(ms) {
-  if (!ms) return '-';
-  const d = new Date(ms);
-  const dd   = String(d.getDate()).padStart(2, '0');
-  const mm   = String(d.getMonth() + 1).padStart(2, '0');
-  const yyyy = d.getFullYear();
-  const HH   = String(d.getHours()).padStart(2, '0');
-  const min  = String(d.getMinutes()).padStart(2, '0');
-  return `${dd}-${mm}-${yyyy} ${HH}:${min}`;
+  return ms ? formatDisplayDateTime(ms) : '-';
 }
 
 export function pdfUrl(path) {

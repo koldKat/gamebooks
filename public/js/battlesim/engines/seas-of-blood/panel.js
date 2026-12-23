@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '../../../core/date-format.js';
 import { MODES, ESCAPE_CREW_COST } from './config.js';
 import { createState } from './state.js';
 import { createCombat } from './combat.js';
@@ -82,7 +83,7 @@ export function createSeasOfBloodPanel(definition) {
     listEl.innerHTML = d.history.slice().reverse().map(h => {
       const icon   = h.outcome === 'win' ? SVG_TROPHY : SVG_SKULL;
       const result = h.outcome === 'win' ? t('battlesim212.history.won') : t('battlesim212.history.lost');
-      const date   = new Date(h.ts).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const date   = formatDisplayDate(h.ts);
       return `<div class="bsim-history-row">
         <span>${icon} ${escapeHtml(_historyEnemyLabel(h.enemy))} - ${result}</span>
         <span class="bsim-history-meta">${escapeHtml(t(h.statLabel === 'STRENGTH' ? 'battlesim212.ui.strength' : 'battlesim212.ui.stamina'))} ${h.statValue}/${h.statMax} · ${date}</span>

@@ -1,4 +1,5 @@
 'use strict';
+const { formatDisplayDateTime } = require('../public/js/core/date-format.js');
 
 const SITE = 'https://pathmap.net';
 
@@ -6,7 +7,7 @@ const { escapeHtml: esc } = require('./html-escape');
 const { publicName } = require('./public-name');
 function fmtDate(ts) {
   if (!ts) return '';
-  return new Date(ts * 1000).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+  return formatDisplayDateTime(ts * 1000);
 }
 function fmtRelative(ts) {
   if (!ts) return '';

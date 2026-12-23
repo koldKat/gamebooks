@@ -524,6 +524,7 @@ hr {
   loader.js                Desktop lazy loading</code></pre>
 <p><code>definition.js</code> and <code>panel.js</code> are required. Other book modules exist only when they own behavior that the shared family does not already provide. Every entry exports <code>definition</code>, <code>init</code>, <code>render</code>, and <code>setVisible</code>, retaining required compatibility exports.</p>
 <p>Desktop and mobile load simulator modules and translations lazily. Launcher registration, the database availability flag, and XP-history registration must agree. <code>scripts/check-battlesim-registration.js</code> checks installed registration.</p>
+<p>The Shadows of Darkness editions share the same form-comparison panel and combat rules, with independent translation namespaces, database opponent rosters and saved-state keys. Encounter-specific totals and outcomes remain player-controlled.</p>
 <p>The Serpent King editions share the same combat engine, panel factory, and canonical database roster. Each edition retains its own panel identity, translation namespace, and saved-state key.</p>
 <p>The Castle of the Goblins editions use a shared Strength-ratio combat engine. Each edition reads its own opponent roster and stores combat history under its own existing or newly assigned run-state key.</p>
 <p>The Glowing Moss editions share an opposed-Strength combat engine and draw from the printed chance table carried in their database roster metadata. Each edition has its own localized controls and saved combat history.</p>

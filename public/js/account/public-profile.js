@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '../core/date-format.js';
 import { loadingHtml } from '../ui-helpers/loading.js';
 import { ensureGraphLibrary } from '../core/graph-library.js';
 // Public profiles, runs, and series journeys.
@@ -164,7 +165,7 @@ export function renderPublicProfile(profile) {
       const tooltipParts = [];
       if (run.pathLength) tooltipParts.push(t('pub.run_tooltip_sections', { n: run.pathLength, s: run.pathLength === 1 ? '' : 's' }));
       if (run.lastSection != null) tooltipParts.push(t('pub.run_tooltip_last', { n: run.lastSection }));
-      if (run.completedAt) tooltipParts.push(new Date(run.completedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }));
+      if (run.completedAt) tooltipParts.push(formatDisplayDate(run.completedAt));
       const tooltip = tooltipParts.join(' · ');
       const tooltipAttr = tooltip ? ` data-tooltip="${escapeHtml(tooltip)}"` : '';
       if (run.isPublic) {

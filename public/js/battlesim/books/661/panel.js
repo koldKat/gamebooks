@@ -1,12 +1,9 @@
+import { formatDisplayDate } from '../../../core/date-format.js';
 import { TYPES, STAT_BY_TYPE } from './definition.js';
 import { createState } from './state.js';
 import { createCombat } from './combat.js';
 
-// BEGIN SIMULATOR WIRING
-const simulatorContext = () => ({ ALL_PANEL_OVERLAY_IDS, STAT_BY_TYPE, SVG_SKULL, SVG_TROPHY, TYPES, _appendLog, _beats, _data, _enemyList, _enemyName, _enemyNameSafe, _formStat, _generalStat, _loadEnemyList, _numField, _recordLoss, _recordOutcome, _recordWin, _renderAll, _renderHistory, _renderInputs, _renderLog, _renderResolution, _resolve, _setupEnemyAutocomplete, _typeSelect, apiFetch, closeSim661, currentBookId, currentPlaythrough, escapeHtml, getPlayBtnRow, initSim661, openSim661, registerPanelShortcut, renderSim661, saveState, setSim661Visible, shortcutLabel, showAlert, t });
-const { _data, _appendLog, _recordOutcome } = createState(simulatorContext);
-const { _beats, _enemyName, _enemyNameSafe, _formStat, _generalStat, _resolve, _recordWin, _recordLoss } = createCombat(simulatorContext);
-// END SIMULATOR WIRING
+
 // Battle Simulator (Сенките на мрака, book 661, Kung-Fu style book)
 // Encounter-specific totals stay manual, including matching forms.
 
@@ -14,8 +11,18 @@ import { currentPlaythrough, saveState, apiFetch, currentBookId } from "../../ru
 import { showAlert } from "../../../ui-helpers/confirm.js";
 import { getPlayBtnRow } from "../../../play/charsheet.js";
 import { escapeHtml, registerPanelShortcut, shortcutLabel, ALL_PANEL_OVERLAY_IDS } from "../../../core/util.js";
-import { t } from "../../../i18n.js";
+import { t as translate } from "../../../i18n.js";
 
+export function createShadowsPanel(edition) {
+const stateKey = edition.stateKey;
+const elementId = id => id.replace('sim661', stateKey);
+const getById = id => document.getElementById(elementId(id));
+const t = (key, values) => translate(key.replace('battlesim661.', `${edition.i18nPrefix}.`), values);
+// BEGIN SIMULATOR WIRING
+const simulatorContext = () => ({ stateKey, ALL_PANEL_OVERLAY_IDS, STAT_BY_TYPE, SVG_SKULL, SVG_TROPHY, TYPES, _appendLog, _beats, _data, _enemyList, _enemyName, _enemyNameSafe, _formStat, _generalStat, _loadEnemyList, _numField, _recordLoss, _recordOutcome, _recordWin, _renderAll, _renderHistory, _renderInputs, _renderLog, _renderResolution, _resolve, _setupEnemyAutocomplete, _typeSelect, apiFetch, closeSim661, currentBookId, currentPlaythrough, escapeHtml, getPlayBtnRow, initSim661, openSim661, registerPanelShortcut, renderSim661, saveState, setSim661Visible, shortcutLabel, showAlert, t });
+const { _data, _appendLog, _recordOutcome } = createState(simulatorContext);
+const { _beats, _enemyName, _enemyNameSafe, _formStat, _generalStat, _resolve, _recordWin, _recordLoss } = createCombat(simulatorContext);
+// END SIMULATOR WIRING
 const SVG_SKULL  = `<svg class="sim-icon sim-icon-dead"  viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a8 8 0 0 0-8 8c0 2.8 1.4 5.3 3.6 6.8V20a1 1 0 0 0 1 1h6.8a1 1 0 0 0 1-1v-2.2C18.6 16.3 20 13.8 20 11a8 8 0 0 0-8-8zm-2.5 13v-1.5a.5.5 0 0 0-.5-.5H8l-.5-1 1-1-1-1 1-1H9a2.5 2.5 0 0 1 5 0h.5l1 1-1 1 1 1-.5 1h-1a.5.5 0 0 0-.5.5V16h-4z"/></svg>`;
 const SVG_TROPHY = `<svg class="sim-icon sim-icon-win"   viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v7a6 6 0 0 1-12 0V2zm-2 1H2v4a4 4 0 0 0 4 4v-1a3 3 0 0 1-3-3V3zm16 0h2v4a4 4 0 0 1-4 4v-1a3 3 0 0 0 3-3V3zm-7 13v2H9v2h6v-2h-2v-2a6 6 0 0 0 5-5.92V2H6v8.08A6 6 0 0 0 13 16z"/></svg>`;
 
@@ -25,7 +32,7 @@ const SVG_TROPHY = `<svg class="sim-icon sim-icon-win"   viewBox="0 0 24 24" ari
 
 function _renderResolution() {
   const d = _data();
-  const el = document.getElementById('sim661-resolution');
+  const el = getById('sim661-resolution');
   if (!d || !el) return;
   const r = _resolve();
   if (!r) { el.innerHTML = ''; return; }
@@ -49,8 +56,8 @@ function _renderResolution() {
 
 function _renderHistory() {
   const d      = _data();
-  const sumEl  = document.getElementById('sim661-history-summary');
-  const listEl = document.getElementById('sim661-history-list');
+  const sumEl  = getById('sim661-history-summary');
+  const listEl = getById('sim661-history-list');
   if (!d || !sumEl || !listEl) return;
   sumEl.textContent = t('battlesim661.history.summary', { n: d.history.length });
   if (!d.history.length) {
@@ -60,7 +67,7 @@ function _renderHistory() {
   listEl.innerHTML = d.history.slice().reverse().map(h => {
     const icon   = h.outcome === 'win' ? SVG_TROPHY : SVG_SKULL;
     const result = h.outcome === 'win' ? t('battlesim661.history.won') : t('battlesim661.history.lost');
-    const date   = new Date(h.ts).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const date   = formatDisplayDate(h.ts);
     return `<div class="bsim-history-row">
       <span>${icon} ${escapeHtml(h.enemy)} - ${result}</span>
       <span class="bsim-history-meta">${date}</span>
@@ -70,7 +77,7 @@ function _renderHistory() {
 
 function _renderLog() {
   const d  = _data();
-  const el = document.getElementById('sim661-log');
+  const el = getById('sim661-log');
   if (!el || !d) return;
   el.innerHTML = d.log.slice().reverse().join('<br>');
 }
@@ -79,24 +86,24 @@ function _renderInputs() {
   const d = _data();
   if (!d) return;
 
-  document.getElementById('sim661-player-sila').value     = d.player.sila;
-  document.getElementById('sim661-player-lovkost').value  = d.player.lovkost;
-  document.getElementById('sim661-player-barzina').value  = d.player.barzina;
-  document.getElementById('sim661-player-umenie').value   = d.player.umenie;
-  document.getElementById('sim661-player-formtype').value = d.player.formType;
-  document.getElementById('sim661-player-formsila').value    = d.player.formSila;
-  document.getElementById('sim661-player-formlovkost').value = d.player.formLovkost;
-  document.getElementById('sim661-player-formbarzina').value = d.player.formBarzina;
+  getById('sim661-player-sila').value     = d.player.sila;
+  getById('sim661-player-lovkost').value  = d.player.lovkost;
+  getById('sim661-player-barzina').value  = d.player.barzina;
+  getById('sim661-player-umenie').value   = d.player.umenie;
+  getById('sim661-player-formtype').value = d.player.formType;
+  getById('sim661-player-formsila').value    = d.player.formSila;
+  getById('sim661-player-formlovkost').value = d.player.formLovkost;
+  getById('sim661-player-formbarzina').value = d.player.formBarzina;
 
-  document.getElementById('sim661-enemy-pick').value      = d.enemy.name;
-  document.getElementById('sim661-enemy-sila').value      = d.enemy.sila;
-  document.getElementById('sim661-enemy-lovkost').value   = d.enemy.lovkost;
-  document.getElementById('sim661-enemy-barzina').value   = d.enemy.barzina;
-  document.getElementById('sim661-enemy-umenie').value    = d.enemy.umenie;
-  document.getElementById('sim661-enemy-formtype').value  = d.enemy.formType;
-  document.getElementById('sim661-enemy-formsila').value    = d.enemy.formSila;
-  document.getElementById('sim661-enemy-formlovkost').value = d.enemy.formLovkost;
-  document.getElementById('sim661-enemy-formbarzina').value = d.enemy.formBarzina;
+  getById('sim661-enemy-pick').value      = d.enemy.name;
+  getById('sim661-enemy-sila').value      = d.enemy.sila;
+  getById('sim661-enemy-lovkost').value   = d.enemy.lovkost;
+  getById('sim661-enemy-barzina').value   = d.enemy.barzina;
+  getById('sim661-enemy-umenie').value    = d.enemy.umenie;
+  getById('sim661-enemy-formtype').value  = d.enemy.formType;
+  getById('sim661-enemy-formsila').value    = d.enemy.formSila;
+  getById('sim661-enemy-formlovkost').value = d.enemy.formLovkost;
+  getById('sim661-enemy-formbarzina').value = d.enemy.formBarzina;
 
   _renderResolution();
 }
@@ -107,8 +114,8 @@ function _renderAll() {
   _renderHistory();
 }
 
-export function renderSim661() {
-  const overlay = document.getElementById('sim661-overlay');
+function renderSim661() {
+  const overlay = getById('sim661-overlay');
   if (!overlay || !overlay.classList.contains('active')) return;
   if (!_data()) { closeSim661(); return; }
   _renderAll();
@@ -120,15 +127,15 @@ function openSim661() {
     return;
   }
   _renderAll();
-  document.getElementById('sim661-overlay').classList.add('active');
+  getById('sim661-overlay').classList.add('active');
 }
 
 function closeSim661() {
-  document.getElementById('sim661-overlay')?.classList.remove('active');
+  getById('sim661-overlay')?.classList.remove('active');
 }
 
-export function setSim661Visible(visible) {
-  const btn = document.getElementById('sim661-btn');
+function setSim661Visible(visible) {
+  const btn = getById('sim661-btn');
   if (btn) btn.style.display = visible ? '' : 'none';
   if (!visible) closeSim661();
 }
@@ -148,8 +155,8 @@ async function _loadEnemyList() {
 }
 
 function _setupEnemyAutocomplete() {
-  const input    = document.getElementById('sim661-enemy-pick');
-  const dropdown = document.getElementById('sim661-enemy-pick-dropdown');
+  const input    = getById('sim661-enemy-pick');
+  const dropdown = getById('sim661-enemy-pick-dropdown');
   let matches   = [];
   let activeIdx = -1;
 
@@ -165,7 +172,7 @@ function _setupEnemyAutocomplete() {
     matches = ql ? list.filter(e => e.name.toLowerCase().includes(ql)) : list;
     if (!matches.length) { closeDropdown(); return; }
     dropdown.innerHTML = matches.map((e, i) =>
-      `<li role="option" id="sim661-enemy-pick-opt-${i}" data-idx="${i}">${escapeHtml(e.name)}<span class="ac-sub">С:${e.attack ?? '?'} Л:${e.defense ?? '?'} Б:${e.hp ?? '?'} У:${e.pb ?? '?'}</span></li>`
+      `<li role="option" id="${elementId(`sim661-enemy-pick-opt-${i}`)}" data-idx="${i}">${escapeHtml(e.name)}<span class="ac-sub">${t('battlesim661.ui.short_sila')}:${e.attack ?? '?'} ${t('battlesim661.ui.short_lovkost')}:${e.defense ?? '?'} ${t('battlesim661.ui.short_barzina')}:${e.hp ?? '?'} ${t('battlesim661.ui.short_umenie')}:${e.pb ?? '?'}</span></li>`
     ).join('');
     activeIdx = -1;
     dropdown.classList.add('open');
@@ -214,9 +221,9 @@ function _setupEnemyAutocomplete() {
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 
-export function initSim661() {
+function initSim661() {
   const overlay = document.createElement('div');
-  overlay.id        = 'sim661-overlay';
+  overlay.id        = elementId('sim661-overlay');
   overlay.className = 'inv-overlay';
   overlay.innerHTML = `
     <div class="inv-modal bsim-modal">
@@ -269,24 +276,24 @@ export function initSim661() {
           <div id="sim661-log" class="bsim-log"></div>
         </div>
       </div>
-    </div>`;
+    </div>`.replaceAll('sim661', stateKey);
   document.body.appendChild(overlay);
 
   const btn = document.createElement('button');
-  btn.id            = 'sim661-btn';
+  btn.id            = elementId('sim661-btn');
   btn.innerHTML     = shortcutLabel(t('battlesim.title'));
   btn.style.display = 'none';
   getPlayBtnRow().appendChild(btn);
 
   btn.addEventListener('click', openSim661);
-  document.getElementById('sim661-close').addEventListener('click', closeSim661);
+  getById('sim661-close').addEventListener('click', closeSim661);
   let _mdOnOverlay = false;
   overlay.addEventListener('mousedown', e => { _mdOnOverlay = e.target === overlay; });
   overlay.addEventListener('click', e => { if (e.target === overlay && _mdOnOverlay) closeSim661(); });
   registerPanelShortcut('KeyS', {
     getButton:  () => btn,
     getOverlay: () => overlay,
-    otherOverlayIds: ALL_PANEL_OVERLAY_IDS.filter(id => id !== 'sim661-overlay'),
+    otherOverlayIds: ALL_PANEL_OVERLAY_IDS.filter(id => id !== overlay.id),
     open:  openSim661,
     close: closeSim661,
   });
@@ -294,24 +301,24 @@ export function initSim661() {
     if (e.key === 'Escape' && overlay.classList.contains('active')) closeSim661();
   });
 
-  document.getElementById('sim661-win').addEventListener('click', _recordWin);
-  document.getElementById('sim661-loss').addEventListener('click', _recordLoss);
+  getById('sim661-win').addEventListener('click', _recordWin);
+  getById('sim661-loss').addEventListener('click', _recordLoss);
 
-  document.getElementById('sim661-enemy-pick').addEventListener('input', e => {
+  getById('sim661-enemy-pick').addEventListener('input', e => {
     const d = _data();
     if (!d) return;
     d.enemy.name = e.target.value;
     saveState();
   });
 
-  document.getElementById('sim661-player-formtype').addEventListener('change', e => {
+  getById('sim661-player-formtype').addEventListener('change', e => {
     const d = _data();
     if (!d) return;
     d.player.formType = e.target.value;
     saveState();
     _renderResolution();
   });
-  document.getElementById('sim661-enemy-formtype').addEventListener('change', e => {
+  getById('sim661-enemy-formtype').addEventListener('change', e => {
     const d = _data();
     if (!d) return;
     d.enemy.formType = e.target.value;
@@ -339,25 +346,25 @@ export function initSim661() {
   function _applyField(id, val) {
     const d = _data();
     if (!d) return;
-    const map = FIELD_MAP[id];
+    const map = FIELD_MAP[id.replace(stateKey, 'sim661')];
     if (!map) return;
     val = Math.max(0, val);
     d[map[0]][map[1]] = val;
     saveState();
     _renderInputs();
   }
-  overlay.querySelectorAll('.inv-qty-input[id^="sim661-"]').forEach(input => {
-    if (!FIELD_MAP[input.id]) return;
+  overlay.querySelectorAll(`.inv-qty-input[id^="${stateKey}-"]`).forEach(input => {
+    if (!FIELD_MAP[input.id.replace(stateKey, 'sim661')]) return;
     input.addEventListener('input', () => {
       const raw = String(input.value).replace(/[^0-9]/g, '');
       if (raw !== input.value) input.value = raw;
       _applyField(input.id, Number(raw) || 0);
     });
   });
-  overlay.querySelectorAll('.inv-qty-btn[data-id^="sim661-"]').forEach(btnEl => {
+  overlay.querySelectorAll(`.inv-qty-btn[data-id^="${stateKey}-"]`).forEach(btnEl => {
     btnEl.addEventListener('click', () => {
       const input = document.getElementById(btnEl.dataset.id);
-      if (!input || !FIELD_MAP[btnEl.dataset.id]) return;
+      if (!input || !FIELD_MAP[btnEl.dataset.id.replace(stateKey, 'sim661')]) return;
       const next = Math.max(0, (Number(input.value) || 0) + Number(btnEl.dataset.delta));
       _applyField(btnEl.dataset.id, next);
     });
@@ -392,4 +399,9 @@ function _typeSelect(id) {
     </div>`;
 }
 
-export { initSim661 as init, renderSim661 as render, setSim661Visible as setVisible };
+  return { init: initSim661, render: renderSim661, setVisible: setSim661Visible };
+}
+
+import { definition } from './definition.js';
+export const { init, render, setVisible } = createShadowsPanel(definition);
+export { init as initSim661, render as renderSim661, setVisible as setSim661Visible };

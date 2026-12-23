@@ -6,11 +6,11 @@ const vm = require('node:vm');
 const source = fs.readFileSync(require.resolve('../server/routes/books'), 'utf8');
 const handler = source.slice(source.indexOf('async function handleGetFeedStream('), source.indexOf('async function handleGetUserStream('));
 
-for (const account of ['guest', 'player', 'sashii', 'admin']) test(`combined stream subscriptions and cleanup for ${account}`, async () => {
+for (const account of ['guest', 'player', 'sashii', 'retning', 'admin']) test(`combined stream subscriptions and cleanup for ${account}`, async () => {
   const calls = [], registered = new Set(); let cleanup;
   const context = { URL, SSE_PING_MS: 30000,
     tokenFromReq: () => account === 'guest' ? null : 'fixture',
-    db: { getSession: () => ({ user_id: 17 }), canSeeAppXp: () => ['sashii','admin'].includes(account), isUserAdmin: () => account === 'admin' },
+    db: { getSession: () => ({ user_id: account === 'retning' ? 26 : 17 }), canSeeAppXp: () => ['sashii','retning','admin'].includes(account), isUserAdmin: () => account === 'admin' },
     maintainStream: (_res, fn) => { cleanup = fn; },
   };
   for (const name of ['feed', 'publicCatalog', 'userBadge', 'appXp']) {
@@ -21,7 +21,7 @@ for (const account of ['guest', 'player', 'sashii', 'admin']) test(`combined str
   await context.handleGetFeedStream({ url: '/api/feed/stream?combined=1' }, { writeHead() {}, write() {} });
   const expected = ['feed', 'publicCatalog'];
   if (account !== 'guest') expected.push('userBadge');
-  if (['sashii','admin'].includes(account)) expected.push('appXp');
+  if (['sashii','retning','admin'].includes(account)) expected.push('appXp');
   assert.deepEqual([...registered], expected);
   if (expected.includes('appXp')) assert.equal(calls.find(c => c[0] === 'appXp')[1][1].summaryOnly, account !== 'admin');
   cleanup(); assert.equal(registered.size, 0);
@@ -44,7 +44,8 @@ test('book creation refreshes only the creator’s library, including for privat
   const publicUpdates = [];
   const context = {
     authenticate: async () => 17,
-    readBody: async () => ({ name: 'Private Story', total_sections: 25 }),
+    validEditionLanguage: require('../server/db/cover-language-preference').validEditionLanguage,
+    readBody: async () => ({ name: 'Private Story', total_sections: 25, language: 'en' }),
     db: { createBook: () => ({ id: 42 }), awardXp() {} },
     send() {},
     feedPush() {},

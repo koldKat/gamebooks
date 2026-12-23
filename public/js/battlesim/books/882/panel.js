@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '../../../core/date-format.js';
 import { ROSTER, PLAYER_DEFAULTS, ENCOUNTER_SETTINGS } from './definition.js';
 import { createState } from './state.js';
 import { createCombat } from './combat.js';
@@ -91,7 +92,7 @@ function _renderHistory() {
   listEl.innerHTML = history.slice().reverse().map(h => {
     const icon   = h.outcome === 'win' ? SVG_TROPHY : h.outcome === 'retreat' ? '' : SVG_SKULL;
     const result = t(h.outcome === 'win' ? 'battlesim882.history.won' : h.outcome === 'retreat' ? 'battlesim882.history.retreat' : 'battlesim882.history.lost');
-    const date   = new Date(h.ts).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const date   = formatDisplayDate(h.ts);
     return `<div class="bsim-history-row">
       <span>${icon} ${escapeHtml(h.enemy)} - ${result}</span>
       <span class="bsim-history-meta">${date}</span>
