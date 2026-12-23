@@ -2,8 +2,12 @@ import { coverThumbnailUrl } from '../covers/thumbnail.js';
 // Show the themed book preview and permanent reading purchase confirmation.
 import { t } from '../i18n.js';
 import { COIN_SVG } from '../ui-helpers/coin-icon.js';
+import { authorPortraitAttributes } from '../ui-helpers/author-portrait.js';
+import { escapeHtml } from '../core/util.js';
+import { initTooltip } from '../ui-helpers/tooltip.js';
 
 export function openReadingUnlock(access, { onConfirm, isCurrent, onCancel }) {
+  initTooltip();
   const dialog = document.createElement('dialog');
   let confirmed = false;
   dialog.className = 'reading-unlock-dialog';
@@ -38,7 +42,9 @@ export function openReadingUnlock(access, { onConfirm, isCurrent, onCancel }) {
   if (access.authors) {
     const author = document.createElement('p');
     author.className = 'reading-unlock-author';
-    author.textContent = access.authors;
+    if (access.authorPortraits?.length) {
+      author.innerHTML = access.authorPortraits.map(credit => `<span${authorPortraitAttributes(credit)}>${escapeHtml(credit.name)}</span>`).join(', ');
+    } else author.textContent = access.authors;
     details.append(author);
   }
   const blurb = document.createElement('p');

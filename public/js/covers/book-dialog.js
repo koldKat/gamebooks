@@ -10,6 +10,7 @@ import { refreshCoinsDisplay } from '../progression/shop.js';
 import { escapeHtml, fetchPublic as publicFetch } from '../core/util.js';
 import { t } from '../i18n.js';
 import { publicName } from '../core/public-name.js';
+import { authorPortraitAttributes } from '../ui-helpers/author-portrait.js';
 
 export function renderCoverActivity(bookId, bookName, entries, userRating, bookMeta, userLoggedIn, userOwnsBook, userCanRate = true) {
   _destroyPubNetworks();
@@ -61,7 +62,7 @@ export function renderCoverActivity(bookId, bookName, entries, userRating, bookM
       const ratingHtml = (r?.voteCount > 0)
         ? ` <span class="book-modal-author-rating">★${(Number.isInteger(r.avgRating) ? r.avgRating + '.0' : r.avgRating.toFixed(1))}<span class="star-votes"> (${escapeHtml(t('covers.author_rating_votes', { n: r.voteCount, s: r.voteCount === 1 ? '' : 's' }))})</span></span>`
         : '';
-      return `<span class="book-modal-author-name">${escapeHtml(name)}</span>${ratingHtml}`;
+      return `<button type="button" class="book-modal-author-name" data-author-filter="${escapeHtml(name)}" data-author-book-id="${bookId}"${authorPortraitAttributes(r, true)}>${escapeHtml(name)}</button>${ratingHtml}`;
     }).join(', ');
     headerHtml += `<div class="book-modal-authors">${namesHtml}</div>`;
   }

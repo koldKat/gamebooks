@@ -46,6 +46,7 @@ export function renderEntry(e) {
       : '';
   const contentTags = bookContentTags({
     age: e.ageRating,
+    exclusive: e.isExclusive,
     adapted: e.isAdaptation,
     nsfw: e.isNsfw,
     translated: e.isFanTranslation,
@@ -185,7 +186,7 @@ export function renderEntry(e) {
     html = t('feed.tmpl.rated_series', { user: userEl, series: _seriesTag(e), stars: _hooks.starsHtml?.(e.rating) ?? '' });
     extraClass = 'feed-entry--rated';
   } else if (e.type === 'announcement') {
-    html = `<fieldset class="feed-announcement"><legend class="feed-ann-title"><span class="feed-ann-heading"><span class="feed-ann-name">${escapeHtml(e.title)}</span>${renderFeedTime(e.createdAt ?? e.completedAt)}</span></legend><div class="feed-ann-body">${formatAnnBody(e.body, e.bookCovers)}</div></fieldset>`;
+    html = `<fieldset class="feed-announcement"><legend class="feed-ann-title"><span class="feed-ann-heading"><span class="feed-ann-name">${escapeHtml(e.title)}</span>${renderFeedTime(e.createdAt ?? e.completedAt)}</span></legend><div class="feed-ann-body">${formatAnnBody(e.body, e.bookCovers, e.authorPortraits)}</div></fieldset>`;
   }
   if (isParty && html && e.type !== 'party_formed') html += ` <span class="feed-party-badge">${t('feed.party_badge')}</span>`;
   return { html, isParty, extraClass };

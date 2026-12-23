@@ -6,7 +6,6 @@ import { spaceScoutLoadout, spaceScoutPersonalEquipment, startSpaceScoutEncounte
   spaceScoutSpecial, spaceScoutRoute, spaceScoutFleetAllocation } from './core.js';
 import { createOpponentEditor } from '../../opponents.js';
 
-const ID = 'sim648';
 const weapons = ['laser', 'plasma', 'ion', 'phaser'];
 const shields = ['small', 'medium', 'large'];
 const utilities = ['targeting', 'decoder', 'scanner', 'amplifier', 'jammer'];
@@ -14,13 +13,15 @@ const gear = ['suit', 'armour', 'protection', 'blaster', 'launcher', 'bazooka', 
 const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function createSpaceScoutPanel({ document, t, getRun, getBookId, saveState,
-  showAlert, showConfirm, getButtonRow, registerShortcut = () => {} }) {
-  const tk = (key, params) => t('battlesim648.' + key, params);
+  showAlert, showConfirm, getButtonRow, registerShortcut = () => {},
+  definition = {id: 648, stateKey: 'sim648', i18nPrefix: 'battlesim648'} }) {
+  const ID = definition.stateKey;
+  const tk = (key, params) => t(definition.i18nPrefix + '.' + key, params);
   const el = key => document.getElementById(ID + '-' + key);
   let shownRun, opponents;
   const busy = d => d?.fight?.status === 'fighting';
   function data() {
-    if (Number(getBookId()) !== 648) return null;
+    if (Number(getBookId()) !== definition.id) return null;
     const run = getRun();
     return run ? run[ID] ||= { setup: {}, character: null, fight: null, history: [], log: [] } : null;
   }
@@ -45,7 +46,7 @@ export function createSpaceScoutPanel({ document, t, getRun, getBookId, saveStat
     try {
       const d = structuredClone(original);
       update(d);
-      if (run !== getRun() || Number(getBookId()) !== 648) return;
+      if (run !== getRun() || Number(getBookId()) !== definition.id) return;
       if (d.fight) {
         d.character.inventory = structuredClone(d.fight.inventory);
         if (!d.fight.recorded && ['win', 'loss'].includes(d.fight.status)) {

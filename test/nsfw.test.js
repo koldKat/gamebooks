@@ -280,6 +280,7 @@ test('classification endpoint allows only admins and Lorekeepers and validates b
     })}},
     '../db/nsfw': {getNsfwCatalog(){}},
     '../db/book-age-ratings': {getPublicBookAgeRatings: () => []},
+    '../db/book-exclusives': {getPublicExclusiveIds: () => [4266]},
     '../db/custom-book-translations': {getPublicTranslationIds: () => [], getPublicTranslationSeriesIds: () => []},
     '../db/reader-adaptations': {getPublicAdaptationIds: () => [], getPublicAdaptationSeriesIds: () => []},
     '../request-helpers': {authenticate:async()=>1,requireLocalhost:()=>local,readBody:async()=>body,send:(res,status,data)=>({status,data})},

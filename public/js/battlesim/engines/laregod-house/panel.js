@@ -3,19 +3,27 @@ import { decorateOutcome, decorateHistory } from '../../outcome.js';
 
 import { laregodPoints, laregodOpponent, startLaregodFight, laregodRound } from './core.js';
 
-const ID = 'sim644';
-const equipmentKeys = ['sword', 'mail', 'dagger', 'scimitar', 'success', 'stone'];
-const contexts = ['yard', 'market', 'guard', 'manual'];
+const defaultRules = {
+  equipmentKeys:['sword', 'mail', 'dagger', 'scimitar', 'success', 'stone'],
+  contexts:() => ['yard', 'market', 'guard', 'manual'],
+  opponents:['other', 'wingrugur', 'butchersword'],
+  presetOpponents:['wingrugur', 'butchersword', 'other'],
+  points:laregodPoints, opponent:laregodOpponent, start:startLaregodFight, round:laregodRound,
+  contextLabel:(key, tk) => tk('context.' + key), hasRandomEnemy:() => true,
+};
 const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function createLaregodHousePanel({ document, t, getRun, getBookId, saveState, showAlert,
-  showConfirm, getButtonRow, registerShortcut = () => {} }) {
-  const tk = (key, params) => t('battlesim644.' + key, params);
+  showConfirm, getButtonRow, registerShortcut = () => {},
+  definition = {id:644,stateKey:'sim644',i18nPrefix:'battlesim644',language:'bg'}, rules = defaultRules }) {
+  const {equipmentKeys, opponents} = rules;
+  const ID = definition.stateKey;
+  const tk = (key, params) => t(definition.i18nPrefix + '.' + key, params);
   const el = key => document.getElementById(ID + '-' + key);
   let shownRun, opponentEditor;
   const busy = d => d?.fight?.status === 'fighting';
   function data() {
-    if (Number(getBookId()) !== 644) return null;
+    if (Number(getBookId()) !== definition.id) return null;
     const run = getRun();
     return run ? run[ID] ||= { setup: {}, fight: null, history: [], log: [] } : null;
   }
@@ -39,7 +47,7 @@ export function createLaregodHousePanel({ document, t, getRun, getBookId, saveSt
     try {
       const d = structuredClone(original);
       update(d);
-      if (run !== getRun() || Number(getBookId()) !== 644) return;
+      if (run !== getRun() || Number(getBookId()) !== definition.id) return;
       if (d.fight && !d.fight.recorded && ['win', 'loss'].includes(d.fight.status)) {
         d.fight.recorded = true;
         d.history.push({ enemy: d.encounter, outcome: d.fight.status,
@@ -55,23 +63,32 @@ export function createLaregodHousePanel({ document, t, getRun, getBookId, saveSt
     const context = el('context').value;
     const equipment = Object.fromEntries(equipmentKeys.map(key => [key, el(key).checked]));
     d.manualRandom = el('manualRandom').checked;
-    d.fight = startLaregodFight(context, { equipment, opponent: el('opponent').value,
-      enemyNumber: d.manualRandom ? number('enemyNumber') : undefined,
+    d.fight = rules.start(context, { equipment, opponent: el('opponent').value,
+      enemyNumber: d.manualRandom && rules.hasRandomEnemy(context) ? number('enemyNumber') : undefined,
       opponents: context === 'manual' ? opponentEditor.read() : undefined });
     if (context === 'manual') d.customOpponents=opponentEditor.snapshot();
-    d.encounter = d.fight.custom ? d.fight.displayName || tk('opponent.other') : tk(context === 'manual' ? 'opponent.' + d.fight.opponent : 'context.' + context);
+    d.encounter = d.fight.custom ? d.fight.displayName || tk('opponent.other') :
+      context === 'manual' ? tk('opponent.' + d.fight.opponent) : rules.contextLabel(context, tk);
     snapshot(d);
     d.log.push(tk('started', { enemy: d.encounter, player: d.fight.player.points,
-      opponent: d.fight.enemy.points, number: d.fight.enemyNumber }));
+      opponent: d.fight.enemy.points, number: d.fight.enemyNumber ?? '—' }));
   }
   function step(d) {
-    const result = laregodRound(d.fight, { number: d.manualRandom ? number('number') : undefined });
+    const options = { number: d.manualRandom ? number('number') : undefined };
+    if (d.fight.awaitingNext && rules.nextOpponent) {
+      d.fight = rules.nextOpponent(d.fight, options);
+      d.log.push(tk('nextStarted', {n:d.fight.enemyIndex + 1, total:d.fight.encounter.count,
+        player:d.fight.player.points, opponent:d.fight.enemy.points, number:d.fight.enemyNumber}));
+      return;
+    }
+    const result = rules.round(d.fight, options);
     d.fight = result.fight;
     d.log.push(tk('round', { n: d.fight.round, number: result.number, player: result.playerRating,
       enemy: result.enemyRating, playerLoss: result.playerLoss, enemyLoss: result.enemyLoss }));
     d.logTones??=[];d.logTones.length=d.log.length;
     d.logTones[d.log.length-1]=result.playerLoss?'danger':result.enemyLoss?'success':'muted';
-    if (!busy(d)) d.log.push(tk('status.' + d.fight.status));
+    if (d.fight.awaitingNext) d.log.push(tk('nextReady'));
+    else if (!busy(d)) d.log.push(tk('status.' + d.fight.status));
   }
   function render() {
     if (!el('overlay')) return;
@@ -90,15 +107,25 @@ export function createLaregodHousePanel({ document, t, getRun, getBookId, saveSt
     opponentEditor.element.hidden = el('context').value !== 'manual';
     opponentEditor.lock(active);
     for (const field of el('setup').querySelectorAll('input,select')) field.disabled = active;
-    el('manualOpponent').hidden = el('context').value !== 'manual';
-    el('enemyNumberRow').hidden = !el('manualRandom').checked;
+    el('manualOpponent').hidden = rules.customOnly || el('context').value !== 'manual';
+    el('enemyNumberRow').hidden = !el('manualRandom').checked || !rules.hasRandomEnemy(el('context').value);
     el('manualRound').hidden = !active || !d.manualRandom;
     el('number').disabled = !active || !d.manualRandom;
     el('start').disabled = active; el('attack').disabled = !active; el('cancel').disabled = !active;
     const context = el('context').value;
-    const opponent = laregodOpponent(context, el('opponent').value);
+    const opponent = rules.opponent(context, el('opponent').value);
     const equipment = Object.fromEntries(equipmentKeys.map(key => [key, el(key).checked]));
-    el('points').textContent = tk('points', { n: f && active ? f.player.points : laregodPoints(equipment, opponent, context) });
+    if (rules.bonus) {
+      for (const key of equipmentKeys) {
+        const label = el(key).parentElement, bonus = rules.bonus(context, key);
+        label.hidden = !bonus;
+        label.lastChild.textContent = tk(key) + (bonus ? ' (+' + bonus + ')' : '');
+      }
+      el('equipment').hidden = context === 'manual';
+      el('attack').textContent = tk(f?.awaitingNext ? 'nextOpponent' : 'attack');
+      el('numberRow').firstChild.textContent = tk(f?.awaitingNext ? 'enemyNumber' : 'number');
+    }
+    el('points').textContent = tk('points', { n: f && active ? f.player.points : rules.points(equipment, opponent, context) });
     el('status').textContent = f ? tk('status.' + f.status) + ' | ' + tk('health', {
       player: f.player.endurance, enemy: f.enemy.endurance }) : tk('ready');
     el('log').innerHTML = d.log.slice().reverse().map((line,index) => {
@@ -116,11 +143,11 @@ export function createLaregodHousePanel({ document, t, getRun, getBookId, saveSt
     if (el('overlay')) return;
     const overlay = document.createElement('div');
     overlay.id = ID + '-overlay'; overlay.className = 'inv-overlay';
-    overlay.innerHTML = `<div class="inv-modal bsim-modal bsim-compact-form"><div class="inv-modal-hdr"><span class="inv-modal-title">${escape(tk('title'))}</span><button class="inv-close-btn" id="${ID}-close" aria-label="${escape(t('btn.close'))}">&times;</button></div><div class="bsim-body"><div class="bsim-col bsim-col-left"><div id="${ID}-setup"><p>${escape(tk('note'))}</p><label class="inv-edit-row">${escape(tk('context'))}<select class="inv-edit-input" id="${ID}-context">${contexts.map(key => `<option value="${key}">${escape(tk('context.' + key))}</option>`).join('')}</select></label><label class="inv-edit-row" id="${ID}-manualOpponent">${escape(tk('opponent'))}<select class="inv-edit-input" id="${ID}-opponent">${['other', 'wingrugur', 'butchersword'].map(key => `<option value="${key}">${escape(tk('opponent.' + key))}</option>`).join('')}</select></label><div class="bsim-side"><div class="bsim-side-title">${escape(tk('equipment'))}</div>${equipmentKeys.map(check).join('')}<div id="${ID}-points"></div></div>${check('manualRandom')}<p>${escape(tk('randomNote'))}</p>${input('enemyNumber')}</div><div class="bsim-btn-row">${button('start')}${button('cancel')}${button('attack')}</div><div id="${ID}-manualRound">${input('number')}</div><div class="bsim-status" id="${ID}-status"></div></div><div class="bsim-col bsim-col-right"><details class="bsim-history"><summary>${escape(tk('history'))}</summary><div class="bsim-history-list" id="${ID}-history"></div></details><div class="bsim-log" id="${ID}-log"></div></div></div></div>`;
+    overlay.innerHTML = `<div class="inv-modal bsim-modal bsim-compact-form"><div class="inv-modal-hdr"><span class="inv-modal-title">${escape(tk('title'))}</span><button class="inv-close-btn" id="${ID}-close" aria-label="${escape(t('btn.close'))}">&times;</button></div><div class="bsim-body"><div class="bsim-col bsim-col-left"><div id="${ID}-setup"><p>${escape(tk('note'))}</p><label class="inv-edit-row">${escape(tk('context'))}<select class="inv-edit-input" id="${ID}-context">${rules.contexts().map(key => `<option value="${key}">${escape(rules.contextLabel(key, tk))}</option>`).join('')}</select></label><label class="inv-edit-row" id="${ID}-manualOpponent">${escape(tk('opponent'))}<select class="inv-edit-input" id="${ID}-opponent">${opponents.map(key => `<option value="${key}">${escape(tk('opponent.' + key))}</option>`).join('')}</select></label><div class="bsim-side" id="${ID}-equipment"><div class="bsim-side-title">${escape(tk('equipment'))}</div>${equipmentKeys.map(check).join('')}<div id="${ID}-points"></div></div>${check('manualRandom')}<p>${escape(tk('randomNote'))}</p>${input('enemyNumber')}</div><div class="bsim-btn-row">${button('start')}${button('cancel')}${button('attack')}</div><div id="${ID}-manualRound">${input('number')}</div><div class="bsim-status" id="${ID}-status"></div></div><div class="bsim-col bsim-col-right"><details class="bsim-history"><summary>${escape(tk('history'))}</summary><div class="bsim-history-list" id="${ID}-history"></div></details><div class="bsim-log" id="${ID}-log"></div></div></div></div>`;
     document.body.appendChild(overlay);
-    opponentEditor=createOpponentEditor({document,id:ID,t,language:'bg',
+    opponentEditor=createOpponentEditor({document,id:ID,t,language:definition.language,
       fields:[{key:'points',max:10000030},{key:'endurance',min:1,max:10000},{key:'playerPoints',max:10000030},{key:'playerEndurance',min:1,max:10000}].map(f=>({...f,label:tk('manual.'+f.key)})),
-      presets:['wingrugur','butchersword','other'].map(key=>({displayName:tk('opponent.'+key),endurance:10,playerEndurance:10})),
+      presets:(rules.presetOpponents ?? opponents).map(key=>({displayName:tk('opponent.'+key),endurance:10,playerEndurance:10})),
     });
     opponentEditor.fixCount(true);el('manualOpponent').after(opponentEditor.element);
     const btn = document.createElement('button');

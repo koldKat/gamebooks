@@ -50,6 +50,7 @@ test('catalog aggregates do not multiply children or sections by the number of r
     INSERT INTO user_books VALUES (1,10,4),(2,10,5),(3,10,NULL),(1,20,2);
     INSERT INTO user_series VALUES (1,1),(2,1),(3,1);`);
   const api = moduleWithDb('feed', db, { './xp': {}, './content': {}, './books': {},
+    './book-exclusives': { getPublicExclusiveIds: () => [] },
     './custom-book-translations': {}, './reader-adaptations': { getPublicAdaptationSeriesIds: () => [] } });
   const books = plain(api.getAllPublicBooks());
   const anthology = books.find(b => b.id === 10);
@@ -101,7 +102,7 @@ test('author ratings pool localized credits without mixing books, private votes 
   raw.exec('INSERT INTO user_books VALUES (6,2)');
   const originalVotes = raw.prepare('SELECT * FROM user_books ORDER BY rowid').all();
   let queries = 0;
-  const { getAuthorRatings, linkAuthors } = createAuthorRatings({
+  const { getAuthorRatings, getAuthorBookIds, linkAuthors } = createAuthorRatings({
     exec: sql => raw.exec(sql), transaction: fn => raw.transaction(fn),
     prepare(sql) {
       const statement = raw.prepare(sql);
@@ -125,6 +126,14 @@ test('author ratings pool localized credits without mixing books, private votes 
   assert.equal(queries, 2);
   assert.deepEqual(getAuthorRatings(2, 'ан'), [{ name: 'ан', avgRating: 10 / 3, voteCount: 3 }]);
   assert.deepEqual(getAuthorRatings(6, 'Ann'), [{ name: 'Ann', avgRating: 2, voteCount: 1 }]);
+  const filename = 'a'.repeat(64) + '.jpg';
+  raw.prepare('INSERT INTO author_portraits(identity_key, filename) VALUES (?, ?)').run('ann', filename);
+  assert.equal(getAuthorRatings(2, 'ан')[0].portraitUrl, '/author-portraits/' + filename);
+  assert.equal(getAuthorRatings(6, 'Ann')[0].portraitUrl, undefined);
+  assert.deepEqual(getAuthorBookIds('Ан', 1), [1, 2]);
+  assert.deepEqual(getAuthorBookIds('Ann', 6), [6]);
+  assert.deepEqual(getAuthorBookIds('Ann', 4), []);
+  assert.deepEqual(getAuthorBookIds('Bob', 1), [1]);
   assert.deepEqual(raw.prepare('SELECT * FROM user_books ORDER BY rowid').all(), originalVotes);
   assert.throws(() => linkAuthors([{ identity: 'Ann', books: [{ bookId: 3, name: 'Ann' }] }]),
     /does not match book 3/);
@@ -133,11 +142,12 @@ test('author ratings pool localized credits without mixing books, private votes 
 test('feedback batches messages and attachments with stable order, ownership and attachment kinds', t => {
   const raw = new Database(':memory:');
   t.after(() => raw.close());
-  raw.exec(`CREATE TABLE feedback (id INTEGER PRIMARY KEY, user_id, created_at, deleted_by_user DEFAULT 0, deleted_by_admin DEFAULT 0);
-    CREATE TABLE feedback_messages (id INTEGER PRIMARY KEY, thread_id, created_at, sender, body);
+  raw.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, username, is_admin DEFAULT 0);
+    CREATE TABLE feedback (id INTEGER PRIMARY KEY, user_id, created_at, admin_unread DEFAULT 0, deleted_by_user DEFAULT 0, deleted_by_admin DEFAULT 0);
+    CREATE TABLE feedback_messages (id INTEGER PRIMARY KEY, thread_id, created_at, sender, body, admin_id);
     CREATE TABLE attachments (id INTEGER PRIMARY KEY, filename, original_name, mime_type, size, kind, linked_id, created_at, uploaded_by);
     INSERT INTO feedback (id,user_id,created_at) VALUES (1,7,1),(2,8,2),(3,7,3);
-    INSERT INTO feedback_messages VALUES (10,1,2,'user','Earlier'),(11,1,2,'admin','Later'),(20,2,3,'user','Other account');
+    INSERT INTO feedback_messages (id,thread_id,created_at,sender,body) VALUES (10,1,2,'user','Earlier'),(11,1,2,'admin','Later'),(20,2,3,'user','Other account');
     INSERT INTO attachments VALUES (1,'a','','',1,'feedback_message',10,1,7),
       (2,'b','','',1,'feedback_message',10,1,7),(3,'forum','','',1,'forum_post',10,1,7),
       (4,'other','','',1,'feedback_message',20,1,8);`);
@@ -161,7 +171,7 @@ test('feedback batches messages and attachments with stable order, ownership and
   queries = 0;
   assert.deepEqual(plain(api.getThreadsForUser(99)), []);
   assert.equal(queries, 1);
-  raw.transaction(() => { for (let id = 100; id < 1600; id++) raw.prepare('INSERT INTO feedback_messages VALUES (?,1,4,?,?)').run(id, 'user', 'Bulk'); })();
+  raw.transaction(() => { for (let id = 100; id < 1600; id++) raw.prepare('INSERT INTO feedback_messages (id,thread_id,created_at,sender,body) VALUES (?,1,4,?,?)').run(id, 'user', 'Bulk'); })();
   queries = 0;
   assert.equal(api.getThreadsForUser(7).find(t => t.id === 1).messages.length, 1502);
   assert.equal(queries, 3, 'no variable limit or per-message query growth');
@@ -189,7 +199,9 @@ test('gameplay extras match SQLite counters and portals, including container sta
 test('forum attachment queries stay constant for large threads and separate thread/post attachments', t => {
   const raw = new Database(':memory:');
   t.after(() => raw.close());
-  raw.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, username, avatar_path, xp, public_profile);
+  raw.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, username, avatar_path, xp, public_profile, is_admin DEFAULT 0);
+    CREATE TABLE feedback (id INTEGER PRIMARY KEY, admin_unread DEFAULT 0, deleted_by_admin DEFAULT 0);
+    CREATE TABLE feedback_messages (id INTEGER PRIMARY KEY, admin_id);
     CREATE TABLE forum_categories (id INTEGER PRIMARY KEY, slug, name);
     CREATE TABLE forum_threads (id INTEGER PRIMARY KEY, title, body, user_id, created_at, edited_at,
       reply_count, is_locked, is_pinned, category_id);
@@ -223,13 +235,18 @@ test('forum attachment queries stay constant for large threads and separate thre
 test('bulk XP summaries match individual calculations without one query pair per user', t => {
   const raw = new Database(':memory:');
   t.after(() => raw.close());
-  const fields = 'xp coins_spent xp_boost_pct bonus_undos bonus_fast_travels bonus_heartbeat_xp bonus_coins admin_gifted_coins xp_from_boost bonus_gc_chance_purchased bonus_gc_mint_purchased pending_bonus_gc bonus_diamond_dig_purchased bonus_diamond_exchange_purchased'.split(' ');
+  const fields = 'xp coins_spent xp_boost_pct bonus_undos bonus_fast_travels bonus_heartbeat_xp bonus_coins admin_gifted_coins xp_from_boost heartbeat_xp_earned bonus_gc_chance_purchased bonus_gc_mint_purchased pending_bonus_gc bonus_diamond_dig_purchased bonus_diamond_exchange_purchased'.split(' ');
   raw.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, ${fields.map(f => f + ' INTEGER DEFAULT 0').join(',')});
     CREATE TABLE coin_events (user_id, event, amount);
     CREATE TABLE user_diamonds (user_id INTEGER PRIMARY KEY, qualifying_events INTEGER DEFAULT 0, diamonds_earned INTEGER, diamonds_spent INTEGER DEFAULT 0, diamonds_bought INTEGER DEFAULT 0, dig_progress INTEGER DEFAULT 0);
     CREATE TABLE diamond_market (id INTEGER PRIMARY KEY, diamonds INTEGER);
     CREATE TABLE user_job_xp (user_id INTEGER PRIMARY KEY, xp INTEGER);
     CREATE TABLE job_xp_policy (id INTEGER PRIMARY KEY, user_count INTEGER);
+    CREATE TABLE job_xp_limits (level_cap INTEGER);
+    CREATE TABLE diamond_exchanges (user_id, gold_coins, direction);
+    CREATE TABLE ruby_exchanges (user_id, gold_coins, direction);
+    CREATE TABLE companion_listings (buyer_id, price, status);
+    CREATE TABLE user_gold_shop_spending (user_id, gold_spent);
     CREATE TABLE user_heartbeat_coins (user_id INTEGER PRIMARY KEY, heartbeat_count INTEGER);
     INSERT INTO user_diamonds(user_id,diamonds_earned) VALUES (1,36),(2,6);
     INSERT INTO users (id,xp,coins_spent,bonus_coins,bonus_gc_mint_purchased) VALUES (1,6000,2,3,2),(2,0,0,0,0);
@@ -240,14 +257,15 @@ test('bulk XP summaries match individual calculations without one query pair per
   const source = fs.readFileSync(require.resolve('../server/db/xp'), 'utf8');
   const api = vm.runInNewContext(source.slice(source.indexOf('const TITLES ='), source.indexOf('const _insertNotif =')) +
     source.slice(source.indexOf('function getUserXpInfo('), source.indexOf('function getBookCreator(')) +
-    '\n({getUserXpInfo,getAllUsersXpInfo})', { db: { prepare(sql) { queries++; return raw.prepare(sql); } }, getJobTitle: require('../server/db/job-xp').getJobTitle, rubyInfoForUser: () => ({}), diamondInfoForUser: require('../server/db/diamonds').diamondInfoForUser });
+    '\n({getUserXpInfo,getAllUsersXpInfo})', { db: { prepare(sql) { queries++; return raw.prepare(sql); } }, getJobTitle: require('../server/db/job-xp').getJobTitle, rubyInfoForUser: () => ({}), emeraldInfoForUser: () => ({}), getCompanionProgression: () => null, ...require('../server/db/coin-statistics'), diamondInfoForUser: require('../server/db/diamonds').diamondInfoForUser });
   const expected = [plain(api.getUserXpInfo(1)), plain(api.getUserXpInfo(2))];
   assert.equal(expected[0].diamondsBalance, 36);
   for (const row of expected) for (const key of Object.keys(row)) if (key.startsWith('diamond')) delete row[key]; // Bulk admin summaries omit wallet details.
-  for (const row of expected) for (const key of ['bronzeBalance','silverBalance','heartbeatGoldEarned','eventXp']) delete row[key];
+  for (const row of expected) for (const key of ['bronzeBalance','silverBalance','heartbeatGoldEarned','heartbeatXpEarned','eventXp','shopCoinsSpent','companionUpgradeCost']) delete row[key];
+  for (const row of expected) row.nonTradeCoinsSpent = row.coinsSpent;
   queries = 0;
   const results = api.getAllUsersXpInfo();
-  assert.equal(queries, 2);
+  assert.equal(queries, 5);
   assert.deepEqual([plain(results.get(1)), plain(results.get(2))], expected);
   assert.equal(results.get(1).bonusGcClaimed, 11);
   assert.equal(results.get(1).level, 3);

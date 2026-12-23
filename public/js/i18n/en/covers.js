@@ -6,6 +6,7 @@ export default {
     'covers.adding':      'Adding…',
     'covers.error_retry': 'Error - try again',
     'covers.loading':      'Loading…',
+    'covers.author_no_matches': 'No matching books by this author.',
     'covers.edit_series': 'Edit series',
     'covers.edit_book': 'Edit book',
     'covers.edit_anthology': 'Edit anthology',

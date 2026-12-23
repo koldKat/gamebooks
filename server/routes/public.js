@@ -153,6 +153,7 @@ function servePublicFeedPage(req, res) {
     teal: '#2dd4bf', blue: '#60a5fa', purple: '#a78bfa', pink: '#f472b6',
   };
   const fmtAnnBody = s => escape(s)
+    .replace(/\{author:([^{}\n]+)\}/g, '$1')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.+?)\*/g,     '<em>$1</em>')
     .replace(/__(.+?)__/g,     '<u>$1</u>')

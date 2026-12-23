@@ -5,5 +5,6 @@ export const definition = Object.freeze({
   "title": "Виртуална полиция",
   "family": "virtual-police",
   "stateKey": "sim570",
-  "i18nPrefix": "battlesim570"
+  "i18nPrefix": "battlesim570",
+  "language": "bg"
 });

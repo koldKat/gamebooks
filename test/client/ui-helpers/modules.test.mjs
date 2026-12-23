@@ -8,8 +8,8 @@ import { spawnSync } from 'node:child_process';
 const dir = new URL('../../../public/js/', import.meta.url);
 test('UI helper relocation preserves implementations and lightweight dependencies', () => {
   const digests = {
-    confirm: 'f4ef543c741ef428b11a855cfe4884c3d07aaab591889187d7e83e6dde69973d',
-    tooltip: 'c2ca46f3adf6f0986d575f2275466cde6a9f052a6e9d1db6163f56a4c8f5969f',
+    confirm: 'fdc845e22cc97e023e845feae9bbb95705421622107ad444669bb7e66126cc14',
+    tooltip: '5737b124e78f617cbc687aa5aea32584c21274694a911b7497552b79eb2ed290',
   };
   for (const [name, digest] of Object.entries(digests)) {
     assert.equal(existsSync(new URL(name + '.js', dir)), false);

@@ -25,6 +25,33 @@
 #app-tooltip.tip-age-rating {
   max-width: min(299px, calc(100vw - 40px));
 }
+#app-tooltip.tip-author-portrait,
+#app-tooltip.tip-author-portrait.tip-interactive {
+  box-sizing: border-box;
+  width: min(192px, calc(100vw - 16px));
+  padding: 4px;
+  white-space: normal;
+}
+.tooltip-author-portrait {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.book-modal-author-name,
+.announcement-author {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.book-modal-author-name:hover,
+.announcement-author:hover {
+  text-decoration: underline;
+}
 .tooltip-country-list {
   display: grid;
   gap: 0.25rem;

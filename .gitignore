@@ -19,6 +19,7 @@ reading-images/
 
 # User-uploaded content (avatars, covers, book PDFs, forum/feedback attachments)
 public/avatars/
+public/author-portraits/
 public/covers/
 public/books/
 public/attachments/

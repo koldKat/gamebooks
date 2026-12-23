@@ -11,7 +11,7 @@ export function initBannerTools() {
       forum.before(stats);
       notifications.after(companions);
     } else {
-      settings.after(stats);
+      settings.before(stats);
       notifications.before(companions);
     }
   };

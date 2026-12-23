@@ -94,7 +94,7 @@ export let SPACE_SCOUT_DUEL_ENEMIES = {};
 export let SPACE_SCOUT_ENCOUNTERS = [];
 export let SPACE_SCOUT_FLEET;
 export const SPACE_SCOUT_RULES = {};
-export const loadRoster = createRosterLoader(648, 'CATALOG', rows => {
+export const createSpaceScoutRosterLoader = bookId => createRosterLoader(bookId, 'CATALOG', rows => {
   const duels = rows.filter(row => row.kind === 'duel');
   const fleet = rows.find(row => row.kind === 'fleet')?.fleet;
   const routes = rows.flatMap(row => row.routes ?? []);
@@ -105,6 +105,7 @@ export const loadRoster = createRosterLoader(648, 'CATALOG', rows => {
   SPACE_SCOUT_ENCOUNTERS = routes;
   SPACE_SCOUT_FLEET = fleet;
 });
+export const loadRoster = createSpaceScoutRosterLoader(648);
 const fleetRules = fight => fight.fleetRules ?? SPACE_SCOUT_FLEET;
 export const spaceScoutRoute = section => SPACE_SCOUT_ENCOUNTERS.find(row => row.section === section);
 export const spaceScoutSpecial = section => SPACE_SCOUT_RULES.specials.find(row => row.section === section);

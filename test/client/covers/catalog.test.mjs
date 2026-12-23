@@ -50,6 +50,9 @@ test('shared catalog filters and background preferences retain their behavior', 
       assert.ok(!_visibleCoverItems().some(b => b.id === 6 || b.id === 7), `${mode} excludes coverless items`);
     }
     coversState._coversKindMode = 'all';
+    coversState._allBooks[2].childIds = [81];
+    assert.deepEqual(_visibleCoverItems({ authorBookIds: new Set([1, 81]) }).map(b => b.id), [1, 5],
+      'author search includes matching books and containing anthologies, never series covers');
     const searchMatches = [
       { name: 'A book', createdAt: 1 },
       { name: 'Z series', createdAt: 3, isSeries: true },

@@ -2,6 +2,8 @@
 
 // Attach public cover metadata to announcement links in one query per feed response.
 const { db } = require('./db/connection');
+const { createAuthorPortraitLookup } = require('./db/author-ratings');
+let portraitLookup;
 
 function addAnnouncementCovers(entries, pinned) {
   const announcements = entries.filter(entry => entry.type === 'announcement');
@@ -9,6 +11,12 @@ function addAnnouncementCovers(entries, pinned) {
   const targets = new Map();
   const announcementTargets = new Map();
   for (const announcement of announcements) {
+    const authorNames = [...new Set([...String(announcement.body || '').matchAll(/\{author:([^{}\n]+)\}/g)].map(match => match[1]))];
+    if (authorNames.length) {
+      portraitLookup ??= createAuthorPortraitLookup(db);
+      announcement.authorPortraits = Object.fromEntries(authorNames.flatMap(name =>
+        portraitLookup.getAuthorPortraits(null, name).filter(author => author.portraitUrl).map(author => [name, author])));
+    }
     const linked = new Set();
     announcementTargets.set(announcement, linked);
     for (const match of (announcement.body || '').matchAll(/\[[^\]]+\]\((https?:\/\/[^)]+|\/book\/\d+)\)/g)) {

@@ -883,7 +883,7 @@ body.cover-tooltip-title-bold #cover-tooltip-settings-preview {
   }
 }
 @container (width < 76px) {
-  .cover-fav-btn + .cover-content-tags > :is(.pub-nsfw-tag, .book-ft-tag, .book-adaptation-tag, .book-age-tag) {
+  .cover-fav-btn + .cover-content-tags > :is(.pub-nsfw-tag, .book-ft-tag, .book-gte-tag, .book-adaptation-tag, .book-age-tag) {
     font-size: 0.5rem;
     padding-inline: 1px;
   }

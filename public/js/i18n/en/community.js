@@ -67,6 +67,8 @@ export default {
     'feed.party_badge': 'party',
     'feed.nsfw': 'NSFW',
     'feed.nsfw_tooltip': 'Contains explicit sexual scenes.',
+    'books.exclusive_tag': 'GTE',
+    'books.exclusive_tooltip': 'Gamebook Tracker Exclusive',
     'books.fan_translation_tag': 'FT',
     'books.fan_translation_tooltip': 'Fan translation',
     'books.age_guidance.3': 'All-ages content such as sports, gentle humor, or mild cartoon mishaps.',

@@ -4,20 +4,21 @@ import { POLICE_ENCOUNTERS, preparePoliceEnemy, policeEncounterSetup } from './r
 import { policeDragonOpening, policeHunt } from './openings.js';
 import { createOpponentEditor } from '../../opponents.js';
 
-const ID = 'sim570';
 const stats = ['attack', 'defence', 'damage', 'life'];
 const escape = text => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export function createPolicePanel({ document, t, getRun, getBookId, saveState, showAlert, showConfirm, getButtonRow, registerShortcut = () => {} }) {
+export function createPolicePanel({ document, t, getRun, getBookId, saveState, showAlert, showConfirm, getButtonRow, registerShortcut = () => {}, bookId = 570, language = 'bg' }) {
+  const ID = `sim${bookId}`;
   let shownRun, opponents;
   let shownFight;
-  const tk = (key, params) => t(`battlesim570.${key}`, params);
+  const tk = (key, params) => t(`battlesim${bookId}.${key}`, params);
+  const editorLabel = key => t(`battlesim.editor.${language === 'bg' ? 'bg.' : ''}${key}`);
   const el = key => document.getElementById(`${ID}-${key}`);
   const busy = d => d?.fight?.status === 'fighting';
   const spec = () => POLICE_ENCOUNTERS.find(row => row.id === el('encounter').value)
     ?? {id: 'custom', custom: true, enemy: {}, party: true};
   function data() {
-    if (Number(getBookId()) !== 570) return null;
+    if (Number(getBookId()) !== bookId) return null;
     const run = getRun();
     return run ? run[ID] ||= { setup: {}, fight: null, history: [], log: [] } : null;
   }
@@ -34,7 +35,7 @@ export function createPolicePanel({ document, t, getRun, getBookId, saveState, s
     try {
       const next = structuredClone(old);
       update(next);
-      if (run !== getRun() || Number(getBookId()) !== 570) return;
+      if (run !== getRun() || Number(getBookId()) !== bookId) return;
       const f = next.fight;
       if (f && !f.recorded && ['win', 'loss', 'defeat'].includes(f.status)) {
         f.recorded = true;
@@ -67,7 +68,7 @@ export function createPolicePanel({ document, t, getRun, getBookId, saveState, s
   }
   function start(d) {
     const mode = el('mode').value, row = spec();
-    d.opponentName = opponents.read()[0].displayName || t('battlesim.editor.bg.name');
+    d.opponentName = opponents.read()[0].displayName || editorLabel('name');
     d.encounter = mode === 'ship' ? tk('ship') : row.custom ? d.opponentName
       : tk('encounter_label', {enemy: d.opponentName, section: row.section});
     const overrides = {};
@@ -251,9 +252,9 @@ export function createPolicePanel({ document, t, getRun, getBookId, saveState, s
       <div class="bsim-btn-row">${button('attack')}${button('cast')}</div><div id="${ID}-pending"><p id="${ID}-pendingMessage"></p>${input('killed')}${input('remainingLife', 'remainingLife', '', 1)}${check('heroKilled')}<details><summary>${escape(tk('survivors'))}</summary>${fields('survivor', 1)}</details>${button('resolve')}</div></div>
       <div class="bsim-col bsim-col-right"><details class="bsim-history"><summary>${escape(tk('history'))}</summary><div id="${ID}-history" class="bsim-history-list"></div></details><div id="${ID}-log" class="bsim-log"></div></div></div></div>`;
     document.body.appendChild(overlay);
-    el('encounter').insertAdjacentHTML('afterbegin', `<option value="custom">${escape(t('battlesim.editor.bg.custom'))}</option>`);
+    el('encounter').insertAdjacentHTML('afterbegin', `<option value="custom">${escape(editorLabel('custom'))}</option>`);
     el('encounter').value = 'custom';
-    opponents = createOpponentEditor({document, id: ID, t, language: 'bg', fields: [],
+    opponents = createOpponentEditor({document, id: ID, t, language, fields: [],
       presets: POLICE_ENCOUNTERS.map(row => ({id: row.id, displayName: name(row)})),
       onSelect(row) { el('encounter').value = row.id; preset(); }});
     opponents.fixCount(true);

@@ -422,6 +422,15 @@ const _routeRequest = async (req, res) => {
         new URL(req.url, 'http://x').searchParams.get('view') === 'shelf'));
     }
     if (method === 'GET'    && urlPath === '/api/public/series')      return send(res, 200, db.getAllPublicSeries(new URL(req.url, 'http://x').searchParams.get('view') === 'shelf'));
+    if (method === 'GET' && urlPath === '/api/public/author-books') {
+      const params = new URL(req.url, 'http://x').searchParams;
+      const name = params.get('name') || '';
+      const bookId = params.has('bookId') ? Number(params.get('bookId')) : null;
+      if (!name.trim() || name.length > 200 || (bookId !== null && (!Number.isSafeInteger(bookId) || bookId < 1))) {
+        return send(res, 400, { error: 'Invalid author' });
+      }
+      return send(res, 200, { bookIds: db.getAuthorBookIds(name, bookId) });
+    }
     if (method === 'GET'    && urlPath === '/api/public/anthologies') return send(res, 200, db.getAllPublicAnthologies());
     if (method === 'GET' && (m = urlPath.match(/^\/api\/public\/series\/(\d+)$/))) return await handleGetPublicSeriesInfo(req, res, +m[1]);
     if (method === 'GET' && (m = urlPath.match(publicUserRe)))        return await handlePublicUser(req, res, m[1]);

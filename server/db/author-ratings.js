@@ -9,7 +9,7 @@ function splitAuthors(field) {
   });
 }
 
-function createAuthorRatings(db) {
+function initializeAuthorIdentities(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS author_rating_aliases (
       name_key TEXT PRIMARY KEY,
@@ -21,7 +21,38 @@ function createAuthorRatings(db) {
       identity_key TEXT NOT NULL,
       PRIMARY KEY (book_id, name_key)
     );
+    CREATE TABLE IF NOT EXISTS author_portraits (
+      identity_key TEXT PRIMARY KEY,
+      filename TEXT NOT NULL,
+      source_url TEXT,
+      image_url TEXT,
+      license TEXT,
+      attribution TEXT
+    );
   `);
+}
+
+function createAuthorPortraitLookup(db) {
+  initializeAuthorIdentities(db);
+  const portraitByIdentity = db.prepare('SELECT filename FROM author_portraits WHERE identity_key = ?');
+  const portraitByCredit = db.prepare(`SELECT filename FROM author_portraits WHERE identity_key = COALESCE(
+    (SELECT identity_key FROM book_author_rating_identities WHERE book_id = ? AND name_key = ?),
+    (SELECT identity_key FROM author_rating_aliases WHERE name_key = ?), ?)`);
+  function portraitMetadata(portrait) {
+    if (!portrait || !/^[a-f0-9]{64}\.jpg$/.test(portrait.filename)) return {};
+    return { portraitUrl: `/author-portraits/${portrait.filename}` };
+  }
+  function getAuthorPortraits(bookId, authorsField) {
+    return splitAuthors(authorsField).map(name => {
+      const key = authorKey(name);
+      return { name, ...portraitMetadata(portraitByCredit.get(bookId, key, key, key)) };
+    });
+  }
+  return { getAuthorPortraits, getPortraitByIdentity: identity => portraitMetadata(portraitByIdentity.get(identity)) };
+}
+
+function createAuthorRatings(db) {
+  const { getAuthorPortraits, getPortraitByIdentity } = createAuthorPortraitLookup(db);
   const links = db.prepare(`
     SELECT NULL AS book_id, name_key, identity_key FROM author_rating_aliases
     UNION ALL SELECT book_id, name_key, identity_key FROM book_author_rating_identities
@@ -33,6 +64,7 @@ function createAuthorRatings(db) {
     GROUP BY b.id
   `);
   const readBook = db.prepare("SELECT authors FROM books WHERE id = ?");
+  const publicAuthorBooks = db.prepare('SELECT id, authors FROM books WHERE is_public = 1 AND authors IS NOT NULL');
   const writeAlias = db.prepare(`
     INSERT INTO author_rating_aliases (name_key, identity_key) VALUES (?, ?)
     ON CONFLICT(name_key) DO UPDATE SET identity_key = excluded.identity_key
@@ -42,18 +74,34 @@ function createAuthorRatings(db) {
     ON CONFLICT(book_id, name_key) DO UPDATE SET identity_key = excluded.identity_key
   `);
 
-  function getAuthorRatings(bookId, authorsField) {
-    const names = splitAuthors(authorsField);
-    if (!names.length) return [];
+  function identityResolver() {
     const aliases = new Map(), credits = new Map();
     for (const link of links.all()) {
       if (link.book_id === null) aliases.set(link.name_key, link.identity_key);
       else credits.set(`${link.book_id}:${link.name_key}`, link.identity_key);
     }
-    function identityFor(name, id) {
+    return function identityFor(name, id) {
       const key = authorKey(name);
       return credits.get(`${id}:${key}`) ?? aliases.get(key) ?? key;
+    };
+  }
+
+  function getAuthorBookIds(name, bookId = null) {
+    if (typeof name !== 'string' || !name.trim()) return [];
+    const identityFor = identityResolver();
+    const rows = publicAuthorBooks.all();
+    if (bookId !== null) {
+      const source = rows.find(row => row.id === bookId);
+      if (!source || !splitAuthors(source.authors).some(credit => authorKey(credit) === authorKey(name))) return [];
     }
+    const identity = identityFor(name, bookId);
+    return rows.filter(row => splitAuthors(row.authors).some(credit => identityFor(credit, row.id) === identity)).map(row => row.id);
+  }
+
+  function getAuthorRatings(bookId, authorsField) {
+    const names = splitAuthors(authorsField);
+    if (!names.length) return [];
+    const identityFor = identityResolver();
     const identities = names.map(name => identityFor(name, bookId));
     const totals = new Map(identities.map(identity => [identity, { sum: 0, count: 0 }]));
     for (const book of votes.all()) {
@@ -67,7 +115,8 @@ function createAuthorRatings(db) {
     }
     return names.map((name, index) => {
       const { sum, count } = totals.get(identities[index]);
-      return { name, avgRating: count ? sum / count : null, voteCount: count };
+      return { name, avgRating: count ? sum / count : null, voteCount: count,
+        ...getPortraitByIdentity(identities[index]) };
     });
   }
 
@@ -96,7 +145,7 @@ function createAuthorRatings(db) {
     return { groups: groups.length, aliases, credits };
   });
 
-  return { getAuthorRatings, linkAuthors };
+  return { getAuthorRatings, getAuthorPortraits, getAuthorBookIds, linkAuthors };
 }
 
-module.exports = { createAuthorRatings };
+module.exports = { createAuthorRatings, createAuthorPortraitLookup };

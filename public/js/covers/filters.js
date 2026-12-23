@@ -90,7 +90,7 @@ export function _isNotInMyBooks(item, ownedIds) {
   return !ownedIds.has(item.id);
 }
 
-export function _visibleCoverItems({ includeNonReadableOnMobile = false, searchLanguages, explicitNsfwSearch = false } = {}) {
+export function _visibleCoverItems({ includeNonReadableOnMobile = false, searchLanguages, explicitNsfwSearch = false, authorBookIds } = {}) {
   const languages = searchLanguages?.size ? searchLanguages : new Set(coversState._coverLanguages);
   const preferredLanguages = new Set(selectedCoverLanguages());
   const ratings = coversState._coverRatings ?? [];
@@ -108,6 +108,7 @@ export function _visibleCoverItems({ includeNonReadableOnMobile = false, searchL
     return ageMatches;
   }
   const base = [...coversState._allBooks, ...series].filter(item =>
+    (!authorBookIds || (!item.isSeries && (authorBookIds.has(item.id) || item.childIds?.some(id => authorBookIds.has(id))))) &&
     !isHiddenNsfwBook(item, includeNsfw) &&
     (item.isSeries || !!item.coverUrl?.trim()) &&
     (languages.size ? matchesCoverLanguages(item, languages)

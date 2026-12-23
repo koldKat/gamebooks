@@ -12,7 +12,8 @@ function setup() {
       (3,NULL,2,1),(4,'private.jpg',NULL,0),(5,NULL,4,1),
       (7,NULL,NULL,1);`);
   let queries = 0;
-  const context = vm.createContext({ module: { exports: {} }, URL, require: () => ({ db: {
+  const context = vm.createContext({ module: { exports: {} }, URL, require: name => name === './db/author-ratings' ? require('../server/db/author-ratings') : ({ db: {
+    exec: sql => raw.exec(sql),
     prepare(sql) { queries++; return raw.prepare(sql); },
   } }) });
   vm.runInContext(fs.readFileSync(require.resolve('../server/announcement-covers'), 'utf8'), context);
@@ -33,6 +34,19 @@ test('regular and pinned announcement links get public covers in a single batche
   } finally { h.raw.close(); }
 });
 
+test('announcement author markers resolve verified portraits without book links', () => {
+  const h = setup();
+  try {
+    require('../server/db/author-ratings').createAuthorPortraitLookup(h.raw);
+    const filename = 'b'.repeat(64) + '.jpg';
+    h.raw.prepare('INSERT INTO author_portraits(identity_key, filename) VALUES (?, ?)').run('tak dal-ok', filename);
+    const entries = [{ type: 'announcement', body: 'Meet {author:Tak Dal-ok} and {author:Unknown}' }];
+    h.add(entries, null);
+    assert.equal(entries[0].authorPortraits['Tak Dal-ok'].portraitUrl, '/author-portraits/' + filename);
+    assert.equal(entries[0].authorPortraits.Unknown, undefined);
+  } finally { h.raw.close(); }
+});
+
 test('announcement previews omit private, missing, coverless and external books', () => {
   const h = setup();
   try {
@@ -48,9 +62,12 @@ test('announcement previews omit private, missing, coverless and external books'
 test('announcement formatting adds the same hover attribute used by regular feed book links', () => {
   const escapeHtml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   const context = vm.createContext({ escapeHtml, t: key => key });
+  vm.runInContext(fs.readFileSync(require.resolve('../public/js/ui-helpers/author-portrait.js'), 'utf8').replace(/^import .*;$/gm, '').replace(/^export /gm, ''), context);
   vm.runInContext(fs.readFileSync(require.resolve('../public/js/feed/formatting.js'), 'utf8').replace(/^import .*;$/gm, '').replace(/^export /gm, ''), context);
   const html = context.formatAnnBody('[**Book**](/book/1) [Other](https://example.com/book/1)', { '/book/1': '/covers/a"b.jpg' });
   assert.ok(html.includes('<a href="/book/1" data-cover="/covers/a&quot;b.jpg"><strong>Book</strong></a>'));
   assert.ok(html.includes('<a href="https://example.com/book/1" target="_blank" rel="noopener noreferrer">Other</a>'));
   assert.equal(context.formatAnnBody('[No cover](/book/7)'), '<a href="/book/7">No cover</a>');
+  const portrait = context.formatAnnBody('{author:Tak Dal-ok} and {author:Unknown}', {}, { 'Tak Dal-ok': { name: 'Tak Dal-ok', portraitUrl: '/author-portraits/a.jpg' } });
+  assert.match(portrait, /data-author-portrait="\/author-portraits\/a\.jpg"[^>]*>Tak Dal-ok<\/button> and <button[^>]*data-author-filter="Unknown"[^>]*>Unknown<\/button>$/);
 });

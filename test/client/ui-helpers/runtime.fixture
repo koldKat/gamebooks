@@ -11,6 +11,9 @@ function dom() {
       classList: { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c),
         toggle: (c, value) => value ? classes.add(c) : classes.delete(c) },
       addEventListener: (name, fn) => listeners.set(name, fn), click: () => listeners.get('click')?.(),
+      children: [], replaceChildren(...children) { this.children = children; },
+      contains(child) { return this.children.includes(child); },
+      matches: () => false, closest: () => null,
       cloneNode: () => { const copy = element(id); copy.style = { ...el.style }; copy.textContent = el.textContent;
         for (const c of classes) copy.classList.add(c); return copy; },
       parentNode: { replaceChild: next => elements.set(id, next) },
@@ -20,8 +23,9 @@ function dom() {
     } });
     return el;
   }
+  const body = { append(el) { el.parentElement = body; elements.set(el.id, el); }, appendChild(el) { this.append(el); return el; } };
   return { elements, events, element, document: { getElementById: id => elements.get(id) ?? null,
-    createElement: () => element(), body: { appendChild: el => elements.set(el.id, el) },
+    createElement: () => element(), body,
     addEventListener: (name, fn) => events.set(name, fn) } };
 }
 async function load(name, context) {
@@ -60,15 +64,15 @@ for (const mobile of [false, true]) {
 const d = dom(), tip = d.element('app-tooltip');
 d.elements.set('app-tooltip', tip);
 let now = 100;
-const tooltip = await load('tooltip', createContext({ document: d.document, window: { innerWidth: 100, innerHeight: 80 }, Date: { now: () => now } }));
+const tooltip = await load('tooltip', createContext({ document: d.document, window: { innerWidth: 100, innerHeight: 80, addEventListener() {} }, Date: { now: () => now } }));
 tooltip.initTooltip();
-const target = { closest: () => ({ dataset: { tooltip: 'Wrapped title', tooltipWrap: '1' } }) };
-d.events.get('mouseover')({ target });
+const hovered = { dataset: { tooltip: 'Wrapped title', tooltipWrap: '1' }, closest: () => null, matches: () => false };
+const target = { closest: () => hovered };
+d.events.get('mouseover')({ target, clientX: 5, clientY: 5 });
 assert.equal(tip.textContent, 'Wrapped title');
 assert.equal(tip.classList.contains('tip-wrap'), true);
 d.events.get('mousemove')({ clientX: 99, clientY: 79 });
-assert.equal(tip.style.left, '52px');
-assert.equal(tip.style.top, '52px');
+assert.equal(tip.style.transform, 'translate(52px, 52px)');
 d.events.get('click')();
 d.events.get('mouseover')({ target });
 assert.equal(tip.style.display, 'none', 'synthetic hover after dismissal stays hidden');
@@ -78,3 +82,9 @@ d.events.get('mouseover')({ target });
 assert.equal(tip.style.display, 'block');
 d.events.get('mouseleave')();
 assert.equal(tip.style.display, 'none');
+hovered.dataset.authorPortrait = '/author-portraits/first.jpg';
+d.events.get('mouseover')({ target, clientX: 5, clientY: 5 });
+assert.equal(tip.children[0].src, hovered.dataset.authorPortrait);
+assert.equal(tip.classList.contains('tip-author-portrait'), true);
+d.events.get('mouseleave')();
+assert.equal(tip.children.length, 0);

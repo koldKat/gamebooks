@@ -36,7 +36,11 @@ test('anthology cover badges include contained media', async () => {
     }
     for (const text of ['7', '07+', '70+', '7++', '5+']) assert.equal(ageRatingFromTag(text), undefined);
     const translatedSeries = _makeCoverThumbHTML({ isSeries: true, entityId: 10, name: 'Translated series', is_fan_translation: true });
-    assert.match(translatedSeries, /class="cover-content-tags"><span class="cover-series-badge">series<\/span>\s*<span class="book-ft-tag"[^>]*>FT<\/span><\/div>/);
+    assert.doesNotMatch(translatedSeries, /book-ft-tag/);
+    const exclusive = _makeCoverThumbHTML({ id: 4266, name: 'Wakefield', is_exclusive: true, age_rating: 7 });
+    assert.match(exclusive, /class="book-gte-tag" data-tooltip="Gamebook Tracker Exclusive">GTE</);
+    assert.match(exclusive, /class="book-age-tag" data-age="7"/);
+    assert.doesNotMatch(_makeCoverThumbHTML({ ...anthology, is_exclusive: true }), /book-gte-tag/);
     const mosaic = _makeCoverThumbHTML({ isSeries: true, entityId: 10, name: 'Series',
       coverSources: ['/1.jpg', '/2.jpg', '/3.jpg', '/4.jpg'] });
     assert.equal((mosaic.match(/<img data-src=/g) || []).length, 4);

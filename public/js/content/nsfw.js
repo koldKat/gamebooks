@@ -8,6 +8,7 @@ let coverUrls = new Set();
 let fanTranslationIds = new Set();
 let fanTranslationSeriesIds = new Set();
 let adaptationIds = new Set();
+let exclusiveIds = new Set();
 let adaptationSeriesIds = new Set();
 let bookAgeRatings = new Map();
 
@@ -29,6 +30,7 @@ export async function loadNsfwCatalog({ force = false } = {}) {
       coverUrls = new Set(data.coverUrls);
       fanTranslationIds = new Set((data.fanTranslationIds || []).map(Number));
       fanTranslationSeriesIds = new Set((data.fanTranslationSeriesIds || []).map(Number));
+      exclusiveIds = new Set((data.exclusiveIds || []).map(Number));
       adaptationIds = new Set((data.adaptationIds || []).map(Number));
       adaptationSeriesIds = new Set((data.adaptationSeriesIds || []).map(Number));
       bookAgeRatings = new Map(Array.isArray(data.bookAgeRatings) ? data.bookAgeRatings : []);
@@ -57,6 +59,10 @@ export function hasNsfwLabel(item) { return catalog !== null && isNsfwBook(item)
 export function hasFanTranslationLabel(item) {
   if (item?.isSeries) return fanTranslationSeriesIds.has(Number(item.entityId ?? item.id));
   return fanTranslationIds.has(Number(item?.id ?? item));
+}
+
+export function hasExclusiveLabel(item) {
+  return !item?.isSeries && exclusiveIds.has(Number(item?.id ?? item));
 }
 
 export function hasAdaptationLabel(item) {

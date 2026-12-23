@@ -1,12 +1,13 @@
 import { escapeHtml } from '../core/util.js';
 import { t } from '../i18n.js';
-import { getBookAgeRating, hasAdaptationLabel, hasFanTranslationLabel, hasNsfwLabel } from '../content/nsfw.js';
+import { getBookAgeRating, hasAdaptationLabel, hasExclusiveLabel, hasFanTranslationLabel, hasNsfwLabel } from '../content/nsfw.js';
 import { bookContentTags } from '../content/book-labels.js';
 
 export function publicBookTags(item) {
   if (item?.isSeries || item?.is_series || item?.isContainer || item?.is_container) return '';
   return bookContentTags({
     age: getBookAgeRating(item),
+    exclusive: item?.is_exclusive || hasExclusiveLabel(item),
     adapted: item?.is_adaptation || hasAdaptationLabel(item),
     nsfw: item?.is_nsfw || hasNsfwLabel(item),
     translated: item?.is_fan_translation || hasFanTranslationLabel(item),

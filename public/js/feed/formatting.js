@@ -1,5 +1,6 @@
 import { escapeHtml } from '../core/util.js';
 import { t } from '../i18n.js';
+import { authorPortraitAttributes } from '../ui-helpers/author-portrait.js';
 
 const feedDayFormat = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric', month: 'long', year: 'numeric',
@@ -42,7 +43,8 @@ const ANN_COLORS = {
 };
 
 // Keep in-app links relative to the current origin; external links still open in a new tab.
-export function formatAnnBody(str, bookCovers = {}) {
+export function formatAnnBody(str, bookCovers = {}, authorPortraits = {}) {
+  const authorByLabel = new Map(Object.entries(authorPortraits).map(([name, author]) => [escapeHtml(name), author]));
   return escapeHtml(str)
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.+?)\*/g,     '<em>$1</em>')
@@ -50,6 +52,10 @@ export function formatAnnBody(str, bookCovers = {}) {
     .replace(/~~(.+?)~~/g,     '<s>$1</s>')
     .replace(/\{color:(red|orange|amber|green|teal|blue|purple|pink)\}(.+?)\{\/color\}/g,
       (_, color, text) => `<span style="color:${ANN_COLORS[color]}">${text}</span>`)
+    .replace(/\{author:([^{}\n]+)\}/g, (_, name) => {
+      const author = authorByLabel.get(name);
+      return `<button type="button" class="announcement-author" data-author-filter="${name}"${authorPortraitAttributes(author, true)}>${name}</button>`;
+    })
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+|\/book\/\d+|\/series\/\d+)\)/g, (_, label, target) => {
       const cover = bookCovers[target] ? ` data-cover="${escapeHtml(bookCovers[target])}"` : '';
       return target.startsWith('/')

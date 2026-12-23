@@ -52,7 +52,7 @@ export function openChangelog() {
         const article = document.createElement('article');
         article.className = 'changelog-entry';
         const date = new Date(item.published_at * 1000);
-        article.innerHTML = `<h3>${escapeHtml(item.title)}</h3><time datetime="${date.toISOString()}">${escapeHtml(date.toLocaleDateString(undefined, { dateStyle: 'long' }))}</time><div class="feed-ann-body">${formatAnnBody(item.body, item.bookCovers)}</div>`;
+        article.innerHTML = `<h3>${escapeHtml(item.title)}</h3><time datetime="${date.toISOString()}">${escapeHtml(date.toLocaleDateString(undefined, { dateStyle: 'long' }))}</time><div class="feed-ann-body">${formatAnnBody(item.body, item.bookCovers, item.authorPortraits)}</div>`;
         body.append(article);
       }
       if (!body.querySelector('article')) {

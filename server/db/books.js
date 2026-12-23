@@ -9,9 +9,10 @@ const {
 } = require('./xp');
 const { awardRatingVote } = require('./vote-gems');
 const { getPublicAdaptationSeriesIds } = require('./reader-adaptations');
+require('./book-exclusives');
 const { leaveParty } = require('./parties');
 const { uncountedReadingSections, supplementalSectionSql, restoreCompletedEndingMappings } = require('./reading-section-counts');
-const { getAuthorRatings: _getAuthorRatings, linkAuthors } = createAuthorRatings(db);
+const { getAuthorRatings: _getAuthorRatings, getAuthorPortraits, getAuthorBookIds, linkAuthors } = createAuthorRatings(db);
 
 // Live reading is account-unrestricted; retain one gate for any future access policy.
 function _canLiveRead(_userId) {
@@ -53,6 +54,7 @@ function getBooks(userId, hasPdfAccess = false) {
            b.isbn, b.issn, b.asin, b.cover_path, b.pdf_path, b.created_at, b.created_by, b.is_public, b.is_nsfw,
            b.pages, b.authors, b.description, b.language,
            CASE WHEN rank_review.book_id IS NOT NULL THEN COALESCE(rank_review.age, 'nr') ELSE age.age END AS age_rating,
+           EXISTS(SELECT 1 FROM book_exclusives e WHERE e.book_id = b.id) AS is_exclusive,
            EXISTS(SELECT 1 FROM custom_book_translations t WHERE t.book_id = b.id) AS is_fan_translation,
            EXISTS(SELECT 1 FROM book_reader_adaptations a WHERE a.book_id = b.id) AS is_adaptation,
            b.series_id, b.series_number, b.is_container, b.parent_book_id, b.book_order, b.has_battle_sim, b.has_live_reading,
@@ -1375,6 +1377,6 @@ module.exports = {
   removeSeriesEntryOnly, removeSeriesFromLibrary, createSeries, getPublicSeriesInfo,
   normalizeAuthors, createBook, getBookState, getActiveBookInSeries, getBookById, saveBookState, resetBookProgress,
   updateBook, getNotebook, setNotebook, deleteBook, addBookToLibrary,
-  _getUserBookId, _getAggregateRating, _getAuthorRatings, linkAuthors, canUserRateBook, canUserRateSeries,
+  _getUserBookId, _getAggregateRating, _getAuthorRatings, getAuthorPortraits, getAuthorBookIds, linkAuthors, canUserRateBook, canUserRateSeries,
   getBookRating, setBookRating, _getAggregateSeriesRating, getSeriesRating, setSeriesRating,
 };

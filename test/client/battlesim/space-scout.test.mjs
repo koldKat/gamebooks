@@ -34,7 +34,7 @@ test('custom duels support the editor group limit without changing three-ship fl
   assert.throws(()=>startSpaceScoutDuel(player,Array(101).fill(enemy(1,0))));
 });
 
-test('backend recognizes sim648 outcomes once without touching a real database', () => {
+test('backend recognizes both Space Scout editions and their outcomes once without touching a real database', () => {
   const events = [];
   const db = { exec() {}, transaction: fn => () => fn(), prepare: () => ({
     run() {}, all: () => [], get: () => ({ id: 648, total_sections: 105, is_container: 0 }),
@@ -48,19 +48,32 @@ test('backend recognizes sim648 outcomes once without touching a real database',
     if (name === './rubies') return { rubyInfoForUser: () => ({}), createRubyCompletionChecker: () => () => 0 };
     if (name === './heartbeat-coins') return { advanceHeartbeatCoins: () => 0 };
     if (name === './job-xp') return { getJobTitle: () => 'test' };
+    if (name === './emeralds') return { emeraldInfoForUser: () => ({}), emeraldEarned() {} };
+    if (name === './capped-activity-gems') return { recordCappedActivityGems() {} };
+    if (name === './companion-progression') return { getCompanionProgression: () => null };
+    if (name === './coin-statistics') return {};
+    if (name === './lucky-coin-xp') return { luckyCoinClaimXp: () => 0 };
+    if (name === '../seasonal-events') return { seasonalXpMultiplier: () => 1 };
+    if (name === '../seasonal-party-context') return { withPartyXpContext: (_db, _user, _book, callback) => callback() };
+    if (name === './season-participation') return { recordSeasonParticipation() {} };
+    if (name === './seasonal-contributions') return { seasonalContributionEligible: () => false };
+    if (name === './reading-section-counts') return { uncountedReadingSections: () => new Set(), supplementalSectionSql: () => '0', isMappedGraphNode: () => false };
     throw new Error('Unexpected real dependency: ' + name);
   } };
   const source = readFileSync(new URL('../../../server/db/xp.js', import.meta.url), 'utf8');
   runInNewContext(source + '\nawardXp = (...args) => events.push(args);', context);
-  assert.ok(context.module.exports.SIM_HISTORY_KEYS.includes('sim648'));
-  const state = history => ({ graph: {}, playthroughs: [{ startedAt: 123, path: [1], sim648: { history } }] });
-  const previous = state([]), updated = state([{ outcome: 'win', ts: 10 }, { outcome: 'loss', ts: 11 }]);
-  context.module.exports.processStateXp(1, 648, previous, updated);
-  assert.deepEqual(events.filter(e => e[1].startsWith('battlesim_')).map(e => [...e]),
-    [[1, 'battlesim_win', 'sim648:10'], [1, 'battlesim_loss', 'sim648:11']]);
-  events.length = 0;
-  context.module.exports.processStateXp(1, 648, updated, structuredClone(updated));
-  assert.equal(events.filter(e => e[1].startsWith('battlesim_')).length, 0);
+  for (const id of [648, 4668]) {
+    const key = 'sim' + id;
+    assert.equal(context.module.exports.SIM_HISTORY_KEYS.filter(value => value === key).length, 1);
+    const state = history => ({ graph: {}, playthroughs: [{ startedAt: 123, path: [1], [key]: { history } }] });
+    const previous = state([]), updated = state([{ outcome: 'win', ts: 10 }, { outcome: 'loss', ts: 11 }]);
+    context.module.exports.processStateXp(1, id, previous, updated);
+    assert.deepEqual(events.filter(e => e[1].startsWith('battlesim_')).map(e => [...e]),
+      [[1, 'battlesim_win', key + ':10'], [1, 'battlesim_loss', key + ':11']]);
+    events.length = 0;
+    context.module.exports.processStateXp(1, id, updated, structuredClone(updated));
+    assert.equal(events.filter(e => e[1].startsWith('battlesim_')).length, 0);
+  }
 });
 
 test('personal equipment uses spare volume, requires a suit and power supplies', () => {

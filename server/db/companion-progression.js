@@ -118,6 +118,7 @@ function initializeCompanionProgression(db, xpConfig, {
     }
     return {
       totalLevels,
+      totalJobLevels,
       averageLevel: count ? totalLevels / count : 0,
       averageJobLevel: count ? totalJobLevels / count : 0,
     };

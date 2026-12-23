@@ -5,12 +5,16 @@ import { createRosterLoader } from '../../roster-data.js';
 // Null means absent or unclear in the source, never an assumed zero.
 export let POLICE_ENCOUNTERS = [];
 export const POLICE_RULES = {};
-export const loadRoster = createRosterLoader(570, 'ENCOUNTERS', rows => {
-  const rules = rows.find(row => row.support)?.support.rules;
-  if (!rules) throw new Error('Missing Virtual Police encounter settings');
-  Object.assign(POLICE_RULES, rules);
-  POLICE_ENCOUNTERS = rows.map(({support, ...spec}) => spec);
-});
+export function createPoliceRosterLoader(bookId) {
+  return createRosterLoader(bookId, 'ENCOUNTERS', rows => {
+    const rules = rows.find(row => row.support)?.support.rules;
+    if (!rules) throw new Error('Missing Virtual Police encounter settings');
+    Object.assign(POLICE_RULES, rules);
+    POLICE_ENCOUNTERS = rows.map(({support, ...spec}) => spec);
+  });
+}
+
+export const loadRoster = createPoliceRosterLoader(570);
 
 export function policeEncounterSetup(spec, player, weapon, steelArmor = false) {
   const rules = POLICE_RULES.arena, actor = structuredClone(player);

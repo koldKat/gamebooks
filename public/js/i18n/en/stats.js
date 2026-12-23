@@ -20,6 +20,7 @@ export default {
     'stats.companion_players': 'Players with companions',
     'stats.companions_collected': 'Companions collected',
     'stats.companion_total_levels': 'Total companion levels',
+    'stats.companion_total_job_levels': 'Total companion job levels',
     'stats.companion_average_level': 'Avg. companion level',
     'stats.companion_average_job_level': 'Avg. companion job level',
     'stats.companion_bonus_rubies': 'Bonus rubies contributed',

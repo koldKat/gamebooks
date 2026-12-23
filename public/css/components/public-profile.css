@@ -671,7 +671,7 @@ a.book-modal-child-row {
 }
 .book-modal-children-list {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(9, max-content);
+  grid-template-columns: minmax(0, 1fr) repeat(10, max-content);
 }
 .book-modal-child-row {
   display: grid;
@@ -704,11 +704,11 @@ a.book-modal-child-row {
   border-top: 1px solid #1f2937;
 }
 .book-modal-anthology-row .book-modal-child-row {
-  grid-column: 1 / 10;
+  grid-column: 1 / 11;
   border-top: none;
 }
 .anthology-toggle-btn {
-  grid-column: 10;
+  grid-column: 11;
   grid-row: 1;
   background: none;
   border: none;
@@ -747,19 +747,22 @@ a.book-modal-child-row {
 .child-row-badges {
   display: contents;
 }
-.child-row-badges > :is(.pub-nsfw-tag, .book-ft-tag, .book-adaptation-tag, .book-age-tag) {
+.child-row-badges > :is(.pub-nsfw-tag, .book-ft-tag, .book-gte-tag, .book-adaptation-tag, .book-age-tag) {
   grid-row: 1;
   margin-inline: 0.15rem 0;
   text-align: center;
 }
-.child-row-badges > .book-ft-tag {
+.child-row-badges > .book-gte-tag {
   grid-column: 2;
 }
-.child-row-badges > .book-adaptation-tag {
+.child-row-badges > .book-ft-tag {
   grid-column: 3;
 }
-.child-row-badges > :is(.pub-nsfw-tag, .book-age-tag) {
+.child-row-badges > .book-adaptation-tag {
   grid-column: 4;
+}
+.child-row-badges > :is(.pub-nsfw-tag, .book-age-tag) {
+  grid-column: 5;
   justify-self: end;
 }
 .child-row-badges:has(> .pub-nsfw-tag) > .book-age-tag {
@@ -775,16 +778,16 @@ a.book-modal-child-row {
   margin-inline: 0.2rem 0;
 }
 .child-row-media > .book-livereading-badge {
-  grid-column: 5;
-}
-.child-row-media > .book-battlesim-badge {
   grid-column: 6;
 }
-.child-row-media > .book-pdf-badge {
+.child-row-media > .book-battlesim-badge {
   grid-column: 7;
 }
-.child-row-sections {
+.child-row-media > .book-pdf-badge {
   grid-column: 8;
+}
+.child-row-sections {
+  grid-column: 9;
   grid-row: 1;
   margin-inline-start: 0.35rem;
   font-size: 0.75rem;
@@ -794,7 +797,7 @@ a.book-modal-child-row {
   color: #6b7280;
 }
 .child-row-arrow {
-  grid-column: 9;
+  grid-column: 10;
   grid-row: 1;
   margin-inline: 0.5rem 1rem;
   color: #4b5563;

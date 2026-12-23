@@ -60,7 +60,7 @@ test('only the matching owned companion gets the full award and keeps fractions'
 test('companion level totals count currently owned types once, including level zero', t => {
   const { db, store, add } = fixture(t, undefined, { assignments: [['pumpkin', 'first_win']] });
   const [trained, newCompanion, sold] = Object.keys(items);
-  assert.deepEqual(store.levelStats(), { totalLevels: 0, averageLevel: 0, averageJobLevel: 0 });
+  assert.deepEqual(store.levelStats(), { totalLevels: 0, totalJobLevels: 0, averageLevel: 0, averageJobLevel: 0 });
   add(trained, 3);
   store.grant(1, 'first_win', 300);
   db.prepare('UPDATE user_companion_progress SET job_xp=300 WHERE user_id=1 AND item_id=?').run(trained);
@@ -68,7 +68,7 @@ test('companion level totals count currently owned types once, including level z
   add(sold);
   db.prepare('INSERT INTO user_companion_progress(user_id,item_id,xp,job_xp) VALUES(1,?,600,600)').run(sold);
   db.prepare('UPDATE user_collectibles SET quantity=0 WHERE user_id=1 AND item_id=?').run(sold);
-  assert.deepEqual(store.levelStats(), { totalLevels: 2, averageLevel: 1, averageJobLevel: 1 });
+  assert.deepEqual(store.levelStats(), { totalLevels: 2, totalJobLevels: 2, averageLevel: 1, averageJobLevel: 1 });
 });
 
 test('regular XP and EV obey separate player-equivalent buffers without reducing earned levels', t => {

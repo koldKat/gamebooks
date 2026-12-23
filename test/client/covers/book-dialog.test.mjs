@@ -7,6 +7,8 @@ const source = readFileSync(new URL('../../../public/js/covers/book-dialog.js', 
   .replace(/^import .*;\n/gm, '').replace('export function ', 'function ');
 const rowDetails = readFileSync(new URL('../../../public/js/covers/badges.js', import.meta.url), 'utf8')
   .match(/^export function childBookRowDetails[\s\S]*?^}/m)[0].replace('export ', '');
+const portraitAttributes = readFileSync(new URL('../../../public/js/ui-helpers/author-portrait.js', import.meta.url), 'utf8')
+  .replace(/^import .*;\n/gm, '').replace('export function ', 'function ');
 
 function dialog({ loggedIn = false, owned = false, mobile = true, admin = false, moderator = false, ok = true, meta = {}, entries = [], nsfw = [] } = {}) {
   let editOptions;
@@ -63,7 +65,7 @@ function dialog({ loggedIn = false, owned = false, mobile = true, admin = false,
       return { ok, json: async () => ({ error: "Save rejected" }) };
     },
   };
-  runInNewContext(rowDetails + '\n' + source + '\nrenderCoverActivity(42, "Book", entries, null, bookMeta, loggedIn, owned);', {
+  runInNewContext(rowDetails + '\n' + portraitAttributes + '\n' + source + '\nrenderCoverActivity(42, "Book", entries, null, bookMeta, loggedIn, owned);', {
     ...context, bookMeta: { isPublic: true, ...meta }, loggedIn, owned, entries,
   });
   return { body, title, buttons, events, requests, panels, window, get editOptions() { return editOptions; } };
@@ -154,7 +156,7 @@ test('signed-in players can add a public book and then open it in the mobile rea
 test('owned books keep desktop navigation and anthologies open through their children', async () => {
   const d = dialog({ loggedIn: true, owned: true, mobile: false });
   await d.buttons.get('.open-owned-book-btn').click({ preventDefault() {}, stopPropagation() {} });
-  assert.deepEqual(d.events, [42, 'close']);
+  assert.deepEqual(d.events, ['close', 42]);
   const anthology = dialog({ loggedIn: true, owned: true, meta: { isContainer: true } });
   assert.equal(anthology.buttons.has('.open-owned-book-btn'), false);
   assert.equal(anthology.buttons.has('.add-public-book-btn'), false);
@@ -192,6 +194,16 @@ test('authors visibly show pooled book vote counts individually, not only in a t
   assert.match(d.body.html, /book-modal-author-rating">★3\.5<span class="star-votes"> \(1 vote\)<\/span>/);
   assert.equal((d.body.html.match(/class="book-modal-author-rating"/g) || []).length, 2);
   assert.doesNotMatch(d.body.html, /\(0 votes\)|NaN|data-tooltip="17 votes"/);
+});
+
+test('only authors with verified portraits receive a lazy themed portrait tooltip', () => {
+  const d = dialog({ meta: { authors: 'First Author, Second Author', authorRatings: [
+    { name: 'First Author', portraitUrl: '/author-portraits/first.jpg', avgRating: null, voteCount: 0 },
+    { name: 'Second Author', avgRating: null, voteCount: 0 },
+  ] } });
+  assert.match(d.body.html, /data-author-portrait="\/author-portraits\/first\.jpg"[^>]*>First Author<\/button>/);
+  assert.match(d.body.html, /data-author-filter="Second Author"[ >][^>]*>Second Author<\/button>/);
+  assert.doesNotMatch(d.body.html, /<img[^>]*author-portraits/);
 });
 
 test('anthology children show their own reading availability, even without covers', () => {

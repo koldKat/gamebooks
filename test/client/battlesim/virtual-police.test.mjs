@@ -174,9 +174,11 @@ test('PA bombs reduce base attack; command-centre hits are consecutive and death
 
 test('roster distinguishes source omissions from zero and never borrows values from another encounter', () => {
   assert.equal(new Set(POLICE_ENCOUNTERS.map(row => row.id)).size, POLICE_ENCOUNTERS.length);
-  for (const id of ['troll', 'banditLeader', 'bear', 'wolf', 'boar', 'forestKnight', 'demons', 'spellDragon']) {
+  for (const id of ['troll', 'banditLeader', 'bear', 'wolf', 'boar', 'demons', 'spellDragon']) {
     assert.throws(() => preparePoliceEnemy(id), RangeError, id);
   }
+  assert.equal(preparePoliceEnemy('forestKnight').enemy.life, 26);
+  assert.equal(POLICE_ENCOUNTERS.find(row => row.id === 'boar').enemy.defence, 8);
   const troll = preparePoliceEnemy('troll', { enemy: { damage: 20 }, count: 2 });
   assert.equal(troll.enemy.damage, 20);
   assert.equal(troll.count, 2);

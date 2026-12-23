@@ -4,6 +4,7 @@
 const database = require('../db');
 const { db } = require('../db/connection');
 const { getNsfwCatalog } = require('../db/nsfw');
+const { getPublicExclusiveIds } = require('../db/book-exclusives');
 const { getPublicBookAgeRatings } = require('../db/book-age-ratings');
 const { getPublicTranslationIds, getPublicTranslationSeriesIds } = require('../db/custom-book-translations');
 const { getPublicAdaptationIds, getPublicAdaptationSeriesIds } = require('../db/reader-adaptations');
@@ -17,6 +18,7 @@ function handleNsfwCatalog(req, res) {
     bookAgeRatings: getPublicBookAgeRatings(db),
     fanTranslationIds: getPublicTranslationIds(),
     fanTranslationSeriesIds: getPublicTranslationSeriesIds(),
+    exclusiveIds: getPublicExclusiveIds(),
     adaptationIds: getPublicAdaptationIds(db),
     adaptationSeriesIds: getPublicAdaptationSeriesIds(db),
   });

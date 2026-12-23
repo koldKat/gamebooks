@@ -18,6 +18,7 @@ const ANN_COLORS = {
 };
 function annFormatBody(s) {
   return annEsc(s)
+    .replace(/\{author:([^{}\n]+)\}/g, '$1')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.+?)\*/g,     '<em>$1</em>')
     .replace(/__(.+?)__/g,     '<u>$1</u>')

@@ -5,6 +5,9 @@ import { getToken, getUsername } from '../core/state.js';
 import { bookRatingTags } from '../content/book-labels.js';
 import { coverLanguageFlag, availableCoverLanguages, coverLanguageCodes, matchesCoverSearch, parseCoverSearch } from './search-filters.js';
 import { t } from '../i18n.js';
+import { fetchPublic } from '../core/util.js';
+import { closePublicModal } from '../account/public-profile.js';
+import { dismissTooltip } from '../ui-helpers/tooltip.js';
 
 export function _initCoverSearch() {
   // Covers search
@@ -117,7 +120,61 @@ export function _initCoverSearch() {
   }
   document.getElementById('covers-search-form').addEventListener('submit', e => e.preventDefault());
 
+  let authorSearch = null;
+  let authorRequest = 0;
+  function showAuthorResults() {
+    const results = _visibleCoverItems({ authorBookIds: authorSearch.bookIds, includeNonReadableOnMobile: true });
+    _startLazy(_sortCoverItems(results), t('covers.author_no_matches'));
+  }
+  async function fetchAuthorBookIds(name, bookId) {
+    const params = new URLSearchParams({ name });
+    if (bookId) params.set('bookId', bookId);
+    const response = await fetchPublic(`/api/public/author-books?${params}`);
+    if (!response.ok) throw new Error('Author search failed');
+    const { bookIds } = await response.json();
+    return new Set(bookIds.map(Number));
+  }
+  document.addEventListener('click', async e => {
+    const author = e.target.closest('[data-author-filter]');
+    if (!author) return;
+    const name = author.dataset.authorFilter, bookId = author.dataset.authorBookId;
+    const request = ++authorRequest;
+    let bookIds;
+    try { bookIds = await fetchAuthorBookIds(name, bookId); }
+    catch { return; }
+    if (request !== authorRequest) return;
+    authorSearch = { name, bookId, bookIds };
+    coversSearchEl.value = name;
+    coversHeader.classList.add('covers-search-open');
+    coversClearBtn.style.display = 'block';
+    coversPanel2.classList.add('covers-searching');
+    if (coversState._coversKindMode === 'series') {
+      coversState._coversKindMode = 'all';
+      _syncCoversKindUi();
+      saveBrowsePreferences('_coversKindMode');
+    }
+    dismissTooltip();
+    if (author.closest('#public-modal')) closePublicModal();
+    if (document.body.classList.contains('covers-collapsed')) document.getElementById('covers-toggle')?.click();
+    if (window.innerWidth <= 768 && !document.body.classList.contains('mobile-addbook-open')) {
+      document.getElementById('mobile-addbook-btn')?.click();
+    }
+    showAuthorResults();
+  });
+  window.addEventListener('covers-catalog-updated', async () => {
+    if (!authorSearch) return;
+    const current = authorSearch;
+    try {
+      const bookIds = await fetchAuthorBookIds(current.name, current.bookId);
+      if (authorSearch !== current) return;
+      current.bookIds = bookIds;
+      showAuthorResults();
+    } catch {}
+  });
+
   function _resetCoversSearch({ close = false, refresh = false } = {}) {
+    authorSearch = null;
+    authorRequest++;
     const wasSearching = coversPanel2.classList.contains('covers-searching');
     coversSearchEl.value = '';
     if (close) coversHeader.classList.remove('covers-search-open');
@@ -133,6 +190,9 @@ export function _initCoverSearch() {
   });
 
   coversSearchEl.addEventListener('input', e => {
+    if (authorSearch && e.target.value === authorSearch.name) { showAuthorResults(); return; }
+    if (e.isTrusted) authorRequest++;
+    authorSearch = null;
     const search = parseCoverSearch(e.target.value);
     if (!search.query) { _resetCoversSearch(); return; }
     coversClearBtn.style.display = 'block';

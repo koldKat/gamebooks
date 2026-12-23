@@ -92,7 +92,7 @@ const scratch = fs.mkdtempSync(path.join(root, 'mobile-banner-'));
           check(getComputedStyle(banner).display==='flex','desktop layout unchanged');
           const stats=document.getElementById('stats-btn');
           const notifications=document.getElementById('notif-btn');
-          check(stats.previousElementSibling.id==='display-settings-btn','desktop stats follows settings');
+          check(stats.nextElementSibling.id==='display-settings-btn','desktop stats precedes settings');
           check(notifications.previousElementSibling.id==='collectibles-btn','desktop companions precedes notifications');
           const icon=getComputedStyle(stats.querySelector('.stats-icon'));
           const settingsIcon=getComputedStyle(document.querySelector('#display-settings-btn .cog-icon'));

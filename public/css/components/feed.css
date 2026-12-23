@@ -712,6 +712,7 @@ body.right-collapsed #landing-right {
 .pub-nsfw-tag,
 .book-age-tag,
 .book-ft-tag,
+.book-gte-tag,
 .book-adaptation-tag {
   display: inline-block;
   cursor: default;
@@ -725,6 +726,12 @@ body.right-collapsed #landing-right {
   line-height: 1.4;
   vertical-align: baseline;
   white-space: nowrap;
+}
+
+.book-gte-tag {
+  border-color: #9c7439;
+  background: #4c391e;
+  color: #ffda8b;
 }
 
 .book-ft-tag {
@@ -767,6 +774,7 @@ body.right-collapsed #landing-right {
   .feed-series-tag,
   .feed-anthology-tag,
   .book-ft-tag,
+  .book-gte-tag,
   .book-age-tag,
   .book-adaptation-tag,
   .feed-nsfw-tag,

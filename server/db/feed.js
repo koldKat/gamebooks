@@ -11,6 +11,7 @@ const { getPlayerRatingStats } = require('./rating-stats');
 const { getSimulatorBattleStats } = require('./gameplay-stats');
 const { addBookProgress, collectedCount } = require('./profile-progress');
 const { markNsfwFeedEntries } = require('./nsfw');
+const { getPublicExclusiveIds } = require('./book-exclusives');
 const { getPublicTranslationIds, getPublicTranslationSeriesIds } = require('./custom-book-translations');
 const { getPublicAdaptationIds, getPublicAdaptationSeriesIds } = require('./reader-adaptations');
 const { readingAvailability } = require('../reading-availability');
@@ -937,9 +938,11 @@ function getFeed() {
   markNsfwFeedEntries(db, merged);
   const fanTranslations = new Set(getPublicTranslationIds());
   const translationSeries = new Set(getPublicTranslationSeriesIds());
+  const exclusives = new Set(getPublicExclusiveIds());
   const adaptations = new Set(getPublicAdaptationIds(db));
   const adaptationSeries = new Set(getPublicAdaptationSeriesIds(db));
   for (const entry of merged) {
+    if (exclusives.has(Number(entry.bookId))) entry.isExclusive = true;
     if (fanTranslations.has(Number(entry.bookId))
       || (entry.bookId == null && translationSeries.has(Number(entry.seriesId)))) entry.isFanTranslation = true;
     if (adaptations.has(Number(entry.bookId))

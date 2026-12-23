@@ -1,21 +1,5 @@
-import { currentBookId, currentPlaythrough, saveState } from "../../run-context.js";
-import { getPlayBtnRow } from "../../../play/charsheet.js";
-import { showAlert, showConfirm } from "../../../ui-helpers/confirm.js";
-import { registerPanelShortcut, shortcutLabel, ALL_PANEL_OVERLAY_IDS } from "../../../core/util.js";
-import { t } from "../../../i18n.js";
-import { createPolicePanel } from "../.././engines/virtual-police/panel.js";
+import { mountPolicePanel } from '../../engines/virtual-police/app-panel.js';
+import { definition } from './definition.js';
 
-const panel = createPolicePanel({ document, t, getRun: currentPlaythrough,
-  getBookId: () => currentBookId, saveState, showAlert, showConfirm, getButtonRow: getPlayBtnRow,
-  registerShortcut({ button, overlay, open, close }) {
-    button.innerHTML = shortcutLabel(t('battlesim.title'));
-    registerPanelShortcut('KeyS', { getButton: () => button, getOverlay: () => overlay,
-      otherOverlayIds: ALL_PANEL_OVERLAY_IDS.filter(id => id !== overlay.id), open, close });
-  },
-});
-
-export function initSim570() { panel.init(); }
-export function renderSim570() { panel.render(); }
-export function setSim570Visible(visible) { panel.setVisible(visible); }
-
-export { initSim570 as init, renderSim570 as render, setSim570Visible as setVisible };
+export const { init, render, setVisible } = mountPolicePanel(definition);
+export { init as initSim570, render as renderSim570, setVisible as setSim570Visible };

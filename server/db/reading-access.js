@@ -14,6 +14,7 @@ const PAID_READING_ROLE_ASSIGNED = PAID_READING_ROLES.map(column =>
 const REVOKE_LEGACY_ROLE_UNLOCKS = 'paid-roles-revoke-free-unlocks-v1';
 
 function createReadingAccess(db) {
+  const { getAuthorPortraits } = require('./author-ratings').createAuthorPortraitLookup(db);
   const restrictions = createReadingRestrictions(db);
   initializeReaderAdaptations(db);
   require('./reading-section-counts').initializeReadingSupplements(db);
@@ -163,6 +164,7 @@ function createReadingAccess(db) {
       coverUrl: locked && includeFrontmatter && book.cover_path ? `/covers/${encodeURIComponent(book.cover_path)}` : null,
       description: locked && includeFrontmatter ? book.description || '' : '',
       authors: locked && includeFrontmatter ? book.authors || '' : '',
+      ...(locked && includeFrontmatter && book.authors ? { authorPortraits: getAuthorPortraits(book.id, book.authors) } : {}),
       cost: gated ? normalCost : 0, purchasingEnabled: gated,
       balance, canAfford: !gated || (balance !== null && balance >= normalCost),
       introText: frontmatter?.intro_text || '', rulesText: frontmatter?.rules_text || '' };

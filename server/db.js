@@ -903,7 +903,7 @@ const {
   removeSeriesEntryOnly, removeSeriesFromLibrary, createSeries, getPublicSeriesInfo,
   normalizeAuthors, createBook, getBookState, getActiveBookInSeries, getBookById, saveBookState, resetBookProgress,
   updateBook, getNotebook, setNotebook, deleteBook, addBookToLibrary,
-  _getUserBookId, _getAggregateRating, canUserRateBook, canUserRateSeries,
+  _getUserBookId, _getAggregateRating, getAuthorBookIds, canUserRateBook, canUserRateSeries,
   getBookRating, setBookRating, _getAggregateSeriesRating, getSeriesRating, setSeriesRating,
 } = require('./db/books');
 
@@ -998,7 +998,7 @@ module.exports = {
   getFeedVersion,
   setPublicProfile, setHideFromFeed, setAuthor, setContributor, setModerator, setSquire, setDisplayName, adminUpdateUser, getPublicProfile, getProfileStats, getPublicRun, getPublicSeriesRun, getPublicCovers, getAllPublicBooks, getAllPublicSeries, getAllPublicAnthologies, getPublicBooksInSeries, getBookActivity, getPublicBookMeta, getPublicSeriesInfo, getBooksForSitemap, getAnthologiesForSitemap, getSeriesForSitemap, getPublicProfilesForSitemap,
   getPublicCoverPaths,
-  getBookRating, setBookRating, getSeriesRating, setSeriesRating, canUserRateBook, canUserRateSeries, setBookBgPref, getBookBgPref,
+  getBookRating, setBookRating, getSeriesRating, setSeriesRating, getAuthorBookIds, canUserRateBook, canUserRateSeries, setBookBgPref, getBookBgPref,
   awardXp, awardCoins, awardIdleHeartbeatXp, getUserXpInfo, claimBonusGc, processStateXp, runXpMigration, migratePublicBookXp, migrateEquipmentXp, setXpFeedHook, setAppXpHook, getProgressionSnapshot,
   getXpAmount, getXpConfig, setXpAmount,
   createFeedbackThread, addFeedbackMessage, getThreadsForUser, getThreadsForAdmin, getAllThreads,

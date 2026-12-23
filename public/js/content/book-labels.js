@@ -29,6 +29,10 @@ function adaptationTag(flagged) {
   return flagged ? ` <span class="book-adaptation-tag" data-tooltip="${escapeHtml(t('books.adaptation_tooltip'))}">${escapeHtml(t('books.adaptation_tag'))}</span>` : '';
 }
 
-export function bookContentTags({ age, adapted, nsfw, translated, nsfwClass }) {
-  return fanTranslationTag(translated) + adaptationTag(adapted) + nsfwTag(nsfw, nsfwClass) + ageRatingTag(nsfw && age === 18 ? undefined : age);
+function exclusiveTag(flagged) {
+  return flagged ? ` <span class="book-gte-tag" data-tooltip="${escapeHtml(t('books.exclusive_tooltip'))}">${escapeHtml(t('books.exclusive_tag'))}</span>` : '';
+}
+
+export function bookContentTags({ age, adapted, exclusive, nsfw, translated, nsfwClass }) {
+  return exclusiveTag(exclusive) + fanTranslationTag(translated) + adaptationTag(adapted) + nsfwTag(nsfw, nsfwClass) + ageRatingTag(nsfw && age === 18 ? undefined : age);
 }

@@ -20,9 +20,14 @@ export function initTooltip() {
   let hoverTarget = null;
   let hoverWidth = 0;
   let hoverHeight = 0;
+  let portraitShown = false;
   function hideHover() {
     hoverTarget = null;
     tip.style.display = 'none';
+    if (portraitShown) {
+      tip.replaceChildren();
+      portraitShown = false;
+    }
   }
   function dismiss() {
     lastDismissAt = Date.now();
@@ -37,8 +42,18 @@ export function initTooltip() {
     const host = el.closest('dialog[open]') || document.body;
     if (tip.parentElement !== host) host.append(tip);
     const render = contentRenderers.get(el);
-    if (render) { tip.replaceChildren(); render(tip); }
+    portraitShown = !!el.dataset.authorPortrait;
+    if (portraitShown) {
+      const image = document.createElement('img');
+      image.className = 'tooltip-author-portrait';
+      image.alt = el.dataset.tooltip;
+      image.decoding = 'async';
+      image.addEventListener('error', () => { if (tip.contains(image)) hideHover(); }, { once: true });
+      image.src = el.dataset.authorPortrait;
+      tip.replaceChildren(image);
+    } else if (render) { tip.replaceChildren(); render(tip); }
     else tip.textContent = el.dataset.tooltip;
+    tip.classList.toggle('tip-author-portrait', portraitShown);
     tip.classList.toggle('tip-wrap', !!el.dataset.tooltipWrap);
     tip.classList.toggle('tip-wrap-wide', el.dataset.tooltipWrap === 'wide');
     tip.classList.toggle('tip-age-rating', el.matches('.book-age-tag[data-age]'));
