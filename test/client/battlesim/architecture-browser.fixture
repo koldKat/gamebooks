@@ -11543,6 +11543,57 @@ for(const id of BOOK_IDS){
     } finally { Math.random = random; }
     check(run[siblingKey] === sibling && JSON.stringify(run.path) === path, 'Castle preserves edition and story state');
   }
+  if ([714, 4708].includes(id) && !PRESENTATION_ONLY) {
+    const key = 'sim' + id, run = app.currentPlaythrough();
+    const field = name => overlay.querySelector('#' + key + '-' + name);
+    check(id === 714 ? field('title').textContent.includes('Арена') : field('title').textContent.includes('Arena'), 'Arena edition language');
+    const opponent = overlay.querySelector('.bsim-enemy-ac input');
+    field('strength').value = '12';
+    field('advance').click();
+    check(run[key].record.wins === 1 && field('strength').disabled && opponent.disabled,
+      'Arena custom round: ' + JSON.stringify({ outcome: run[key].outcome, player: run[key].playerTotal,
+        opponent: run[key].opponentTotal, heroLocked: field('strength').disabled, enemyLocked: opponent.disabled }));
+    field('advance').click();
+    field('advance').click();
+    check(run[key].history.length === 1 && run[key].history[0].outcome === 'win', 'Arena records the third win once');
+    check(field('advance').disabled && JSON.stringify(run.path) === '[1]', 'Arena preserves story state');
+    field('reset').click();
+    check(!field('strength').disabled && run[key].history.length === 1, 'Arena unlocks the setup and keeps bout history');
+    const picker = overlay.querySelector('.bsim-enemy-ac input');
+    picker.dispatchEvent(new FocusEvent('focus'));
+    const presets = overlay.querySelectorAll('.bsim-enemy-ac [role="option"]');
+    check(presets.length === 9, 'Arena shows the nine installed presets');
+    presets[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    check(field('tactic').value === '1' && overlay.querySelector('[data-stat="strength"]').value === '12', 'Arena fills printed preset stats and starting tactic');
+  }
+  if ([715, 4709].includes(id) && !PRESENTATION_ONLY) {
+    const key = 'sim' + id, run = app.currentPlaythrough();
+    const field = name => overlay.querySelector('#' + key + '-' + name);
+    check(field('title').textContent.includes(id === 715 ? 'Беглец' : 'Fugitive'), 'Armed Arena edition language');
+    const enemy = overlay.querySelector('.bsim-enemy-ac input');
+    check(field('weapon').options.length === 18, 'The full printed weapons table is installed');
+    check(field('enemyTactic').value === '', 'Prestige 15 requires a manual opening tactic');
+    field('advance').click();
+    check(!run[key]?.rounds, 'Unspecified opening does not start a fight');
+    field('enemyTactic').value = 'direct';
+    field('strength').value = '24';
+    field('agility').value = '30';
+    field('weapon').value = 'dadao';
+    field('advance').click();
+    check(run[key].rounds === 1 && run[key].bout === 'win', 'Armed Arena resolves a custom bout');
+    check(run[key].history.length === 1 && field('advance').disabled && enemy.disabled, 'Armed Arena records one outcome and locks setup');
+    field('reset').click();
+    const picker = overlay.querySelector('.bsim-enemy-ac input');
+    check(!picker.disabled && run[key].history.length === 1, 'Armed Arena preserves history on reset');
+    picker.dispatchEvent(new FocusEvent('focus'));
+    const suggestions = [...overlay.querySelectorAll('.bsim-enemy-ac [role="option"]')];
+    check(suggestions.length === 16, 'Armed Arena shows all installed fighter and encounter presets');
+    const yumo = suggestions.find(entry => entry.textContent.includes('§173'));
+    yumo.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    check(overlay.querySelector('[data-stat="weapon"]').value === 'dadao' && field('limit').value === 'death'
+      && field('saw').checked && field('hedgehog').checked && !field('wave').checked, 'Armed Arena applies printed encounter overrides');
+    check(JSON.stringify(run.path) === '[1]', 'Armed Arena leaves story state unchanged');
+  }
   const before=JSON.stringify(app.currentPlaythrough());module.render();
   await Promise.resolve();
   for(const wrapper of overlay.querySelectorAll('.bsim-number-control'))

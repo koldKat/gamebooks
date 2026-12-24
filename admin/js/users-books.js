@@ -414,23 +414,21 @@ function renderUserRow(tbody, u) {
       const { url } = await r.json();
       window.open(url, '_blank');
     }));
-    if (!u.is_protected) {
-      if (u.locked_until) {
+    if (u.locked_until) {
         group.appendChild(mkBtn('Unlock', 'btn-info', async () => {
           await api('POST', `/api/admin/users/${u.id}/unlock`);
           loadUsers();
         }));
-      } else {
+    } else if (!u.is_protected) {
         group.appendChild(mkBtn('Lock', 'btn-danger', () => {
           showConfirm(`Lock ${u.username}? They will not be able to log in until unlocked.`, async () => {
             await api('POST', `/api/admin/users/${u.id}/lock`);
             loadUsers();
           });
         }));
-      }
-      if (!u.is_author && !u.is_contributor) {
+    }
+    if (!u.is_protected && !u.is_author && !u.is_contributor) {
         group.appendChild(mkBtn('Delete', 'btn-danger', () => confirmDeleteUser(u.id, u.username)));
-      }
     }
     appendCell(tr, group);
 }
@@ -970,23 +968,21 @@ export async function loadUserDetail(userId, edit = false) {
         }));
       }
     }
-    if (!user.is_protected) {
-      if (user.locked_until) {
+    if (user.locked_until) {
         actionBar.appendChild(mkBtn('Unlock', 'btn-info', async () => {
           await api('POST', `/api/admin/users/${user.id}/unlock`);
           loadUserDetail(user.id);
         }));
-      } else {
+    } else if (!user.is_protected) {
         actionBar.appendChild(mkBtn('Lock', 'btn-danger', () => {
           showConfirm(`Lock ${user.username}? They will not be able to log in until unlocked.`, async () => {
             await api('POST', `/api/admin/users/${user.id}/lock`);
             loadUserDetail(user.id);
           });
         }));
-      }
-      if (!user.is_author && !user.is_contributor) {
+    }
+    if (!user.is_protected && !user.is_author && !user.is_contributor) {
         actionBar.appendChild(mkBtn('Delete player', 'btn-danger', () => confirmDeleteUser(user.id, user.username)));
-      }
     }
 
     document.getElementById('user-books-meta').textContent =

@@ -32,7 +32,7 @@ function generateToken() {
 // ── Users ─────────────────────────────────────────────────────────────────────
 
 function getUserById(userId) {
-  return db.prepare('SELECT id, username, email, is_admin, avatar_path, public_profile, hide_from_feed, is_author, is_contributor, is_moderator, is_squire, pdf_access, display_name FROM users WHERE id = ?').get(userId) || null;
+  return db.prepare('SELECT id, username, email, is_admin, is_protected, avatar_path, public_profile, hide_from_feed, is_author, is_contributor, is_moderator, is_squire, pdf_access, display_name FROM users WHERE id = ?').get(userId) || null;
 }
 
 function getUserByUsername(username) {
@@ -225,8 +225,8 @@ async function verifyUser(username, password) {
 
   const now = Math.floor(Date.now() / 1000);
 
-  // Check lock status (protected users can never be locked)
-  if (!user.is_protected && user.locked_until) {
+  // Automatic login lockouts apply to every account.
+  if (user.locked_until) {
     if (user.locked_until === -1) {
       return { locked: true, hard: true };
     }
@@ -240,19 +240,25 @@ async function verifyUser(username, password) {
 
   const ok = await verifyPassword(password, user.password_hash, user.salt);
 
+  // A concurrent attempt or an administrator may have locked the account
+  // while password verification was running.
+  const currentLock = db.prepare('SELECT locked_until FROM users WHERE id = ?').get(user.id)?.locked_until;
+  if (currentLock === -1) return { locked: true, hard: true };
+  if (currentLock > now) return { locked: true, hard: false, minsLeft: Math.ceil((currentLock - now) / 60) };
+
   if (ok) {
     db.prepare('UPDATE users SET failed_login_attempts = 0, locked_until = NULL WHERE id = ?').run(user.id);
     return { id: user.id, username: user.username };
   }
 
-  // Failed attempt - protected users never get locked
-  if (!user.is_protected) {
-    const attempts = (user.failed_login_attempts || 0) + 1;
-    if (attempts >= MAX_FAILED_ATTEMPTS) {
-      db.prepare('UPDATE users SET failed_login_attempts = ?, locked_until = ? WHERE id = ?').run(attempts, now + TEMP_LOCK_SECONDS, user.id);
-      return { locked: true, hard: false, minsLeft: TEMP_LOCK_SECONDS / 60, justLocked: true };
-    }
-    db.prepare('UPDATE users SET failed_login_attempts = ? WHERE id = ?').run(attempts, user.id);
+  // Count failures from the current database value, including concurrent attempts.
+  const failure = db.prepare(`UPDATE users
+    SET failed_login_attempts = COALESCE(failed_login_attempts, 0) + 1,
+        locked_until = CASE WHEN COALESCE(failed_login_attempts, 0) + 1 >= ? THEN ? ELSE NULL END
+    WHERE id = ? AND (locked_until IS NULL OR locked_until = 0)
+    RETURNING failed_login_attempts, locked_until`).get(MAX_FAILED_ATTEMPTS, now + TEMP_LOCK_SECONDS, user.id);
+  if (failure?.locked_until) {
+    return { locked: true, hard: false, minsLeft: TEMP_LOCK_SECONDS / 60, justLocked: true };
   }
 
   return null;

@@ -4,11 +4,8 @@ export function initLoginPromoGraph() {
   const graph = document.querySelector('.login-promo-graph');
   if (!graph) return;
 
-  const branches = [...graph.querySelectorAll('.login-promo-graph-lines line')].map(line => ({
-    line,
-    node: graph.querySelector(`.login-promo-graph-nodes .${line.classList[0]}`),
-    length: line.getTotalLength(),
-  }));
+  const markup = graph.innerHTML;
+  let branches = [];
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let visible = false;
   let running = false;
@@ -65,8 +62,25 @@ export function initLoginPromoGraph() {
   }
 
   function synchronize() {
-    const active = visible && !document.hidden && document.body.classList.contains('promo-active') &&
-      !document.body.classList.contains('reduce-motion') && !reducedMotion.matches;
+    const promoActive = document.body.classList.contains('promo-active');
+    if (promoActive && !branches.length) {
+      graph.innerHTML = markup;
+      branches = [...graph.querySelectorAll('.login-promo-graph-lines line')].map(line => ({
+        line,
+        node: graph.querySelector(`.login-promo-graph-nodes .${line.classList[0]}`),
+        length: line.getTotalLength(),
+      }));
+    }
+    const active = promoActive && branches.length > 0 && visible && !document.hidden && !reducedMotion.matches;
+    if (!promoActive) {
+      running = false;
+      clearTimeout(timer);
+      for (const animation of animations) animation.cancel();
+      animations.clear();
+      branches = [];
+      graph.replaceChildren();
+      return;
+    }
     if (active === running) return;
     running = active;
     clearTimeout(timer);
@@ -88,4 +102,5 @@ export function initLoginPromoGraph() {
   new MutationObserver(synchronize).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('visibilitychange', synchronize);
   reducedMotion.addEventListener('change', synchronize);
+  synchronize();
 }

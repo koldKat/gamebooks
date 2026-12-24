@@ -44,7 +44,7 @@ async function handleLogin(req, res) {
     if (user.hard) {
       return send(res, 403, { error: 'Your account has been locked by an administrator. Please contact support.', locked: true, hard: true });
     }
-    return send(res, 403, { error: `Too many failed attempts. Account locked for ${user.minsLeft} minute${user.minsLeft !== 1 ? 's' : ''}.`, locked: true, hard: false, minsLeft: user.minsLeft });
+    return send(res, 403, { error: 'Too many failed attempts. Account temporarily locked.', locked: true, hard: false });
   }
   const geo = geoip.lookup(getClientIp(req));
   db.updateUserGeo(user.id, geo?.country || null, geo?.city || null);

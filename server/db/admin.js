@@ -1199,6 +1199,8 @@ function adminUnlockUser(userId) {
 }
 
 function adminDeleteUser(userId) {
+  const user = db.prepare('SELECT is_protected, is_author, is_contributor FROM users WHERE id = ?').get(userId);
+  if (!user || user.is_protected || user.is_author || user.is_contributor) return false;
   // Find books that will become orphaned when this user's user_books rows are deleted
   const orphanBookIds = db.prepare(`
     SELECT ub.book_id FROM user_books ub

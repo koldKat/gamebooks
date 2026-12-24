@@ -4,6 +4,7 @@
 import {prepareBattleSimLayout, simulatorOverlay} from './layout.js';
 
 const SUPPORTED_BATTLE_SIM_BOOKS = new Set([
+  714, 4708, 715, 4709,
   705, 4697,
   558, 4653, 4662, 4664, 4668, 4674, 4676,
   4600, 4601, 4613, 4618, 4622,

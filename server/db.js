@@ -620,7 +620,7 @@ db.exec(`
 
 // Identify protected/admin accounts by stable IDs, never editable usernames.
 const protectAccount = db.prepare('UPDATE users SET is_protected = 1 WHERE id = ? AND is_protected = 0');
-for (const id of [1, ...testerAccountIds]) protectAccount.run(id);
+for (const id of [1, ...testerAccountIds, 175]) protectAccount.run(id);
 db.prepare(`UPDATE users SET is_admin = 1 WHERE id = 1 AND is_admin = 0`).run();
 
 // feedback.user_id is nullable (migrated) - no migration needed here.

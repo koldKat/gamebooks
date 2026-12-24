@@ -16,6 +16,7 @@ function syncTutorialPreview() {
   const preview = document.getElementById('login-promo-video');
   if (!preview) return;
   if (previewEnabled && !preview.hasAttribute('poster')) preview.poster = preview.dataset.poster;
+  if (!previewEnabled) preview.removeAttribute('poster');
   const modalOpen = document.getElementById('video-modal')?.classList.contains('active');
   if (previewEnabled && previewInView && !document.hidden && !modalOpen) {
     if (!preview.hasAttribute('src')) {

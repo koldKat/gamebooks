@@ -12,7 +12,8 @@ function fixture(t) {
   t.after(() => db.close());
   db.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY, username TEXT UNIQUE,
     password_hash TEXT, salt TEXT, email TEXT, join_template_id INTEGER,
-    ui_prefs TEXT, active_country TEXT, last_country TEXT);
+    ui_prefs TEXT, active_country TEXT, last_country TEXT,
+    is_protected INTEGER DEFAULT 0, failed_login_attempts INTEGER DEFAULT 0, locked_until INTEGER);
     CREATE TABLE admin_settings(key TEXT PRIMARY KEY, value TEXT);
     CREATE TABLE join_templates(id INTEGER PRIMARY KEY, active INTEGER);
     INSERT INTO join_templates VALUES(1,1);`);
@@ -29,6 +30,23 @@ function fixture(t) {
   vm.runInContext(fs.readFileSync(require.resolve('../server/db/auth'), 'utf8'), context);
   return {db, auth: context.module.exports};
 }
+
+test('protected and ordinary accounts both lock after five failed logins and can be unlocked', async t => {
+  const {db, auth} = fixture(t);
+  for (const protectedAccount of [0, 1]) {
+    const username = `LockTest${protectedAccount}`;
+    const user = await auth.createUser(username, 'correct password', null);
+    db.prepare('UPDATE users SET is_protected = ? WHERE id = ?').run(protectedAccount, user.id);
+    for (let i = 0; i < 4; i++) assert.equal(await auth.verifyUser(username, 'wrong password'), null);
+    assert.equal((await auth.verifyUser(username, 'wrong password')).justLocked, true);
+    assert.equal((await auth.verifyUser(username, 'correct password')).locked, true);
+    db.prepare('UPDATE users SET locked_until = NULL, failed_login_attempts = 0 WHERE id = ?').run(user.id);
+    assert.equal((await auth.verifyUser(username, 'correct password')).id, user.id);
+    db.prepare('UPDATE users SET locked_until = ?, failed_login_attempts = 5 WHERE id = ?').run(Math.floor(Date.now()/1000)-1, user.id);
+    assert.equal(await auth.verifyUser(username, 'wrong password'), null);
+    assert.equal(db.prepare('SELECT failed_login_attempts FROM users WHERE id = ?').get(user.id).failed_login_attempts, 1);
+  }
+});
 
 test('registration normalizes emails and rejects duplicates without creating an account', async t => {
   const {db,auth} = fixture(t);

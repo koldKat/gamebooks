@@ -46,6 +46,8 @@ function _positionFeedPreview(preview, ev) {
   let y = ev.clientY + offset;
   if (x + width > window.innerWidth) x = ev.clientX - width - offset;
   if (y + height > window.innerHeight) y = ev.clientY - height - offset;
+  x = Math.max(0, Math.min(x, window.innerWidth - width));
+  y = Math.max(0, Math.min(y, window.innerHeight - height));
   preview.style.transform = `translate(${x}px, ${y}px)`;
 }
 
@@ -62,7 +64,12 @@ export function bindFeedPreviews(el) {
     const userTitle = item.dataset.userTitle || '';
     const showPreview = ev => {
       _clearPreviewLoad();
-      const thumbWidth = feedPreviewWidth();
+      let thumbWidth = feedPreviewWidth();
+      if (isCover) {
+        const coverPopup = document.getElementById('cover-preview-popup');
+        const fullWidth = coverPopup ? parseFloat(getComputedStyle(coverPopup).width) : 220;
+        if (Number.isFinite(fullWidth)) thumbWidth = Math.max(thumbWidth, Math.round((thumbWidth + fullWidth) / 2));
+      }
       if (url) {
         previewImg.decoding = 'async';
         previewImg.src = url;

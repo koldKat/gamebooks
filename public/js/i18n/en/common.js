@@ -107,7 +107,7 @@ export default {
     'title.f1_shortcuts': 'Keyboard shortcuts',
     'title.display_settings': 'Display settings',
     'title.tutorial':     'Gamebook Tracker tutorial',
-    'tutorial.created_by': 'Created by',
+    'tutorial.created_by': 'Video by',
     'title.download_pdf': 'Download PDF',
     'title.user_guide':   'Guide',
     'title.forum':        'Forum',
