@@ -795,8 +795,13 @@ for(const id of BOOK_IDS){
     check(getComputedStyle(overlay.querySelector('.bsim-status')).color === 'rgb(215, 121, 121)',
       'Mochila loss uses shared danger color');
   }
-  if (id === 732 && !PRESENTATION_ONLY) {
+  if ((id === 732 || id === 4722) && !PRESENTATION_ONLY) {
+    const key = 'sim' + id;
     const run = app.currentPlaythrough();
+    if (id === 4722) {
+      check(overlay.querySelector('.inv-modal-title').textContent.includes('Erik’s Duels'), 'English duel has its reader title');
+      check(!/[А-Яа-я]/.test(overlay.querySelector('.bsim-body').textContent), 'English duel setup uses English labels');
+    }
     const field = key => overlay.querySelector('[data-field="' + key + '"]');
     const action = key => overlay.querySelector('[data-action="' + key + '"]');
     const choose = text => {
@@ -815,44 +820,50 @@ for(const id of BOOK_IDS){
       const random = Math.random; let index = 0;
       try {Math.random = () => values[index++]; action('roll').click();} finally {Math.random = random;}
     };
-    choose('Маската'); check(!run.sim732, 'Viking invasion preset inspection creates no fight');
+    choose(id === 732 ? 'Маската' : 'Mask'); check(!run[key], 'Viking invasion preset inspection creates no fight');
     field('strength').value = 4; field('energy').value = 3; action('start').click(); roll();
-    check(run.sim732.fight.status === 'win' && run.sim732.player.energy === 1,
+    check(run[key].fight.status === 'win' && run[key].player.energy === 1,
       'Viking invasion poorer Mask total is an injured victory');
-    check(run.sim732.history.length === 1, 'Viking invasion records one outcome');
-    choose('Ролан'); field('strength').value = 8; field('energy').value = 4;
+    check(run[key].history.length === 1, 'Viking invasion records one outcome');
+    choose(id === 732 ? 'Ролан' : 'Rol'); field('strength').value = 8; field('energy').value = 4;
     check(field('strengthFactor').value === '4' && field('energyFactor').value === '2', 'Viking invasion Roland formula selected');
     action('start').click(); roll([0.4, 0.4]);
-    check(run.sim732.fight.events.at(-1).playerTotal === 43 && run.sim732.fight.events.at(-1).enemyTotal === 37,
+    check(run[key].fight.events.at(-1).playerTotal === 43 && run[key].fight.events.at(-1).enemyTotal === 37,
       'Viking invasion printed Roland example');
-    check(run.sim732.player.strength === 8, 'Viking invasion leaves campaign Strength rewards in reader');
-    choose('Рагнар (слаб)'); field('strength').value = 13; field('energy').value = 7;
+    check(run[key].player.strength === 8, 'Viking invasion leaves campaign Strength rewards in reader');
+    choose(id === 732 ? 'Рагнар (слаб)' : 'Ragnar (Weak)'); field('strength').value = 13; field('energy').value = 7;
     field('method').value = 'quick'; field('method').dispatchEvent(new Event('change', {bubbles:true}));
     action('start').click(); roll([0, 0.99]);
-    check(run.sim732.fight.pending?.length === 2 && run.sim732.history.length === 2,
+    check(run[key].fight.pending?.length === 2 && run[key].history.length === 2,
       'Viking invasion ambiguous printed result waits without reward');
     overlay.querySelector('[data-action="choose"][data-section="331"]').click();
-    check(run.sim732.fight.status === 'win' && run.sim732.player.energy === 5 && run.sim732.history.length === 3,
+    check(run[key].fight.status === 'win' && run[key].player.energy === 5 && run[key].history.length === 3,
       'Viking invasion explicit wounded outcome');
-    choose('Рагнар (слаб)'); field('strength').value = 13; field('energy').value = 7;
+    choose(id === 732 ? 'Рагнар (слаб)' : 'Ragnar (Weak)'); field('strength').value = 13; field('energy').value = 7;
     action('start').click(); roll([0, 0.99]);
     overlay.querySelector('[data-action="choose"][data-section="317"]').click();
-    check(run.sim732.fight.dead && run.sim732.history.length === 4, 'Viking invasion explicit fatal outcome');
+    check(run[key].fight.dead && run[key].history.length === 4, 'Viking invasion explicit fatal outcome');
+    if (id === 4722) check(!run.sim732, 'English duel keeps Bulgarian state independent');
     check(run.path.length === 1, 'Viking invasion never changes story progress');
-    const saved = JSON.stringify(run.sim732); module.render();
-    check(JSON.stringify(run.sim732) === saved, 'Viking invasion render preserves history and fight');
+    const saved = JSON.stringify(run[key]); module.render();
+    check(JSON.stringify(run[key]) === saved, 'Viking invasion render preserves history and fight');
     field('method').value = 'opposed'; field('method').dispatchEvent(new Event('change', {bubbles:true}));
     overlay.querySelector('input[role="combobox"]').value = 'Пробен противник';
     field('strength').value = 5; field('energy').value = 5; action('start').click();
-    check(run.sim732.fight.encounter.key === '' && run.sim732.fight.opponent.name === 'Пробен противник',
+    check(run[key].fight.encounter.key === '' && run[key].fight.opponent.name === 'Пробен противник',
       'Viking invasion ordinary custom fight works without preset');
-    const stale = action('roll'), original = run.sim732;
+    const stale = action('roll'), original = run[key];
     app.state.playthroughs = [{startedAt:2,path:[1]}]; stale.click();
-    check(!app.currentPlaythrough().sim732 && run.sim732 === original, 'Viking invasion stale round cannot write another run');
+    check(!app.currentPlaythrough()[key] && run[key] === original, 'Viking invasion stale round cannot write another run');
     module.render();
   }
-  if (id === 731 && !PRESENTATION_ONLY) {
+  if ((id === 731 || id === 4721) && !PRESENTATION_ONLY) {
+    const key = 'sim' + id;
     const run = app.currentPlaythrough();
+    if (id === 4721) {
+      check(overlay.querySelector('.inv-modal-title').textContent.includes('Final Battle'), 'English duel has its reader title');
+      check(!/[А-Яа-я]/.test(overlay.querySelector('.bsim-body').textContent), 'English duel setup uses English labels');
+    }
     const field = key => overlay.querySelector('[data-field="' + key + '"]');
     const action = key => overlay.querySelector('[data-action="' + key + '"]');
     const opponent = key => overlay.querySelector('[data-stat="' + key + '"]');
@@ -860,32 +871,35 @@ for(const id of BOOK_IDS){
     name.value = ''; name.dispatchEvent(new FocusEvent('focus'));
     const options = [...name.parentElement.querySelectorAll('[role="option"]')];
     check(options.length === 4, 'Viking duel loads four installed opponent presets');
-    options.find(option => option.textContent.includes('среден')).dispatchEvent(new PointerEvent('pointerdown', {bubbles:true}));
+    options.find(option => option.textContent.includes(id === 731 ? 'среден' : 'Average')).dispatchEvent(new PointerEvent('pointerdown', {bubbles:true}));
     check(opponent('strength').value === '11' && opponent('energy').value === '5', 'Viking duel preset fills printed stats');
-    check(!run.sim731, 'Viking duel inspection creates no saved fight');
+    check(!run[key], 'Viking duel inspection creates no saved fight');
+    if (id === 4721) check(!run.sim731, 'Translation leaves Bulgarian duel untouched');
     field('strength').value = 11; field('energy').value = 5; field('method').value = 'quick';
     field('method').dispatchEvent(new Event('change', {bubbles:true}));
     action('start').click();
     check(field('strength').disabled && opponent('energy').disabled, 'Viking duel locks setup during combat');
     const random = Math.random;
     try {Math.random = () => 0.5; action('roll').click();} finally {Math.random = random;}
-    check(run.sim731.fight.rescued && !run.sim731.fight.dead && run.sim731.player.energy === 4,
+    check(run[key].fight.rescued && !run[key].fight.dead && run[key].player.energy === 4,
       'Viking tied quick duel records rescue and one lost Energy');
-    check(run.sim731.history.length === 1 && run.sim731.history[0].outcome === 'loss', 'Viking rescue records one loss');
+    check(run[key].history.length === 1 && run[key].history[0].outcome === 'loss', 'Viking rescue records one loss');
+    if (id === 4721) check(overlay.textContent.includes('Thorvald rescues you') && !run.sim731,
+      'English rescue preserves an independent save');
     check(run.path.length === 1, 'Viking duel never advances story progress');
-    const saved = JSON.stringify(run.sim731); module.render();
-    check(JSON.stringify(run.sim731) === saved, 'Viking render preserves completed fight and history');
+    const saved = JSON.stringify(run[key]); module.render();
+    check(JSON.stringify(run[key]) === saved, 'Viking render preserves completed fight and history');
     field('method').value = 'extended'; field('method').dispatchEvent(new Event('change', {bubbles:true}));
     action('start').click();
-    const stale = action('roll'), old = run.sim731;
+    const stale = action('roll'), old = run[key];
     app.state.playthroughs = [{startedAt:2,path:[1]}];
     stale.click();
-    check(!app.currentPlaythrough().sim731 && run.sim731 === old, 'Viking stale action cannot write to another run');
+    check(!app.currentPlaythrough()[key] && run[key] === old, 'Viking stale action cannot write to another run');
     module.render();
     field('strength').value = 10; field('energy').value = 5;
     overlay.querySelector('input[role="combobox"]').value = 'Пробен противник'; opponent('strength').value = 10; opponent('energy').value = 5;
     action('start').click();
-    check(app.currentPlaythrough().sim731.fight.opponent.name === 'Пробен противник', 'Viking custom duel works without preset');
+    check(app.currentPlaythrough()[key].fight.opponent.name === 'Пробен противник', 'Viking custom duel works without preset');
   }
   if ([276,3932].includes(id) && rosterSeeds[id].some(row=>row.stats?.nextEnemy) && !PRESENTATION_ONLY) {
     const field = key => overlay.querySelector('#sim'+id+'-'+key);
@@ -2854,15 +2868,20 @@ for(const id of BOOK_IDS){
       check(state().player.life===12&&state().enemy.life===7&&state().turn==='enemy','European Fighters alternating turn uses current wounded scores');
     }finally{Math.random=random;}
   }
-  if(id===739||id===740){
+  if([739,740,4727,4728].includes(id)){
+    const english=id===4727||id===4728;
     const el=key=>document.getElementById('sim'+id+'-'+key),state=()=>app.currentPlaythrough()['sim'+id],name=el('enemy-pick');
     for(const row of rosterSeeds[id]){
       name.value=row.name;name.dispatchEvent(new FocusEvent('focus'));name.dispatchEvent(new Event('input',{bubbles:true}));
-      const findOption=()=>[...el('enemy-pick-dropdown').querySelectorAll('[role="option"]')].find(option=>option.textContent.startsWith(row.name+'Умение:'));
+      const findOption=()=>[...el('enemy-pick-dropdown').querySelectorAll('[role="option"]')].find(option=>option.textContent.startsWith(row.name+(english?'Skill:':'Умение:')));
       for(let attempt=0;attempt<20&&!findOption();attempt++)await new Promise(resolve=>setTimeout(resolve,10));
       const option=findOption();
       check(option,'Sword Masters installed profile '+row.name);option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
       check(state().enemy.name===row.name&&state().enemy.life===row.hp&&state().player.skillDelta===row.attack,'Sword Masters original life and signed skill delta '+row.name);
+    }
+    if(english){
+      check(overlay.textContent.includes('Skill difference')&&!/[А-Яа-я]/.test(overlay.textContent),'English bout labels and presets');
+      check(!app.currentPlaythrough().sim739&&!app.currentPlaythrough().sim740,'Independent translated bout history');
     }
     const d=state(),random=Math.random;
     Object.assign(d,{player:{life:7,lifeInitial:10,skillDelta:-2},enemy:{name:'Saved duel',life:5,lifeMax:8},roundsThisBattle:4,extension:{keep:true}});
@@ -2870,9 +2889,12 @@ for(const id of BOOK_IDS){
     try{
       let rolls=[.999,0];Math.random=()=>rolls.shift();el('round').click();
       check(state().enemy.life===2&&state().player.life===7&&state().roundsThisBattle===5&&state().extension.keep,'Sword Masters saved negative modifier applies to player win');
+      check(name.disabled&&el('player-skilldelta').disabled,'Duel setup locks during the exchange');
       rolls=[0,.999];el('round').click();
       check(state().player.life===0&&state().enemy.life===2&&state().history.at(-1).outcome==='loss','Sword Masters saved duel defeat is recorded');
       const finished=JSON.stringify(state());el('round').click();check(JSON.stringify(state())===finished,'Sword Masters completed duel cannot record twice');
+      if(english)check(overlay.textContent.includes('lost the bout'),'English bout outcome');
+      el('reset').click();check(!name.disabled&&state().enemy.life===8&&state().player.life===10,'Reset restores editable Life');
     }finally{Math.random=random;}
   }
   if(id===734){
@@ -7363,16 +7385,19 @@ for(const id of BOOK_IDS){
     const fight=app.currentPlaythrough().sim757.fight;
     check(fight?.kind==='attackers'&&fight.enemies.length===3&&names[0].disabled,'True Magic editable attacker fight');
   }
-  if(id===728){
-    const el=key=>document.getElementById('sim728-'+key);
+  if(id===728||id===4718){
+    const el=key=>document.getElementById('sim'+id+'-'+key);
+    check(!overlay.textContent.includes('battlesim'+id+'.'),'naval translation '+id);
+    if(id===4718)check(overlay.querySelector('.inv-modal-title').textContent.includes('The Golden Galleon'),'English naval title');
     const editor=overlay.querySelector('.bsim-opponent-editor');
     const name=editor.querySelector('[role="combobox"]');
     name.focus();name.dispatchEvent(new Event('input',{bubbles:true}));check(editor.querySelector('[role="option"]'),'Golden Galleon autocomplete');
     name.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
-    name.value='Пиратски кораб';editor.querySelector('[data-stat="durability"]').value=45;
+    const otherShip=id===728?'Пиратски кораб':'Privateer';
+    name.value=otherShip;editor.querySelector('[data-stat="durability"]').value=45;
     el('start').click();
-    const fight=app.currentPlaythrough().sim728.fight;
-    check(fight?.pirates.A.name==='Пиратски кораб'&&fight.pirates.A.durability===45&&name.disabled,'Golden Galleon manual opponents');
+    const fight=app.currentPlaythrough()['sim'+id].fight;
+    check(fight?.pirates.A.name===otherShip&&fight.pirates.A.durability===45&&name.disabled,'Golden Galleon manual opponents');
   }
   if(id===654){
     const el=key=>document.getElementById('sim654-'+key);

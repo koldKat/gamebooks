@@ -9,7 +9,38 @@ import bg from '../../../public/js/i18n/bg/battlesim/battlesim728.js';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
+import * as translated from '../../../public/js/battlesim/books/4718/definition.js';
+import * as edition from '../../../public/js/battlesim/books/4718/combat.js';
+import { createState as createEnglishState } from '../../../public/js/battlesim/books/4718/state.js';
+import english from '../../../public/js/i18n/en/battlesim/battlesim4718.js';
+
 await loadFixtureRoster(728);
+await loadFixtureRoster(4718);
+
+test('the two Galleons share the firing rules and keep independent rosters, diagrams and battles', () => {
+  const bgFight = combat.startFight(combat.newShip('large'));
+  const enFight = edition.startFight(edition.newShip('large'));
+  assert.deepEqual(enFight, bgFight);
+  assert.deepEqual(Object.keys(translated.DIAGRAMS), Object.keys(DIAGRAMS));
+  for (const section of TACTICS) {
+    assert.match(translated.DIAGRAMS[section], /^[a-f0-9]{64}$/);
+    assert.notEqual(translated.DIAGRAMS[section], DIAGRAMS[section]);
+  }
+  assert.equal(edition.fire(enFight, 'A', 'broadside').pirates.A.durability, 42);
+  assert.deepEqual(enFight, bgFight);
+  assert.deepEqual(Object.keys(english).sort(), Object.keys(en).map(key => key.replace('battlesim728.', 'battlesim4718.')).sort());
+  assert.equal(english['battlesim4718.title'], translated.definition.title);
+  const run = { sim728: { fight: bgFight } };
+  let book = 4718;
+  const store = createEnglishState(() => ({ currentBookId: book, currentPlaythrough: () => run, saveState() {} }));
+  store.change(data => { data.fight = enFight; });
+  assert.equal(store.read().fight.section, 95);
+  assert.deepEqual(run.sim728.fight, bgFight);
+  book = 728;
+  assert.equal(store.read(), null);
+  assert.equal(store.change(() => { throw Error('wrong edition'); }), false);
+});
+
 
 const start = changes => combat.startFight({ ...combat.newShip('large'), ...changes });
 const position = (section, changes = {}) => ({ ...start(), section, ...changes });
@@ -175,7 +206,7 @@ test('actual backend XP processor registers naval results and ignores manual/can
   const awards = [], ledger = new Set();
   const context = {
     db: { prepare: sql => ({ get: () => sql.includes('FROM books') ? {} : { n: 100 } }) },
-    isCleanRun: () => false, awardCoins() {}, getXpAmount: () => 50,
+    uncountedReadingSections: () => new Set(), isImpersonatingContext: () => false, isCleanRun: () => false, awardCoins() {}, getXpAmount: () => 50,
     _discoveredSet: () => new Set(), _visitedSet: () => new Set(), _mappedSet: () => new Set(),
     _checkGroupWonAll() {}, _xpRefSeq: 0,
     awardXp(_user, event, ref) {
@@ -185,12 +216,15 @@ test('actual backend XP processor registers naval results and ignores manual/can
     },
   };
   runInNewContext(registry + '\nglobalThis.registeredKeys = SIM_HISTORY_KEYS;\n' + processor, context);
-  assert.ok(context.registeredKeys.includes('sim728'));
-  const before = { playthroughs: [{ startedAt: 1, path: [1], sim728: { history: [] } }] };
-  const after = { playthroughs: [{ startedAt: 1, path: [1], sim728: { history: [
-    { outcome: 'win', ts: 11 }, { outcome: 'loss', ts: 12 }, { outcome: 'manual', ts: 13 }, { outcome: 'cancelled', ts: 14 },
-  ] } }] };
-  context.processStateXp(1, 728, before, after, 0);
-  context.processStateXp(1, 728, after, after, 0);
-  assert.deepEqual(awards, [{ event: 'battlesim_win', ref: 'sim728:11' }, { event: 'battlesim_loss', ref: 'sim728:12' }]);
+  for (const id of [728, 4718]) {
+    const key = 'sim' + id;
+    assert.ok(context.registeredKeys.includes(key));
+    const before = { playthroughs: [{ startedAt: 1, path: [1], [key]: { history: [] } }] };
+    const after = { playthroughs: [{ startedAt: 1, path: [1], [key]: { history: [
+      { outcome: 'win', ts: 11 }, { outcome: 'loss', ts: 12 }, { outcome: 'manual', ts: 13 }, { outcome: 'cancelled', ts: 14 },
+    ] } }] };
+    context.processStateXp(1, id, before, after, 0);
+    context.processStateXp(1, id, after, after, 0);
+    assert.deepEqual(awards.splice(0), [{ event: 'battlesim_win', ref: key+':11' }, { event: 'battlesim_loss', ref: key+':12' }]);
+  }
 });

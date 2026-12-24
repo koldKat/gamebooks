@@ -1,4 +1,4 @@
-// English translations: simulator 739.
+// Bulgarian translations: simulator 739.
 export default {
     'battlesim739.ui.title':          'Симулатор - Майстори на меча',
     'battlesim739.status.not_ready':  'Въведи начални Жизнени точки за себе си, за да започнеш.',

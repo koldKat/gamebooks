@@ -87,6 +87,10 @@ test('732 fatal opening and final strikes resolve once, while stale actions cann
 test('732 installed presets cover every die pair and both extended outcomes without duplicated catalog fixtures', () => {
   const catalog = rosterDatabase.readRosterDocument(732).enemies.map(row => row.stats.entry);
   assert.equal(catalog.length, 8);
+  const localised = rosterDatabase.readRosterDocument(4722).enemies.map(row => row.stats.entry);
+  const rules = ({name, ...entry}) => entry;
+  assert.deepEqual(localised.map(rules), catalog.map(rules));
+  assert.ok(localised.every(row => row.name && !/[А-Яа-я]/.test(row.name)));
   for (const encounter of catalog) {
     let stats;
     if (encounter.kind === 'ragnar') stats = player(encounter.strength, encounter.energy);

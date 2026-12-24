@@ -262,6 +262,12 @@ The Arena Tournament engine resolves the printed exchanges within one bout. Both
 
 The Armed Arena engine calculates weapon, tactic and Reserve modifiers for a single bout. Its database supplies the weapons table, fighters and encounter presets to both language editions. Players choose the First Blood rule for their bout and record any trap adjustments they resolve in the reader. A margin without a printed Combat Code leaves the next tactic open.
 
+The Sword Masters books use one dice-duel engine with a signed Skill difference. Each edition keeps its own database roster, translated panel and playthrough history. Tactical choices and tournament scores remain in the reader.
+
+The Viking duel engine shares its panel and combat rules between editions of each volume. It loads the translated opponent names and printed outcomes from the active book’s roster. Each edition has its own saved fights. In the second volume, the player selects the outcome when the printed short duel gives two branches for the same roll.
+
+The Golden Galleon editions share the naval battle panel, movement rules and firing calculations. Each edition reads its own roster and diagrams through its book ID and keeps its own combat history. A saved battle retains its positions and ship ratings when the panel reopens.
+
 The Arena 3 editions share the episode 50 combat engine and panel. Each edition loads its own localized roster and uses a separate run-state key. Older saved fights keep their original first-blood rules, and the story-specific combat branches stay in the reader.
 
 The Taste of Blood editions share their combat panel, state handling and exchange rules. Each edition has its own localized database roster, translation namespace and saved-state key. Initiative, surprise and multi-opponent scheduling remain player-controlled.
