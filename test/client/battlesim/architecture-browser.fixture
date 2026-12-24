@@ -3738,28 +3738,31 @@ for(const id of BOOK_IDS){
       }
     }finally{Math.random=originalRandom;}
   }
-  if(id===716){
-    const el=key=>document.getElementById('sim716-'+key),state=()=>app.currentPlaythrough().sim716;
-    const {ENCOUNTER_RULES}=await import('REPO/public/js/battlesim/books/716/definition.js');
-    check(ENCOUNTER_RULES['Бързака']&&requestedRosters.has(716),'Arena installed conditional rule');
+  if([716,4710].includes(id)){
+    const el=key=>document.getElementById('sim'+id+'-'+key),state=()=>app.currentPlaythrough()['sim'+id];
+    const {ENCOUNTER_RULES}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
+    const speedy = id===716 ? 'Бързака' : 'Speedy';
+    const title = id===716 ? 'Симулатор - Арена 3' : 'Arena 3 simulator';
+    check(ENCOUNTER_RULES[speedy]&&requestedRosters.has(id),'Arena installed conditional rule');
+    check(overlay.querySelector('.inv-modal-title').textContent===title,'Arena edition simulator title');
     const select=async(row,speed=8,reflex=4)=>{
       Object.assign(state().player,{barzina:speed,reflekt:reflex});const before=JSON.stringify(state().player);
       const input=el('enemy-pick');input.value=row.name;input.dispatchEvent(new FocusEvent('focus'));input.dispatchEvent(new Event('input',{bubbles:true}));
       let option;for(let attempt=0;attempt<50;attempt++){
-        option=[...overlay.querySelectorAll('[role="option"]')].find(item=>item.textContent===row.name+'А:'+(row.attack??'?')+' З:'+(row.defense??'?')+' Пб:'+(row.pb??'?')+' Из:'+(row.hp??'?'));
+        option=[...overlay.querySelectorAll('[role="option"]')].find(item=>item.firstChild?.textContent===row.name);
         if(option)break;await new Promise(resolve=>setTimeout(resolve,20));
       }
       check(option,'Arena original opponent '+row.name);option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
-      check(state().enemy.ataka===(row.name==='Бързака'?Math.max(0,row.attack-speed):row.attack??0)&&state().enemy.zashtita===(row.name==='Бързака'?Math.max(0,row.defense-reflex):row.defense??0),'Arena dynamic conditional stats '+row.name);
+      check(state().enemy.ataka===(row.name===speedy?Math.max(0,row.attack-speed):row.attack??0)&&state().enemy.zashtita===(row.name===speedy?Math.max(0,row.defense-reflex):row.defense??0),'Arena dynamic conditional stats '+row.name);
       check(state().enemy.izdr===(row.hp??10)&&state().enemy.bm===(row.pb??1),'Arena original endurance and combat count '+row.name);
       check(JSON.stringify(state().player)===before,'Arena selection preserves player stats');
     };
     for(const row of rosterSeeds[id])await select(row);
-    const conditional=rosterSeeds[id].find(row=>row.name==='Бързака');await select(conditional,30,30);check(state().enemy.ataka===0&&state().enemy.zashtita===0,'Arena adjusted stats floor at zero');
+    const conditional=rosterSeeds[id].find(row=>row.name===speedy);await select(conditional,30,30);check(state().enemy.ataka===0&&state().enemy.zashtita===0,'Arena adjusted stats floor at zero');
     await select(conditional);Object.assign(state().player,{sila:0,lovkost:0,bm:1,izdr:36,izdrMax:36});module.render();
     const originalRandom=Math.random;
     try{Math.random=()=>0;el('round').click();check(state().battleOutcome==='loss'&&state().player.izdr===31,'Arena first-blood stop and recovery retained');
-      const saved=JSON.stringify(state());app.currentPlaythrough().sim716=JSON.parse(saved);module.render();check(JSON.stringify(state())===saved,'Arena reload preserves fight and adjusted values');
+      const saved=JSON.stringify(state());app.currentPlaythrough()['sim'+id]=JSON.parse(saved);module.render();check(JSON.stringify(state())===saved,'Arena reload preserves fight and adjusted values');
       const field=el('p-barzina');field.value='9';field.dispatchEvent(new Event('change',{bubbles:true}));check(state().enemy.ataka===10,'Arena current opponent not recalculated on player edit');
       await select(conditional,9,4);check(state().enemy.ataka===9,'Arena new selection uses current player stats');
     }finally{Math.random=originalRandom;}

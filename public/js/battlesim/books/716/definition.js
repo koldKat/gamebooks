@@ -4,7 +4,7 @@ import { createRosterLoader } from '../../roster-data.js';
 export const definition = Object.freeze({
   "id": 716,
   "title": "Арена 3",
-  "family": "standalone",
+  "family": "arena-three",
   "stateKey": "sim716",
   "i18nPrefix": "battlesim716"
 });

@@ -1,13 +1,13 @@
 // Saved-state access and compatibility; UI and persistence callbacks are injected.
-export function createState(getContext) {
+export function createState(getContext, stateKey) {
 // BEGIN EXTRACTED RULES
 function _data() {
   const { currentPlaythrough } = getContext();
 
   const pt = currentPlaythrough();
   if (!pt) return null;
-  if (!pt.sim716) {
-    pt.sim716 = {
+  if (!pt[stateKey]) {
+    pt[stateKey] = {
       player: {
         sila: 8, barzina: 8, lovkost: 8, reflekt: 4, bm: 2,
         atakaStat: 'barzina',
@@ -21,7 +21,7 @@ function _data() {
       history: [],
     };
   }
-  const d = pt.sim716;
+  const d = pt[stateKey];
   if (!d.player) d.player = { sila: 8, barzina: 8, lovkost: 8, reflekt: 4, bm: 2, atakaStat: 'barzina', izdr: 36, izdrMax: 36 };
   if (!d.enemy) d.enemy = { name: '', ataka: 0, zashtita: 0, bm: 1, izdr: 10, izdrMax: 10, nonlethal: true };
   if (d.enemy.nonlethal === undefined) d.enemy.nonlethal = d.enemy.izdrMax <= 10;

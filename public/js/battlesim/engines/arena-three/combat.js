@@ -42,14 +42,14 @@ function _runRound() {
     const roll = _roll();
     const dmg = Math.max(0, (pAtaka + roll) - d.enemy.zashtita);
     if (dmg > 0) d.enemy.izdr = Math.max(0, d.enemy.izdr - dmg);
-    _appendLog(d, t('battlesim716.log.player_hit', { roll, total: pAtaka + roll, zashtita: d.enemy.zashtita, dmg, enemy: _enemyNameSafe(d), izdr: d.enemy.izdr }));
+    _appendLog(d, t('log.player_hit', { roll, total: pAtaka + roll, zashtita: d.enemy.zashtita, dmg, enemy: _enemyNameSafe(d), izdr: d.enemy.izdr }));
   }
   for (let i = 0; i < Math.max(1, d.enemy.bm); i++) {
     if (d.player.izdr <= _firstBloodLimit(d) || d.enemy.izdr <= 0) break;
     const roll = _roll();
     const dmg = Math.max(0, (d.enemy.ataka + roll) - pZashtita);
     if (dmg > 0) d.player.izdr = Math.max(_firstBloodLimit(d), d.player.izdr - dmg);
-    _appendLog(d, t('battlesim716.log.enemy_hit', { enemy: _enemyNameSafe(d), roll, total: d.enemy.ataka + roll, zashtita: pZashtita, dmg, izdr: d.player.izdr }));
+    _appendLog(d, t('log.enemy_hit', { enemy: _enemyNameSafe(d), roll, total: d.enemy.ataka + roll, zashtita: pZashtita, dmg, izdr: d.player.izdr }));
   }
 
   _checkBattleEnd(d);
@@ -68,7 +68,7 @@ function _checkBattleEnd(d) {
     const recover = d.enemy.nonlethal ? Math.floor((d.startEndurance - d.player.izdr) / 2) : 0;
     d.player.izdr = Math.min(d.player.izdrMax, d.player.izdr + recover);
     const key = outcome === 'win' ? 'defeated' : 'fallen';
-    _appendLog(d, t(`battlesim716.log.${key}${d.enemy.nonlethal ? '_nonlethal' : ''}`, { trophy: SVG_TROPHY, skull: SVG_SKULL, enemy: _enemyNameSafe(d), recover }));
+    _appendLog(d, t(`log.${key}${d.enemy.nonlethal ? '_nonlethal' : ''}`, { trophy: SVG_TROPHY, skull: SVG_SKULL, enemy: _enemyNameSafe(d), recover }));
     _recordOutcome(d, outcome);
     return;
   }
@@ -76,18 +76,18 @@ function _checkBattleEnd(d) {
     if (d.enemy.nonlethal) {
       const recover = Math.floor((d.player.izdrMax - d.player.izdr) / 2);
       d.player.izdr = Math.min(d.player.izdrMax, d.player.izdr + recover);
-      _appendLog(d, t('battlesim716.log.defeated_nonlethal', { trophy: SVG_TROPHY, enemy: _enemyNameSafe(d), recover }));
+      _appendLog(d, t('log.defeated_nonlethal', { trophy: SVG_TROPHY, enemy: _enemyNameSafe(d), recover }));
     } else {
-      _appendLog(d, t('battlesim716.log.defeated', { trophy: SVG_TROPHY, enemy: _enemyNameSafe(d) }));
+      _appendLog(d, t('log.defeated', { trophy: SVG_TROPHY, enemy: _enemyNameSafe(d) }));
     }
     _recordOutcome(d, 'win');
   } else if (d.player.izdr <= 0) {
     if (d.enemy.nonlethal) {
       const recover = Math.floor((d.player.izdrMax - d.player.izdr) / 2);
       d.player.izdr = Math.min(d.player.izdrMax, d.player.izdr + recover);
-      _appendLog(d, t('battlesim716.log.fallen_nonlethal', { skull: SVG_SKULL, recover }));
+      _appendLog(d, t('log.fallen_nonlethal', { skull: SVG_SKULL, recover }));
     } else {
-      _appendLog(d, t('battlesim716.log.fallen', { skull: SVG_SKULL }));
+      _appendLog(d, t('log.fallen', { skull: SVG_SKULL }));
     }
     _recordOutcome(d, 'loss');
   }
@@ -103,12 +103,28 @@ function _resetBattle() {
   d.battleOutcome = null;
   d.enemy.izdr = d.enemy.izdrMax;
   d.player.izdr = d.player.izdrMax;
-  if (d.log.length) _appendLog(d, t('battlesim716.log.reset_sep'));
-  _appendLog(d, t('battlesim716.log.reset', { enemy: _enemyNameSafe(d) }));
+  if (d.log.length) _appendLog(d, t('log.reset_sep'));
+  _appendLog(d, t('log.reset', { enemy: _enemyNameSafe(d) }));
   saveState();
   _renderAll();
 }
 
 // END EXTRACTED RULES
   return { _roll, _playerAtaka, _playerZashtita, _enemyName, _enemyNameSafe, _ready, _firstBloodLimit, _runRound, _checkBattleEnd, _resetBattle };
+}
+
+export function selectOpponent(state, enemy, encounter) {
+  state.enemy.name = enemy.name;
+  state.enemy.ataka = enemy.attack ?? 0;
+  state.enemy.zashtita = enemy.defense ?? 0;
+  state.enemy.bm = enemy.pb ?? 1;
+  state.enemy.izdr = enemy.hp ?? 10;
+  state.enemy.izdrMax = enemy.hp ?? 10;
+  state.enemy.nonlethal = state.enemy.izdrMax <= 10;
+  for (const [field, playerStat] of Object.entries(encounter?.subtractPlayerStats || {})) {
+    state.enemy[field] = Math.max(0, state.enemy[field] - state.player[playerStat]);
+  }
+  state.roundsThisBattle = 0;
+  state.combatRulesVersion = 2;
+  state.battleOutcome = null;
 }
