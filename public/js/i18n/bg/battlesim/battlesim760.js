@@ -1,4 +1,4 @@
-// English translations: simulator 760.
+// Bulgarian translations: simulator 760.
 export default {
     'battlesim760.ui.title':          'Симулатор - Бойците на Европа',
     'battlesim760.ui.you':            'Твоят боец',
@@ -8,7 +8,7 @@ export default {
     'battlesim760.ui.defense':        'Дефанзивен Статус',
     'battlesim760.ui.interactive':    'Интерактивен Статус',
     'battlesim760.ui.life':           'Живот',
-    'battlesim760.status.fallen':     '{skull} {name} пада в битката срещу {enemy}.',
+    'battlesim760.status.fallen':     '{skull} Загуба',
     'battlesim760.status.victory':    '{trophy} Победа!',
     'battlesim760.log.initiative':    '{name} печели инициативата ({score} срещу {oscore} на {oname}) и нанася удар пръв.',
     'battlesim760.log.double_hit':    '{name} има голямо предимство и нанася два удара подред!',

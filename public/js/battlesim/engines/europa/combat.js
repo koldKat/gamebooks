@@ -32,18 +32,18 @@ function _startBattle(d) {
   d.started = true;
   if (pInit >= eInit) {
     d.turn = 'player';
-    _appendLog(d, t('battlesim760.log.initiative', { name: _playerName(d), score: pInit, oname: _enemyName(d), oscore: eInit }));
+    _appendLog(d, t('log.initiative', { name: _playerName(d), score: pInit, oname: _enemyName(d), oscore: eInit }));
     if (pInit - eInit >= 3) {
-      _appendLog(d, t('battlesim760.log.double_hit', { name: _playerName(d) }));
+      _appendLog(d, t('log.double_hit', { name: _playerName(d) }));
       _strike(d, 'player');
       if (!_battleOver(d)) _strike(d, 'player');
       if (!_battleOver(d)) d.turn = 'enemy';
     }
   } else {
     d.turn = 'enemy';
-    _appendLog(d, t('battlesim760.log.initiative', { name: _enemyName(d), score: eInit, oname: _playerName(d), oscore: pInit }));
+    _appendLog(d, t('log.initiative', { name: _enemyName(d), score: eInit, oname: _playerName(d), oscore: pInit }));
     if (eInit - pInit >= 3) {
-      _appendLog(d, t('battlesim760.log.double_hit', { name: _enemyName(d) }));
+      _appendLog(d, t('log.double_hit', { name: _enemyName(d) }));
       _strike(d, 'enemy');
       if (!_battleOver(d)) _strike(d, 'enemy');
       if (!_battleOver(d)) d.turn = 'player';
@@ -63,9 +63,9 @@ function _strike(d, who) {
   const dmg = Math.max(0, hitPower - defender.defense);
   defender.life = Math.max(0, defender.life - dmg);
   if (dmg > 0) {
-    _appendLog(d, t('battlesim760.log.hit', { attacker: attackerName, hitPower, defender: defenderName, dmg, life: defender.life }));
+    _appendLog(d, t('log.hit', { attacker: attackerName, hitPower, defender: defenderName, dmg, life: defender.life }));
   } else {
-    _appendLog(d, t('battlesim760.log.miss', { attacker: attackerName, hitPower, defender: defenderName }));
+    _appendLog(d, t('log.miss', { attacker: attackerName, hitPower, defender: defenderName }));
   }
 }
 
@@ -83,10 +83,10 @@ function _runRound() {
   }
 
   if (_playerWon(d)) {
-    _appendLog(d, t('battlesim760.log.defeated', { trophy: SVG_TROPHY, name: _playerName(d), enemy: _enemyName(d) }));
+    _appendLog(d, t('log.defeated', { trophy: SVG_TROPHY, name: _playerName(d), enemy: _enemyName(d) }));
     _recordOutcome(d, 'win');
   } else if (_playerLost(d)) {
-    _appendLog(d, t('battlesim760.log.fallen', { skull: SVG_SKULL, name: _playerName(d), enemy: _enemyName(d) }));
+    _appendLog(d, t('log.fallen', { skull: SVG_SKULL, name: _playerName(d), enemy: _enemyName(d) }));
     _recordOutcome(d, 'loss');
   }
 
@@ -103,8 +103,8 @@ function _resetBattle() {
   d.enemy = { ..._fighter(d.enemyId) };
   d.turn = null;
   d.started = false;
-  if (d.log.length) _appendLog(d, t('battlesim760.log.reset_sep'));
-  _appendLog(d, t('battlesim760.log.reset', { name: _playerName(d), enemy: _enemyName(d) }));
+  if (d.log.length) _appendLog(d, t('log.reset_sep'));
+  _appendLog(d, t('log.reset', { name: _playerName(d), enemy: _enemyName(d) }));
   saveState();
   _renderAll();
 }

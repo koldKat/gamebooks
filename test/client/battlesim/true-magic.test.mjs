@@ -123,6 +123,12 @@ test('757: backend registers combat wins and losses once, not draws', () => {
   const events=[],db={exec(){},transaction:fn=>()=>fn(),prepare:()=>({run(){},all:()=>[],get:()=>({id:757,total_sections:263,is_container:0})})};
   const context={module:{exports:{}},require(name){
     if(name==='./connection')return{db};
+    if(name==='./emeralds')return{emeraldInfoForUser:()=>({}),emeraldEarned:()=>0};
+    if(name==='./capped-activity-gems')return{recordCappedActivityGems:()=>{}};
+    if(name==='./companion-progression')return{getCompanionProgression:()=>({})};
+    if(name==='./coin-statistics')return{};
+    if(name==='./lucky-coin-xp')return{luckyCoinClaimXp:()=>0};
+    if(name==='./completion-reward-conversion')return{RETIRED_COMPLETION_GOLD:new Set()};
     if(name==='./diamonds')return{diamondInfoForUser:()=>({})};
     if(name==='./rubies')return{rubyInfoForUser:()=>({}),createRubyCompletionChecker:()=>()=>0};
     if(name==='./heartbeat-coins')return{advanceHeartbeatCoins:()=>0};
@@ -140,11 +146,14 @@ test('757: backend registers combat wins and losses once, not draws', () => {
     throw Error(name);
   },events};
   runInNewContext(readFileSync(new URL('../../../server/db/xp.js',import.meta.url),'utf8')+'\nawardXp=(...args)=>events.push(args);',context);
-  assert.equal(context.module.exports.SIM_HISTORY_KEYS.filter(key=>key==='sim757').length,1);
-  const state=history=>({graph:{},playthroughs:[{startedAt:123,path:[1],sim757:{history}}]});
-  const after=state(['win','loss','draw'].map((outcome,index)=>({outcome,ts:index+10})));
-  context.module.exports.processStateXp(1,757,state([]),after);
-  assert.deepEqual(events.filter(event=>event[1].startsWith('battlesim_')).map(event=>[...event]),[[1,'battlesim_win','sim757:10'],[1,'battlesim_loss','sim757:11']]);
-  events.length=0;context.module.exports.processStateXp(1,757,after,after);
-  assert.ok(events.every(event=>!event[1].startsWith('battlesim_')));
+  for(const bookId of [757,4744]){
+    const stateKey='sim'+bookId;
+    assert.equal(context.module.exports.SIM_HISTORY_KEYS.filter(key=>key===stateKey).length,1);
+    const state=history=>({graph:{},playthroughs:[{startedAt:123,path:[1],[stateKey]:{history}}]});
+    const after=state(['win','loss','draw'].map((outcome,index)=>({outcome,ts:index+10})));
+    context.module.exports.processStateXp(1,bookId,state([]),after);
+    assert.deepEqual(events.filter(event=>event[1].startsWith('battlesim_')).map(event=>[...event]),[[1,'battlesim_win',stateKey+':10'],[1,'battlesim_loss',stateKey+':11']]);
+    events.length=0;context.module.exports.processStateXp(1,bookId,after,after);
+    assert.ok(events.every(event=>!event[1].startsWith('battlesim_')));
+  }
 });

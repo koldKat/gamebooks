@@ -1,15 +1,15 @@
 import { createRosterLoader } from '../../roster-data.js';
 
-// Book identity and declarative defaults; no DOM or saved-state access.
 export const definition = Object.freeze({
   "id": 760,
   "title": "Бойците на Европа",
-  "family": "standalone",
+  "family": "europa",
   "stateKey": "sim760",
-  "i18nPrefix": "battlesim760"
+  "i18nPrefix": "battlesim760",
+  "language": "bg"
 });
 
 export let ROSTER = [];
-export const loadRoster = createRosterLoader(760, 'ROSTER', entries => {
+export const loadRoster = createRosterLoader(definition.id, 'ROSTER', entries => {
   ROSTER = entries;
 });

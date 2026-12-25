@@ -2850,9 +2850,9 @@ for(const id of BOOK_IDS){
       check(state().rulesVersion===1&&state().roundIdx===4&&state()._liveEnemy.defHand===17&&state()._liveEnemy.defLeg===null&&state().extension.keep&&state().history.length===history+1,'Kung Fu saved legacy fight resumes without revised stat replacement');
     }finally{Math.random=random;}
   }
-  if(id===760){
-    const {ROSTER}=await import('REPO/public/js/battlesim/books/760/definition.js');
-    const el=key=>document.getElementById('sim760-'+key),state=()=>app.currentPlaythrough().sim760;
+  if(id===760||id===4745){
+    const {ROSTER}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
+    const el=key=>document.getElementById('sim'+id+'-'+key),state=()=>app.currentPlaythrough()['sim'+id];
     for(const fighter of ROSTER)for(const actor of ['player','enemy']){
       el(actor+'-pick').value=fighter.id;el(actor+'-pick').dispatchEvent(new Event('change',{bubbles:true}));
       check(state()[actor+'Id']===fighter.id&&['attack','defense','interactive','life'].every(key=>state()[actor][key]===fighter[key]),'European Fighters database profile '+actor+' '+fighter.id);
@@ -2867,6 +2867,9 @@ for(const id of BOOK_IDS){
       Math.random=()=>.999;el('round').click();
       check(state().player.life===12&&state().enemy.life===7&&state().turn==='enemy','European Fighters alternating turn uses current wounded scores');
     }finally{Math.random=random;}
+    check(!app.currentPlaythrough()[id===760?'sim4745':'sim760'],'Europa editions keep separate fights');
+    check(!el('overlay').textContent.includes('battlesim'+id+'.'),'Europa controls translated');
+    if(id===4745)check(el('overlay').textContent.includes('Initiative') && el('enemy-pick').textContent.includes('Chameleon'),'Europa English stats and log');
   }
   if([739,740,4727,4728].includes(id)){
     const english=id===4727||id===4728;
@@ -7376,8 +7379,8 @@ for(const id of BOOK_IDS){
     check(data.history.at(-1)?.enemy==='Custom threshold fight','threshold custom result '+id);
     check(!/\b(?:null|undefined)\b/.test(el('status').textContent),'custom result has no invalid destination '+id);
   }
-  if(id===757){
-    const el=key=>document.getElementById('sim757-'+key);
+  if(id===757||id===4744){
+    const el=key=>document.getElementById('sim'+id+'-'+key);
     check(el('encounter').value==='attackers'&&!el('advancedRules').open,'True Magic defaults to combat, not narrative helpers');
     el('apply').click();
     const editor=overlay.querySelector('.bsim-opponent-editor');
@@ -7386,7 +7389,12 @@ for(const id of BOOK_IDS){
     names[0].dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
     for(const input of editor.querySelectorAll('[data-stat="defence"],[data-stat="stamina"]'))input.value=5;
     el('start').click();
-    const fight=app.currentPlaythrough().sim757.fight;
+    const fight=app.currentPlaythrough()['sim'+id].fight;
+    check(!app.currentPlaythrough()[id===757?'sim4744':'sim757'],'True Magic separate edition saves');
+    if(id===4744){
+      check(el('title').textContent==='True Magic','English edition title');
+      check(!/[А-Яа-я]/.test(overlay.textContent),'True Magic English controls');
+    }
     check(fight?.kind==='attackers'&&fight.enemies.length===3&&names[0].disabled,'True Magic editable attacker fight');
   }
   if(id===728||id===4718){

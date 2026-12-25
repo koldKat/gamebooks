@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadFixtureRoster} from './roster-fixtures.mjs';
 import {ROSTER} from '../../../public/js/battlesim/books/760/definition.js';
-import {createState} from '../../../public/js/battlesim/books/760/state.js';
-import {createCombat} from '../../../public/js/battlesim/books/760/combat.js';
+import {createState as makeState} from '../../../public/js/battlesim/engines/europa/state.js';
+import {createCombat} from '../../../public/js/battlesim/engines/europa/combat.js';
 
+const createState = getContext => makeState(getContext, 'sim760');
 await loadFixtureRoster(760);
 
 test('new run defaults follow loaded fighters without adding fields to the original state shape', () => {
