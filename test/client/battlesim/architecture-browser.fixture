@@ -7379,6 +7379,20 @@ for(const id of BOOK_IDS){
     check(data.history.at(-1)?.enemy==='Custom threshold fight','threshold custom result '+id);
     check(!/\b(?:null|undefined)\b/.test(el('status').textContent),'custom result has no invalid destination '+id);
   }
+  if(id===768||id===4752){
+    const el=key=>document.getElementById('sim'+id+'-'+key);
+    check(el('overlay')?.classList.contains('active'),'Dragon Road real loader '+id);
+    check(el('start').disabled&&!app.currentPlaythrough()['sim'+id].character,'Dragon Road starts without invented stats '+id);
+    if(id===4752){
+      check(el('title').textContent==='The Dragon Road'&&!/[А-Яа-я]/.test(overlay.textContent),'English Dragon Road controls');
+      const urls=[...el('tables').querySelectorAll('img')].map(img=>img.dataset.source);
+      check(urls.length===3&&urls.every(url=>url.startsWith('/api/books/4752/reading-images/')&&url.endsWith('.jpg')),'English Dragon Road combat charts');
+    }
+    for(const key of ['attack','defence','shooting','life','mastery','speed','magicStrength','magicEnergy','magicResistance'])el(key).value=12;
+    el('apply').click();
+    check(app.currentPlaythrough()['sim'+id].character.life===12,'Dragon Road character editing '+id);
+    check(!app.currentPlaythrough()[id===768?'sim4752':'sim768'],'Dragon Road distinct saves '+id);
+  }
   if(id===757||id===4744){
     const el=key=>document.getElementById('sim'+id+'-'+key);
     check(el('encounter').value==='attackers'&&!el('advancedRules').open,'True Magic defaults to combat, not narrative helpers');

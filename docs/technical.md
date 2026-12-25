@@ -233,6 +233,8 @@ The storage API is `storeImage(format, base64, bookId)` and `externalizeImages(h
 
 ## Battle simulator architecture
 
+The Dragon Road shares its combat calculations, panel and state format across editions. Each edition loads its own roster and three reference charts. Players enter the printed table results and apply tactical exceptions. Each edition saves fights separately.
+
 Simulators are optional encounter tools. Book navigation, story rewards, travel, recruitment, and campaign progression remain in the reader. Opponents, combat charts, and encounter metadata live in `book_enemies`.
 
 The shared Cretan engine accepts optional encounter metadata from the book’s roster. It can apply starting wounds, group modifiers, strike order, and round limits, and show the printed destination when a fight ends. Localized editions keep their own roster and saved-state key.
