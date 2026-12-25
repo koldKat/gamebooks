@@ -6,7 +6,7 @@ function _roll2d6() {
 
 function _enemyName(d) {
   const { t } = getContext();
- return d.enemy.name.trim() || t('battlesim.default_enemy'); }
+ return d.enemy.name.trim() || t('ui.default_enemy'); }
 
 function _enemyNameSafe(d) {
   const { _enemyName, escapeHtml } = getContext();
@@ -34,18 +34,18 @@ function _runRound() {
     d.roundsThisBattle++;
     for (const event of tetivaRound(d, _roll2d6)) {
       if (event.side === 'player') {
-        _appendLog(d, t(event.hit ? 'battlesim753.log.you_hit' : 'battlesim753.log.you_miss', {
+        _appendLog(d, t(event.hit ? 'log.you_hit' : 'log.you_miss', {
           round:d.roundsThisBattle, playerAS:event.attack, enemy:_enemyNameSafe(d), n:d.enemy.hitsLanded, needed:d.enemy.hitsNeeded,
         }));
       } else {
-        _appendLog(d, t(event.damage ? 'battlesim753.log.enemy_hits' : 'battlesim753.log.enemy_miss', {
+        _appendLog(d, t(event.damage ? 'log.enemy_hits' : 'log.enemy_miss', {
           enemy:_enemyNameSafe(d), enemyAS:event.attack, n:event.damage, damage:event.total, cap:DAMAGE_CAP,
         }));
       }
     }
     if (_playerLost(d) || _playerWon(d)) {
       const lost = _playerLost(d);
-      _appendLog(d, t(lost ? 'battlesim753.log.fallen' : 'battlesim753.log.defeated', {skull:SVG_SKULL, trophy:SVG_TROPHY, enemy:_enemyNameSafe(d)}));
+      _appendLog(d, t(lost ? 'log.fallen' : 'log.defeated', {skull:SVG_SKULL, trophy:SVG_TROPHY, enemy:_enemyNameSafe(d)}));
       _recordOutcome(d, lost ? 'loss' : 'win');
     }
     saveState();
@@ -54,17 +54,17 @@ function _runRound() {
   }
   d.roundsThisBattle++;
 
-  // Троловият удар: binary hit counter, not variable damage.
+  // Troll strike: binary hit counter, not variable damage.
   const playerAS = d.player.attack + _roll2d6();
   if (playerAS > d.enemy.defense) {
     d.enemy.hitsLanded++;
-    _appendLog(d, t('battlesim753.log.you_hit', { round: d.roundsThisBattle, playerAS, enemy: _enemyNameSafe(d), n: d.enemy.hitsLanded, needed: d.enemy.hitsNeeded }));
+    _appendLog(d, t('log.you_hit', { round: d.roundsThisBattle, playerAS, enemy: _enemyNameSafe(d), n: d.enemy.hitsLanded, needed: d.enemy.hitsNeeded }));
   } else {
-    _appendLog(d, t('battlesim753.log.you_miss', { round: d.roundsThisBattle, playerAS, enemy: _enemyNameSafe(d) }));
+    _appendLog(d, t('log.you_miss', { round: d.roundsThisBattle, playerAS, enemy: _enemyNameSafe(d) }));
   }
 
   if (_playerWon(d)) {
-    _appendLog(d, t('battlesim753.log.defeated', { trophy: SVG_TROPHY, enemy: _enemyNameSafe(d) }));
+    _appendLog(d, t('log.defeated', { trophy: SVG_TROPHY, enemy: _enemyNameSafe(d) }));
     _recordOutcome(d, 'win');
     saveState();
     _renderAll();
@@ -81,14 +81,14 @@ function _runRound() {
     const dmg = Math.max(0, enemyAS - d.player.defense);
     if (dmg > 0) {
       d.player.damage = Math.min(DAMAGE_CAP, d.player.damage + dmg);
-      _appendLog(d, t('battlesim753.log.enemy_hits', { enemy: _enemyNameSafe(d), enemyAS, n: dmg, damage: d.player.damage, cap: DAMAGE_CAP }));
+      _appendLog(d, t('log.enemy_hits', { enemy: _enemyNameSafe(d), enemyAS, n: dmg, damage: d.player.damage, cap: DAMAGE_CAP }));
     } else {
-      _appendLog(d, t('battlesim753.log.enemy_miss', { enemy: _enemyNameSafe(d), enemyAS }));
+      _appendLog(d, t('log.enemy_miss', { enemy: _enemyNameSafe(d), enemyAS }));
     }
   }
 
   if (_playerLost(d)) {
-    _appendLog(d, t('battlesim753.log.fallen', { skull: SVG_SKULL }));
+    _appendLog(d, t('log.fallen', { skull: SVG_SKULL }));
     _recordOutcome(d, 'loss');
   }
 
@@ -109,8 +109,8 @@ function _resetBattle() {
   d.combatEffects = tetivaEncounter(d.encounterSection || 0);
   delete d.initiativeEnemyFirst;
   if (d.combatEffects.kobaldi) d.kobaldiMode = true;
-  if (d.log.length) _appendLog(d, t('battlesim753.log.reset_sep'));
-  _appendLog(d, t('battlesim753.log.reset', { enemy: _enemyNameSafe(d) }));
+  if (d.log.length) _appendLog(d, t('log.reset_sep'));
+  _appendLog(d, t('log.reset', { enemy: _enemyNameSafe(d) }));
   saveState();
   _renderAll();
 }

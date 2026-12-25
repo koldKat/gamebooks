@@ -1,4 +1,4 @@
-// English translations: simulator 753.
+// Bulgarian translations: simulator 753.
 export default {
     'battlesim753.ui.title':          'Симулатор - Вълшебната тетива',
     'battlesim753.ui.you':            'Хекаторн',
@@ -31,4 +31,7 @@ export default {
     'battlesim753.history.lost':      'Загуба',
     'battlesim753.btn.round':         'Тур',
     'battlesim753.btn.reset':         'Нулирай',
+    'battlesim753.ui.damage_label': 'Поражения',
+    'battlesim753.ui.hits': 'Удари',
+    'battlesim753.ui.default_enemy': 'противникът',
 };

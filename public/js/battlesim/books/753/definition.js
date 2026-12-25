@@ -1,21 +1,15 @@
-import { createRosterLoader } from '../../roster-data.js';
-import { tetivaEncounter as resolveTetivaEncounter } from '../../engines/tetiva.js';
+import { createEncounterData } from '../../engines/tetiva/catalogue.js';
+export { DAMAGE_CAP } from '../../engines/tetiva/catalogue.js';
 
-// Book identity and declarative defaults; no DOM or saved-state access.
 export const definition = Object.freeze({
   "id": 753,
   "title": "Вълшебната тетива",
   "family": "tetiva",
   "stateKey": "sim753",
-  "i18nPrefix": "battlesim753"
+  "i18nPrefix": "battlesim753",
+  "language": "bg"
 });
-
-export const DAMAGE_CAP = 24;
-
-export let ENCOUNTER_RULES = {};
-export const loadRoster = createRosterLoader(753, 'ENCOUNTER_RULES', entries => {
-  ENCOUNTER_RULES = Object.fromEntries(entries.map(entry => [entry.section, entry.effects]));
-});
-export function tetivaEncounter(section) {
-  return resolveTetivaEncounter(section, ENCOUNTER_RULES);
-}
+const catalogue = createEncounterData(definition.id);
+export const loadRoster = catalogue.loadRoster;
+export const tetivaEncounter = catalogue.resolve;
+export const getEncounterRules = () => catalogue.rules;

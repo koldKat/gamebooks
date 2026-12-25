@@ -3725,15 +3725,19 @@ for(const id of BOOK_IDS){
       }
     }finally{Math.random=originalRandom;}
   }
-  if(id===753){
-    const el=key=>document.getElementById('sim753-'+key),state=()=>app.currentPlaythrough().sim753;
-    const {ENCOUNTER_RULES}=await import('REPO/public/js/battlesim/books/753/definition.js');
-    check(Object.keys(ENCOUNTER_RULES).length===4&&requestedRosters.has(753),'Tetiva installed section settings');
+  if(id===753||id===4740){
+    const el=key=>document.getElementById('sim'+id+'-'+key),state=()=>app.currentPlaythrough()['sim'+id];
+    const {getEncounterRules}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
+    check(Object.keys(getEncounterRules()).length===4&&requestedRosters.has(id),'Tetiva installed section settings');
+    const english=id===4740;
+    const label=english?['Attack:',' Defence:',' Hits:']:['Атака:',' Защита:',' Удари:'];
+    check(!app.currentPlaythrough()[english?'sim753':'sim4740'],'Independent Bowstring saved states');
+    if(english)check(!/[А-Яа-я]/.test(overlay.textContent)&&overlay.textContent.includes(module.definition.title),'English combat controls');
     const select=async row=>{
       Object.assign(state().player,{attack:0,defense:100,speed:8});
       const input=el('enemy-pick');input.value=row.name;input.dispatchEvent(new FocusEvent('focus'));input.dispatchEvent(new Event('input',{bubbles:true}));
       let option;for(let attempt=0;attempt<50;attempt++){
-        option=[...overlay.querySelectorAll('[role="option"]')].find(item=>item.textContent===row.name+'Атака:'+(row.attack??'?')+' Защита:'+(row.defense??'?')+' Удари:'+(row.hp??'?'));
+        option=[...overlay.querySelectorAll('[role="option"]')].find(item=>item.textContent===row.name+label[0]+(row.attack??'?')+label[1]+(row.defense??'?')+label[2]+(row.hp??'?'));
         if(option)break;await new Promise(resolve=>setTimeout(resolve,20));
       }
       check(option,'Tetiva original opponent '+row.name);option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
@@ -3744,9 +3748,9 @@ for(const id of BOOK_IDS){
     for(const row of rosterSeeds[id])await select(row);
     const beast=rosterSeeds[id].find(row=>row.name.includes('§119'));await select(beast);
     el('enemy-first').checked=false;el('enemy-first').dispatchEvent(new Event('change',{bubbles:true}));
-    const saved=JSON.stringify(state());app.currentPlaythrough().sim753=JSON.parse(saved);module.render();check(JSON.stringify(state())===saved&&!state().combatEffects.enemyFirst,'Tetiva manual current flags survive reload');
+    const saved=JSON.stringify(state());app.currentPlaythrough()['sim'+id]=JSON.parse(saved);module.render();check(JSON.stringify(state())===saved&&!state().combatEffects.enemyFirst,'Tetiva manual current flags survive reload');
     el('reset').click();check(state().combatEffects.enemyFirst&&state().combatEffects.variableDefense,'Tetiva explicit reset restores section defaults');
-    delete state().printedRules;delete state().combatEffects;state().kobaldiMode=false;const legacy=JSON.stringify(state());app.currentPlaythrough().sim753=JSON.parse(legacy);module.render();check(JSON.stringify(state())===legacy,'Tetiva old save does not acquire new rules');
+    delete state().printedRules;delete state().combatEffects;state().kobaldiMode=false;const legacy=JSON.stringify(state());app.currentPlaythrough()['sim'+id]=JSON.parse(legacy);module.render();check(JSON.stringify(state())===legacy,'Tetiva old save does not acquire new rules');
     el('reset').click();check(state().printedRules===1&&state().combatEffects.enemyFirst,'Tetiva explicit reset opts legacy fight in');
     const {tetivaRound}=await import('REPO/public/js/battlesim/engines/tetiva.js');
     const originalRandom=Math.random;let randomSeed=12345;

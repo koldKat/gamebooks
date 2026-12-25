@@ -1,13 +1,13 @@
 // Saved-state access and compatibility; UI and persistence callbacks are injected.
-export function createState(getContext) {
+export function createState(getContext, stateKey) {
 // BEGIN EXTRACTED RULES
 function _data() {
   const { currentPlaythrough, tetivaEncounter } = getContext();
 
   const pt = currentPlaythrough();
   if (!pt) return null;
-  if (!pt.sim753) {
-    pt.sim753 = {
+  if (!pt[stateKey]) {
+    pt[stateKey] = {
       player: { attack: 0, defense: 0, damage: 0 },
       enemy: { name: '', attack: 0, defense: 0, hitsNeeded: 1, hitsLanded: 0, strikesPerRound: 1 },
       kobaldiMode: false,
@@ -19,7 +19,7 @@ function _data() {
       history: [],
     };
   }
-  const d = pt.sim753;
+  const d = pt[stateKey];
   if (!d.player) d.player = { attack: 0, defense: 0, damage: 0 };
   if (d.player.damage === undefined) d.player.damage = 0;
   if (!d.enemy) d.enemy = { name: '', attack: 0, defense: 0, hitsNeeded: 1, hitsLanded: 0, strikesPerRound: 1 };

@@ -24,6 +24,19 @@ export function readFileSync(file, options) {
   if(!match)return bytes;
   const directory=path.join(path.dirname(filename),'books',match[1]);
   let panel=read(path.join(directory,'panel.js'),'utf8');
+  if (match[1] === '753' || match[1] === '4740') {
+    const engine = path.join(directory, '../../engines/tetiva');
+    const factory = key => read(path.join(engine,key+'.js'),'utf8').replace(/^export /gm,'');
+    const data=factory('catalogue').replace(/^import .*;$/gm,'');
+    const resolver=factory('panel').replace(/^import .*;$/gm,'');
+    const vmPanel=resolver.slice(resolver.indexOf('  const SVG_SKULL'),resolver.indexOf('  return { init: initPanel'));
+    const bootstrap='const id='+match[1]+', stateKey="sim"+id, i18nPrefix="battlesim"+id, dom=suffix=>stateKey+"-"+suffix;\n'+
+      'const {loadRoster,resolve:tetivaEncounter}=createEncounterData(id);\n';
+    const rules = name => factory(name).split('// BEGIN EXTRACTED RULES\n')[1].split('// END EXTRACTED RULES')[0]
+      .replace(/^  const \{ [^\n]+ \} = getContext\(\);\n/gm,'');
+    const result=[data,bootstrap,rules('state'),rules('combat'),vmPanel].join('\n');
+    return options?result:Buffer.from(result);
+  }
   const modules=[...panel.matchAll(/import \{ [^\n]+ \} from '\.\/(state|combat|effects)\.js';\n/g)].map(m=>m[1]);
   panel=panel.replace(/^import \{ [^\n]+ \} from '\.\/(?:definition|state|combat|effects)\.js';\n/gm,'')
     .replace(/\/\/ BEGIN SIMULATOR WIRING[\s\S]*?\/\/ END SIMULATOR WIRING\n/,'')
