@@ -77,6 +77,24 @@ test('restricted books require an explicit reader even with an existing unlock',
   }
 });
 
+test('a source-only exception keeps the play link for a privileged reader without exposing the import', () => {
+  const { db, access } = fixture();
+  try {
+    db.exec('INSERT INTO restricted_book_readers VALUES (1), (2)');
+    const url = 'https://gamebook.bg/gamebooks/adventure';
+    for (const id of [202, 263]) access.setMode(id, { mode: 'external', url });
+    db.exec('INSERT INTO book_source_only_readers VALUES (263, 1)');
+    assert.equal(access.getAccess(1, 263).externalOnly, true);
+    assert.equal(access.getAccess(1, 263).sourceLink, url);
+    assert.equal(access.view(1).badges.get(263), 'external');
+    assert.equal(access.canRead(1, 263), false);
+    assert.equal(access.getReadingMatter(1, 263), null);
+    assert.equal(access.canRead(2, 263), true);
+    assert.equal(access.getAccess(2, 263).externalOnly, undefined);
+    assert.equal(access.canRead(1, 202), true);
+  } finally { db.close(); }
+});
+
 test('a reader denial hides one book for one account and preserves its unlock and runs', () => {
   const { db, access } = fixture();
   try {

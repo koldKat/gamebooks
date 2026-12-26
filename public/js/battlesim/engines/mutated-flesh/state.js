@@ -1,14 +1,14 @@
 // Saved-state access and compatibility; UI and persistence callbacks are injected.
-export function createState(getContext) {
+export function createState(getContext, stateKey) {
 // BEGIN EXTRACTED RULES
 function _data() {
   const { WEAPONS, _defaultAmmo, _enemy, currentPlaythrough } = getContext();
 
   const pt = currentPlaythrough();
   if (!pt) return null;
-  if (!pt.sim781) {
+  if (!pt[stateKey]) {
     const first = _enemy('doberman');
-    pt.sim781 = {
+    pt[stateKey] = {
       enemyId: 'doberman',
       weaponId: 'crowbar',
       player: { life: 40, physique: 1, shooting: 1 },
@@ -20,7 +20,7 @@ function _data() {
       history: [],
     };
   }
-  const d = pt.sim781;
+  const d = pt[stateKey];
   if (!d.enemyId) d.enemyId = 'doberman';
   if (!d.weaponId) d.weaponId = 'crowbar';
   if (!d.player) d.player = { life: 40, physique: 1, shooting: 1 };

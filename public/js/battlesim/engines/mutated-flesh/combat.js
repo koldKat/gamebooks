@@ -36,7 +36,7 @@ function _enemyStrike(d) {
 
   const dmg = Math.max(0, d.enemy.dmg);
   d.player.life = Math.max(0, d.player.life - dmg);
-  _appendLog(d, t('battlesim781.log.enemy_hit', { name: _enemyName(d), dmg, life: d.player.life }));
+  _appendLog(d, t('log.enemy_hit', { name: _enemyName(d), dmg, life: d.player.life }));
 }
 
 function _attack(weaponId) {
@@ -55,7 +55,7 @@ function _attack(weaponId) {
   const stat = w.stat === 'physique' ? d.player.physique : d.player.shooting;
   const dmg = roll + w.bonus + stat;
   d.enemy.life = Math.max(0, d.enemy.life - dmg);
-  _appendLog(d, t('battlesim781.log.player_attack', { weapon: w.name, roll, dmg, name: _enemyName(d), life: d.enemy.life }));
+  _appendLog(d, t('log.player_attack', { weapon: w.name, roll, dmg, name: _enemyName(d), life: d.enemy.life }));
 
   if (!_battleOver(d)) _enemyStrike(d);
 
@@ -72,7 +72,7 @@ function _defend() {
   const reduction = Math.max(0, d.player.physique);
   const dmg = Math.max(0, d.enemy.dmg - reduction);
   d.player.life = Math.max(0, d.player.life - dmg);
-  _appendLog(d, t('battlesim781.log.defend', { name: _enemyName(d), reduction, dmg, life: d.player.life }));
+  _appendLog(d, t('log.defend', { name: _enemyName(d), reduction, dmg, life: d.player.life }));
   _finishRound(d);
 }
 
@@ -82,7 +82,7 @@ function _printedRound(d, weapon, defend) {
   const events = mutatedFleshRound(d, weapon, defend, _roll1d6, FLESH_RULES.victoryFloors);
   if (!events.length) return;
   for (const event of events) {
-    const key = event.side === 'player' ? 'battlesim781.log.player_attack' : 'battlesim781.log.enemy_hit';
+    const key = event.side === 'player' ? 'log.player_attack' : 'log.enemy_hit';
     _appendLog(d, t(key, {weapon:event.weapon, roll:event.die, dmg:event.damage, name:_enemyName(d), life:event.life}));
   }
   _finishRound(d);
@@ -92,10 +92,10 @@ function _finishRound(d) {
   const { SVG_SKULL, SVG_TROPHY, _appendLog, _enemyName, _playerLost, _playerWon, _recordOutcome, _renderAll, saveState, t, FLESH_RULES } = getContext();
 
   if (_playerWon(d)) {
-    _appendLog(d, t(d.rulesVersion === 1 && FLESH_RULES.victoryFloors[d.enemyId] > 0 ? 'battlesim781.log.lenova_stop' : 'battlesim781.log.defeated', { trophy: SVG_TROPHY, enemy: _enemyName(d) }));
+    _appendLog(d, t(d.rulesVersion === 1 && FLESH_RULES.victoryFloors[d.enemyId] > 0 ? 'log.lenova_stop' : 'log.defeated', { trophy: SVG_TROPHY, enemy: _enemyName(d) }));
     _recordOutcome(d, 'win');
   } else if (_playerLost(d)) {
-    _appendLog(d, t('battlesim781.log.fallen', { skull: SVG_SKULL, enemy: _enemyName(d) }));
+    _appendLog(d, t('log.fallen', { skull: SVG_SKULL, enemy: _enemyName(d) }));
     _recordOutcome(d, 'loss');
   }
   saveState();
@@ -111,8 +111,8 @@ function _resetBattle() {
   d.rulesVersion = 1;
   d.openingFreeHit = false;
   d.started = false;
-  if (d.log.length) _appendLog(d, t('battlesim781.log.reset_sep'));
-  _appendLog(d, t('battlesim781.log.reset', { enemy: _enemyName(d) }));
+  if (d.log.length) _appendLog(d, t('log.reset_sep'));
+  _appendLog(d, t('log.reset', { enemy: _enemyName(d) }));
   saveState();
   _renderAll();
 }

@@ -64,8 +64,10 @@ test('NR search includes only explicitly reviewed titles without a rating', () =
 });
 
 test('new language definitions expose search codes and work with exact age filters', () => {
+  assert.equal(coverLanguageFlag('ga'), 'ie');
   assert.deepEqual(results('fr 7+'), [books[4]]);
   for (const [code, name, description] of [
+    ['ga', 'An Caisleán', 'Tá an doras dúnta.'],
     ['pt', 'Sombra dos Gigantes', 'Você não está sozinho nesta missão. Siga com seus aliados.'],
     ['de', 'Der Wald', 'Du wanderst durch den Wald und siehst deine Freunde.'],
     ['it', 'La torre', 'In questa torre anche il vento nasconde una voce.'],

@@ -330,7 +330,7 @@ export function createBowstringPanel({ id, stateKey, i18nPrefix }, tetivaEncount
       saveState();
       _renderInputs();
     }
-    overlay.querySelectorAll('.inv-qty-input[id^="${stateKey}-"]').forEach(input => {
+    overlay.querySelectorAll(`.inv-qty-input[id^="${stateKey}-"]`).forEach(input => {
       if (!FIELD_MAP[input.id]) return;
       input.addEventListener('input', () => {
         const raw = String(input.value).replace(/[^0-9]/g, '');
@@ -338,7 +338,7 @@ export function createBowstringPanel({ id, stateKey, i18nPrefix }, tetivaEncount
         _applyField(input.id, Number(raw) || 0);
       });
     });
-    overlay.querySelectorAll('.inv-qty-btn[data-id^="${stateKey}-"]').forEach(btnEl => {
+    overlay.querySelectorAll(`.inv-qty-btn[data-id^="${stateKey}-"]`).forEach(btnEl => {
       btnEl.addEventListener('click', () => {
         const input = document.getElementById(btnEl.dataset.id);
         if (!input || !FIELD_MAP[btnEl.dataset.id]) return;

@@ -109,6 +109,10 @@ test('cover languages default from the account country and preserve explicit cho
   assert.deepEqual(languages(foreign), ['en', 'de']);
   assert.deepEqual(languages(local), ['en', 'bg']);
   assert.deepEqual(languages(unknown), ['en']);
+  db.prepare('UPDATE users SET active_country = ? WHERE id = ?').run('IE', unknown.id);
+  assert.deepEqual(languages(unknown), ['en', 'ga']);
+  auth.setUserPrefs(unknown.id, { coverDisplayLanguages: ['ga'] });
+  assert.deepEqual(languages(unknown), ['ga']);
   assert.equal(auth.getUserPrefs(unknown.id).companionView, 'grid');
   auth.setUserPrefs(unknown.id, { companionView: 'details' });
   assert.equal(auth.getUserPrefs(unknown.id).companionView, 'details');

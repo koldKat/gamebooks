@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { loadRosterDataset } from '../../../public/js/battlesim/roster-data.js';
-import { createState as createMutatedState } from '../../../public/js/battlesim/books/781/state.js';
+import { createState as createMutatedState } from '../../../public/js/battlesim/engines/mutated-flesh/state.js';
 const seed=readRosterDocument(781);
 const groupSeed=readRosterDocument(881);
 
@@ -53,7 +53,7 @@ test('failed loading remains retryable without replacing a saved roster with par
 
 test('new character state takes enemy defaults from the loaded roster and leaves existing fights alone',()=>{
   const run={};let currentEnemy={dmg:99,life:123};
-  const store=createMutatedState(()=>({WEAPONS:[],_defaultAmmo:()=>({}),_enemy:()=>currentEnemy,currentPlaythrough:()=>run}));
+  const store=createMutatedState(()=>({WEAPONS:[],_defaultAmmo:()=>({}),_enemy:()=>currentEnemy,currentPlaythrough:()=>run}), 'sim781');
   const data=store._data();assert.deepEqual(data.enemy,{dmg:99,life:123});
   const snapshot=structuredClone(data);currentEnemy={dmg:1,life:1};
   store._data();assert.deepEqual(data,snapshot);

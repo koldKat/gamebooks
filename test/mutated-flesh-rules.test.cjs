@@ -2,7 +2,6 @@ const { readRosterDocument } = require('./helpers/roster-db.cjs');
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
-const { readFileSync: readSimulatorSource } = require('./client/battlesim/simulator-source.mjs');
 const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname,'../public/js/battlesim/engines/mutated-flesh.js'),'utf8');
 const FLESH_RULES = readRosterDocument(781).enemies.find(row=>row.stats.entry.support).stats.entry.support.rules;
@@ -76,14 +75,21 @@ test('dead players and completed fights cannot attack or spend ammunition',async
   for(const dead of ['player','enemy']) { const d=state();d[dead].life=0;const before=JSON.stringify(d);assert.deepEqual(mutatedFleshRound(d,weapons.pistol,false,noRoll),[]);assert.equal(JSON.stringify(d),before); }
 });
 test('opening a saved fight leaves it untouched; reset enables corrected rules without refilling ammo',async()=>{
-  const vm=require('node:vm');const {mutatedFleshRound,mutatedFleshWon}=await engine;
+  const {mutatedFleshRound,mutatedFleshWon}=await engine;
+  const { createState } = await import('../public/js/battlesim/engines/mutated-flesh/state.js');
+  const { createCombat } = await import('../public/js/battlesim/engines/mutated-flesh/combat.js');
   const d=state();delete d.rulesVersion;Object.assign(d,{weaponId:'crowbar',started:true,log:[],history:[]});d.ammo.pistol=0;
-  const pt={sim781:d};const controller=readSimulatorSource(path.join(__dirname,'../public/js/battlesim/battlesim781.js'),'utf8').replace(/^import .*;$/gm,'').replaceAll('export function','function');
+  const pt={sim781:d};
+  const getContext = () => ({
+    ...store, ...combat, WEAPONS:Object.values(weapons), ROSTER:fixtureProfiles, FLESH_RULES,
+    currentPlaythrough:()=>pt, saveState:()=>{}, t:key=>key, mutatedFleshRound, mutatedFleshWon,
+    _renderAll:()=>{}, SVG_SKULL:'', SVG_TROPHY:'',
+  });
+  const store = createState(getContext, 'sim781');
+  const combat = createCombat(getContext);
   const fixtureProfiles=readRosterDocument(781).enemies.map(row=>{const {support,...profile}=row.stats.entry;return profile;});
-  const context=vm.createContext({currentPlaythrough:()=>pt,saveState:()=>{},t:key=>key,escapeHtml:x=>x,mutatedFleshRound,mutatedFleshWon,fixtureProfiles,fixtureRules:FLESH_RULES});
-  vm.runInContext(controller+'\nROSTER.push(...fixtureProfiles);Object.assign(FLESH_RULES,fixtureRules);_renderAll=()=>{};globalThis.subject={data:_data,reset:_resetBattle,defend:_defend};',context);
-  const before=JSON.stringify(d);context.subject.data();assert.equal(JSON.stringify(d),before);
-  context.subject.defend();assert.equal(d.enemy.life,38);assert.equal(d.player.life,23);assert.equal(d.rulesVersion,undefined);
-  context.subject.reset();assert.equal(d.rulesVersion,1);assert.equal(d.ammo.pistol,0);assert.equal(d.player.life,23);
-  context.subject.defend();assert.equal(d.enemy.life,12);assert.equal(d.player.life,17);
+  const before=JSON.stringify(d);store._data();assert.equal(JSON.stringify(d),before);
+  combat._defend();assert.equal(d.enemy.life,38);assert.equal(d.player.life,23);assert.equal(d.rulesVersion,undefined);
+  combat._resetBattle();assert.equal(d.rulesVersion,1);assert.equal(d.ammo.pistol,0);assert.equal(d.player.life,23);
+  combat._defend();assert.equal(d.enemy.life,12);assert.equal(d.player.life,17);
 });

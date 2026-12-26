@@ -20,6 +20,8 @@ function activity(primary, secondary = []) {
     }) } },
     './xp': {}, './job-xp': require('../server/db/job-xp'), './content': {}, './rating-stats': {},
     './gameplay-stats': {}, './profile-progress': {},
+    './nsfw': {}, './book-exclusives': {}, './custom-book-translations': {},
+    './reader-adaptations': {}, '../reading-availability': require('../server/reading-availability'),
     './books': {
       getAnthologyExtraMembers: (id, publicOnly) => {
         assert.equal(id, 448);

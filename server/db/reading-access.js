@@ -140,7 +140,7 @@ function createReadingAccess(db) {
         (b.is_public = 1 OR b.created_by = ? OR EXISTS
           (SELECT 1 FROM user_books ub WHERE ub.book_id = b.id AND ub.user_id = ?))`).get(bookId, Number(!!external), userId, userId);
     if (!book) return null;
-    if (external && (!book.has_live_reading || !restrictions.isAllowedReader(userId))) {
+    if (external && (!book.has_live_reading || !restrictions.canBypassSource(userId, bookId))) {
       return { bookId: book.id, name: book.name, externalOnly: true, sourceLink: external.url,
         sourceKind: 'play', sourceLanguage: external.language, externalNotice: external.message || null,
         locked: false, cost: 0, purchasingEnabled: false };

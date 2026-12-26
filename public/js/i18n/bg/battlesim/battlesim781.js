@@ -1,4 +1,4 @@
-// English translations: simulator 781.
+// Bulgarian translations: simulator 781.
 export default {
     'battlesim781.ui.title':          'Симулатор - Мутирала плът',
     'battlesim781.ui.you':            'Ти',
@@ -13,15 +13,15 @@ export default {
     'battlesim781.ui.defensive_weapon': 'Оръжие за защитна тактика',
     'battlesim781.ui.averageDamage': 'Средни щети (без зар)',
     'battlesim781.ui.riotArmour': 'Броня на спецчастите (−2 щети)',
-    'battlesim781.ui.section99Weapons': 'Брадва / резачка от оръжейния магазин',
-    'battlesim781.ui.section20Pistol': 'Средни щети на пистолета от универсалния магазин',
+    'battlesim781.ui.section99Weapons': 'Брадва / резачка от универсалния магазин (§99)',
+    'battlesim781.ui.section20Pistol': 'Средни щети на пистолета от оръжейния магазин (§20)',
     'battlesim781.ui.openingFreeHit': 'Безплатен първи удар след ваксината',
     'battlesim781.log.lenova_stop': '{trophy} Д-р Ленова е с 8 или по-малко Живот. Продължи на 75.',
-    'battlesim781.status.fallen':     '{skull} Падаш в битката срещу {enemy}.',
+    'battlesim781.status.fallen':     '{skull} Загуба',
     'battlesim781.status.victory':    '{trophy} Победа!',
     'battlesim781.log.player_attack': 'Атакуваш с {weapon} (зар {roll}) и нанасяш {dmg} точки Щети на {name} ({life} живот остава).',
     'battlesim781.log.enemy_hit':     '{name} те удря за {dmg} точки Живот ({life} остава).',
-    'battlesim781.log.defend':        'Заставаш в защита срещу {name} - намаляш Щетите му с {reduction} и губиш {dmg} точки Живот.',
+    'battlesim781.log.defend':        'Заставаш в защита срещу {name} - намаляваш Щетите му с {reduction} и губиш {dmg} точки Живот.',
     'battlesim781.log.defeated':      '{trophy} Побеждаваш {enemy}!',
     'battlesim781.log.fallen':        '{skull} Падаш в битката срещу {enemy}.',
     'battlesim781.log.reset':         'Нова битка срещу {enemy}.',

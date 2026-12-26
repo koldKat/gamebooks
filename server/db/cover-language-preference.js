@@ -7,6 +7,7 @@ const countriesByLanguage = {
   et: "EE",
   fil: "PH",
   fr: "FR LU MC",
+  ga: "IE",
   he: "IL",
   it: "IT SM VA",
   ja: "JP",

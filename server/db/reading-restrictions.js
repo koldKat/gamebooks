@@ -49,6 +49,11 @@ function createReadingRestrictions(db) {
       language TEXT,
       message TEXT
     );
+    CREATE TABLE IF NOT EXISTS book_source_only_readers (
+      book_id INTEGER NOT NULL REFERENCES book_reading_modes(book_id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (book_id, user_id)
+    );
   `);
   db.function('reading_author_policy', { deterministic: true }, authors => {
     const names = (authors || '').split(/[,;]/).map(normalizeAuthor);
@@ -75,6 +80,7 @@ function createReadingRestrictions(db) {
     for (const [id, slug] of verifiedPlaySlugs) addSource.run(`https://gamebook.bg/gamebooks/${slug}`, id);
   })();
   const allowedReader = db.prepare('SELECT 1 FROM restricted_book_readers WHERE user_id = ?');
+  const sourceOnly = db.prepare('SELECT 1 FROM book_source_only_readers WHERE book_id = ? AND user_id = ?');
   const deniedReader = db.prepare('SELECT 1 FROM book_reader_denials WHERE user_id = ? AND book_id = ?');
   const readerDenials = db.prepare('SELECT book_id FROM book_reader_denials WHERE user_id = ?').pluck();
   const restrictedBook = db.prepare(`
@@ -130,8 +136,12 @@ function createReadingRestrictions(db) {
     return url ? { url, language: 'bg' } : null;
   }
 
+  function canBypassSource(userId, bookId) {
+    return isAllowedReader(userId) && !sourceOnly.get(bookId, userId);
+  }
+
   function canRead(userId, bookId) {
-    return canOpenReader(userId, bookId) && (isAllowedReader(userId) || !externalPolicy(bookId));
+    return canOpenReader(userId, bookId) && (!externalPolicy(bookId) || canBypassSource(userId, bookId));
   }
 
   function readingPolicies() {
@@ -204,7 +214,7 @@ function createReadingRestrictions(db) {
     return { mode, url, language, message };
   }
 
-  return { canRead, canOpenReader, externalPolicy, isAllowedReader, view, setMode };
+  return { canRead, canOpenReader, externalPolicy, canBypassSource, view, setMode };
 }
 
 module.exports = { createReadingRestrictions };

@@ -85,7 +85,7 @@ for(const id of BOOK_IDS){
     if(!input.readOnly)check(input.closest('.inv-qty-wrap')?.querySelectorAll('.inv-qty-btn').length===2,'shared numeric stepper '+id+' '+input.id);
     if(input.closest('.bsim-number-control'))check([...input.parentElement.querySelectorAll('button')].every(button=>!button.hidden&&button.disabled===(input.matches(':disabled')||input.readOnly)),'numeric control visibility and lock '+id+' '+input.id);
   }
-  if(id===769||id===773||id===783||id===797||id===807||id===808||id===809||id===810||id===812||id===817||id===832||id===833||id===838||id===1578||id===1587||id===1589||id===1591||id===1592||id===1596||id===1597||id===1598||id===1607||id===1608||id===1609||id===1610){
+  if(id===769||id===773||id===783||id===4764||id===797||id===807||id===808||id===809||id===810||id===812||id===817||id===832||id===833||id===838||id===1578||id===1587||id===1589||id===1591||id===1592||id===1596||id===1597||id===1598||id===1607||id===1608||id===1609||id===1610){
     const {ALL_PANEL_OVERLAY_IDS}=await import('REPO/public/js/core/util.js');
     check(ALL_PANEL_OVERLAY_IDS.includes(overlay.id),'simulator registered for panel mutual exclusion '+id);
   }
@@ -2811,9 +2811,12 @@ for(const id of BOOK_IDS){
       check(JSON.stringify([run.inventory,run.equipment,run.sim1445])===preserved,'Sonic shared items and unrelated simulator preserved');
     }finally{Math.random=random;}
   }
-  if(id===781){
-    const {ROSTER}=await import('REPO/public/js/battlesim/books/781/definition.js');
-    const el=key=>document.getElementById('sim781-'+key),state=()=>app.currentPlaythrough().sim781,random=Math.random;
+  if(id===781||id===4762){
+    const {ROSTER}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
+    const el=key=>document.getElementById('sim'+id+'-'+key),state=()=>app.currentPlaythrough()['sim'+id],random=Math.random;
+    const locationLabels = el('section99Weapons').closest('label').textContent + '|' + el('section20Pistol').closest('label').textContent;
+    const stores = id === 781 ? ['универсалния магазин','оръжейния магазин'] : ['department store','gun shop'];
+    check(locationLabels.split('|').every((line,index)=>line.includes(stores[index])), 'Mutated Flesh section-specific weapon modifiers match the right shops');
     for(const enemy of ROSTER){
       el('enemy-pick').value=enemy.id;el('enemy-pick').dispatchEvent(new Event('change',{bubbles:true}));
       check(state().enemyId===enemy.id&&state().enemy.dmg===enemy.dmg&&state().enemy.life===enemy.life,'Mutated Flesh installed opponent '+enemy.id);
@@ -2827,6 +2830,9 @@ for(const id of BOOK_IDS){
       el('atk-crowbar').click();
       check(state().rulesVersion===undefined&&state().enemy.life===8&&state().player.life===21&&state().history.length===priorHistory&&state().extension.keep,'Mutated Flesh legacy Lenova fight retains original counterattack and victory rules');
     }finally{Math.random=random;}
+    check(!app.currentPlaythrough()[id===781?'sim4762':'sim781'],'Mutated Flesh saves stay separate');
+    check(!el('overlay').textContent.includes('battlesim'+id+'.'),'Mutated Flesh controls translated');
+    if(id===4762)check(el('overlay').textContent.includes('Physique') && el('enemy-pick').textContent.includes('Mutant Dobermann') && !el('log').textContent.includes('battlesim4762.'),'English edition stats, roster and log');
   }
   if(id===772||id===4754){
     const {ROSTER}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
@@ -3736,6 +3742,14 @@ for(const id of BOOK_IDS){
     const english=id===4740;
     const label=english?['Attack:',' Defence:',' Hits:']:['Атака:',' Защита:',' Удари:'];
     check(!app.currentPlaythrough()[english?'sim753':'sim4740'],'Independent Bowstring saved states');
+    const attack=el('player-attack');
+    attack.value='10';
+    attack.dispatchEvent(new Event('input',{bubbles:true}));
+    check(state().player.attack===10,'Manual attack saved before selecting an enemy '+id);
+    for (const [delta,expected] of [[1,11],[-1,10]]) {
+      attack.parentElement.querySelector(`button[data-delta="${delta}"]`).click();
+      check(state().player.attack===expected&&attack.value===String(expected),'Attack stepper saved '+id+' '+delta);
+    }
     if(english)check(!/[А-Яа-я]/.test(overlay.textContent)&&overlay.textContent.includes(module.definition.title),'English combat controls');
     const select=async row=>{
       Object.assign(state().player,{attack:0,defense:100,speed:8});
@@ -7976,9 +7990,9 @@ for(const id of BOOK_IDS){
       check(state().fight.outcome==='loss'&&state().fight.destination===265,'Champions database fear threshold and destination');
     }finally{Math.random=random;}
   }
-  if(id===783){
-    const el=key=>document.getElementById('sim783-'+key);
-    const state=()=>app.currentPlaythrough().sim783;
+  if(id===783||id===4764){
+    const el=key=>document.getElementById('sim'+id+'-'+key);
+    const state=()=>app.currentPlaythrough()['sim'+id];
     const editor=overlay.querySelector('.bsim-opponent-editor');
     const name=editor.querySelector('[role="combobox"]');
     name.focus();name.dispatchEvent(new Event('input',{bubbles:true}));check(editor.querySelector('[role="option"]'),'Samson autocomplete');
@@ -8007,13 +8021,16 @@ for(const id of BOOK_IDS){
       el('start').click();el('round').click();
       check(state().fight.events[0].playerAttack===48&&state().character.strength===20,'Samson temporary lion bonus');
       check(el('encounter').disabled&&el('damageAtThree').disabled,'Samson persisted fight rules locked');
-      const core=await import('REPO/public/js/battlesim/books/783/combat.js'),player={...core.newCharacter(),strength:0,life:1};
+      const core=await import('REPO/public/js/battlesim/books/'+id+'/combat.js'),player={...core.newCharacter(),strength:0,life:1};
       const fight=core.startFight(217,player,{damageAtThree:2});fight.rounds=3;fight.playerLost=1;fight.enemies[0].lost=1;fight.extension={keep:true};
-      app.currentPlaythrough().sim783={...structuredClone(state()),fight:JSON.parse(JSON.stringify(fight)),character:structuredClone(player)};
+      app.currentPlaythrough()['sim'+id]={...structuredClone(state()),fight:JSON.parse(JSON.stringify(fight)),character:structuredClone(player)};
       const saved=JSON.stringify(state().fight),history=state().history.length;module.render();module.render();check(JSON.stringify(state().fight)===saved,'Samson saved nonlethal bout renders without mutation');
       el('round').click();
       check(state().fight.outcome==='loss'&&state().fight.destination===200&&state().character.dead&&state().fight.rounds===4&&state().fight.enemies[0].life===null&&state().fight.extension.keep&&state().history.length===history+1,'Samson saved fatal bout uses database death route instead of nonlethal defeat route');
     }finally{Math.random=random;}
+    check(!app.currentPlaythrough()[id===783?'sim4764':'sim783'],'Samson editions keep separate saves');
+    check(!overlay.textContent.includes('battlesim'+id+'.'),'Samson controls and log localised');
+    if(id===4764)check(overlay.textContent.includes('Strength') && el('encounter').textContent.includes('Young lion') && overlay.textContent.includes('NOGGIN'),'Samson English labels, roster and codeword');
   }
   if(id===797||id===1309){
     const el=key=>document.getElementById('sim'+id+'-'+key);
