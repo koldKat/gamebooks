@@ -2828,11 +2828,12 @@ for(const id of BOOK_IDS){
       check(state().rulesVersion===undefined&&state().enemy.life===8&&state().player.life===21&&state().history.length===priorHistory&&state().extension.keep,'Mutated Flesh legacy Lenova fight retains original counterattack and victory rules');
     }finally{Math.random=random;}
   }
-  if(id===772){
-    const {ROSTER}=await import('REPO/public/js/battlesim/books/772/definition.js');
+  if(id===772||id===4754){
+    const {ROSTER}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
     const {kungFuEnemy}=await import('REPO/public/js/battlesim/engines/kung-fu.js');
-    const el=key=>document.getElementById('sim772-'+key),state=()=>app.currentPlaythrough().sim772,random=Math.random;
+    const el=key=>document.getElementById('sim'+id+'-'+key),state=()=>app.currentPlaythrough()['sim'+id],random=Math.random;
     const pick=id=>{el('enemy-pick').value=id;el('enemy-pick').dispatchEvent(new Event('change',{bubbles:true}));};
+    check(!app.currentPlaythrough()[id===772?'sim4754':'sim772'],'Kung Fu edition saves stay separate');
     try{
       Math.random=()=>0;Object.keys(state().player).forEach(key=>state().player[key]=100);
       for(const enemy of ROSTER){
@@ -8557,14 +8558,15 @@ for(const id of BOOK_IDS){
     }finally{Math.random=random;}
     check(overlay.textContent.includes('Сага за Ринглас')&&!overlay.textContent.includes('battlesim871.'),'Ringlas source Bulgarian labels');
   }
-  if(id===772){
-    const el=key=>document.getElementById('sim772-'+key), state=()=>app.currentPlaythrough().sim772;
-    const {ROSTER}=await import('REPO/public/js/battlesim/books/772/definition.js');
+  if(id===772||id===4754){
+    const el=key=>document.getElementById('sim'+id+'-'+key), state=()=>app.currentPlaythrough()['sim'+id];
+    const {ROSTER}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
     check(el('enemy-pick').options.length===13,'Kung Fu all thirteen loaded fighters');
     for(const key of ['leg','hand','power','defense','calm','tactics','reflex','speed']){
       el('player-'+key).value=100;el('player-'+key).dispatchEvent(new Event('change'));
     }
     const random=Math.random;Math.random=()=>.999999;
+    check(!app.currentPlaythrough()[id===772?'sim4754':'sim772'],'Kung Fu edition saves stay separate');
     try{
       for(const version of [1,2])for(const profile of ROSTER){
         el('enemy-pick').value=profile.id;el('enemy-pick').dispatchEvent(new Event('change'));
