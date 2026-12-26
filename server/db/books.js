@@ -768,11 +768,12 @@ function getPublicSeriesInfo(seriesId, hasPdfAccess = false, userId = null) {
               b.series_number`
   ).all(seriesId);
   const childrenStmt = db.prepare(
-    `SELECT id, name, total_sections, max_section_number, cover_path, isbn, issn, pages, authors, has_battle_sim, has_live_reading, pdf_path
-     FROM books WHERE (parent_book_id = ? OR id IN (
-       SELECT book_id FROM book_anthology_memberships WHERE anthology_id = ?
-     )) AND is_public = 1
-     ORDER BY COALESCE(book_order, id)`
+    `SELECT b.id, b.name, b.total_sections, b.max_section_number, b.cover_path, b.isbn, b.issn, b.pages,
+            b.authors, b.has_battle_sim, b.has_live_reading, b.pdf_path
+     FROM books b
+     LEFT JOIN book_anthology_memberships m ON m.book_id = b.id AND m.anthology_id = @parent
+     WHERE (b.parent_book_id = @parent OR m.book_id IS NOT NULL) AND b.is_public = 1
+     ORDER BY COALESCE(CASE WHEN b.parent_book_id = @parent THEN b.book_order ELSE m.book_order END, b.id), b.id`
   );
   books.sort((a, b) => {
     const aStr = a.series_number == null ? '' : String(a.series_number).trim();
@@ -798,7 +799,7 @@ function getPublicSeriesInfo(seriesId, hasPdfAccess = false, userId = null) {
     books: books.map(b => {
       const isContainer = b.is_container === 1;
       const children = isContainer
-        ? childrenStmt.all(b.id, b.id).map(c => ({
+        ? childrenStmt.all({ parent: b.id }).map(c => ({
             id:            c.id,
             name:          c.name,
             totalSections: c.total_sections,

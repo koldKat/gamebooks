@@ -19,8 +19,8 @@ export function useMedkit(character) {
   next.medkits--; next.life = 10;
   return next;
 }
-export function startFight(character, opponent, section, difficulty = 'easy') {
-  const player = validateCharacter(character), encounter = encounterPreset(section, difficulty);
+export function startFight(character, opponent, section, difficulty = 'easy', preset = encounterPreset) {
+  const player = validateCharacter(character), encounter = preset(section, difficulty);
   if (!player.life || !opponent?.displayName?.trim()) throw new RangeError('Invalid fight');
   const count = integer(opponent.count, 1, 1000);
   if (encounter.meleeOnly && count !== 1) throw new RangeError('Forced single opponent');

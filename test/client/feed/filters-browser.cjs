@@ -10,8 +10,10 @@ const loader = fs.readFileSync('public/js/feed/loader.js', 'utf8').replace(/^imp
 const creationBindings = fs.readFileSync('public/js/feed/bindings.js', 'utf8').replace(/^import .*;$/gm, '').replace('export function bindFeedInteractions', 'function bindCreationInteractions');
 const script = `
 import {renderFeedContents} from 'file://${repo}/public/js/feed/render.js';
+import {_makeEntryHtml} from 'file://${repo}/public/js/feed/entries.js';
 import {updateFeedContents} from 'file://${repo}/public/js/feed/update.js';
 import {updateFeedTimes} from 'file://${repo}/public/js/feed/timestamps.js';
+import {formatDisplayDateTime} from 'file://${repo}/public/js/core/date-format.js';
 import {initTooltip} from 'file://${repo}/public/js/ui-helpers/tooltip.js';
 import {FEED_FILTERS,filterFeedEntries,feedHeaderHtml,bindFeedFilters} from 'file://${repo}/public/js/feed/filters.js';
 import {t} from 'file://${repo}/public/js/i18n.js';
@@ -45,7 +47,7 @@ try{
  const tip=document.getElementById('app-tooltip');
  announcementTimestamp.dispatchEvent(new MouseEvent('mousemove',{bubbles:true}));
  announcementTimestamp.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));
- check(!announcementTimestamp.hasAttribute('title')&&tip.style.display==='block'&&tip.textContent===new Date(announcementTimestamp.dateTime).toLocaleString(),'timestamp hover uses themed tooltip and full date');
+ check(!announcementTimestamp.hasAttribute('title')&&tip.style.display==='block'&&tip.textContent===formatDisplayDateTime(announcementTimestamp.dateTime,{seconds:true}),'timestamp hover uses themed tooltip and full date');
  announcementTimestamp.focus();
  check(getComputedStyle(tip).position==='fixed'&&tip.style.display==='block','timestamp focus opens the themed tooltip');
  announcementTimestamp.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
@@ -60,6 +62,14 @@ try{
  joinToggle.blur();
  check(tip.style.display==='none','blur dismisses the grouped timestamp tooltip');
  const recent={...base,type:'book_created',bookName:'New volume',bookIsPublic:true,seriesId:3,seriesName:'Older series',seriesIsPublic:true};
+ const plain={...recent,seriesId:null,seriesName:null,bookName:'Book'};
+ if(innerWidth>=1100){
+  const rows=[plain,{...plain,bookId:2,ageRating:7,isFanTranslation:true},{...recent,bookId:3,seriesName:'Series'}];
+  host.innerHTML=rows.map(entry=>_makeEntryHtml(entry)).join('');
+  const heights=[...host.querySelectorAll('.feed-entry')].map(row=>row.getBoundingClientRect().height);
+  check(heights.length===3&&host.querySelector('.book-age-tag')&&host.querySelector('.feed-series-tag'),'plain, rated and series activities rendered');
+  check(Math.max(...heights)-Math.min(...heights)<1,'badges do not change single-line activity spacing');
+ }
  const yesterday=Date.now()-86400000;
  const old={...recent,bookId:2,bookName:'Older volume',completedAt:yesterday};
  for(const anthology of [false,true]){
@@ -180,7 +190,7 @@ try{
 
 (async () => {
   try {
-    const css = ['base/app', 'layouts/landing', 'components/feed', 'layouts/responsive', 'components/tooltip'].map(name => `<link rel="stylesheet" href="file://${repo}/public/css/${name}.css">`).join('');
+    const css = ['base/app', 'components/feed', 'components/public-profile', 'layouts/play', 'layouts/landing', 'layouts/responsive', 'components/tooltip'].map(name => `<link rel="stylesheet" href="file://${repo}/public/css/${name}.css">`).join('');
     const file = path.join(scratch, 'filters.html');
     fs.writeFileSync(file, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${css}<body><div id="landing-wrapper"><div id="feed-panel"><div id="feed-content"></div></div></div><script>addEventListener('error',e=>document.body.dataset.failure=e.message)</script><script type="module">${script}</script>`);
     for (const width of [320, 390, 1100, 1920]) {

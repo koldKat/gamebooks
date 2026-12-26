@@ -1,5 +1,5 @@
 import { decorateOutcome, decorateHistory } from '../../outcome.js';
-import { definition, ENCOUNTERS, DIFFICULTIES, encounterPreset } from './definition.js';
+import { definition, roster as defaultRoster, DIFFICULTIES } from './definition.js';
 import * as combat from './combat.js';
 import { createState } from './state.js';
 import { createOpponentEditor } from '../../opponents.js';
@@ -9,15 +9,16 @@ import { showAlert, showConfirm } from '../../../ui-helpers/confirm.js';
 import { registerPanelShortcut, shortcutLabel, ALL_PANEL_OVERLAY_IDS } from '../../../core/util.js';
 import { t } from '../../../i18n.js';
 
-const ID = definition.stateKey;
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const active = fight => Boolean(fight && !fight.outcome);
 const fields = ['life', 'shots', 'grenades', 'bazookas', 'medkits'];
 
-export function createAreaPanel({document, t, getRun, getBookId, saveState, showAlert, showConfirm, getButtonRow, registerShortcut = () => {}}) {
-  const tk = (key, values) => t(definition.i18nPrefix + '.' + key, values);
+export function createAreaPanel({document, t, getRun, getBookId, saveState, showAlert, showConfirm, getButtonRow, registerShortcut = () => {}},
+  edition = definition, roster = defaultRoster) {
+  const ID = edition.stateKey;
+  const tk = (key, values) => t(edition.i18nPrefix + '.' + key, values);
   const el = key => document.getElementById(ID + '-' + key);
-  const store = createState(() => ({currentBookId: getBookId(), currentPlaythrough: getRun, saveState}));
+  const store = createState(() => ({currentBookId: getBookId(), currentPlaythrough: getRun, saveState}), edition);
   const button = key => `<button type="button" class="inv-add-btn bsim-action-btn" id="${ID}-${key}">${escape(tk(key))}</button>`;
   const number = (key, min, max) => `<label class="inv-edit-row"><span>${escape(tk(key))}</span><input class="inv-edit-input" type="number" min="${min}" max="${max}" step="1" id="${ID}-${key}" required></label>`;
   const check = key => `<label class="bsim-checkbox"><input type="checkbox" id="${ID}-${key}">${escape(tk(key))}</label>`;
@@ -25,7 +26,7 @@ export function createAreaPanel({document, t, getRun, getBookId, saveState, show
   let shownRun, editor, editorRun, rendered, characterStamp;
   function close() { el('overlay')?.classList.remove('active'); rendered = null; }
   function change(update) {
-    if (getRun() !== shownRun || Number(getBookId()) !== definition.id || !el('overlay')?.classList.contains('active')) { close(); return; }
+    if (getRun() !== shownRun || Number(getBookId()) !== edition.id || !el('overlay')?.classList.contains('active')) { close(); return; }
     try { if (store.change(update)) render(true); } catch { showAlert(tk('invalid')); }
   }
   function confirmed(key, update) {
@@ -53,7 +54,7 @@ export function createAreaPanel({document, t, getRun, getBookId, saveState, show
   }
   function render(force = false) {
     if (!el('overlay')?.classList.contains('active')) return;
-    if (getRun() !== shownRun || Number(getBookId()) !== definition.id) { close(); return; }
+    if (getRun() !== shownRun || Number(getBookId()) !== edition.id) { close(); return; }
     const data = store.read();
     if (!data || !force && rendered === data) return;
     rendered = data;
@@ -62,7 +63,7 @@ export function createAreaPanel({document, t, getRun, getBookId, saveState, show
       editorRun = getRun(); characterStamp = null;
       el('difficulty').value = data.difficulty ?? 'easy';
       el('encounter').value = data.section ?? '3';
-      editor.set(data.opponents ?? [encounterPreset(el('encounter').value, el('difficulty').value)]);
+      editor.set(data.opponents ?? [roster.encounterPreset(el('encounter').value, el('difficulty').value)]);
     }
     editor.lock(locked); editor.fixCount(true);
     const stamp = JSON.stringify(character);
@@ -90,7 +91,7 @@ export function createAreaPanel({document, t, getRun, getBookId, saveState, show
     decorateHistory(el('history'), data.history.slice(-40).reverse());
   }
   function open() {
-    if (Number(getBookId()) !== definition.id || !getRun()) { showAlert(t('battlesim.no_active_playthrough')); return; }
+    if (Number(getBookId()) !== edition.id || !getRun()) { showAlert(t('battlesim.no_active_playthrough')); return; }
     shownRun = getRun(); editorRun = null;
     try {
       if (!store.read()) store.change(data => { data.character = combat.newCharacter(); });
@@ -100,13 +101,13 @@ export function createAreaPanel({document, t, getRun, getBookId, saveState, show
   function init() {
     if (el('overlay')) return;
     const overlay = document.createElement('div'); overlay.id = ID + '-overlay'; overlay.className = 'inv-overlay';
-    overlay.innerHTML = `<div class="inv-modal bsim-modal bsim-compact-form" role="dialog" aria-modal="true" aria-labelledby="${ID}-title"><div class="inv-modal-hdr"><span class="inv-modal-title" id="${ID}-title">${escape(tk('title'))}</span><button type="button" class="inv-close-btn" id="${ID}-close" aria-label="${escape(t('btn.close'))}">&times;</button></div><div class="bsim-body"><div class="bsim-col bsim-col-left"><p>${escape(tk('note'))}</p><div class="bsim-side"><div class="bsim-side-title">${escape(tk('character'))}</div>${number('life', 0, 10)}${check('blaster')}${number('shots', 0, 10)}${number('grenades', 0, 4)}${number('bazookas', 0, 2)}${number('medkits', 0, 1)}<div class="bsim-btn-row">${button('newCharacter')}${button('saveCharacter')}${button('heal')}</div></div>${select('difficulty', DIFFICULTIES.map(value => [value, tk('difficulty.' + value)]))}${select('encounter', ENCOUNTERS.map(row => [row.section, row.displayName]))}<div id="${ID}-editor"></div><p>${escape(tk('combatNote'))}</p><div class="bsim-btn-row">${button('start')}${button('blasterAttack')}${button('melee')}${button('grenade')}${button('bazooka')}${button('cancel')}</div>${check('manual')}${number('die', 1, 6)}</div><div class="bsim-col bsim-col-right"><div class="bsim-status" role="status" aria-live="polite" id="${ID}-status"></div><p id="${ID}-totals"></p><p id="${ID}-destination"></p><p id="${ID}-warning"></p><div class="bsim-log" id="${ID}-log"></div><details class="bsim-history"><summary>${escape(tk('history'))}</summary><div class="bsim-history-list" id="${ID}-history"></div></details></div></div></div>`;
+    overlay.innerHTML = `<div class="inv-modal bsim-modal bsim-compact-form" role="dialog" aria-modal="true" aria-labelledby="${ID}-title"><div class="inv-modal-hdr"><span class="inv-modal-title" id="${ID}-title">${escape(tk('title'))}</span><button type="button" class="inv-close-btn" id="${ID}-close" aria-label="${escape(t('btn.close'))}">&times;</button></div><div class="bsim-body"><div class="bsim-col bsim-col-left"><p>${escape(tk('note'))}</p><div class="bsim-side"><div class="bsim-side-title">${escape(tk('character'))}</div>${number('life', 0, 10)}${check('blaster')}${number('shots', 0, 10)}${number('grenades', 0, 4)}${number('bazookas', 0, 2)}${number('medkits', 0, 1)}<div class="bsim-btn-row">${button('newCharacter')}${button('saveCharacter')}${button('heal')}</div></div>${select('difficulty', DIFFICULTIES.map(value => [value, tk('difficulty.' + value)]))}${select('encounter', roster.encounters.map(row => [row.section, row.displayName]))}<div id="${ID}-editor"></div><p>${escape(tk('combatNote'))}</p><div class="bsim-btn-row">${button('start')}${button('blasterAttack')}${button('melee')}${button('grenade')}${button('bazooka')}${button('cancel')}</div>${check('manual')}${number('die', 1, 6)}</div><div class="bsim-col bsim-col-right"><div class="bsim-status" role="status" aria-live="polite" id="${ID}-status"></div><p id="${ID}-totals"></p><p id="${ID}-destination"></p><p id="${ID}-warning"></p><div class="bsim-log" id="${ID}-log"></div><details class="bsim-history"><summary>${escape(tk('history'))}</summary><div class="bsim-history-list" id="${ID}-history"></div></details></div></div></div>`;
     document.body.appendChild(overlay);
-    editor = createOpponentEditor({document, id: ID, t, language: 'bg', fields: [
+    editor = createOpponentEditor({document, id: ID, t, language: edition.language ?? 'bg', fields: [
       {key: 'count', label: tk('count'), min: 1, max: 1000},
-    ], presets: ENCOUNTERS, onSelect(opponent) {
+    ], presets: roster.encounters, onSelect(opponent) {
       el('encounter').value = opponent.section;
-      editor.set([encounterPreset(opponent.section, el('difficulty').value)]); saveOpponent();
+      editor.set([roster.encounterPreset(opponent.section, el('difficulty').value)]); saveOpponent();
     }});
     el('editor').appendChild(editor.element);
     editor.element.addEventListener('input', saveOpponent); editor.element.addEventListener('change', saveOpponent);
@@ -115,7 +116,7 @@ export function createAreaPanel({document, t, getRun, getBookId, saveState, show
     el('manual').addEventListener('change', () => render(true));
     for (const key of ['encounter', 'difficulty']) el(key).addEventListener('change', () => {
       if (active(store.read()?.fight)) return;
-      editor.set([encounterPreset(el('encounter').value, el('difficulty').value)]);
+      editor.set([roster.encounterPreset(el('encounter').value, el('difficulty').value)]);
       change(data => { data.difficulty = el('difficulty').value; data.section = el('encounter').value; data.opponents = editor.snapshot(); });
     });
     el('close').addEventListener('click', close);
@@ -138,7 +139,7 @@ export function createAreaPanel({document, t, getRun, getBookId, saveState, show
     el('start').addEventListener('click', () => change(data => {
       if (active(data.fight)) throw new RangeError('Fight active');
       data.character = readCharacter(); data.opponents = editor.snapshot(); data.section = el('encounter').value; data.difficulty = el('difficulty').value;
-      updateFight(data, combat.startFight(data.character, editor.read()[0], numeric('encounter'), data.difficulty));
+      updateFight(data, combat.startFight(data.character, editor.read()[0], numeric('encounter'), data.difficulty, roster.encounterPreset));
     }));
     for (const [key, weapon] of [['blasterAttack', 'blaster'], ['melee', 'melee'], ['grenade', 'grenade'], ['bazooka', 'bazooka']]) {
       el(key).addEventListener('click', () => change(data => updateFight(data, combat.attack(data.fight, weapon,
@@ -153,12 +154,16 @@ export function createAreaPanel({document, t, getRun, getBookId, saveState, show
   }};
 }
 
-const panel = createAreaPanel({document, t, getRun: currentPlaythrough, getBookId: () => currentBookId, saveState,
+export function bindAreaPanel(edition, roster) {
+  return createAreaPanel({document, t, getRun: currentPlaythrough, getBookId: () => currentBookId, saveState,
   showAlert, showConfirm, getButtonRow: getPlayBtnRow, registerShortcut({button, overlay, open, close}) {
     button.innerHTML = shortcutLabel(t('battlesim.title'));
     registerPanelShortcut('KeyS', {getButton: () => button, getOverlay: () => overlay,
       otherOverlayIds: ALL_PANEL_OVERLAY_IDS.filter(id => id !== overlay.id), open, close});
-  }});
+  }}, edition, roster);
+}
+
+const panel = bindAreaPanel(definition, defaultRoster);
 export function initSim817() { panel.init(); }
 export function renderSim817() { panel.render(); }
 export function setSim817Visible(visible) { panel.setVisible(visible); }

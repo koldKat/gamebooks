@@ -41,9 +41,21 @@ test('a verified edition language takes precedence over its title script', () =>
   assert.ok(!matchesCoverSearch(book, parseCoverSearch('bg')));
   const unspecified = { name: book.name, description: 'В последние дни Второй мировой войны…', coverUrl: '/covers/unknown.jpg' };
   assert.equal(coverLanguage(unspecified), 'und');
-  assert.deepEqual([...availableCoverLanguages([book, unspecified])], ['ru']);
+  assert.ok(!availableCoverLanguages([book, unspecified]).has('und'));
   assert.ok(!matchesCoverSearch(unspecified, parseCoverSearch('bg')));
   assert.ok(!matchesCoverSearch(unspecified, parseCoverSearch('ru')));
+});
+
+test('Finnish and Irish appear before their first public covers, without including other unavailable languages', () => {
+  const english = { name: 'The Castle', language: 'en', coverUrl: '/covers/castle.jpg' };
+  const irish = { name: 'An Caisleán', language: 'ga', coverUrl: '/covers/caislean.jpg' };
+  const noCover = { language: 'ja' };
+  const series = { isSeries: true, language: 'es', coverUrl: '/covers/series.jpg' };
+  assert.deepEqual(availableCoverLanguages([english, noCover, series]), new Set(['en', 'fi', 'ga']));
+  assert.deepEqual(availableCoverLanguages([english, irish]), new Set(['en', 'fi', 'ga']));
+  assert.equal(coverLanguageFlag('ga'), 'ie');
+  assert.equal(matchesCoverSearch(english, parseCoverSearch('ga')), false);
+  assert.equal(matchesCoverSearch(irish, parseCoverSearch('ga')), true);
 });
 
 test('Portuguese has one edition language and filter', () => {
@@ -65,8 +77,10 @@ test('NR search includes only explicitly reviewed titles without a rating', () =
 
 test('new language definitions expose search codes and work with exact age filters', () => {
   assert.equal(coverLanguageFlag('ga'), 'ie');
+  assert.equal(coverLanguageFlag('fi'), 'fi');
   assert.deepEqual(results('fr 7+'), [books[4]]);
   for (const [code, name, description] of [
+    ['fi', 'Salainen metsä', 'Polku vie sinut metsään.'],
     ['ga', 'An Caisleán', 'Tá an doras dúnta.'],
     ['pt', 'Sombra dos Gigantes', 'Você não está sozinho nesta missão. Siga com seus aliados.'],
     ['de', 'Der Wald', 'Du wanderst durch den Wald und siehst deine Freunde.'],

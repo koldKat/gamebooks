@@ -2,7 +2,7 @@ import { foldForSearch, matchesSearch } from '../core/sort.js';
 import { ageRatingFromTag } from '../content/book-labels.js';
 import { getBookAgeRating, hasNsfwLabel } from '../content/nsfw.js';
 
-const languageCodes = new Set(['ar', 'bg', 'cs', 'de', 'en', 'es', 'et', 'fil', 'fr', 'ga', 'he', 'it', 'ja', 'nl', 'pl', 'pt', 'ro', 'ru', 'sv', 'vi', 'zh']);
+const languageCodes = new Set(['ar', 'bg', 'cs', 'de', 'en', 'es', 'et', 'fi', 'fil', 'fr', 'ga', 'he', 'it', 'ja', 'nl', 'pl', 'pt', 'ro', 'ru', 'sv', 'vi', 'zh']);
 export const coverLanguageCodes = [...languageCodes];
 export function coverLanguageFlag(code) {
   return ({ ar: 'sa', cs: 'cz', en: 'gb', et: 'ee', fil: 'ph', ga: 'ie', he: 'il', ja: 'jp', sv: 'se', vi: 'vn', zh: 'cn' })[code] ?? code;
@@ -21,10 +21,14 @@ export function matchesCoverLanguages(book, languages) {
 }
 
 export function availableCoverLanguages(publicBooks) {
-  return new Set(publicBooks
+  const available = new Set(publicBooks
     .filter(book => !book.isSeries && book.coverUrl?.trim())
     .map(coverLanguage)
     .filter(code => languageCodes.has(code)));
+  // Scheduled editions appear before their first public cover.
+  available.add('fi');
+  available.add('ga');
+  return available;
 }
 
 export function matchesCoverRatings(book, ages, nsfw) {

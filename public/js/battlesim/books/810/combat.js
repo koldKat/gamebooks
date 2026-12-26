@@ -23,8 +23,8 @@ function fresh(fight) {
   if (!fight || fight.rulesRevision !== RULES_REVISION || fight.outcome) throw new RangeError('Fight inactive');
   const next = structuredClone(fight); next.events = []; return next;
 }
-export function startFight(character, opponent, section) {
-  const encounter = ENCOUNTERS.find(row => row.section === Number(section));
+export function startFight(character, opponent, section, encounters = ENCOUNTERS) {
+  const encounter = encounters.find(row => row.section === Number(section));
   const player = validateCharacter(character);
   if (!encounter || player.life <= 0 || !opponent?.displayName?.trim()) throw new RangeError('Invalid fight');
   const enemy = {...opponent, attack: integer(opponent.attack, 0, 1000), life: integer(opponent.life, 1, 10000)};
@@ -45,14 +45,14 @@ export function round(fight, playerDie = rollDie(), enemyDie = rollDie()) {
   if (next.enemy.life <= 0) return finish(next, 'win');
   return next;
 }
-export function escapeFight(fight, die = rollDie()) {
+export function escapeFight(fight, die = rollDie(), rules = ESCAPE_RULES) {
   const next = fresh(fight);
   integer(die, 1, 6);
   if (!next.encounter.escape || next.rounds || next.escapeAttempted) throw new RangeError('Escape unavailable');
   next.escapeAttempted = true;
   next.events.push({kind: 'escapeAttempt', die});
-  if (die >= ESCAPE_RULES.minimum) return finish(next, 'escape');
-  next.character.life = Math.max(0, next.character.life - ESCAPE_RULES.failureDamage);
+  if (die >= rules.minimum) return finish(next, 'escape');
+  next.character.life = Math.max(0, next.character.life - rules.failureDamage);
   next.events.push({kind: 'escapeFailed', life: next.character.life});
   if (next.character.life <= 0) return finish(next, 'loss');
   return next;

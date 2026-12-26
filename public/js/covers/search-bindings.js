@@ -48,7 +48,7 @@ export function _initCoverSearch() {
         button.dataset.tooltipFocus = '';
         button.setAttribute('aria-label', name);
         const flag = document.createElement('img');
-        flag.src = `https://flagcdn.com/w20/${coverLanguageFlag(code)}.png`;
+        flag.src = `https://flagcdn.com/w40/${coverLanguageFlag(code)}.png`;
         flag.alt = code.toUpperCase();
         flag.loading = 'lazy';
         button.append(flag);

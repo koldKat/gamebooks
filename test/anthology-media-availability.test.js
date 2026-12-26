@@ -14,7 +14,7 @@ test('catalog aggregates public anthology media availability without exposing ch
     authors TEXT, is_container INTEGER DEFAULT 0, total_sections INTEGER DEFAULT 0, max_section_number INTEGER,
     description TEXT, has_battle_sim INTEGER DEFAULT 0, has_live_reading INTEGER DEFAULT 0,
     isbn TEXT, issn TEXT, asin TEXT, pages INTEGER, pdf_path TEXT,
-    series_id INTEGER, series_number TEXT, parent_book_id INTEGER,
+    series_id INTEGER, series_number TEXT, parent_book_id INTEGER, language TEXT,
     is_public INTEGER DEFAULT 1);
     CREATE TABLE series (id INTEGER PRIMARY KEY,name TEXT,is_public INTEGER);
     CREATE TABLE user_books (book_id INTEGER,user_id INTEGER);
@@ -49,7 +49,7 @@ test('series list shows anthology reading availability from public children', t 
   t.after(() => db.close());
   db.exec(`CREATE TABLE series(id INTEGER PRIMARY KEY,name TEXT,description TEXT,is_public INTEGER,is_open_world INTEGER,created_by INTEGER);
     CREATE TABLE user_series(series_id INTEGER,rating REAL);
-    CREATE TABLE book_anthology_memberships(book_id INTEGER,anthology_id INTEGER);
+    CREATE TABLE book_anthology_memberships(book_id INTEGER,anthology_id INTEGER,book_order INTEGER);
     CREATE TABLE books(id INTEGER PRIMARY KEY,name TEXT,total_sections INTEGER,max_section_number INTEGER,
       cover_path TEXT,is_container INTEGER DEFAULT 0,series_number TEXT,isbn TEXT,issn TEXT,pages INTEGER,
       authors TEXT,has_battle_sim INTEGER DEFAULT 0,has_live_reading INTEGER DEFAULT 0,pdf_path TEXT,
@@ -62,7 +62,9 @@ test('series list shows anthology reading availability from public children', t 
     INSERT INTO books(id,name,series_id,series_number,has_live_reading) VALUES(4,'Individual reader',50,'4',1);`);
   db.exec(`INSERT INTO books(id,name,has_live_reading,has_battle_sim,is_public) VALUES
     (13,'Secondary readable child',1,1,1),(14,'Private secondary child',1,1,0);
-    INSERT INTO book_anthology_memberships VALUES(11,1),(13,1),(14,1);`);
+    UPDATE books SET book_order=1 WHERE id=11;
+    UPDATE books SET book_order=3 WHERE id=12;
+    INSERT INTO book_anthology_memberships VALUES(11,1,6),(13,1,2),(14,1,4);`);
   db.exec(`INSERT INTO books(id,name,is_container) VALUES (5,'Unrelated anthology',1);
     INSERT INTO books(id,name,parent_book_id,series_id,series_number,is_public) VALUES
       (51,'Cross-listed child',5,50,'5',1),(52,'Private cross-listed child',5,50,'6',0);
@@ -84,7 +86,9 @@ test('series list shows anthology reading availability from public children', t 
     assert.equal(rows.find(b => b.id === 4).hasLiveReading, true);
     assert.equal(rows.find(b => b.id === 51).seriesNumber, '5');
     assert.equal(rows.some(b => b.id === 11 || b.id === 52), false);
-    assert.deepEqual(Array.from(rows.find(b => b.id === 1).children, b => b.hasLiveReading), [true, false, true]);
+    const children = rows.find(b => b.id === 1).children;
+    assert.deepEqual(Array.from(children, b => b.id), [11, 13, 12], 'secondary members use this issue’s position and primary members keep theirs');
+    assert.deepEqual(Array.from(children, b => b.hasLiveReading), [true, true, false]);
     assert.equal(rows.find(b => b.id === 1).childCount,3);
     assert.equal(rows.find(b => b.id === 1).hasBattleSim,true);
     assert.equal(rows.find(b => b.id === 2).children.length, 0);

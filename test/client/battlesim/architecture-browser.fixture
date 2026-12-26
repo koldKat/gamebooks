@@ -85,7 +85,7 @@ for(const id of BOOK_IDS){
     if(!input.readOnly)check(input.closest('.inv-qty-wrap')?.querySelectorAll('.inv-qty-btn').length===2,'shared numeric stepper '+id+' '+input.id);
     if(input.closest('.bsim-number-control'))check([...input.parentElement.querySelectorAll('button')].every(button=>!button.hidden&&button.disabled===(input.matches(':disabled')||input.readOnly)),'numeric control visibility and lock '+id+' '+input.id);
   }
-  if(id===769||id===773||id===783||id===4764||id===797||id===807||id===808||id===809||id===810||id===812||id===817||id===832||id===833||id===838||id===1578||id===1587||id===1589||id===1591||id===1592||id===1596||id===1597||id===1598||id===1607||id===1608||id===1609||id===1610){
+  if(id===769||id===773||id===783||id===4764||id===797||id===4774||id===807||id===808||id===809||id===4781||id===810||id===4782||id===812||id===4784||id===817||id===4788||id===832||id===833||id===838||id===1578||id===1587||id===1589||id===1591||id===1592||id===1596||id===1597||id===1598||id===1607||id===1608||id===1609||id===1610){
     const {ALL_PANEL_OVERLAY_IDS}=await import('REPO/public/js/core/util.js');
     check(ALL_PANEL_OVERLAY_IDS.includes(overlay.id),'simulator registered for panel mutual exclusion '+id);
   }
@@ -8032,9 +8032,14 @@ for(const id of BOOK_IDS){
     check(!overlay.textContent.includes('battlesim'+id+'.'),'Samson controls and log localised');
     if(id===4764)check(overlay.textContent.includes('Strength') && el('encounter').textContent.includes('Young lion') && overlay.textContent.includes('NOGGIN'),'Samson English labels, roster and codeword');
   }
-  if(id===797||id===1309){
+  if(id===797||id===1309||id===4774){
     const el=key=>document.getElementById('sim'+id+'-'+key);
-    const state=()=>app.currentPlaythrough().sim797;
+    const stateKey=id===1309?'sim797':'sim'+id;
+    const state=()=>app.currentPlaythrough()[stateKey];
+    if(id===4774){
+      check(overlay.textContent.includes(module.definition.title)&&!/[А-Яа-я]/.test(overlay.textContent),'English pirate edition uses translated labels and encounter names');
+      check(el('encounter').options.length===3&&el('encounter').textContent.includes(rosterSeeds[id][0].stats.entry.name),'Both English pirate encounters are available');
+    }
     check(requestedRosters.has(id),'pirate roster fetched for its own edition');
     check(!el('elapsed')&&!el('testLuck'),'pirate leaves story clocks and noncombat Luck tests in the reader');
     const editor=overlay.querySelector('.bsim-opponent-editor');
@@ -8060,15 +8065,15 @@ for(const id of BOOK_IDS){
       el('start').click();el('round').click();
       check(state().fight.outcome==='win'&&state().fight.config.stun===false&&state().history.length===2,'pirate editable ordinary custom fight');
       const core=await import('REPO/public/js/battlesim/books/797/combat.js'),player={...core.medicalStation(core.newCharacter(()=>6)),stamina:13,elapsed:3600};
-      const editionRoster=id===1309?(await import('REPO/public/js/battlesim/books/1309/definition.js')).roster:undefined;
+      const editionRoster=id===797?undefined:(await import('REPO/public/js/battlesim/books/'+id+'/definition.js')).roster;
       const start=(section,character)=>core.startFight(section,character,{},editionRoster?.encounterFor);
       const fight=start(27,player);fight.rounds=4;fight.enemies[0].stamina=7;fight.extension={keep:true};
-      app.currentPlaythrough().sim797={...structuredClone(state()),fight:JSON.parse(JSON.stringify(fight)),character:structuredClone(fight.character)};
+      app.currentPlaythrough()[stateKey]={...structuredClone(state()),fight:JSON.parse(JSON.stringify(fight)),character:structuredClone(fight.character)};
       const saved=JSON.stringify(state().fight);module.render();module.render();check(JSON.stringify(state().fight)===saved,'pirate saved clock renders without mutation');
       el('round').click();
       check(state().fight.outcome===null&&state().fight.destination===null&&state().character.elapsed===3600&&state().fight.rounds===5&&state().fight.enemies[0].stamina===7&&state().fight.extension.keep&&state().fight.pendingDoubles,'pirate legacy clock cannot override saved wounds or simultaneous doubles');
       const pending=start(27,{...player,elapsed:0});pending.pendingDoubles=true;pending.rounds=4;pending.character.elapsed=1234;pending.enemies[0].stamina=7;pending.extension={keep:true};
-      app.currentPlaythrough().sim797={...structuredClone(state()),fight:JSON.parse(JSON.stringify(pending)),character:structuredClone(pending.character)};module.render();el('player').click();
+      app.currentPlaythrough()[stateKey]={...structuredClone(state()),fight:JSON.parse(JSON.stringify(pending)),character:structuredClone(pending.character)};module.render();el('player').click();
       check(state().fight.outcome==='win'&&state().character.elapsed===1234&&state().fight.rounds===4&&state().fight.enemies[0].stamina===7&&state().fight.extension.keep,'pirate saved doubles resolve without charging time twice');
       state().character.extension={keep:true};
       el('saveCharacter').click();
@@ -8077,10 +8082,10 @@ for(const id of BOOK_IDS){
       legacy.fight={...pending,outcome:'timeout',destination:33,recorded:true};
       legacy.fight.character.dead=true;legacy.character=structuredClone(legacy.fight.character);
       legacy.history.push({enemy:'Legacy',outcome:'timeout',ts:Date.now()});
-      app.currentPlaythrough().sim797=legacy;
+      app.currentPlaythrough()[stateKey]=legacy;
       const legacySnapshot=JSON.stringify(legacy);module.render();module.render();
       check(JSON.stringify(state())===legacySnapshot,'pirate rendering preserves historical timeout fights without migration');
-      app.currentPlaythrough().sim797=normal;module.render();
+      app.currentPlaythrough()[stateKey]=normal;module.render();
     }finally{Math.random=random;}
   }
   if(id===807){
@@ -8179,15 +8184,19 @@ for(const id of BOOK_IDS){
     const max=modal.scrollHeight-modal.clientHeight;modal.scrollTop=Number.MAX_SAFE_INTEGER;
     check(Math.abs(modal.scrollTop-max)<=1,'Zendari bottom reachable');modal.scrollTop=0;
   }
-  if(id===809){
-    const el=key=>document.getElementById('sim809-'+key);
-    const state=()=>app.currentPlaythrough().sim809;
+  if(id===809||id===4781){
+    const el=key=>document.getElementById('sim'+id+'-'+key);
+    const state=()=>app.currentPlaythrough()['sim'+id];
+    if(id===4781) {
+      check(!/[А-Яа-я]/.test(overlay.textContent),'English edition labels '+id);
+      check(!app.currentPlaythrough().sim809,'source run untouched');
+    }
     const editor=overlay.querySelector('.bsim-opponent-editor');
     const name=()=>editor.querySelector('[role="combobox"]');
     const stat=key=>editor.querySelector('[data-stat="'+key+'"]');
     el('skill').value='20';el('stamina').value='20';el('maxStamina').value='30';
     el('vigour').checked=true;el('restoration').checked=true;el('potions').value='1';
-    name().value='Хелгаст';name().dispatchEvent(new Event('input',{bubbles:true}));
+    name().value=id===809?'Хелгаст':'Helghast';name().dispatchEvent(new Event('input',{bubbles:true}));
     check(editor.querySelector('[role="option"]'),'Banedon autocomplete');
     check(el('skill').value==='20'&&el('vigour').checked,'Banedon unsaved setup survives autocomplete');
     name().dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
@@ -8218,8 +8227,8 @@ for(const id of BOOK_IDS){
     check(el('potion').disabled&&el('restore').disabled,'healing never revives a dead Banedon');
       const core=await import('REPO/public/js/battlesim/books/809/combat.js');
       const player={...core.newCharacter(()=>6),skill:16,stamina:17,maxStamina:30,potions:1,restoration:true};
-      const fight=core.startFight(player,{displayName:'Saved Giak',skill:16,stamina:15},50);fight.rounds=4;fight.extension={keep:true};
-      app.currentPlaythrough().sim809={...structuredClone(state()),fight:JSON.parse(JSON.stringify(fight)),character:structuredClone(fight.character)};
+      const fight=core.startFight(player,{displayName:'Saved Giak',skill:16,stamina:15},50,(await import('REPO/public/js/battlesim/books/'+id+'/definition.js')).roster.encounters);fight.rounds=4;fight.extension={keep:true};
+      app.currentPlaythrough()['sim'+id]={...structuredClone(state()),fight:JSON.parse(JSON.stringify(fight)),character:structuredClone(fight.character)};
       el('manual').checked=true;el('pick').value='1';const saved=JSON.stringify(state().fight);module.render();module.render();check(JSON.stringify(state().fight)===saved,'Banedon saved wounded fight renders without mutation');
       el('round').click();
       check(state().fight.rounds===5&&state().character.stamina===12&&state().fight.enemy.stamina===12&&state().character.potions===1&&state().fight.extension.keep,'Banedon saved ratio and CRT round preserve wounds, supplies and extensions');
@@ -8229,15 +8238,19 @@ for(const id of BOOK_IDS){
     const max=modal.scrollHeight-modal.clientHeight;modal.scrollTop=Number.MAX_SAFE_INTEGER;
     check(Math.abs(modal.scrollTop-max)<=1,'Banedon bottom reachable');modal.scrollTop=0;
   }
-  if(id===810){
-    const el=key=>document.getElementById('sim810-'+key);
-    const state=()=>app.currentPlaythrough().sim810;
+  if(id===810||id===4782){
+    const el=key=>document.getElementById('sim'+id+'-'+key);
+    const state=()=>app.currentPlaythrough()['sim'+id];
+    if(id===4782) {
+      check(!/[А-Яа-я]/.test(overlay.textContent),'English edition labels '+id);
+      check(!app.currentPlaythrough().sim810,'source run untouched');
+    }
     const editor=overlay.querySelector('.bsim-opponent-editor');
     const name=()=>editor.querySelector('[role="combobox"]');
     const stat=key=>editor.querySelector('[data-stat="'+key+'"]');
     check(state().character.attack===1&&state().character.life===10,'promo starting values');
     el('life').value='4';el('armour').checked=true;el('meat').checked=true;
-    name().value='Гниещ';name().dispatchEvent(new Event('input',{bubbles:true}));
+    name().value=id===810?'Гниещ':'beetle';name().dispatchEvent(new Event('input',{bubbles:true}));
     check(editor.querySelector('[role="option"]'),'promo autocomplete');
     check(el('life').value==='4'&&el('armour').checked,'promo autocomplete preserves unsaved setup');
     name().dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
@@ -8261,9 +8274,9 @@ for(const id of BOOK_IDS){
     el('round').click();
     check(state().fight.enemy.life===12&&el('escape').disabled,'promo both gear bonuses, no pirate escape');
     check(name().disabled&&el('armour').disabled&&el('life').disabled,'promo active setup locked');
-    const core=await import('REPO/public/js/battlesim/books/810/combat.js'),{ENCOUNTERS}=await import('REPO/public/js/battlesim/books/810/definition.js');
-    const player={...core.newCharacter(),life:7,armour:true};const fight=core.startFight(player,ENCOUNTERS.find(row=>row.section===8),8);fight.enemy.life=3;fight.extension={keep:true};
-    app.currentPlaythrough().sim810={...structuredClone(state()),fight:JSON.parse(JSON.stringify(fight)),character:structuredClone(player)};
+    const core=await import('REPO/public/js/battlesim/books/810/combat.js'),{roster}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
+    const player={...core.newCharacter(),life:7,armour:true};const fight=core.startFight(player,roster.encounters.find(row=>row.section===8),8);fight.enemy.life=3;fight.extension={keep:true};
+    app.currentPlaythrough()['sim'+id]={...structuredClone(state()),fight:JSON.parse(JSON.stringify(fight)),character:structuredClone(player)};
     const saved=JSON.stringify(state().fight);module.render();module.render();check(JSON.stringify(state().fight)===saved,'promo saved escape fight renders without mutation');
     el('playerDie').value='3';el('escape').click();
     check(state().character.life===5&&state().fight.enemy.life===3&&state().fight.escapeAttempted&&el('escape').disabled&&state().fight.extension.keep,'promo database escape failure preserves wounded enemy and one-attempt flag');
@@ -8273,21 +8286,25 @@ for(const id of BOOK_IDS){
     const max=modal.scrollHeight-modal.clientHeight;modal.scrollTop=Number.MAX_SAFE_INTEGER;
     check(Math.abs(modal.scrollTop-max)<=1,'promo bottom reachable');modal.scrollTop=0;
   }
-  if(id===812){
-    const el=key=>document.getElementById('sim812-'+key);
-    const state=()=>app.currentPlaythrough().sim812;
+  if(id===812||id===4784){
+    const el=key=>document.getElementById('sim'+id+'-'+key);
+    const state=()=>app.currentPlaythrough()['sim'+id];
+    if(id===4784) {
+      check(!/[А-Яа-я]/.test(overlay.textContent),'English edition labels '+id);
+      check(!app.currentPlaythrough().sim812,'source run untouched');
+    }
     const editor=overlay.querySelector('.bsim-opponent-editor');
     const name=()=>editor.querySelector('[role="combobox"]');
     const stat=key=>editor.querySelector('[data-stat="'+key+'"]');
     el('life').value='6';el('ring').checked=true;
-    name().value='Върколак';name().dispatchEvent(new Event('input',{bubbles:true}));
+    name().value=id===812?'Върколак':'Werewolf';name().dispatchEvent(new Event('input',{bubbles:true}));
     check(editor.querySelector('[role="option"]'),'forest autocomplete');
     check(el('life').value==='6'&&el('ring').checked,'forest unsaved character fields preserved');
     name().dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
     check(overlay.classList.contains('active')&&name().getAttribute('aria-expanded')==='false','forest autocomplete Escape first');
     name().dispatchEvent(new Event('input',{bubbles:true}));editor.querySelector('[role="option"]').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));
     check(el('encounter').value==='54'&&stat('defence').value==='0','forest preset includes editable defence');
-    stat('life').value='20';name().value='Ръчен върколак';
+    stat('life').value='20';name().value=(id===812?'Ръчен върколак':'Custom werewolf');
     el('manual').checked=true;el('manual').dispatchEvent(new Event('change',{bubbles:true}));el('start').click();
     check(state().fight.ratings.attack===3&&state().fight.ratings.defence===2&&state().character.life===6,'forest ring bonuses and current Life');
     check(name().disabled&&el('ring').disabled&&el('life').disabled,'forest active setup locked');
@@ -8313,9 +8330,9 @@ for(const id of BOOK_IDS){
     el('mode').value='player';el('life').value='5';el('matchLife').checked=false;el('matchLife').dispatchEvent(new Event('change',{bubbles:true}));
     stat('life').value='9';el('start').click();
     check(state().fight.enemy.life===9,'Romir manual opponent Life override');
-    const core=await import('REPO/public/js/battlesim/books/812/combat.js'),{ENCOUNTERS}=await import('REPO/public/js/battlesim/books/812/definition.js');
-    const player={...core.newCharacter(),life:3},fight=core.startFight(player,{...ENCOUNTERS.find(row=>row.section===16),life:4},16,'player',false);fight.phase='enemy';fight.turns=4;fight.rounds=2;fight.extension={keep:true};
-    app.currentPlaythrough().sim812={...structuredClone(state()),fight:JSON.parse(JSON.stringify(fight)),character:structuredClone(fight.character)};
+    const core=await import('REPO/public/js/battlesim/books/812/combat.js'),{roster}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
+    const player={...core.newCharacter(),life:3},fight=core.startFight(player,{...roster.encounters.find(row=>row.section===16),life:4},16,'player',false,roster);fight.phase='enemy';fight.turns=4;fight.rounds=2;fight.extension={keep:true};
+    app.currentPlaythrough()['sim'+id]={...structuredClone(state()),fight:JSON.parse(JSON.stringify(fight)),character:structuredClone(fight.character)};
     const saved=JSON.stringify(state().fight);module.render();module.render();check(JSON.stringify(state().fight)===saved,'Romir saved enemy turn renders without mutation');
     el('attackDie').value='6';el('defenceDie').value='1';el('turn').click();
     check(state().fight.outcome==='loss'&&state().character.life===1&&state().fight.enemy.life===4&&state().fight.turns===5&&state().fight.rounds===2&&state().fight.extension.keep,'Romir database knockout threshold preserves saved phase, wounds and counters');
@@ -8485,16 +8502,20 @@ for(const id of BOOK_IDS){
     const max=modal.scrollHeight-modal.clientHeight;modal.scrollTop=Number.MAX_SAFE_INTEGER;
     check(Math.abs(modal.scrollTop-max)<=1,'scarlet bottom reachable');modal.scrollTop=0;
   }
-  if(id===817){
-    const el=key=>document.getElementById('sim817-'+key);
-    const state=()=>app.currentPlaythrough().sim817;
+  if(id===817||id===4788){
+    const el=key=>document.getElementById('sim'+id+'-'+key);
+    const state=()=>app.currentPlaythrough()['sim'+id];
+    if(id===4788) {
+      check(!/[А-Яа-я]/.test(overlay.textContent),'English edition labels '+id);
+      check(!app.currentPlaythrough().sim817,'source run untouched');
+    }
     const editor=overlay.querySelector('.bsim-opponent-editor');
     const name=()=>editor.querySelector('[role="combobox"]');
     check(state().character.life===10&&!state().character.blaster,'area starts unarmed');
-    const {ENCOUNTERS,DIFFICULTIES,encounterPreset}=await import('REPO/public/js/battlesim/books/817/definition.js');
-    for(const encounter of ENCOUNTERS)for(const difficulty of DIFFICULTIES){
+    const {roster,DIFFICULTIES}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
+    for(const encounter of roster.encounters)for(const difficulty of DIFFICULTIES){
       el('encounter').value=encounter.section;el('difficulty').value=difficulty;el('difficulty').dispatchEvent(new Event('change',{bubbles:true}));
-      check(editor.querySelector('[data-stat="count"]').value===String(encounterPreset(encounter.section,difficulty).count),'area database count '+encounter.section+' '+difficulty);
+      check(editor.querySelector('[data-stat="count"]').value===String(roster.encounterPreset(encounter.section,difficulty).count),'area database count '+encounter.section+' '+difficulty);
     }
     el('encounter').value='3';el('difficulty').value='easy';el('difficulty').dispatchEvent(new Event('change',{bubbles:true}));
     el('blaster').checked=true;el('shots').value='2';
@@ -8513,7 +8534,7 @@ for(const id of BOOK_IDS){
     el('life').value='10';el('grenades').value='1';el('start').click();
     el('die').value='2';el('grenade').click();
     check(state().fight.outcome==='win'&&state().fight.usedExplosives&&state().character.grenades===0,'area hostage grenade fight');
-    check(el('warning').textContent.includes('заложник'),'area hostage consequence visible');
+    check(el('warning').textContent.includes(id===817?'заложник':'hostage'),'area hostage consequence visible');
     el('encounter').value='37';el('encounter').dispatchEvent(new Event('change',{bubbles:true}));
     el('start').click();check(el('blasterAttack').disabled&&el('grenade').disabled,'area forced melee');
     el('die').value='4';el('melee').click();
@@ -8523,12 +8544,12 @@ for(const id of BOOK_IDS){
     el('encounter').value='55';el('encounter').dispatchEvent(new Event('change',{bubbles:true}));
     el('difficulty').value='apocalyptic';el('difficulty').dispatchEvent(new Event('change',{bubbles:true}));
     check(editor.querySelector('[data-stat="count"]').value==='15','area difficulty preset');
-    name().value='Ръчен патрул';editor.querySelector('[data-stat="count"]').value='2';
+    name().value=(id===817?'Ръчен патрул':'Custom patrol');editor.querySelector('[data-stat="count"]').value='2';
     el('bazookas').value='1';el('start').click();el('bazooka').click();
-    check(state().fight.name==='Ръчен патрул'&&state().fight.outcome==='win'&&state().character.bazookas===0,'area manual opponent and bazooka');
+    check(state().fight.name===(id===817?'Ръчен патрул':'Custom patrol')&&state().fight.outcome==='win'&&state().character.bazookas===0,'area manual opponent and bazooka');
     const core=await import('REPO/public/js/battlesim/books/817/combat.js'),player={...core.newCharacter(),life:7,blaster:true,shots:2,grenades:1,medkits:1};
-    const fight=core.startFight(player,{displayName:'Saved patrol',count:8},55,'apocalyptic');fight.remaining=5;fight.turns=3;fight.usedExplosives=true;fight.usedBlaster=true;fight.extension={keep:true};
-    app.currentPlaythrough().sim817={...structuredClone(state()),fight:JSON.parse(JSON.stringify(fight)),character:structuredClone(fight.character)};
+    const fight=core.startFight(player,{displayName:'Saved patrol',count:8},55,'apocalyptic',roster.encounterPreset);fight.remaining=5;fight.turns=3;fight.usedExplosives=true;fight.usedBlaster=true;fight.extension={keep:true};
+    app.currentPlaythrough()['sim'+id]={...structuredClone(state()),fight:JSON.parse(JSON.stringify(fight)),character:structuredClone(fight.character)};
     const saved=JSON.stringify(state().fight);module.render();module.render();check(JSON.stringify(state().fight)===saved,'area saved ammunition fight renders without mutation');
     el('die').value='4';el('blasterAttack').click();
     check(state().character.shots===0&&state().character.life===5&&state().character.grenades===1&&state().character.medkits===1&&state().fight.remaining===4&&state().fight.turns===4&&state().fight.usedExplosives&&state().fight.usedBlaster&&state().fight.extension.keep,'area saved ammunition shortfall preserves inventory, counters and consequence flags');

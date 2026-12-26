@@ -1,4 +1,4 @@
-import { ENCOUNTERS, RULES_REVISION, FOREST_RULES } from './definition.js';
+import { RULES_REVISION, roster as defaultRoster } from './definition.js';
 
 const integer = (value, min, max) => {
   if (!Number.isSafeInteger(value) || value < min || value > max) throw new RangeError('Invalid combat value');
@@ -25,13 +25,13 @@ function finish(fight, outcome) {
   fight.events.push({kind: outcome, destination: fight.destination});
   return fight;
 }
-export function startFight(character, opponent, section, mode = 'player', matchLife = true) {
-  const encounter = ENCOUNTERS.find(row => row.section === Number(section));
+export function startFight(character, opponent, section, mode = 'player', matchLife = true, roster = defaultRoster) {
+  const encounter = roster.encounters.find(row => row.section === Number(section));
   const player = validateCharacter(character);
   if (!encounter || !['player', 'reader'].includes(mode) || !opponent?.displayName?.trim() || player.life <= 0) throw new RangeError('Invalid fight');
-  if (encounter.unarmed && mode === 'player' && player.life <= FOREST_RULES.knockout) throw new RangeError('Already at knockout threshold');
+  if (encounter.unarmed && mode === 'player' && player.life <= roster.rules.knockout) throw new RangeError('Already at knockout threshold');
   const enemy = {...opponent, attack: integer(opponent.attack, 0, 1000), defence: integer(opponent.defence, 0, 1000),
-    life: encounter.dynamicLife && matchLife ? player.life : integer(opponent.life, encounter.unarmed ? FOREST_RULES.knockout + 1 : 1, 10000)};
+    life: encounter.dynamicLife && matchLife ? player.life : integer(opponent.life, encounter.unarmed ? roster.rules.knockout + 1 : 1, 10000)};
   const fight = {rulesRevision: RULES_REVISION, encounter, character: player, enemy, name: enemy.displayName,
     mode, phase: mode === 'reader' ? 'reader' : 'player', turns: 0, rounds: 0, outcome: null,
     ratings: ratings(player, encounter), events: [{kind: 'start', section: encounter.section}]};
@@ -46,7 +46,7 @@ function fresh(fight) {
   if (!fight || fight.rulesRevision !== RULES_REVISION || fight.outcome) throw new RangeError('Fight inactive');
   const next = structuredClone(fight); next.events = []; return next;
 }
-export function turn(fight, attackDie = rollDie(), defenceDie = rollDie()) {
+export function turn(fight, attackDie = rollDie(), defenceDie = rollDie(), rules = defaultRoster.rules) {
   const next = fresh(fight);
   if (next.mode !== 'player') throw new RangeError('Reader fight has no dice');
   integer(attackDie, 1, 6); integer(defenceDie, 1, 6);
@@ -54,7 +54,7 @@ export function turn(fight, attackDie = rollDie(), defenceDie = rollDie()) {
   const attack = (playerAttack ? next.ratings.attack : next.enemy.attack) + attackDie;
   const defence = (playerAttack ? next.enemy.defence : next.ratings.defence) + defenceDie;
   const damage = Math.max(0, attack - defence), target = playerAttack ? next.enemy : next.character;
-  const threshold = next.encounter.unarmed ? FOREST_RULES.knockout : 0;
+  const threshold = next.encounter.unarmed ? rules.knockout : 0;
   target.life = Math.max(threshold, target.life - damage);
   next.turns++;
   if (playerAttack) next.rounds++;

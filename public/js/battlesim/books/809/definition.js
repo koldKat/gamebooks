@@ -8,7 +8,14 @@ export const definition = Object.freeze({
   i18nPrefix: 'battlesim809',
 });
 export const RULES_REVISION = 1;
-export let ENCOUNTERS = [];
-export const loadRoster = createRosterLoader(809, 'ENCOUNTERS', entries => {
-  ENCOUNTERS = entries;
-});
+
+export function createEditionRoster(bookId) {
+  const roster = { encounters: [] };
+  const loadRoster = createRosterLoader(bookId, 'ENCOUNTERS', entries => {
+    roster.encounters.splice(0, roster.encounters.length, ...entries);
+  });
+  return { roster, loadRoster };
+}
+
+export const { roster, loadRoster } = createEditionRoster(definition.id);
+export const ENCOUNTERS = roster.encounters;

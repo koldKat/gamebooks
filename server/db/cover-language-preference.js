@@ -5,6 +5,7 @@ const countriesByLanguage = {
   de: "AT CH DE LI",
   es: "AR BO CL CO CR CU DO EC ES GQ GT HN MX NI PA PE PR PY SV UY VE",
   et: "EE",
+  fi: "FI",
   fil: "PH",
   fr: "FR LU MC",
   ga: "IE",

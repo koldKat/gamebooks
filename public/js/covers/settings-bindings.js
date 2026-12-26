@@ -32,7 +32,7 @@ function initCoverLanguageSettings() {
     input.setAttribute('data-tooltip-focus', '');
     const image = document.createElement('img');
     image.alt = '';
-    image.src = `https://flagcdn.com/w20/${coverLanguageFlag(code)}.png`;
+    image.src = `https://flagcdn.com/w40/${coverLanguageFlag(code)}.png`;
     label.append(input, image);
     flags.append(label);
   }

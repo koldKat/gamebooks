@@ -8,11 +8,18 @@ export const definition = Object.freeze({
   i18nPrefix: 'battlesim810',
 });
 export const RULES_REVISION = 1;
-export let ENCOUNTERS = [];
-export const ESCAPE_RULES = {};
-export const loadRoster = createRosterLoader(810, 'ENCOUNTERS', entries => {
-  const rules = entries.find(entry => entry.support)?.support.rules;
-  if (!rules) throw new Error('Incomplete Quail escape settings');
-  Object.assign(ESCAPE_RULES, rules);
-  ENCOUNTERS = entries.map(({support,...entry}) => entry);
-});
+
+export function createEditionRoster(bookId) {
+  const roster = { encounters: [], escapeRules: {} };
+  const loadRoster = createRosterLoader(bookId, 'ENCOUNTERS', entries => {
+    const rules = entries.find(entry => entry.support)?.support.rules;
+    if (!rules) throw new Error('Incomplete Quail escape settings');
+    Object.assign(roster.escapeRules, rules);
+    roster.encounters.splice(0, roster.encounters.length, ...entries.map(({support, ...entry}) => entry));
+  });
+  return { roster, loadRoster };
+}
+
+export const { roster, loadRoster } = createEditionRoster(definition.id);
+export const ENCOUNTERS = roster.encounters;
+export const ESCAPE_RULES = roster.escapeRules;

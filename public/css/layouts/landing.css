@@ -180,6 +180,13 @@ body.covers-collapsed #covers-panel {
   color: #d5f0f8;
 }
 
+/* Keep flags the same size even when their national proportions differ. */
+.covers-language-flag img,
+#cover-language-settings-flags img {
+  aspect-ratio: 3 / 2;
+  object-fit: fill;
+}
+
 .covers-language-flag img {
   display: block;
   width: 1rem;

@@ -168,8 +168,10 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
   padding: 0.125rem 0;
   line-height: 1.35;
 }
-.feed-entry:has(:is(.feed-series-tag, .feed-anthology-tag, .feed-anthology-pill)),
-.feed-catalog-group > .feed-entry {
+/* Keep plain rows, tagged rows and their group headings on the same rhythm. */
+.feed-entry:has(> .feed-entry-content),
+.feed-group-toggle:not(.feed-group-toggle--inline) {
+  line-height: 1.2rem;
   padding-block: 0;
 }
 .feed-entry:has(> .feed-entry-content) {
@@ -181,6 +183,10 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
 .feed-entry-content {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.feed-entry-content :is(.feed-user-pub, .feed-verb-pub) {
+  font-family: inherit;
+  line-height: inherit;
 }
 .feed-entry-time {
   color: #737f8e;
@@ -486,7 +492,6 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
   font-size: 0.8rem;
   font-weight: 600;
   color: #9ca3af;
-  padding: 0.125rem 0;
   width: 100%;
   text-align: left;
 }
@@ -495,12 +500,7 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
   width: auto;
   padding: 0 0 0 0.3rem;
   font-size: 0.75rem;
-  line-height: inherit;
-  vertical-align: middle;
-}
-.feed-user-group--created > .feed-group-toggle {
-  padding-block: 0;
-  line-height: 1.35;
+  line-height: 1.25;
 }
 .feed-group-toggle:hover {
   color: #d1d5db;
@@ -770,7 +770,7 @@ body.right-collapsed #landing-right {
   color: #a1d2e8;
 }
 
-.feed-catalog-group > .feed-entry > .feed-entry-content :is(
+.feed-entry-content :is(
   .feed-series-tag,
   .feed-anthology-tag,
   .book-ft-tag,
@@ -780,5 +780,5 @@ body.right-collapsed #landing-right {
   .feed-nsfw-tag,
   .feed-group-toggle--inline
 ) {
-  vertical-align: middle;
+  vertical-align: text-bottom;
 }

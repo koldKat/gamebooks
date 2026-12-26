@@ -258,6 +258,8 @@ public/js/battlesim/
 
 Desktop and mobile load simulator modules and translations lazily. Launcher registration, the database availability flag, and XP-history registration must agree. `scripts/check-battlesim-registration.js` checks installed registration.
 
+The Wrong Turn editions share a combat panel and combat rules. Each translated roster loads independently through `createWrongTurnRoster`, so changing editions keeps the opponent names, labels and saved fights with the right book. The two older Bulgarian editions retain their shared legacy state key. The panel reports combat time only. Players track elapsed story time in the reader.
+
 The Shadows of Darkness editions share the same form-comparison panel and combat rules, with independent translation namespaces, database opponent rosters and saved-state keys. Encounter-specific totals and outcomes remain player-controlled.
 
 The Arena Tournament engine resolves the printed exchanges within one bout. Both editions use the same move formulas and database-backed presets, with separate localized panels and run-state keys. Exact ties without a printed ruling leave the round open for the player.

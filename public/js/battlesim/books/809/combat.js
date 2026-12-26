@@ -30,8 +30,8 @@ function fresh(fight) {
   if (!fight || fight.rulesRevision !== RULES_REVISION || fight.outcome) throw new RangeError('Fight inactive');
   const next = structuredClone(fight); next.events = []; return next;
 }
-export function startFight(character, opponent, section) {
-  const encounter = ENCOUNTERS.find(row => row.section === Number(section));
+export function startFight(character, opponent, section, encounters = ENCOUNTERS) {
+  const encounter = encounters.find(row => row.section === Number(section));
   if (!encounter || !opponent?.displayName?.trim()) throw new RangeError('Missing encounter');
   const player = validateCharacter(character);
   if (player.stamina <= 0) throw new RangeError('Character dead');
