@@ -41,6 +41,10 @@ export function readFileSync(file, options) {
   panel=panel.replace(/^import \{ [^\n]+ \} from '\.\/(?:definition|state|combat|effects)\.js';\n/gm,'')
     .replace(/\/\/ BEGIN SIMULATOR WIRING[\s\S]*?\/\/ END SIMULATOR WIRING\n/,'')
     .replace(/\nexport \{ [^\n]+ as init, [^\n]+ as render, [^\n]+ as setVisible \};\n$/,'');
+  if (match[1] === '829') {
+    panel = "const stateKey = 'sim829';\n" +
+      panel.slice(panel.indexOf('  const SVG_SKULL'), panel.indexOf('  return { init: initBattleSim'));
+  }
   if (match[1] === '696') {
     panel = "const stateKey = 'sim696';\n" +
       panel.slice(panel.indexOf('const SVG_SKULL'), panel.indexOf('return { init: initSim696'));
@@ -76,7 +80,7 @@ export function readFileSync(file, options) {
       "const enemyLabel = name => catalog.enemyLabel(name);\nlet customSetup;\n" + body;
   }
   const definition=read(path.join(directory,'definition.js'),'utf8');
-  const constants=definition.slice(definition.indexOf('\n});')+5).replace(/^export /gm,'');
+  const constants=(match[1] === '829' ? 'const definition = { id: 829 };\n' : '')+definition.slice(definition.indexOf('\n});')+5).replace(/^export /gm,'');
   const functions=modules.map(name=>read(path.join(directory,name+'.js'),'utf8')
     .split('// BEGIN EXTRACTED RULES\n')[1].split('// END EXTRACTED RULES')[0]
     .replace(/^  const \{ [^\n]+ \} = getContext\(\);(?: \/\/ Simulator dependencies\.)?\n/gm,'')).join('\n');

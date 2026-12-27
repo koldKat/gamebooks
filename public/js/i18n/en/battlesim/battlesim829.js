@@ -124,4 +124,9 @@ export default {
     'battlesim829.event.win': 'Победа!',
     'battlesim829.event.loss': 'Загуба.',
     'battlesim829.event.action': 'Смяната на снаряжение изразходва една атака.',
+    'battlesim829.opponent': 'врагът',
+    'battlesim829.stats': 'А:{a} ТЖ:{hp} З:{d} ПБ:{ma}',
+    'battlesim829.lp': 'ТЖ',
+    'battlesim829.acc': 'Т',
+    'battlesim829.a': 'А',
 };

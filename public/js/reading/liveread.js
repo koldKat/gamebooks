@@ -185,7 +185,7 @@ function _bindReadingNavigation(body, token) {
       if (currentSection() === marker) _showSection(marker);
     },
   };
-  bindReadingMapEntry(body, { ...options, currentSection: _previewSec ?? sec });
+  bindReadingMapEntry(body, { ...options, currentSection: _previewSec ?? sec, getPath: () => run?.path });
   bindReadingHintEntry(body, options);
   bindReadingPreviousEntry(body, { ...options, getPath: () => run?.path });
 }

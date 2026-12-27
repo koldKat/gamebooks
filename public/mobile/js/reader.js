@@ -657,7 +657,7 @@ function _bindReadingNavigation(top, token, readOnly = false) {
       _navigate(marker);
     },
   };
-  bindReadingMapEntry(top, { ...options, currentSection: readOnly ? null : sec });
+  bindReadingMapEntry(top, { ...options, currentSection: readOnly ? null : sec, getPath: () => run?.path });
   bindReadingHintEntry(top, options);
   bindReadingPreviousEntry(top, { ...options, getPath: () => run?.path });
 }

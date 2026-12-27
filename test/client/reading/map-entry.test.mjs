@@ -19,6 +19,45 @@ function fixture() {
   };
 }
 
+function mapButtons(dataset, currentSection, path, max = 100) {
+  const { form, container, input } = fixture();
+  let buttons = [], active = true;
+  const visits = [];
+  input.max = String(max);
+  form.dataset = dataset;
+  form.ownerDocument = { createElement: () => ({ addEventListener(event, fn) { this[event] = fn; } }) };
+  form.replaceChildren = (...items) => { buttons = items; };
+  bindReadingMapEntry(container, {
+    currentSection, getPath: () => path, canNavigate: () => active, onNavigate: id => visits.push(id),
+  });
+  assert.deepEqual(visits, []);
+  for (const button of buttons) {
+    button.click();
+    assert.equal(visits.pop(), button.textContent);
+    active = false;
+    button.click();
+    assert.deepEqual(visits, []);
+    active = true;
+  }
+  return buttons.map(button => button.textContent);
+}
+
+test('board moves use the most recent sector, with diagonals but no wraparound or forbidden border crossings', () => {
+  const board = { readingMapWidth: '10', readingMarkerPrefix: 'M' };
+  assert.deepEqual(mapButtons(board, 'M1', []), ['M2','M11','M12']);
+  assert.deepEqual(mapButtons(board, 98, ['M1','M100',3,98]), ['M89','M90','M99']);
+  assert.deepEqual(mapButtons(board, 'M10', ['M1']), ['M9','M19','M20']);
+  assert.deepEqual(mapButtons(board, 4, ['M101',1,4]), []);
+  const crossing = { readingMapWidth: '7', readingMarkerPrefix: 'А', readingMapExclude: 'А22,А23' };
+  assert.deepEqual(mapButtons(crossing, 'А15', [], 35), ['А8','А9','А16']);
+});
+
+test('printed exits omit rooms already visited this run and honour a repeatable entrance', () => {
+  const rooms = { readingMapExits: 'A1,A3,A4,A12', readingMapOnce: 'A1', readingMapRepeat: 'A1' };
+  assert.deepEqual(mapButtons(rooms, 'A4', ['A1','A3','A1','A4']), ['A1','A12']);
+  assert.deepEqual(mapButtons({ readingMapExits: '1A,1B,2B' }, '2A', ['1A','2A']), ['1A','1B','2B']);
+});
+
 test('printed reference lookup reveals one result and only offers exits from the current episode', () => {
   const visits = [], inputEvents = {}, formEvents = {};
   const input = {

@@ -85,7 +85,7 @@ for(const id of BOOK_IDS){
     if(!input.readOnly)check(input.closest('.inv-qty-wrap')?.querySelectorAll('.inv-qty-btn').length===2,'shared numeric stepper '+id+' '+input.id);
     if(input.closest('.bsim-number-control'))check([...input.parentElement.querySelectorAll('button')].every(button=>!button.hidden&&button.disabled===(input.matches(':disabled')||input.readOnly)),'numeric control visibility and lock '+id+' '+input.id);
   }
-  if(id===769||id===773||id===783||id===4764||id===797||id===4774||id===807||id===808||id===809||id===4781||id===810||id===4782||id===812||id===4784||id===817||id===4788||id===832||id===833||id===838||id===1578||id===1587||id===1589||id===1591||id===1592||id===1596||id===1597||id===1598||id===1607||id===1608||id===1609||id===1610){
+  if(id===769||id===773||id===783||id===4764||id===797||id===4774||id===807||id===808||id===809||id===4781||id===810||id===4782||id===812||id===4784||id===817||id===4788||id===4795||id===832||id===833||id===838||id===1578||id===1587||id===1589||id===1591||id===1592||id===1596||id===1597||id===1598||id===1607||id===1608||id===1609||id===1610){
     const {ALL_PANEL_OVERLAY_IDS}=await import('REPO/public/js/core/util.js');
     check(ALL_PANEL_OVERLAY_IDS.includes(overlay.id),'simulator registered for panel mutual exclusion '+id);
   }
@@ -3700,28 +3700,36 @@ for(const id of BOOK_IDS){
       check(state.outcome==='stopped'&&state.life===40&&el('round').disabled,'printed ten-point threshold stops a nonfatal fight');
     } finally { Math.random=random; }
   }
-  if(id===829){
-    const el=key=>document.getElementById('bsim-'+key),state=()=>app.currentPlaythrough().sim829;
-    const {NPC_NAME_RULES,quailEnemyRules}=await import('REPO/public/js/battlesim/books/829/definition.js');
+  if(id===829||id===4795){
+    const english=id===4795;
+    const el=key=>document.getElementById((english?'sim'+id+'-':'bsim-')+key),state=()=>app.currentPlaythrough()['sim'+id];
+    const {NPC_NAME_RULES,quailEnemyRules}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
     const {quailRound}=await import('REPO/public/js/battlesim/engines/quail.js');
-    check(NPC_NAME_RULES.length===11&&requestedRosters.has(829),'Quail installed name presets');
+    check(NPC_NAME_RULES.length===11&&requestedRosters.has(id),'Quail installed name presets');
+    if (english) {
+      check(!/[А-Яа-я]/.test(overlay.textContent), 'English Quail labels');
+      check(!app.currentPlaythrough()['sim'+829], 'Independent Quail save');
+    }
+    const fields = { a: 'attack', hp: 'hp', d: 'defense', ma: 'pb' };
     const select=async row=>{
       const prior={...state().enemy};
       const input=el('enemy-pick');input.value=row.name;input.dispatchEvent(new FocusEvent('focus'));input.dispatchEvent(new Event('input',{bubbles:true}));
-      let option;for(let attempt=0;attempt<50;attempt++){
-        option=[...overlay.querySelectorAll('[role="option"]')].find(item=>item.textContent===row.name+'А:'+(row.attack??'?')+' Тж:'+(row.hp??'?')+' З:'+(row.defense??'?')+' Пб:'+(row.pb??'?'));
+      let option;
+      const stats = english ? 'A:{a} LP:{hp} D:{d} MA:{ma}'.replace(/\{(\w+)\}/g, (_, key) => row[fields[key]] ?? '?') : 'А:'+(row.attack??'?')+' Тж:'+(row.hp??'?')+' З:'+(row.defense??'?')+' Пб:'+(row.pb??'?');
+      for(let attempt=0;attempt<50;attempt++){
+        option=[...overlay.querySelectorAll('[role="option"]')].find(item=>item.textContent.startsWith(row.name) && item.textContent.slice(row.name.length).toUpperCase()===stats.toUpperCase());
         if(option)break;await new Promise(resolve=>setTimeout(resolve,20));
       }
-      check(option,'Quail original profile '+row.name);option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
+      check(option,'Quail profile '+row.name);option.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
       check(state().enemy.a===(row.attack??prior.a)&&state().enemy.d===(row.defense??prior.d)&&state().enemy.hp===(row.hp??prior.hp)&&state().enemy.hpMax===(row.hp??prior.hpMax)&&state().enemy.pb===(row.pb??prior.pb),'Quail printed stats and null fallback '+row.name);
       const preset=quailEnemyRules(row.name);
       check(state().enemy.rule===preset.rule&&state().enemy.aura===preset.aura&&state().options.lowRoll===preset.lowRoll,'Quail applied name preset '+row.name);
     };
     for(const row of rosterSeeds[id])await select(row);
     el('enemy-rule').value='water';el('enemy-rule').dispatchEvent(new Event('change',{bubbles:true}));
-    const saved=JSON.stringify(state());app.currentPlaythrough().sim829=JSON.parse(saved);module.render();check(JSON.stringify(state())===saved&&state().enemy.rule==='water','Quail current manual rules survive reload');
+    const saved=JSON.stringify(state());app.currentPlaythrough()['sim'+id]=JSON.parse(saved);module.render();check(JSON.stringify(state())===saved&&state().enemy.rule==='water','Quail current manual rules survive reload');
     el('reset').click();check(state().enemy.rule==='water','Quail reset preserves manual enemy rule');
-    delete state().rulesVersion;const legacy=JSON.stringify(state());app.currentPlaythrough().sim829=JSON.parse(legacy);module.render();check(JSON.stringify(state())===legacy,'Quail legacy fight remains unchanged on render');
+    delete state().rulesVersion;const legacy=JSON.stringify(state());app.currentPlaythrough()['sim'+id]=JSON.parse(legacy);module.render();check(JSON.stringify(state())===legacy,'Quail legacy fight remains unchanged on render');
     el('reset').click();check(state().rulesVersion===1,'Quail explicit reset opts legacy fight in');
     const originalRandom=Math.random;let randomSeed=829;
     try{Math.random=()=>{randomSeed=(Math.imul(randomSeed,1664525)+1013904223)>>>0;return randomSeed/4294967296;};

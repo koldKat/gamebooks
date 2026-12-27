@@ -65,12 +65,72 @@ export function bindReadingReferenceLookup(container, { currentSection, canNavig
 }
 
 // Map edges are recorded only after the player chooses a printed marker.
-export function bindReadingMapEntry(container, { currentSection, canNavigate, onNavigate }) {
+// A numbered encounter can take several pages before movement resumes on the same board.
+function nearbySectors(form, currentSection, path, max) {
+  const width = Number(form.dataset.readingMapWidth);
+  const prefix = form.dataset.readingMarkerPrefix;
+  if (!Number.isSafeInteger(width) || width < 2 || width > 100 || !Number.isSafeInteger(max)
+      || max < width || max % width !== 0 || !/^[a-z\u0400-\u04ff]$/i.test(prefix)) return [];
+  function sector(id) {
+    if (typeof id !== 'string' || !id.startsWith(prefix) || !/^[1-9]\d{0,5}$/.test(id.slice(1))) return false;
+    return Number(id.slice(1)) <= max;
+  }
+  const origin = sector(currentSection) ? currentSection : path.findLast(sector);
+  if (!origin) return [];
+  const cell = Number(origin.slice(1)) - 1;
+  const excluded = (form.dataset.readingMapExclude || '').split(',');
+  const result = [];
+  for (let y = -1; y <= 1; y++) {
+    for (let x = -1; x <= 1; x++) {
+      const col = cell % width + x;
+      const next = cell + y * width + x;
+      if (col < 0 || col >= width || next < 0 || next >= max || next === cell) continue;
+      const marker = prefix + (next + 1);
+      if (!excluded.includes(marker)) result.push(marker);
+    }
+  }
+  return result;
+}
+
+function bindMapExits(form, input, currentSection, getPath, canNavigate, onNavigate) {
+  if (!form.dataset?.readingMapWidth && !form.dataset?.readingMapExits) return false;
+  const path = getPath() ?? [];
+  let exits;
+  if (form.dataset.readingMapWidth) {
+    exits = nearbySectors(form, currentSection, path, Number(input.max));
+  } else if (form.dataset.readingMapExits) {
+    exits = form.dataset.readingMapExits.split(',');
+    if (form.dataset.readingMapOnce) {
+      const seen = new Set(path);
+      seen.delete(form.dataset.readingMapRepeat);
+      exits = exits.filter(id => id !== currentSection && !seen.has(id));
+    }
+  }
+  if (!exits?.length || exits.length > 12
+      || !exits.every(id => /^(?:[A-ZА-Я][1-9]\d{0,4}|[1-9]\d{0,4}[A-Z])$/.test(id))) return false;
+  const label = form.querySelector('label')?.textContent?.trim();
+  const buttons = exits.map(id => {
+    const link = form.ownerDocument.createElement('button');
+    link.type = 'button';
+    link.textContent = id;
+    if (label) link.setAttribute('aria-label', label + ' ' + id);
+    link.disabled = !canNavigate();
+    link.addEventListener('click', () => {
+      if (canNavigate()) onNavigate(id);
+    });
+    return link;
+  });
+  form.replaceChildren(...buttons);
+  return true;
+}
+
+export function bindReadingMapEntry(container, { currentSection, getPath = () => [], canNavigate, onNavigate }) {
   bindReadingReferenceLookup(container, { currentSection, canNavigate, onNavigate });
   for (const form of container.querySelectorAll(MAP_FORM)) {
     const input = form.querySelector('input[name="marker"]');
     const button = form.querySelector('button[type="submit"]');
     if (!input || !button) continue;
+    if (bindMapExits(form, input, currentSection, getPath, canNavigate, onNavigate)) continue;
     form.noValidate = true;
     input.disabled = button.disabled = !canNavigate();
     let error;

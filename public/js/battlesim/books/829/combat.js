@@ -3,13 +3,14 @@ export function createCombat(getContext) {
 // BEGIN EXTRACTED RULES
 function _rangedTypeLabel(key) {
   const { t } = getContext();
- return t(`battlesim829.type.${key}`) || key; }
+ return t(`type.${key}`) || key; }
 
 function _roll() {
  return 1 + Math.floor(Math.random() * 6); }
 
 function _enemyName(d) {
- return d.enemy.name.trim() || 'врагът'; }
+  const { t } = getContext();
+  return d.enemy.name.trim() || t('opponent'); }
 
 function _enemyNameSafe(d) {
   const { _enemyName, escapeHtml } = getContext();
@@ -122,7 +123,7 @@ function _rangedDamage(d, weapon, roll) {
 function _rangedDamageDisplay(d, weapon) {
   const { _rangedDamage, t } = getContext();
 
-  return d.player.ranged.type === 'shuriken' ? t('battlesim829.ranged.dmg_shuriken') : String(_rangedDamage(d, weapon, 0));
+  return d.player.ranged.type === 'shuriken' ? t('ranged.dmg_shuriken') : String(_rangedDamage(d, weapon, 0));
 }
 
 function _getGroupObj(d, group) {
@@ -135,8 +136,8 @@ function _resolveFuture(events) {
 
   const d = _data();
   for (const event of events) {
-    const values = { ...event, actor: escapeHtml(event.actor || ''), spell: t('battlesim829.spell.' + event.spell) };
-    _appendLog(d, t('battlesim829.event.' + event.kind, values));
+    const values = { ...event, actor: escapeHtml(event.actor || ''), spell: t('spell.' + event.spell) };
+    _appendLog(d, t('event.' + event.kind, values));
     if (event.kind === 'win' || event.kind === 'loss') _recordOutcome(d, event.kind);
   }
   saveState();
@@ -153,12 +154,12 @@ function _enemyAttack(d) {
   if (eTotal > d.player.d) {
     const dmg = eTotal - d.player.d;
     d.player.hp = Math.max(0, d.player.hp - dmg);
-    _appendLog(d, t('battlesim829.log.enemy_hit', { enemy: _enemyNameSafe(d), roll: eRoll, a: d.enemy.a, total: eTotal, def: d.player.d, dmg, hp: d.player.hp, hpMax: d.player.hpMax }));
+    _appendLog(d, t('log.enemy_hit', { enemy: _enemyNameSafe(d), roll: eRoll, a: d.enemy.a, total: eTotal, def: d.player.d, dmg, hp: d.player.hp, hpMax: d.player.hpMax }));
   } else {
-    _appendLog(d, t('battlesim829.log.enemy_miss', { enemy: _enemyNameSafe(d), roll: eRoll, a: d.enemy.a, total: eTotal, def: d.player.d }));
+    _appendLog(d, t('log.enemy_miss', { enemy: _enemyNameSafe(d), roll: eRoll, a: d.enemy.a, total: eTotal, def: d.player.d }));
   }
   if (d.player.hp <= 0) {
-    _appendLog(d, `${SVG_SKULL} ${t('battlesim829.log.player_fallen')}`);
+    _appendLog(d, `${SVG_SKULL} ${t('log.player_fallen')}`);
     _recordOutcome(d, 'loss');
   }
 }
@@ -175,13 +176,13 @@ function _runRound() {
   if (pTotal > d.enemy.d) {
     const dmg = pTotal - d.enemy.d;
     d.enemy.hp = Math.max(0, d.enemy.hp - dmg);
-    _appendLog(d, t('battlesim829.log.player_hit', { roll: pRoll, a: d.player.a, total: pTotal, def: d.enemy.d, enemy: _enemyNameSafe(d), dmg, hp: d.enemy.hp, hpMax: d.enemy.hpMax }));
+    _appendLog(d, t('log.player_hit', { roll: pRoll, a: d.player.a, total: pTotal, def: d.enemy.d, enemy: _enemyNameSafe(d), dmg, hp: d.enemy.hp, hpMax: d.enemy.hpMax }));
   } else {
-    _appendLog(d, t('battlesim829.log.player_miss', { roll: pRoll, a: d.player.a, total: pTotal, def: d.enemy.d, enemy: _enemyNameSafe(d) }));
+    _appendLog(d, t('log.player_miss', { roll: pRoll, a: d.player.a, total: pTotal, def: d.enemy.d, enemy: _enemyNameSafe(d) }));
   }
 
   if (d.enemy.hp <= 0) {
-    _appendLog(d, `${SVG_TROPHY} ${t('battlesim829.log.enemy_defeated', { enemy: _enemyNameSafe(d) })}`);
+    _appendLog(d, `${SVG_TROPHY} ${t('log.enemy_defeated', { enemy: _enemyNameSafe(d) })}`);
     _recordOutcome(d, 'win');
   } else {
     _enemyAttack(d);
@@ -215,13 +216,13 @@ function _rangedAttack() {
   if (roll <= acc) {
     const dmg = Math.max(0, _rangedDamage(d, weapon, roll));
     d.enemy.hp = Math.max(0, d.enemy.hp - dmg);
-    _appendLog(d, t('battlesim829.log.ranged_hit', { type: typeLabel, roll, acc, dmg, enemy: _enemyNameSafe(d), hp: d.enemy.hp, hpMax: d.enemy.hpMax }));
+    _appendLog(d, t('log.ranged_hit', { type: typeLabel, roll, acc, dmg, enemy: _enemyNameSafe(d), hp: d.enemy.hp, hpMax: d.enemy.hpMax }));
   } else {
-    _appendLog(d, t('battlesim829.log.ranged_miss', { type: typeLabel, roll, acc }));
+    _appendLog(d, t('log.ranged_miss', { type: typeLabel, roll, acc }));
   }
 
   if (d.enemy.hp <= 0) {
-    _appendLog(d, `${SVG_TROPHY} ${t('battlesim829.log.enemy_defeated', { enemy: _enemyNameSafe(d) })}`);
+    _appendLog(d, `${SVG_TROPHY} ${t('log.enemy_defeated', { enemy: _enemyNameSafe(d) })}`);
     _recordOutcome(d, 'win');
   }
 
@@ -238,7 +239,7 @@ function _flee() {
   if (d?.rulesVersion === 1) return _resolveFuture(quailFlee(d, _roll));
   if (!d) return;
   const roll = _roll();
-  _appendLog(d, t('battlesim829.log.flee', { roll }));
+  _appendLog(d, t('log.flee', { roll }));
   saveState();
   _renderLog();
 }
@@ -249,8 +250,8 @@ function _resetBattle() {
   const d = _data();
   if (!d) return;
   quailStart(d);
-  if (d.log.length) _appendLog(d, t('battlesim829.log.reset_sep'));
-  _appendLog(d, t('battlesim829.rules.reset', { enemy: _enemyNameSafe(d) }));
+  if (d.log.length) _appendLog(d, t('log.reset_sep'));
+  _appendLog(d, t('rules.reset', { enemy: _enemyNameSafe(d) }));
   saveState();
   _renderInputs();
   _renderLog();
@@ -258,9 +259,9 @@ function _resetBattle() {
 }
 
 function _enemyStatLabel(e) {
-
+  const { t } = getContext();
   const v = x => x == null ? '?' : x;
-  return `А:${v(e.attack)} ТЖ:${v(e.hp)} З:${v(e.defense)} ПБ:${v(e.pb)}`;
+  return t('stats', { a: v(e.attack), hp: v(e.hp), d: v(e.defense), ma: v(e.pb) });
 }
 // END EXTRACTED RULES
   return { _rangedTypeLabel, _roll, _enemyName, _enemyNameSafe, _entryNote, _entryLabel, _entryQty, _statFromNote, _equipmentBaseStats, _syncStatFromEquipment, _rangedWeaponOptions, _rangedAccuracy, _rangedDamage, _rangedDamageDisplay, _getGroupObj, _resolveFuture, _enemyAttack, _runRound, _rangedAttack, _flee, _resetBattle, _enemyStatLabel };
