@@ -23,14 +23,14 @@ export function newCharacter(value, random = rollDie) {
   return {energy: initialEnergy, initialEnergy};
 }
 
-export function validateEncounter(encounter) {
+export function validateEncounter(encounter, encounters = ENCOUNTERS) {
   if (!encounter || typeof encounter.displayName !== 'string' || !encounter.displayName.trim()) throw new RangeError('Missing encounter name');
   integer(encounter.threshold, 0, 12);
   if (encounter.threshold === 1) throw new RangeError('Use zero for automatic wounds');
   integer(encounter.damageDice, 0, 2);
   if (encounter.heavyWound !== undefined && typeof encounter.heavyWound !== 'boolean') throw new RangeError('Invalid wound rule');
   if (encounter.heavyWound) {
-    const source = ENCOUNTERS.find(row => row.heavyWound && row.id === String(encounter.id));
+    const source = encounters.find(row => row.heavyWound && row.id === String(encounter.id));
     if (!source || encounter.threshold !== source.threshold || encounter.damageDice !== source.damageDice) throw new RangeError('Invalid source exception');
   }
   if (!encounter.heavyWound && encounter.damageDice < 1) throw new RangeError('Missing damage dice');
@@ -38,8 +38,8 @@ export function validateEncounter(encounter) {
 }
 
 // Each picture permits one wound check, never repeated attacks against enemy HP.
-export function resolveRound(character, encounter, supplied = {}, random = rollDie) {
-  const player = validateCharacter(character), enemy = validateEncounter(encounter);
+export function resolveRound(character, encounter, supplied = {}, random = rollDie, source) {
+  const player = validateCharacter(character), enemy = validateEncounter(encounter, source?.ENCOUNTERS);
   if (!player.energy) throw new RangeError('Dead character');
   const attackDice = enemy.threshold ? dice(supplied.attackDice, 2, random) : [];
   const attackTotal = attackDice.length ? sum(attackDice) : null;
@@ -47,12 +47,13 @@ export function resolveRound(character, encounter, supplied = {}, random = rollD
   const damageDice = wounded && !enemy.heavyWound ? dice(supplied.damageDice, enemy.damageDice, random) : [];
   const damage = sum(damageDice);
   player.energy = Math.max(0, player.energy - damage);
+  const rules = source?.HOUSE_RULES ?? HOUSE_RULES;
   return {rulesRevision: RULES_REVISION, character: player, encounter: enemy, attackDice, attackTotal,
     wounded, damageDice, damage, outcome: !player.energy ? 'death' : wounded ? 'wounded' : 'safe',
-    destination: enemy.heavyWound ? (wounded ? HOUSE_RULES.heavyWound.wounded : HOUSE_RULES.heavyWound.safe) : null};
+    destination: enemy.heavyWound ? (wounded ? rules.heavyWound.wounded : rules.heavyWound.safe) : null};
 }
 
-export function rollAccuracy(value, random = rollDie) {
+export function rollAccuracy(value, random = rollDie, rules = HOUSE_RULES) {
   const die = dice(value === undefined ? undefined : [value], 1, random)[0];
-  return {die, destination: die === HOUSE_RULES.accuracy.specialRoll ? HOUSE_RULES.accuracy.special : HOUSE_RULES.accuracy.other};
+  return {die, destination: die === rules.accuracy.specialRoll ? rules.accuracy.special : rules.accuracy.other};
 }

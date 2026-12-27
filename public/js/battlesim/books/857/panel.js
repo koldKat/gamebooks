@@ -1,5 +1,5 @@
 import { decorateOutcome, decorateHistory } from '../../outcome.js';
-import { definition, ENCOUNTERS, encounterPreset } from './definition.js';
+import * as original from './definition.js';
 import * as combat from './combat.js';
 import { createState } from './state.js';
 import { createOpponentEditor } from '../../opponents.js';
@@ -9,15 +9,16 @@ import { showAlert, showConfirm } from '../../../ui-helpers/confirm.js';
 import { registerPanelShortcut, shortcutLabel, ALL_PANEL_OVERLAY_IDS } from '../../../core/util.js';
 import { t } from '../../../i18n.js';
 
-const ID = definition.stateKey;
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const characterFields = ['combat','movement','life','damage','armour','gold'];
 const active = fight => Boolean(fight && !fight.outcome);
 
-export function createEmeraldPanel({document,t,getRun,getBookId,saveState,showAlert,showConfirm,getButtonRow,registerShortcut = () => {}}) {
+export function createEmeraldPanel({document,t,getRun,getBookId,saveState,showAlert,showConfirm,getButtonRow,registerShortcut = () => {}}, source = original) {
+  const { definition } = source;
+  const ID = definition.stateKey;
   const tk = (key,values) => t(definition.i18nPrefix + '.' + key,values);
   const el = key => document.getElementById(ID + '-' + key);
-  const store = createState(() => ({currentBookId:getBookId(),currentPlaythrough:getRun,saveState}));
+  const store = createState(() => ({currentBookId:getBookId(),currentPlaythrough:getRun,saveState}), definition);
   const button = key => `<button type="button" class="inv-add-btn bsim-action-btn" id="${ID}-${key}">${escape(tk(key))}</button>`;
   const number = (key,min = 0,max = 1000000,label = key) => `<label class="inv-edit-row"><span>${escape(tk(label))}</span><input class="inv-edit-input" id="${ID}-${key}" type="number" min="${min}" max="${max}" step="1" required></label>`;
   let shownRun,editor,editorRun,stamp,rendered;
@@ -87,9 +88,9 @@ export function createEmeraldPanel({document,t,getRun,getBookId,saveState,showAl
   function init() {
     if (el('overlay')) return;
     const overlay = document.createElement('div');overlay.id = ID + '-overlay';overlay.className = 'inv-overlay';
-    overlay.innerHTML = `<div class="inv-modal bsim-modal bsim-compact-form" role="dialog" aria-modal="true" aria-labelledby="${ID}-title"><div class="inv-modal-hdr"><span class="inv-modal-title" id="${ID}-title">${escape(tk('title'))}</span><button type="button" class="inv-close-btn" id="${ID}-close" aria-label="${escape(t('btn.close'))}">&times;</button></div><div class="bsim-body"><div class="bsim-col bsim-col-left"><p>${escape(tk('note'))}</p><div class="bsim-side"><div class="bsim-side-title">${escape(tk('character'))}</div>${characterFields.map(key => number(key,['combat','movement'].includes(key) ? -1000000 : 0)).join('')}<div class="bsim-btn-row">${button('saveCharacter')}${button('newCharacter')}</div></div><label class="inv-edit-row"><span>${escape(tk('encounter'))}</span><select class="inv-edit-input" id="${ID}-encounter"><option value="">${escape(tk('custom'))}</option>${ENCOUNTERS.map(row => `<option value="${row.id}">${escape(row.displayName)}</option>`).join('')}</select></label><div id="${ID}-editor"></div><p>${escape(tk('customNote'))}</p><div class="bsim-btn-row">${button('start')}${button('attack')}${button('abandon')}</div><label class="bsim-checkbox"><input type="checkbox" id="${ID}-manual">${escape(tk('manual'))}</label><div id="${ID}-manualDice">${number('die-one',1,6,'die.one')}${number('die-two',1,6,'die.two')}</div><div id="${ID}-initiative"><p>${escape(tk('initiativeNote'))}</p><div class="bsim-btn-row">${button('playerFirst')}${button('enemyFirst')}</div></div><div id="${ID}-tie"><p>${escape(tk('tieNote'))}</p>${number('dealt')}${number('received')}<div class="bsim-btn-row">${button('resolveTie')}</div></div></div><div class="bsim-col bsim-col-right"><div class="bsim-status" role="status" aria-live="polite" id="${ID}-status"></div><p id="${ID}-actor"></p><p id="${ID}-totals"></p><p id="${ID}-destination"></p><div class="bsim-log" id="${ID}-log"></div><details class="bsim-history"><summary>${escape(tk('history'))}</summary><div class="bsim-history-list" id="${ID}-history"></div></details></div></div></div>`;
+    overlay.innerHTML = `<div class="inv-modal bsim-modal bsim-compact-form" role="dialog" aria-modal="true" aria-labelledby="${ID}-title"><div class="inv-modal-hdr"><span class="inv-modal-title" id="${ID}-title">${escape(tk('title'))}</span><button type="button" class="inv-close-btn" id="${ID}-close" aria-label="${escape(t('btn.close'))}">&times;</button></div><div class="bsim-body"><div class="bsim-col bsim-col-left"><p>${escape(tk('note'))}</p><div class="bsim-side"><div class="bsim-side-title">${escape(tk('character'))}</div>${characterFields.map(key => number(key,['combat','movement'].includes(key) ? -1000000 : 0)).join('')}<div class="bsim-btn-row">${button('saveCharacter')}${button('newCharacter')}</div></div><label class="inv-edit-row"><span>${escape(tk('encounter'))}</span><select class="inv-edit-input" id="${ID}-encounter"><option value="">${escape(tk('custom'))}</option>${source.ENCOUNTERS.map(row => `<option value="${row.id}">${escape(row.displayName)}</option>`).join('')}</select></label><div id="${ID}-editor"></div><p>${escape(tk('customNote'))}</p><div class="bsim-btn-row">${button('start')}${button('attack')}${button('abandon')}</div><label class="bsim-checkbox"><input type="checkbox" id="${ID}-manual">${escape(tk('manual'))}</label><div id="${ID}-manualDice">${number('die-one',1,6,'die.one')}${number('die-two',1,6,'die.two')}</div><div id="${ID}-initiative"><p>${escape(tk('initiativeNote'))}</p><div class="bsim-btn-row">${button('playerFirst')}${button('enemyFirst')}</div></div><div id="${ID}-tie"><p>${escape(tk('tieNote'))}</p>${number('dealt')}${number('received')}<div class="bsim-btn-row">${button('resolveTie')}</div></div></div><div class="bsim-col bsim-col-right"><div class="bsim-status" role="status" aria-live="polite" id="${ID}-status"></div><p id="${ID}-actor"></p><p id="${ID}-totals"></p><p id="${ID}-destination"></p><div class="bsim-log" id="${ID}-log"></div><details class="bsim-history"><summary>${escape(tk('history'))}</summary><div class="bsim-history-list" id="${ID}-history"></div></details></div></div></div>`;
     document.body.appendChild(overlay);
-    editor = createOpponentEditor({document,id:ID,t,language:'bg',presets:ENCOUNTERS,
+    editor = createOpponentEditor({document,id:ID,t,language:definition.language ?? 'bg',presets:source.ENCOUNTERS,
       fields:['combat','movement','hp','damage','armour'].map(key => ({key,label:tk(key === 'hp' ? 'life' : key),min:['combat','movement'].includes(key) ? -1000000 : key === 'hp' ? 1 : 0,max:1000000})),
       onSelect(selected) {
         el('encounter').value = editor.snapshot().length === 1 ? selected.id : '';
@@ -103,7 +104,7 @@ export function createEmeraldPanel({document,t,getRun,getBookId,saveState,showAl
     editor.element.addEventListener('change',saveSetup);
     el('encounter').addEventListener('change',() => {
       if (active(store.read()?.fight)) return;
-      if (el('encounter').value) editor.set([encounterPreset(el('encounter').value)]);
+      if (el('encounter').value) editor.set([source.encounterPreset(el('encounter').value)]);
       saveSetup();
     });
     for (const key of ['die-one','die-two']) el(key).value = 1;
@@ -125,7 +126,7 @@ export function createEmeraldPanel({document,t,getRun,getBookId,saveState,showAl
     el('start').addEventListener('click',() => change(data => {
       if (active(data.fight)) throw new RangeError('Fight active');
       data.character = character();data.opponents = editor.snapshot();data.encounter = el('encounter').value;
-      updateFight(data,combat.startFight(data.character,editor.read(),{...dice(),encounter:data.encounter ? encounterPreset(data.encounter) : null}));
+      updateFight(data,combat.startFight(data.character,editor.read(),{...dice(),encounter:data.encounter ? source.encounterPreset(data.encounter) : null}));
     }));
     el('attack').addEventListener('click',() => change(data => updateFight(data,combat.playAttack(data.fight,dice()))));
     for (const [key,actor] of [['playerFirst','player'],['enemyFirst','enemy']]) el(key).addEventListener('click',() => change(data => updateFight(data,combat.chooseInitiative(data.fight,actor))));
@@ -138,11 +139,15 @@ export function createEmeraldPanel({document,t,getRun,getBookId,saveState,showAl
   return {init,render,open,close,setVisible(visible) {if (el('btn')) el('btn').style.display = visible ? '' : 'none';if (!visible) {close();shownRun = null;}}};
 }
 
-const panel = createEmeraldPanel({document,t,getRun:currentPlaythrough,getBookId:() => currentBookId,saveState,showAlert,showConfirm,getButtonRow:getPlayBtnRow,
+export function bindEmeraldPanel(edition) {
+  return createEmeraldPanel({document,t,getRun:currentPlaythrough,getBookId:() => currentBookId,saveState,showAlert,showConfirm,getButtonRow:getPlayBtnRow,
   registerShortcut({button,overlay,open,close}) {
     button.innerHTML = shortcutLabel(t('battlesim.title'));
     registerPanelShortcut('KeyS',{getButton:() => button,getOverlay:() => overlay,otherOverlayIds:ALL_PANEL_OVERLAY_IDS.filter(id => id !== overlay.id),open,close});
-  }});
+  }}, edition);
+}
+
+const panel = bindEmeraldPanel(original);
 export function initSim857() {panel.init();}
 export function renderSim857() {panel.render();}
 export function setSim857Visible(visible) {panel.setVisible(visible);}

@@ -818,7 +818,7 @@ SIM_HISTORY_KEYS.push('sim833');
 SIM_HISTORY_KEYS.push('sim838', 'sim4802');
 SIM_HISTORY_KEYS.push('sim856');
 SIM_HISTORY_KEYS.push('sim857');
-SIM_HISTORY_KEYS.push('sim860');
+SIM_HISTORY_KEYS.push('sim860', 'sim4818', 'sim4821');
 SIM_HISTORY_KEYS.push('sim873');
 SIM_HISTORY_KEYS.push('sim891');
 SIM_HISTORY_KEYS.push('sim895');
