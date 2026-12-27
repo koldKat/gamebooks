@@ -14,11 +14,11 @@ export function validateCharacter(character) {
   integer(character.life, 0); integer(character.agility, 0); integer(character.gold, 0);
   return structuredClone(character);
 }
-export function startFight(character, opponents, {mode = 'duel', hitAt = 7, encounter = null} = {}) {
+export function startFight(character, opponents, {mode = 'duel', hitAt = 7, encounter = null} = {}, rules = ISLAND_RULES) {
   const player = validateCharacter(character);
   if (!player.life || !player.agility || !MODES.includes(mode) || !Array.isArray(opponents)
-      || !opponents.length || opponents.length > 100 || mode === 'pirates' && opponents.length !== ISLAND_RULES.pirates.count
-      || mode === 'dogs' && opponents.length < ISLAND_RULES.dogs.kills) throw new RangeError('Invalid fight');
+      || !opponents.length || opponents.length > 100 || mode === 'pirates' && opponents.length !== rules.pirates.count
+      || mode === 'dogs' && opponents.length < rules.dogs.kills) throw new RangeError('Invalid fight');
   integer(hitAt, 2, 12);
   const enemies = opponents.map(opponent => {
     if (!opponent.displayName?.trim()) throw new RangeError('Missing opponent name');
@@ -45,7 +45,7 @@ function finish(fight, outcome) {
   fight.events.push({kind: outcome, destination: fight.destination ?? ''});
   return fight;
 }
-export function playRound(fight, {target = 0, dice, damageDie} = {}, random = rollDie) {
+export function playRound(fight, {target = 0, dice, damageDie} = {}, random = rollDie, rules = ISLAND_RULES) {
   const next = fresh(fight);
   integer(target, 0, next.enemies.length - 1);
   if (!next.enemies[target].hp) throw new RangeError('Target already defeated');
@@ -53,26 +53,26 @@ export function playRound(fight, {target = 0, dice, damageDie} = {}, random = ro
   if (!Array.isArray(rolls) || rolls.length !== 2) throw new RangeError('Two dice required');
   for (const value of rolls) integer(value, 1, 6);
   const sum = rolls[0] + rolls[1];
-  const threshold = next.mode === 'pirates' ? next.singlePirate ? ISLAND_RULES.pirates.singleHit : ISLAND_RULES.pirates.pairedHit : next.mode === 'dogs' ? ISLAND_RULES.dogs.hitAt : next.hitAt;
+  const threshold = next.mode === 'pirates' ? next.singlePirate ? rules.pirates.singleHit : rules.pirates.pairedHit : next.mode === 'dogs' ? rules.dogs.hitAt : next.hitAt;
   let damage = 0, dealt = 0, extra = '';
   if (sum >= threshold) {
-    dealt = ISLAND_RULES.hitDamage;
+    dealt = rules.hitDamage;
     next.enemies[target].hp = Math.max(0, next.enemies[target].hp - dealt);
     if (!next.enemies[target].hp) next.kills++;
   } else {
-    damage = ISLAND_RULES.baseDamage;
+    damage = rules.baseDamage;
     if (next.mode === 'octopus') {
       extra = damageDie === undefined ? die(random) : integer(damageDie, 1, 6);
-      damage = extra * ISLAND_RULES.octopus.damageMultiplier;
-    } else if (next.mode === 'pirates' && !next.singlePirate && sum <= ISLAND_RULES.pirates.doubleDamageMaximum) damage = ISLAND_RULES.pirates.doubleDamage;
-    else if (next.mode === 'dogs') damage = ISLAND_RULES.dogs.damageBySum[sum] ?? ISLAND_RULES.baseDamage;
+      damage = extra * rules.octopus.damageMultiplier;
+    } else if (next.mode === 'pirates' && !next.singlePirate && sum <= rules.pirates.doubleDamageMaximum) damage = rules.pirates.doubleDamage;
+    else if (next.mode === 'dogs') damage = rules.dogs.damageBySum[sum] ?? rules.baseDamage;
     next.character.life = Math.max(0, next.character.life - damage);
   }
   next.rounds++;
   next.events.push({kind: 'round', turn: next.rounds, dice: rolls.join(' + '), sum, extra,
     target: next.enemies[target].name, dealt, damage, life: next.character.life, hp: next.enemies[target].hp});
   if (!next.character.life) return finish(next, 'loss');
-  if (next.mode === 'dogs' && next.kills >= ISLAND_RULES.dogs.kills || next.enemies.every(enemy => !enemy.hp)) return finish(next, 'win');
+  if (next.mode === 'dogs' && next.kills >= rules.dogs.kills || next.enemies.every(enemy => !enemy.hp)) return finish(next, 'win');
   if (next.mode === 'pirates' && !next.singlePirate && next.kills === 1) {
     next.singlePirate = true;
     next.events.push({kind: 'survivor', hp: next.enemies.find(enemy => enemy.hp > 0).hp});
@@ -87,9 +87,9 @@ export function checkAgility(character, dice) {
   const sum = dice[0] + dice[1];
   return {sum, success: player.life > 0 && player.agility > 0 && sum <= player.agility};
 }
-export function checkWhirlpool(value, magicSail) {
+export function checkWhirlpool(value, magicSail, rules = ISLAND_RULES) {
   integer(value, 1, 6);
   if (typeof magicSail !== 'boolean') throw new RangeError('Invalid sail');
   const total = value + Number(magicSail);
-  return {total, destination: total >= ISLAND_RULES.whirlpool.minimum ? ISLAND_RULES.whirlpool.success : ISLAND_RULES.whirlpool.failure};
+  return {total, destination: total >= rules.whirlpool.minimum ? rules.whirlpool.success : rules.whirlpool.failure};
 }

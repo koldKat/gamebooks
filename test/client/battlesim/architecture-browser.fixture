@@ -85,7 +85,7 @@ for(const id of BOOK_IDS){
     if(!input.readOnly)check(input.closest('.inv-qty-wrap')?.querySelectorAll('.inv-qty-btn').length===2,'shared numeric stepper '+id+' '+input.id);
     if(input.closest('.bsim-number-control'))check([...input.parentElement.querySelectorAll('button')].every(button=>!button.hidden&&button.disabled===(input.matches(':disabled')||input.readOnly)),'numeric control visibility and lock '+id+' '+input.id);
   }
-  if(id===769||id===773||id===783||id===4764||id===797||id===4774||id===807||id===808||id===809||id===4781||id===810||id===4782||id===812||id===4784||id===817||id===4788||id===4795||id===832||id===833||id===838||id===1578||id===1587||id===1589||id===1591||id===1592||id===1596||id===1597||id===1598||id===1607||id===1608||id===1609||id===1610){
+  if(id===769||id===773||id===783||id===4764||id===797||id===4774||id===807||id===808||id===809||id===4781||id===810||id===4782||id===812||id===4784||id===817||id===4788||id===4795||id===832||id===833||id===838||id===4802||id===1578||id===1587||id===1589||id===1591||id===1592||id===1596||id===1597||id===1598||id===1607||id===1608||id===1609||id===1610){
     const {ALL_PANEL_OVERLAY_IDS}=await import('REPO/public/js/core/util.js');
     check(ALL_PANEL_OVERLAY_IDS.includes(overlay.id),'simulator registered for panel mutual exclusion '+id);
   }
@@ -8393,18 +8393,22 @@ for(const id of BOOK_IDS){
     const max=modal.scrollHeight-modal.clientHeight;modal.scrollTop=Number.MAX_SAFE_INTEGER;
     check(Math.abs(modal.scrollTop-max)<=1,'payment bottom reachable');modal.scrollTop=0;
   }
-  if(id===838){
-    const el=key=>document.getElementById('sim838-'+key);
-    const state=()=>app.currentPlaythrough().sim838;
+  if(id===838||id===4802){
+    const el=key=>document.getElementById('sim'+id+'-'+key);
+    const state=()=>app.currentPlaythrough()['sim'+id];
+    if(id===4802) {
+      check(!/[А-Яа-я]/.test(overlay.textContent)&&overlay.textContent.includes('Vigour'),'English Island labels');
+      check(!app.currentPlaythrough().sim838,'Bulgarian Island run remains untouched');
+    }
     const editor=overlay.querySelector('.bsim-opponent-editor');
     const names=()=>[...editor.querySelectorAll('[role="combobox"]')];
     const hp=()=>[...editor.querySelectorAll('[data-stat="hp"]')];
     names()[0].value='';names()[0].focus();names()[0].dispatchEvent(new Event('input',{bubbles:true}));check(editor.querySelector('[role="option"]'),'island autocomplete');
     names()[0].dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
     check(overlay.classList.contains('active')&&names()[0].getAttribute('aria-expanded')==='false','island autocomplete Escape first');
-    names()[0].value='Ръчен противник';hp()[0].value='3';el('life').value='30';el('agility').value='7';
+    names()[0].value=(id===838?'Ръчен противник':'Custom foe');hp()[0].value='3';el('life').value='30';el('agility').value='7';
     el('manual').checked=true;el('manual').dispatchEvent(new Event('change',{bubbles:true}));
-    el('start').click();check(state().fight.name==='Ръчен противник'&&names()[0].disabled,'island custom and setup lock');
+    el('start').click();check(state().fight.name===(id===838?'Ръчен противник':'Custom foe')&&names()[0].disabled,'island custom and setup lock');
     el('die-one').value='6';el('die-two').value='6';el('round').click();
     check(state().fight.outcome==='win'&&state().character.life===30&&state().history.length===1,'island custom victory without counterattack');
     const preset=section=>{el('encounter').value=section;el('encounter').dispatchEvent(new Event('change',{bubbles:true}));};
@@ -8421,17 +8425,17 @@ for(const id of BOOK_IDS){
     el('die-one').value='6';el('die-two').value='6';for(let i=0;i<5;i++)el('round').click();
     check(state().fight.outcome==='win'&&state().fight.destination==='42','island octopus victory');
     el('agility').value='7';el('die-one').value='1';el('die-two').value='6';el('agilityCheck').click();
-    check(state().log.at(-1).includes('успех'),'island agility equality');
+    check(state().log.at(-1).includes(id===838?'успех':'success'),'island agility equality');
     el('die-one').value='2';el('magicSail').checked=true;el('whirlpoolCheck').click();
     check(state().log.at(-1).includes('62'),'island whirlpool sail bonus');
     el('mode').value='octopus';el('mode').dispatchEvent(new Event('change',{bubbles:true}));
     check(hp()[0].value==='15'&&el('hitAt').value==='5','island octopus custom defaults follow catalog');
     el('mode').value='dogs';el('mode').dispatchEvent(new Event('change',{bubbles:true}));
     check(hp().length===3&&hp().every(field=>field.value==='5'),'island dog custom count and endurance follow catalog');
-    const core=await import('REPO/public/js/battlesim/books/838/combat.js'),{encounterPreset}=await import('REPO/public/js/battlesim/books/838/definition.js');
-    const spec=encounterPreset(20),fight=core.startFight({life:17,agility:7,gold:10},spec.enemies,{...spec,encounter:spec});
+    const core=await import('REPO/public/js/battlesim/books/838/combat.js'),{roster}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
+    const spec=roster.encounterPreset(20),fight=core.startFight({life:17,agility:7,gold:10},spec.enemies,{...spec,encounter:spec},roster.rules);
     Object.assign(fight,{singlePirate:true,kills:1,rounds:4,extension:{preserved:true}});fight.enemies[0].hp=7;fight.enemies[1].hp=0;
-    app.currentPlaythrough().sim838={...structuredClone(state()),fight:JSON.parse(JSON.stringify(fight)),character:structuredClone(fight.character)};
+    app.currentPlaythrough()['sim'+id]={...structuredClone(state()),fight:JSON.parse(JSON.stringify(fight)),character:structuredClone(fight.character)};
     const savedSurvivor=JSON.stringify(state());module.render();module.render();
     check(JSON.stringify(state())===savedSurvivor,'island saved survivor render is inert');
     el('target').value='0';el('die-one').value='3';el('die-two').value='3';el('round').click();

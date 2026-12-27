@@ -33,7 +33,7 @@ ALL_PANEL_OVERLAY_IDS.push('sim4461-overlay', 'sim4432-overlay', 'sim4437-overla
 ALL_PANEL_OVERLAY_IDS.push('sim265-overlay', 'sim266-overlay', 'sim413-overlay', 'sim1309-overlay', 'sim1414-overlay');
 ALL_PANEL_OVERLAY_IDS.push('sim1526-overlay', 'sim3558-overlay', 'sim2309-overlay', 'sim2310-overlay', 'sim2311-overlay', 'sim2312-overlay');
 ALL_PANEL_OVERLAY_IDS.push('sim833-overlay');
-ALL_PANEL_OVERLAY_IDS.push('sim838-overlay');
+ALL_PANEL_OVERLAY_IDS.push('sim838-overlay', 'sim4802-overlay');
 ALL_PANEL_OVERLAY_IDS.push('sim856-overlay');
 ALL_PANEL_OVERLAY_IDS.push('sim857-overlay');
 ALL_PANEL_OVERLAY_IDS.push('sim860-overlay');

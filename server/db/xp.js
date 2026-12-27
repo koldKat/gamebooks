@@ -815,7 +815,7 @@ SIM_HISTORY_KEYS.push('sim4568', 'sim4566', 'sim4564', 'sim4563', 'sim4561', 'si
 SIM_HISTORY_KEYS.push('sim4461', 'sim4469', 'sim4470', 'sim4472', 'sim4494', 'sim4467', 'sim4465', 'sim4462', 'sim4459', 'sim4457', 'sim4454', 'sim4452', 'sim4450', 'sim4449', 'sim4448', 'sim4446', 'sim4444', 'sim4442', 'sim4440', 'sim4439', 'sim4437', 'sim4432', 'sim4433', 'sim4434', 'sim4435', 'sim338', 'sim339', 'sim340', 'sim341', 'sim342', 'sim343', 'sim344', 'sim345', 'sim346', 'sim347', 'sim348', 'sim349');
 SIM_HISTORY_KEYS.push('sim665', 'sim671', 'sim672', 'sim674', 'sim675', 'sim676', 'sim677', 'sim678', 'sim679', 'sim680', 'sim689', 'sim690', 'sim700', 'sim706', 'sim4698', 'sim710', 'sim718', 'sim722', 'sim723', 'sim724', 'sim728', 'sim4718', 'sim735', 'sim757', 'sim4744', 'sim768', 'sim4752', 'sim769', 'sim773', 'sim783', 'sim4764', 'sim797', 'sim4774', 'sim807', 'sim808', 'sim809', 'sim4781', 'sim810', 'sim4782', 'sim812', 'sim4784', 'sim817', 'sim4788', 'sim4795', 'sim832');
 SIM_HISTORY_KEYS.push('sim833');
-SIM_HISTORY_KEYS.push('sim838');
+SIM_HISTORY_KEYS.push('sim838', 'sim4802');
 SIM_HISTORY_KEYS.push('sim856');
 SIM_HISTORY_KEYS.push('sim857');
 SIM_HISTORY_KEYS.push('sim860');
