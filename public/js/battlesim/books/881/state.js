@@ -1,13 +1,13 @@
 // Saved-state access and compatibility; UI and persistence callbacks are injected.
-export function createState(getContext) {
+export function createState(getContext, stateKey = 'sim881') {
 // BEGIN EXTRACTED RULES
 function _data() {
   const { currentPlaythrough } = getContext();
 
   const pt = currentPlaythrough();
   if (!pt) return null;
-  if (!pt.sim881) {
-    pt.sim881 = {
+  if (!pt[stateKey]) {
+    pt[stateKey] = {
       encounterId: 'guard_unarmed',
       swordId: 'firfeld',
       player: { sila: 5, izd: 30 },
@@ -15,7 +15,7 @@ function _data() {
       history: [],
     };
   }
-  return pt.sim881;
+  return pt[stateKey];
 }
 
 function _appendLog(d, line) {

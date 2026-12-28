@@ -2,9 +2,7 @@ const { readRosterDocument } = require('./helpers/roster-db.cjs');
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
-const { readFileSync: readSimulatorSource } = require('./client/battlesim/simulator-source.mjs');
 const path = require('node:path');
-const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../public/js/battlesim/engines/galactic-giant.js'), 'utf8');
 const rosterSeed = readRosterDocument(877);
 const ruleFor = id => rosterSeed.enemies.find(row=>row.key===id).stats.entry;
@@ -18,15 +16,16 @@ async function controller(stats = player()) {
   const definition=await import('../public/js/battlesim/books/877/definition.js');
   await definition.loadRoster(async()=>({ok:true,json:async()=>rosterSeed.enemies}));
   const saved = { encounterId: 'robotrak', player: stats, log: ['old'], history: [{ outcome: 'win', ts: 1 }] };
-  const elements = { 'sim877-flee': { checked: false } };
-  const code = readSimulatorSource(path.join(__dirname, '../public/js/battlesim/battlesim877.js'), 'utf8')
-    .replace(/^import .*;$/gm, '').replaceAll('export function', 'function');
-  const context = vm.createContext({ currentPlaythrough: () => ({ sim877: saved }), saveState: () => {},
-    document: { getElementById: id => elements[id] }, t: key => key, showAlert: () => {},
-    resolveGalacticEncounter, Math: Object.create(Math),
-    createRosterLoader:(_id,_dataset,install)=>{install(structuredClone(definition.ROSTER));return async()=>{};} });
-  vm.runInContext(code + '\n_renderAll=()=>{};globalThis.subject={data:_data,fight:_fight,roll:_rollSila,roster:ROSTER,resolve:resolveGalacticEncounter};', context);
-  return { saved, context, subject: context.subject, elements };
+  const {createState}=await import('../public/js/battlesim/books/877/state.js');
+  const {createCombat}=await import('../public/js/battlesim/books/877/combat.js');
+  const {stateKey,i18nPrefix}=definition.definition;
+  const context={ currentPlaythrough:()=>({[stateKey]:saved}), saveState:()=>{}, t:key=>key, showAlert:()=>{},
+    _renderAll:()=>{}, _isFleeRequested:()=>false, ROSTER:definition.ROSTER, resolveGalacticEncounter,
+    SVG_TROPHY:'', SVG_SKULL:'' };
+  const lookup=()=>context;
+  Object.assign(context,createState(lookup,stateKey),createCombat(lookup,i18nPrefix));
+  const subject={data:context._data,fight:context._fight,roll:context._rollSila,roster:context.ROSTER,resolve:resolveGalacticEncounter};
+  return { saved, context, subject };
 }
 test('opening legacy saved state does not change stats, history or settings', async () => {
   const { saved, subject } = await controller();
@@ -36,9 +35,9 @@ test('opening legacy saved state does not change stats, history or settings', as
 });
 test('future initial strength roll includes the printed +6', async () => {
   const { saved, context, subject } = await controller();
-  context.Math.random = () => 0;
+  context._roll1d6 = () => 1;
   subject.roll(); assert.equal(saved.player.sila, 8);
-  context.Math.random = () => .999;
+  context._roll1d6 = () => 6;
   subject.roll(); assert.equal(saved.player.sila, 18);
 });
 test('crab escape is not death and persists two lost life points', async () => {
@@ -81,7 +80,7 @@ test('printed life threshold takes precedence over an apparent win', async () =>
 });
 test('two-headed advantage above ten is manual and adds no history outcome', async () => {
   const { saved, subject, context } = await controller(player(30,18));
-  saved.encounterId='twoheaded'; context.Math.random=()=>0;
+  saved.encounterId='twoheaded'; context._roll1d6=()=>1;
   subject.fight(); assert.equal(saved.history.length,1); assert.equal(saved.player.zhivot,18);
 });
 test('strength-phase victory ends octopus fight before any life dice', async () => {

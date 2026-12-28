@@ -5726,9 +5726,11 @@ for(const id of BOOK_IDS){
       check(!state().pendingFight&&state().player.zhivot===6&&state().history.length===1&&state().history[0].outcome==='win','Zorro resumed duel records one outcome');
     }finally{Math.random=random;}
   }
-  if(id===881){
-    const el=key=>document.getElementById('sim881-'+key),state=()=>app.currentPlaythrough().sim881;
-    const {ROSTER,ENCOUNTER_SETTINGS}=await import('REPO/public/js/battlesim/books/881/definition.js');
+  if(id===881||id===4837){
+    const el=key=>document.getElementById('sim'+id+'-'+key),state=()=>app.currentPlaythrough()['sim'+id];
+    const {ROSTER,ENCOUNTER_SETTINGS}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
+    check(!el('overlay').textContent.includes('battlesim'+id+'.'),'Cellar Dragon labels');
+    check(id===881 ? /[А-Яа-я]/.test(el('fight').textContent) : el('fight').textContent==='Fight','Cellar Dragon edition language');
     check(el('encounter-pick').options.length===18,'Cellar Dragon all database encounters');
     for(const spec of ROSTER){
       el('encounter-pick').value=spec.id;el('encounter-pick').dispatchEvent(new Event('change',{bubbles:true}));
@@ -5742,12 +5744,12 @@ for(const id of BOOK_IDS){
       check(state().history.at(-1).outcome==='win'&&!state().pendingFight,'Cellar Dragon equipment action follows loaded eligibility');
     }finally{delete settings.dagger;}
     try{
-      app.currentPlaythrough().sim881={encounterId:'wolfpack',swordId:'firfeld',player:{sila:5,izd:17},pendingFight:{version:2,strength:4,endurance:17,startingEndurance:30,rounds:7,killed:2,enemies:[],extension:{kept:true}},log:['saved'],history:[],extension:{preserved:true}};
+      app.currentPlaythrough()['sim'+id]={encounterId:'wolfpack',swordId:'firfeld',player:{sila:5,izd:17},pendingFight:{version:2,strength:4,endurance:17,startingEndurance:30,rounds:7,killed:2,enemies:[],extension:{kept:true}},log:['saved'],history:[],extension:{preserved:true}};
       const savedWolves=JSON.stringify(state());module.render();module.render();
       check(JSON.stringify(state())===savedWolves&&el('encounter-pick').disabled,'Cellar Dragon saved wolves render without resetting progress');
       Math.random=()=>.99;el('fight').click();
       check(!state().pendingFight&&state().player.sila===5&&state().player.izd===17&&state().history.length===1&&state().history[0].outcome==='win'&&state().extension.preserved,'Cellar Dragon saved two kills finish without recalculating strength or wounds');
-      app.currentPlaythrough().sim881={...structuredClone(state()),encounterId:'dwarf_knife',player:{sila:5,izd:9},pendingFight:{version:2,strength:5,endurance:9,startingEndurance:30,rounds:2,killed:0,enemies:[],extension:{kept:true}}};
+      app.currentPlaythrough()['sim'+id]={...structuredClone(state()),encounterId:'dwarf_knife',player:{sila:5,izd:9},pendingFight:{version:2,strength:5,endurance:9,startingEndurance:30,rounds:2,killed:0,enemies:[],extension:{kept:true}}};
       const savedKnife=JSON.stringify(state());module.render();module.render();check(JSON.stringify(state())===savedKnife,'Cellar Dragon saved knife duel render is inert');
       Math.random=()=>0;el('fight').click();
       check(state().pendingFight.rounds===258&&state().pendingFight.endurance===9&&state().pendingFight.strength===5&&state().pendingFight.extension.kept&&state().history.length===1,'Cellar Dragon saved knife misses retain rounds, endurance and extensions');
@@ -5755,16 +5757,18 @@ for(const id of BOOK_IDS){
       check(!state().pendingFight&&state().player.izd===9&&state().history.length===2&&state().history[1].outcome==='win','Cellar Dragon saved knife win records one outcome');
     }finally{Math.random=random;}
   }
-  if(id===877){
-    const el=key=>document.getElementById('sim877-'+key);
+  if(id===877||id===4834){
+    const el=key=>document.getElementById('sim'+id+'-'+key);
+    check(!el('overlay').textContent.includes('battlesim'+id+'.'),'Galactic Giant labels');
+    check(id===877 ? /[А-Яа-я]/.test(el('fight').textContent) : el('fight').textContent==='Fight','Galactic Giant edition language');
     check(el('encounter-pick').options.length===12,'Galactic Giant database catalog');
     el('player-sila').value='10';el('player-sila').dispatchEvent(new Event('change',{bubbles:true}));
     el('player-zhivot').value='18';el('player-zhivot').dispatchEvent(new Event('change',{bubbles:true}));
     el('encounter-pick').value='robotrak';el('encounter-pick').dispatchEvent(new Event('change',{bubbles:true}));
     el('fight').click();
-    const game=app.currentPlaythrough().sim877;
+    const game=app.currentPlaythrough()['sim'+id];
     check(game.player.zhivot===16&&game.history.at(-1).outcome==='draw','Galactic Giant source crab retreat');
-    const {ROSTER}=await import('REPO/public/js/battlesim/books/877/definition.js');
+    const {ROSTER}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
     for(const spec of ROSTER){
       el('encounter-pick').value=spec.id;el('encounter-pick').dispatchEvent(new Event('change',{bubbles:true}));
       check(el('flee-row').hidden===(spec.fleeBelowStrength===undefined),'Galactic Giant loaded flee eligibility '+spec.id);
@@ -5776,15 +5780,15 @@ for(const id of BOOK_IDS){
     }finally{delete crab.fleeBelowStrength;module.render();}
     const random=Math.random;
     try{
-      app.currentPlaythrough().sim877={encounterId:'goraoktopod',player:{sila:6,zhivot:7,esper:10},pendingDuel:{encounterId:'goraoktopod',state:{enemyStrength:6,enemyLife:7,rounds:10,legacyMarker:'keep'}},log:['saved'],history:[],extension:{preserved:true}};
-      const savedDuel=JSON.stringify(app.currentPlaythrough().sim877);module.render();module.render();
-      check(JSON.stringify(app.currentPlaythrough().sim877)===savedDuel&&el('encounter-pick').disabled,'Galactic Giant pending duel renders without changing remaining stats');
+      app.currentPlaythrough()['sim'+id]={encounterId:'goraoktopod',player:{sila:6,zhivot:7,esper:10},pendingDuel:{encounterId:'goraoktopod',state:{enemyStrength:6,enemyLife:7,rounds:10,legacyMarker:'keep'}},log:['saved'],history:[],extension:{preserved:true}};
+      const savedDuel=JSON.stringify(app.currentPlaythrough()['sim'+id]);module.render();module.render();
+      check(JSON.stringify(app.currentPlaythrough()['sim'+id])===savedDuel&&el('encounter-pick').disabled,'Galactic Giant pending duel renders without changing remaining stats');
       Math.random=()=>.4;el('fight').click();
-      const pending=app.currentPlaythrough().sim877;
+      const pending=app.currentPlaythrough()['sim'+id];
       check(pending.player.sila===6&&pending.player.zhivot===7&&pending.pendingDuel.state.enemyStrength===6&&pending.pendingDuel.state.enemyLife===7&&pending.pendingDuel.state.rounds===266&&pending.pendingDuel.state.legacyMarker==='keep'&&pending.extension.preserved&&pending.history.length===0,'Galactic Giant tied saved duel resumes original remaining stats and round count');
-      app.currentPlaythrough().sim877={encounterId:'invisiblerobot',player:{sila:9,zhivot:15,esper:10},pendingDuel:{encounterId:'invisiblerobot',state:{enemyStrength:8,enemyLife:null,rounds:4}},log:[],history:[],extension:{preserved:true}};
+      app.currentPlaythrough()['sim'+id]={encounterId:'invisiblerobot',player:{sila:9,zhivot:15,esper:10},pendingDuel:{encounterId:'invisiblerobot',state:{enemyStrength:8,enemyLife:null,rounds:4}},log:[],history:[],extension:{preserved:true}};
       module.render();el('flee').checked=true;el('fight').click();
-      const fled=app.currentPlaythrough().sim877;
+      const fled=app.currentPlaythrough()['sim'+id];
       check(!fled.pendingDuel&&fled.player.sila===9&&fled.player.zhivot===15&&fled.history.length===1&&fled.history[0].outcome==='draw'&&fled.extension.preserved,'Galactic Giant saved retreat retains wounds and records one continuation');
     }finally{Math.random=random;}
   }

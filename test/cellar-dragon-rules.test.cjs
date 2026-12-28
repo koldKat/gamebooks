@@ -2,7 +2,6 @@ const { readRosterDocument } = require('./helpers/roster-db.cjs');
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
-const { readFileSync: readSimulatorSource } = require('./client/battlesim/simulator-source.mjs');
 const path = require('node:path');
 const vm = require('node:vm');
 const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
@@ -16,11 +15,12 @@ async function subject() {
   const elements = Object.fromEntries(['dagger', 'poison', 'target', 'potion', 'knife-magic'].map(name => ['sim881-' + name, { value: name === 'target' ? '0' : '-1', checked: false }]));
   const context = vm.createContext({ currentPlaythrough: () => ({ sim881: saved }), saveState: () => {},
     document: { getElementById: id => elements[id] }, t: key => key, showAlert: () => {},
-    resolveCellarDragon, Math: Object.create(Math), createRosterLoader: (_id,_dataset,install)=>{
-      install(definition.ROSTER.map(row=>({...structuredClone(row),support:structuredClone(definition.ENCOUNTER_SETTINGS[row.id])}))); return async()=>{};
-    } });
-  const code = readSimulatorSource(path.join(__dirname, '../public/js/battlesim/battlesim881.js'), 'utf8').replace(/^import .*;$/gm, '').replace(/^export /gm, '');
-  vm.runInContext(code + '\n_renderAll=()=>{};globalThis.subject={data:_data,fight:_fight,roster:ROSTER};', context);
+    resolveCellarDragon, Math: Object.create(Math), edition: definition });
+  const code = ['books/881/state.js', 'books/881/combat.js', 'engines/cellar-dragon/panel.js']
+    .map(file => read('public/js/battlesim/' + file).replace(/^import .*;$/gm, '').replace(/^export /gm, ''))
+    .join('\n').replace('return { init, render, setVisible };',
+      '_renderAll=()=>{}; return {data:_data,fight:_fight,roster:edition.ROSTER};');
+  vm.runInContext(code + '\nglobalThis.subject = createCellarPanel(edition);', context);
   return { saved, context, elements, ...context.subject,
     resolve: (encounter,player,options,previous,roll,limit)=>resolveCellarDragon(encounter,player,{encounterSettings:definition.ENCOUNTER_SETTINGS[encounter.id],...options},previous,roll,limit) };
 }

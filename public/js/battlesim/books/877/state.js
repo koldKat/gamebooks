@@ -1,20 +1,20 @@
 // Saved-state access and compatibility; UI and persistence callbacks are injected.
-export function createState(getContext) {
+export function createState(getContext, stateKey = 'sim877') {
 // BEGIN EXTRACTED RULES
 function _data() {
   const { currentPlaythrough } = getContext();
 
   const pt = currentPlaythrough();
   if (!pt) return null;
-  if (!pt.sim877) {
-    pt.sim877 = {
+  if (!pt[stateKey]) {
+    pt[stateKey] = {
       encounterId: 'robotrak',
       player: { sila: 8, zhivot: 15, esper: 10 },
       log: [],
       history: [],
     };
   }
-  const d = pt.sim877;
+  const d = pt[stateKey];
   if (!d.encounterId) d.encounterId = 'robotrak';
   if (!d.player) d.player = { sila: 8, zhivot: 15, esper: 10 };
   if (typeof d.player.sila !== 'number') d.player.sila = 8;

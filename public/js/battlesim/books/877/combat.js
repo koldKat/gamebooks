@@ -1,5 +1,5 @@
 // Combat rules and resolution; UI and persistence callbacks are injected.
-export function createCombat(getContext) {
+export function createCombat(getContext, prefix = 'battlesim877') {
 // BEGIN EXTRACTED RULES
 function _roll1d6() {
  return 1 + Math.floor(Math.random() * 6); }
@@ -22,7 +22,7 @@ function _fight() {
   const d = _data();
   if (!d) return;
   const enc = _encounter(d.encounterId);
-  if (d.player.zhivot < 3) { showAlert(t('battlesim877.log.dead')); return; }
+  if (d.player.zhivot < 3) { showAlert(t(prefix + '.log.dead')); return; }
   const before = { ...d.player };
   const res = resolveGalacticEncounter(enc, d.player, d.pendingDuel?.state, _isFleeRequested(), _roll1d6);
   if (res.cost && res.cost.zhivot) d.player.zhivot = Math.max(0, d.player.zhivot - res.cost.zhivot);
@@ -31,8 +31,8 @@ function _fight() {
   if (res.pending) d.pendingDuel = { encounterId: d.encounterId, state: res.pending };
   else delete d.pendingDuel;
 
-  _appendLog(d, t('battlesim877.log.header', { name: t(enc.nameKey) }));
-  _appendLog(d, t(`battlesim877.log.${res.key}`, {
+  _appendLog(d, t(prefix + '.log.header', { name: t(enc.nameKey) }));
+  _appendLog(d, t(`${prefix}.log.${res.key}`, {
     sila: before.sila, zhivot: before.zhivot, esper: before.esper,
     lifeLost: (res.cost && res.cost.zhivot) || 0,
     rounds: res.rounds || 0,
@@ -44,10 +44,10 @@ function _fight() {
     _renderAll();
     return;
   }
-  if (d.player.zhivot < 3) _appendLog(d, t('battlesim877.log.dead'));
-  else if (res.outcome === 'win') _appendLog(d, t('battlesim877.log.win_footer', { trophy: SVG_TROPHY, section: res.section }));
-  else if (res.outcome === 'loss') _appendLog(d, t('battlesim877.log.loss_footer', { skull: SVG_SKULL, section: res.section }));
-  else _appendLog(d, t('battlesim877.log.draw_footer', { section: res.section }));
+  if (d.player.zhivot < 3) _appendLog(d, t(prefix + '.log.dead'));
+  else if (res.outcome === 'win') _appendLog(d, t(prefix + '.log.win_footer', { trophy: SVG_TROPHY, section: res.section }));
+  else if (res.outcome === 'loss') _appendLog(d, t(prefix + '.log.loss_footer', { skull: SVG_SKULL, section: res.section }));
+  else _appendLog(d, t(prefix + '.log.draw_footer', { section: res.section }));
 
   _recordOutcome(d, res.outcome);
   saveState();
@@ -61,7 +61,7 @@ function _rollSila() {
   if (!d) return;
   if (d.pendingDuel) return;
   d.player.sila = _roll2d6() + 6;
-  _appendLog(d, t('battlesim877.log.rolled_sila', { value: d.player.sila }));
+  _appendLog(d, t(prefix + '.log.rolled_sila', { value: d.player.sila }));
   saveState();
   _renderAll();
 }
@@ -73,7 +73,7 @@ function _rollZhivot() {
   if (!d) return;
   if (d.pendingDuel) return;
   d.player.zhivot = _roll1d6() + 12;
-  _appendLog(d, t('battlesim877.log.rolled_zhivot', { value: d.player.zhivot }));
+  _appendLog(d, t(prefix + '.log.rolled_zhivot', { value: d.player.zhivot }));
   saveState();
   _renderAll();
 }
@@ -85,7 +85,7 @@ function _rollEsper() {
   if (!d) return;
   if (d.pendingDuel) return;
   d.player.esper = _roll3d6();
-  _appendLog(d, t('battlesim877.log.rolled_esper', { value: d.player.esper }));
+  _appendLog(d, t(prefix + '.log.rolled_esper', { value: d.player.esper }));
   saveState();
   _renderAll();
 }
