@@ -1214,11 +1214,11 @@
           <span id="cover-tooltip-size-value">100%</span>
           <button type="button" id="cover-tooltip-size-inc">+</button>
         </div>
+        <label class="cover-tooltip-bold-option">
+          <input type="checkbox" id="cover-tooltip-bold-cb">
+          <span data-i18n="settings.bold">Bold</span>
+        </label>
       </div>
-      <label class="cover-tooltip-settings-row">
-        <input type="checkbox" id="cover-tooltip-bold-cb">
-        <span data-i18n="settings.bold">Bold</span>
-      </label>
       <div id="cover-tooltip-settings-preview-frame">
         <div id="cover-tooltip-settings-preview" data-i18n="settings.preview_title">Preview Title</div>
       </div>
@@ -1231,19 +1231,26 @@
           </label>
         </div>
       </fieldset>
+      <div class="cover-tooltip-settings-title" data-i18n="settings.covers">Covers</div>
       <label class="cover-tooltip-settings-row">
         <input type="checkbox" id="hide-nsfw-books-cb" checked>
         <span data-i18n="settings.hide_nsfw_covers">Hide NSFW covers</span>
       </label>
       <div class="cover-tooltip-settings-title" data-i18n="settings.feed">Feed</div>
-      <label class="cover-tooltip-settings-row">
-        <input type="checkbox" id="feed-day-covers-cb">
-        <span data-i18n="settings.feed_covers">Show covers in feed</span>
-      </label>
-      <label class="cover-tooltip-settings-row">
-        <input type="checkbox" id="feed-glass-cards-cb">
-        <span data-i18n="settings.transparent_day_cards">Transparent background for day cards</span>
-      </label>
+      <div class="tracker-setting-row">
+        <label class="cover-tooltip-settings-row" data-i18n-tooltip="settings.feed_covers_tip">
+          <input type="checkbox" id="feed-day-covers-cb">
+          <span data-i18n="settings.feed_covers">Show covers in feed</span>
+        </label>
+        <button type="button" class="tracker-setting-help" aria-label="About feed covers" aria-expanded="false" data-tooltip-tap data-tooltip-focus data-i18n-tooltip="settings.feed_covers_tip">?</button>
+      </div>
+      <div class="tracker-setting-row">
+        <label class="cover-tooltip-settings-row" data-i18n-tooltip="settings.transparent_day_cards_tip">
+          <input type="checkbox" id="feed-glass-cards-cb">
+          <span data-i18n="settings.transparent_day_cards">Transparent background for day cards</span>
+        </label>
+        <button type="button" class="tracker-setting-help" aria-label="About transparent day cards" aria-expanded="false" data-tooltip-tap data-tooltip-focus data-i18n-tooltip="settings.transparent_day_cards_tip">?</button>
+      </div>
       <div class="cover-tooltip-settings-title" data-i18n="settings.background">Background</div>
       <label class="cover-tooltip-settings-row">
         <input type="radio" name="cover-rotation-source" id="cover-rotation-source-public" value="public">
@@ -1253,25 +1260,27 @@
         <input type="radio" name="cover-rotation-source" id="cover-rotation-source-mine" value="mine">
         <span data-i18n="settings.rotate_my_covers">Rotate only my books covers</span>
       </label>
-      <div id="cover-rotation-settings-preview-frame">
-        <div class="cover-rotation-settings-preview-label" data-i18n="settings.current_source">Current source</div>
-        <div id="cover-rotation-settings-preview" data-i18n="covers.all_public_covers">All public covers</div>
-      </div>
       <div class="cover-tooltip-settings-title" data-i18n="settings.performance">Performance</div>
-      <label class="cover-tooltip-settings-row">
-        <input type="checkbox" id="disable-floaties-cb">
-        <span data-i18n="settings.disable_floaties">Disable floaties</span>
-      </label>
-      <label class="cover-tooltip-settings-row">
-        <input type="checkbox" id="seasonal-events-cb">
-        <span data-i18n="settings.seasonal_events">Disable seasonal sprites</span>
-      </label>
+      <div class="tracker-setting-row">
+        <label class="cover-tooltip-settings-row" data-i18n-tooltip="settings.disable_floaties_tip">
+          <input type="checkbox" id="disable-floaties-cb">
+          <span data-i18n="settings.disable_floaties">Disable floaties</span>
+        </label>
+        <button type="button" class="tracker-setting-help" aria-label="About floaties" aria-expanded="false" data-tooltip-tap data-tooltip-focus data-i18n-tooltip="settings.disable_floaties_tip">?</button>
+      </div>
+      <div class="tracker-setting-row">
+        <label class="cover-tooltip-settings-row" data-i18n-tooltip="settings.seasonal_events_tip">
+          <input type="checkbox" id="seasonal-events-cb">
+          <span data-i18n="settings.seasonal_events">Disable seasonal sprites</span>
+        </label>
+        <button type="button" class="tracker-setting-help" aria-label="About seasonal sprites" aria-expanded="false" data-tooltip-tap data-tooltip-focus data-i18n-tooltip="settings.seasonal_events_tip">?</button>
+      </div>
       <div class="tracker-setting-row">
         <label class="cover-tooltip-settings-row" data-i18n-tooltip="settings.simplify_tracker_tip" data-tooltip-wrap="wide">
           <input type="checkbox" id="simplify-tracker-cb">
           <span data-i18n="settings.simplify_tracker">Simplify the tracker</span>
         </label>
-        <button type="button" class="tracker-setting-help" aria-label="About simplified tracker mode" aria-expanded="false" data-tooltip-tap data-tooltip-wrap="wide" data-i18n-tooltip="settings.simplify_tracker_tip">?</button>
+        <button type="button" class="tracker-setting-help" aria-label="About simplified tracker mode" aria-expanded="false" data-tooltip-tap data-tooltip-focus data-tooltip-wrap="wide" data-i18n-tooltip="settings.simplify_tracker_tip">?</button>
       </div>
       <div class="cover-tooltip-settings-hint" data-i18n="settings.shortcut_hint">Ctrl+Y to toggle this</div>
     </div>

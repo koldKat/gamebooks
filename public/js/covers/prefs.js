@@ -1,5 +1,5 @@
 import { _setCoverFavoritesFromPrefs, _coverTooltipTitlePercent, selectedCoverLanguages, syncCoverLanguageSettings } from './filters.js';
-import { _effectiveLandingCoverSource, _landingCoverPool, _resetLandingCoverQueue, _rotateLandingCover, _startLandingCoverRotation, _stopLandingCoverRotation, refreshLandingCoverVisibility } from './background.js';
+import { _landingCoverPool, _resetLandingCoverQueue, _rotateLandingCover, _startLandingCoverRotation, _stopLandingCoverRotation, refreshLandingCoverVisibility } from './background.js';
 import { coversState } from './state.js';
 import { _refreshCoversDisplay } from './grid.js';
 import { getToken } from '../core/state.js';
@@ -84,14 +84,11 @@ export function _applyLandingCoverSourcePrefs() {
   localStorage.setItem('landing-cover-source', coversState._landingCoverSource);
   const publicRadio = document.getElementById('cover-rotation-source-public');
   const mineRadio = document.getElementById('cover-rotation-source-mine');
-  const preview = document.getElementById('cover-rotation-settings-preview');
-  const effective = _effectiveLandingCoverSource();
   if (publicRadio) publicRadio.checked = coversState._landingCoverSource === 'public';
   if (mineRadio) {
     mineRadio.checked = coversState._landingCoverSource === 'mine';
     mineRadio.disabled = !getToken();
   }
-  if (preview) preview.textContent = effective === 'mine' ? t('covers.my_books_covers') : t('covers.all_public_covers');
 }
 
 export function _persistLandingCoverSourcePref() {

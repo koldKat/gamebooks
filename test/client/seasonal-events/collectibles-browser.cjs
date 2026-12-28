@@ -41,7 +41,7 @@ const gift=indexHtml.match(/<button id="collectibles-btn"[\s\S]*?<\/button>/)[0]
 if(!indexHtml.includes(gift+'\n              <button id="notif-btn"'))throw Error('Companions belongs before notifications on desktop');
 const header=indexHtml.slice(indexHtml.indexOf('<div id="app-banner">'),indexHtml.indexOf('<div id="books-tip-bar">'));
 const trackerPanels=[...indexHtml.matchAll(/<template data-tracker-panel="(?!lucky-coin)[^"]+"[\s\S]*?<\/template>/g)].map(match=>match[0]).join('');
-const trackerSetting=indexHtml.match(/<div class="tracker-setting-row">[\s\S]*?<\/div>/)[0];
+const trackerSetting=indexHtml.match(/<div class="tracker-setting-row">[\s\S]*?<\/div>/g).join('');
 const html=`<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/css/layouts/landing.css"><link rel="stylesheet" href="/css/layouts/responsive.css"><link rel="stylesheet" href="/css/seasonal/events.css"><link rel="stylesheet" href="/css/components/collectibles.css"><link rel="stylesheet" href="/css/components/reward-float.css"><link rel="stylesheet" href="/css/components/tooltip.css"><style>body{background:#141d29;color:#ccc;font:14px sans-serif;margin:18px}#landing-wrapper{position:static;display:block}#rubies-display{position:fixed;right:18px;bottom:18px}</style>
 <link rel="stylesheet" href="/css/components/shop.css">
 <div id="landing-wrapper">${header}</div><button id="shop-btn" class="shop-btn">Gold Shop</button><button id="rubies-display"></button><section hidden>${trackerPanels}</section>${trackerSetting}<div id="reward-float-layer" aria-hidden="true"></div>
@@ -361,7 +361,21 @@ const selector='.books-currencies, #books-app-xp-panel, #books-xp-summary, #play
 check(!document.querySelector(selector),'saved simple mode does not mount tracker panels at startup');
 applyTranslations();
 const simpleSetting=document.getElementById('simplify-tracker-cb');
-const simpleHelp=document.querySelector('.tracker-setting-help');
+for (const [id, explanation] of [
+  ['feed-day-covers-cb', 'stack of book covers'],
+  ['feed-glass-cards-cb', 'page background'],
+  ['disable-floaties-cb', 'floating reward messages'],
+  ['seasonal-events-cb', 'seasonal events'],
+]) {
+  const setting=document.getElementById(id);
+  const help=setting.closest('.tracker-setting-row').querySelector('.tracker-setting-help');
+  const before=setting.checked;
+  help.click();
+  check(document.querySelector('#app-tooltip').textContent.includes(explanation),id+' explains the setting');
+  help.click();
+  check(setting.checked===before,id+' help leaves the setting unchanged');
+}
+const simpleHelp=document.querySelector('.tracker-setting-help[data-i18n-tooltip="settings.simplify_tracker_tip"]');
 simpleHelp.click();
 check(document.querySelector('#app-tooltip').textContent.includes('Progress continues in the background'),'help shows the themed explanation on tap');
 simpleHelp.click();

@@ -188,11 +188,12 @@
   {
     "id": "three-kings-day",
     "title": "Three Kings Day event active",
-    "description": "2x XP for sharing runs and rating books, anthologies, and series.",
+    "description": "5x XP for sharing runs. 2x XP for rating books, anthologies, and series.",
     "start": 105,
     "end": 107,
     "day": 106,
     "xpMultiplier": 2,
+    "xpMultipliers": { "share_run": 5 },
     "xpEvents": ["share_run", "rate_book", "rate_series"]
   },
   {

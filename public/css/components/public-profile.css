@@ -822,9 +822,6 @@ a.book-modal-child-row {
   text-decoration: none;
   cursor: pointer;
 }
-.feed-anthology-tag:hover {
-  background: rgba(167, 139, 250, 0.2);
-}
 .feed-series-tag {
   font-size: 0.72rem;
   color: #f5a623;
@@ -1222,8 +1219,8 @@ a.feed-series-tag:is(:hover, :focus-visible) {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.feed-book-btn:hover {
-  color: #f5a623;
+.feed-book-btn:is(:hover, :focus-visible) {
+  color: #ffeb66;
 }
 .feed-book.feed-anthology-pill,
 .feed-book-btn.feed-anthology-pill {
@@ -1237,9 +1234,11 @@ a.feed-series-tag:is(:hover, :focus-visible) {
   padding: 0 0.35rem;
   text-decoration: none;
 }
-.feed-book-btn.feed-anthology-pill:hover {
-  background: rgba(167, 139, 250, 0.2);
-  color: #a78bfa;
+a.feed-anthology-tag:is(:hover, :focus-visible),
+.feed-book-btn.feed-anthology-pill:is(:hover, :focus-visible) {
+  color: #e9ddff;
+  background-color: #49356e;
+  border-color: #b398ff;
 }
 
 /* Feed image preview */

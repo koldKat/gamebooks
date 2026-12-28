@@ -11,7 +11,7 @@ const WIN_XP_EVENTS = ['win_run', 'first_win', 'first_win_ow', 'battlesim_win', 
 
 test('winter festival boosts apply only to their configured actions', () => {
   for (const [day, bonuses] of [
-    ['2027-01-06', { share_run: 2, rate_book: 2, rate_series: 2 }],
+    ['2027-01-06', { share_run: 5, rate_book: 2, rate_series: 2 }],
     ['2027-01-14', { mark_battle: 5, set_color: 2, set_shape: 2 }],
     ['2027-01-17', { run_depth: 2, create_party: 2, join_party: 2 }],
     ['2027-02-06', { lucky_coin_claim: 5, add_to_library: 2 }],

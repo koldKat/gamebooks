@@ -5695,10 +5695,40 @@ for(const id of BOOK_IDS){
       }
     }finally{Math.random=random;}
   }
-  if(id===882){
-    const el=key=>document.getElementById('sim882-'+key),state=()=>app.currentPlaythrough().sim882;
-    const {ROSTER,PLAYER_DEFAULTS,ENCOUNTER_SETTINGS}=await import('REPO/public/js/battlesim/books/882/definition.js');
+  if(id===895||id===4842){
+    const el=key=>document.getElementById('sim'+id+'-'+key);
+    const edition=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
+    check(!el('overlay').textContent.includes('battlesim'+id+'.'),'Mountain of Death translated controls');
+    check(id===895 ? /[А-Яа-я]/.test(el('start').textContent) : el('start').textContent==='Start','Mountain of Death edition language');
+    check(edition.ENCOUNTERS.length===47&&edition.OPPONENT_PRESETS.length===135,'Mountain of Death database roster');
+    el('encounter').value='35';el('encounter').dispatchEvent(new Event('change',{bubbles:true}));
+    el('skill').value='10';
+    el('manual').checked=true;el('manual').dispatchEvent(new Event('change',{bubbles:true}));
+    el('playerRoll').value='1';el('enemyRoll').value='6';
+    el('start').click(); el('round').click();
+    const duel=app.currentPlaythrough()['sim'+id]?.fight;
+    check(duel?.round===1&&duel.enemies[0].stamina===17&&!duel.outcome,'Mountain of Death dragon exchange');
+    check(!app.currentPlaythrough()['sim'+(id===895?4842:895)],'Mountain of Death saves are edition-specific');
+  }
+  if(id===891||id===4839){
+    const el=key=>document.getElementById('sim'+id+'-'+key);
+    const edition=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
+    check(!el('overlay').textContent.includes('battlesim'+id+'.'),'Cybernetic Wars translated controls');
+    check(id===891 ? /[А-Яа-я]/.test(el('start').textContent) : el('start').textContent==='Start','Cybernetic Wars edition language');
+    check(edition.EASY_PRESETS.length===12&&edition.HARD_PRESETS.length===29,'Cybernetic Wars database units');
+    const manual=el('manual');manual.checked=true;manual.dispatchEvent(new Event('change',{bubbles:true}));
+    el('playerChance').value='12';el('enemyChance').value='1';
+    el('start').click(); el('exchange').click();
+    const duel=app.currentPlaythrough()['sim'+id]?.fight;
+    check(duel?.exchanges===1&&duel.enemy.hp===34&&!duel.outcome,'Cybernetic Wars single exchange');
+    check(!app.currentPlaythrough()['sim'+(id===891?4839:891)],'Cybernetic Wars saves are edition-specific');
+  }
+  if(id===882||id===4838){
+    const el=key=>document.getElementById('sim'+id+'-'+key),state=()=>app.currentPlaythrough()['sim'+id];
+    const {ROSTER,PLAYER_DEFAULTS,ENCOUNTER_SETTINGS}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
     const core=await import('REPO/public/js/battlesim/engines/zorro.js');
+    check(!el('overlay').textContent.includes('battlesim'+id+'.'),'Zorro labels');
+    check(id===882 ? /[А-Яа-я]/.test(el('fight').textContent) : el('fight').textContent==='Fight','Zorro edition language');
     check(el('encounter-pick').options.length===21,'Zorro all base and derived database encounters');
     check(JSON.stringify(ROSTER.slice(-3).map(row=>row.enemies.length))==='[5,4,3]','Zorro derived village groups keep original order');
     check(JSON.stringify([...el('prior-damage').options].map(row=>Number(row.value)))==='[0,4,6]','Zorro prior damage options follow metadata');
@@ -5715,7 +5745,7 @@ for(const id of BOOK_IDS){
     const player={...PLAYER_DEFAULTS,pronizvasht:5,sechasht:4,blok:3,fint:5,trikove:5,zhivot:30},spec=ROSTER.find(row=>row.id==='romero_duel');
     const pending=core.startZorroFight(player,spec);
     Object.assign(pending,{turn:false,rounds:4,playerLife:17,playerInterrupts:2,enemyInterrupts:0,extension:{kept:true}});pending.enemies[0].life=12;
-    app.currentPlaythrough().sim882={encounterId:spec.id,player:{...player,zhivot:17},pendingFight:pending,log:['saved'],history:[],extension:{preserved:true}};
+    app.currentPlaythrough()['sim'+id]={encounterId:spec.id,player:{...player,zhivot:17},pendingFight:pending,log:['saved'],history:[],extension:{preserved:true}};
     const saved=JSON.stringify(state());module.render();module.render();
     check(JSON.stringify(state())===saved&&!el('interrupt').hidden,'Zorro saved interruption renders without changing life or counters');
     const random=Math.random;

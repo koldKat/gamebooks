@@ -2,7 +2,6 @@ const { readRosterDocument } = require('./helpers/roster-db.cjs');
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
-const { readFileSync: readSimulatorSource } = require('./client/battlesim/simulator-source.mjs');
 const vm = require('node:vm');
 const read = p => fs.readFileSync(require('node:path').join(__dirname, '..', p), 'utf8');
 const engine = import('data:text/javascript;base64,' + Buffer.from(read('public/js/battlesim/engines/zorro.js')).toString('base64'));
@@ -108,12 +107,17 @@ test('legacy controller opens without modifying saved character or history', asy
   const definition=await import('../public/js/battlesim/books/882/definition.js');
   await definition.loadRoster(async()=>({ok:true,json:async()=>readRosterDocument(882).enemies}));
   const saved = { encounterId: 'galdos_mounted', player: { zhivot: 19 }, history: [{ outcome: 'win' }], log: ['old'] };
-  const context = vm.createContext({ currentPlaythrough: () => ({ sim882: saved }), startZorroFight, advanceZorroFight,
-    createRosterLoader:(_id,_dataset,install)=>{
-      const seed=readRosterDocument(882);
-      install([...new Map(seed.enemies.map(row=>[row.stats.entryIndex,row.stats.entry])).values()]);return async()=>{};
-    } });
-  vm.runInContext(readSimulatorSource(require('node:path').join(__dirname, '../public/js/battlesim/battlesim882.js'), 'utf8').replace(/^import .*;$/gm, '').replace(/^export /gm, '') + '\nglobalThis.audit={data:_data,roster:ROSTER};', context);
+  const context = vm.createContext({ startZorroFight, advanceZorroFight,
+    edition: definition, ALL_PANEL_OVERLAY_IDS: [], currentPlaythrough: () => ({ sim882: saved }) });
+  // No DOM actions are needed to open an existing fight.
+  for (const key of ['escapeHtml', 'getPlayBtnRow', 'registerPanelShortcut', 'saveState', 'shortcutLabel', 'showAlert', 't']) {
+    context[key] = () => { throw Error('Unexpected UI access ' + key); };
+  }
+  const code = ['books/882/state.js', 'books/882/combat.js', 'engines/masked-avenger/panel.js']
+    .map(file => read('public/js/battlesim/' + file).replace(/^import .*;$/gm, '').replace(/^export /gm, ''))
+    .join('\n').replace('return { init, render, setVisible };',
+      'return {data:_data,roster:edition.ROSTER};');
+  vm.runInContext(code + '\nglobalThis.audit = createZorroPanel(edition);', context);
   const old = JSON.stringify(saved); context.audit.data(); assert.equal(JSON.stringify(saved), old);
   const roster = context.audit.roster;
   assert.equal(roster.find(e => e.id === 'galdos_mounted').enemy.sechasht, 5);

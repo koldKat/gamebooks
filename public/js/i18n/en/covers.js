@@ -24,8 +24,6 @@ export default {
 
     'covers.remove_from_favorites': 'Remove from favorites',
     'covers.add_to_favorites': 'Add to favorites',
-    'covers.my_books_covers': 'My books covers',
-    'covers.all_public_covers': 'All public covers',
     'covers.languages': 'Languages',
     'covers.all_languages': 'All',
     'covers.rating_filter': 'Ratings',

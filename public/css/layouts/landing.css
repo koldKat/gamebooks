@@ -541,6 +541,15 @@ body.cover-tooltip-title-bold #cover-preview-popup-title {
 .cover-tooltip-settings-row--size {
   justify-content: space-between;
 }
+.cover-tooltip-bold-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  cursor: pointer;
+}
+.cover-tooltip-bold-option input {
+  margin: 0;
+}
 .cover-tooltip-settings-row input {
   accent-color: #f5a623;
 }
@@ -554,14 +563,18 @@ body.cover-tooltip-title-bold #cover-preview-popup-title {
   margin-bottom: 0;
 }
 .tracker-setting-help {
-  width: 1.2rem;
-  height: 1.2rem;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
   padding: 0;
   border: 1px solid #536173;
   border-radius: 50%;
   background: #273342;
   color: #e5e7eb;
   font: inherit;
+  font-size: 0.72rem;
   line-height: 1;
   cursor: pointer;
 }
@@ -599,36 +612,15 @@ body.cover-tooltip-title-bold #cover-preview-popup-title {
   background: #0f172a;
   overflow: hidden;
 }
-#cover-rotation-settings-preview-frame {
-  margin-top: 0.18rem;
-  border: 1px solid #374151;
-  border-radius: 6px;
-  background: #0f172a;
-  overflow: hidden;
-  padding: 0.3rem 0.6rem;
-}
 #cover-tooltip-settings-preview {
   padding-block: 0.12rem;
 }
 #cover-tooltip-settings-preview-frame + .cover-language-settings,
-#cover-rotation-settings-preview-frame + .cover-tooltip-settings-title {
+.cover-language-settings + .cover-tooltip-settings-title {
   margin-top: 0.24rem;
 }
 body.cover-tooltip-title-bold #cover-tooltip-settings-preview {
   font-weight: 700;
-}
-.cover-rotation-settings-preview-label {
-  font-size: 0.7rem;
-  color: #9ca3af;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin-bottom: 0.1rem;
-}
-#cover-rotation-settings-preview {
-  font-size: 0.84rem;
-  color: #f5a623;
-  font-weight: 700;
-  line-height: 1.25;
 }
 .cover-tooltip-settings-hint {
   margin-top: 0.18rem;
