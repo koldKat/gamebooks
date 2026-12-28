@@ -62,7 +62,7 @@ test('reopening after reader discovery does not walk into an unmapped destinatio
     nodeColor: () => ({ background: '#606060', border: '#404040' }),
     computeOutcomes: () => ({}),
     escapeHtml: String, sectionLabel: value => value,
-    currentBookId: 1, CHOICES_PULSE_THRESHOLD: 3, t: key => key,
+    currentBookId: 1, COLORS: { deathOutline: { border: "#f00" } }, t: key => key,
   });
   const load = file => vm.runInContext(readFileSync(new URL(`../../../public/js/${file}.js`, import.meta.url), 'utf8')
     .replace(/^import .*;$/gm, '').replace(/^export /gm, ''), context);

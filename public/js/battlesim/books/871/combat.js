@@ -1,5 +1,5 @@
 // Combat rules and resolution; UI and persistence callbacks are injected.
-export function createCombat(getContext) {
+export function createCombat(getContext, prefix = 'battlesim871') {
 // BEGIN EXTRACTED RULES
 function _rival(id) {
   const { ROSTER } = getContext();
@@ -31,13 +31,13 @@ function _checkEnd(d) {
 
   if (_enemyDead(d)) {
     d.over = true; d.winner = 'player';
-    _appendLog(d, t('battlesim871.log.defeated', { trophy: SVG_TROPHY, name: _enemyName(d) }));
+    _appendLog(d, t(prefix + '.log.defeated', { trophy: SVG_TROPHY, name: _enemyName(d) }));
     _recordOutcome(d, 'win');
     return true;
   }
   if (_playerDead(d)) {
     d.over = true; d.winner = 'enemy';
-    _appendLog(d, t('battlesim871.log.fallen', { skull: SVG_SKULL }));
+    _appendLog(d, t(prefix + '.log.fallen', { skull: SVG_SKULL }));
     _recordOutcome(d, 'loss');
     return true;
   }
@@ -54,14 +54,14 @@ function _round() {
     const events = ringlasRound(d, _d2);
     const lines = events.map(event => {
       const key = event.actor === 'horse' ? 'horse_' : event.actor === 'ally' ? 'ally_' : event.actor === 'allyEnemy' ? 'ally_enemy_' : event.actor + '_';
-      return t('battlesim871.log.' + key + (event.hit ? 'hit' : 'miss'), event);
+      return t(prefix + '.log.' + key + (event.hit ? 'hit' : 'miss'), event);
     });
     if (lines.length) _appendLog(d, lines.join(' '));
     if (d.over) {
-      _appendLog(d, d.winner === 'player' ? t('battlesim871.log.defeated', { trophy: SVG_TROPHY, name: _enemyName(d) }) : t('battlesim871.log.fallen', { skull: SVG_SKULL }));
+      _appendLog(d, d.winner === 'player' ? t(prefix + '.log.defeated', { trophy: SVG_TROPHY, name: _enemyName(d) }) : t(prefix + '.log.fallen', { skull: SVG_SKULL }));
       _recordOutcome(d, d.winner === 'player' ? 'win' : 'loss');
     } else if (d.pausedSection) {
-      _appendLog(d, t('battlesim871.status.paused', { section: d.pausedSection }));
+      _appendLog(d, t(prefix + '.status.paused', { section: d.pausedSection }));
     }
     saveState();
     _renderAll();
@@ -73,16 +73,16 @@ function _round() {
   const playerRoll = _d2() + d.playerBonus;
   if (playerRoll > d.enemyTarget) {
     d.enemyStamina = Math.max(0, d.enemyStamina - 1);
-    msg += t('battlesim871.log.player_hit', { roll: playerRoll, target: d.enemyTarget, stamina: d.enemyStamina });
+    msg += t(prefix + '.log.player_hit', { roll: playerRoll, target: d.enemyTarget, stamina: d.enemyStamina });
   } else {
-    msg += t('battlesim871.log.player_miss', { roll: playerRoll, target: d.enemyTarget });
+    msg += t(prefix + '.log.player_miss', { roll: playerRoll, target: d.enemyTarget });
   }
 
   if (d.multi && !_enemyDead(d)) {
     const horseRoll = _d2();
     if (horseRoll < d.enemyTarget) {
       d.enemyStamina = Math.max(0, d.enemyStamina - 2);
-      msg += ' ' + t('battlesim871.log.horse_hit', { roll: horseRoll, stamina: d.enemyStamina });
+      msg += ' ' + t(prefix + '.log.horse_hit', { roll: horseRoll, stamina: d.enemyStamina });
     }
   }
 
@@ -90,9 +90,9 @@ function _round() {
     const enemyRoll = _d2() - d.enemyPenalty;
     if (enemyRoll < d.playerTarget) {
       d.playerStamina = Math.max(0, d.playerStamina - 1);
-      msg += ' ' + t('battlesim871.log.enemy_hit', { roll: enemyRoll, target: d.playerTarget, stamina: d.playerStamina });
+      msg += ' ' + t(prefix + '.log.enemy_hit', { roll: enemyRoll, target: d.playerTarget, stamina: d.playerStamina });
     } else {
-      msg += ' ' + t('battlesim871.log.enemy_miss', { roll: enemyRoll, target: d.playerTarget });
+      msg += ' ' + t(prefix + '.log.enemy_miss', { roll: enemyRoll, target: d.playerTarget });
     }
   }
 
@@ -113,9 +113,9 @@ function _startBattle() {
     _renderAll();
     return;
   }
-  if (d.log.length) _appendLog(d, t('battlesim871.log.reset_sep'));
-  _appendLog(d, t('battlesim871.log.start', { name: _enemyName(d) }));
-  if (d.fightMulti || r.playerBonus && d.simautBonus !== false) _appendLog(d, t('battlesim871.log.player_bonus', { n: d.fightMulti ? 5 : r.playerBonus }));
+  if (d.log.length) _appendLog(d, t(prefix + '.log.reset_sep'));
+  _appendLog(d, t(prefix + '.log.start', { name: _enemyName(d) }));
+  if (d.fightMulti || r.playerBonus && d.simautBonus !== false) _appendLog(d, t(prefix + '.log.player_bonus', { n: d.fightMulti ? 5 : r.playerBonus }));
   saveState();
   _renderAll();
 }

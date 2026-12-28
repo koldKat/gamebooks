@@ -122,7 +122,6 @@ function getUserPrefs(userId, { withDefaults = true } = {}) {
   let prefs;
   try { prefs = JSON.parse(row?.ui_prefs || 'null'); } catch {}
   if (!prefs || typeof prefs !== 'object' || Array.isArray(prefs)) prefs = {};
-  prefs.reduceMotion = '1';
   delete prefs.hideCyrillicCovers;
   delete prefs.coverDisplayLanguageDefaults;
   const languages = normalizeCoverLanguages(prefs.coverDisplayLanguages);
@@ -137,7 +136,7 @@ function getUserPrefs(userId, { withDefaults = true } = {}) {
 }
 
 function setUserPrefs(userId, prefs) {
-  db.prepare('UPDATE users SET ui_prefs = ? WHERE id = ?').run(JSON.stringify({ ...prefs, reduceMotion: '1' }), userId);
+  db.prepare('UPDATE users SET ui_prefs = ? WHERE id = ?').run(JSON.stringify(prefs), userId);
 }
 
 async function createUser(username, password, email, { country } = {}) {
@@ -150,8 +149,8 @@ async function createUser(username, password, email, { country } = {}) {
   const detectedCountry = /^[A-Z]{2}$/.test(countryCode) && !['XX', 'ZZ'].includes(countryCode) ? countryCode : null;
   try {
     const result = db.prepare(
-      'INSERT INTO users (username, password_hash, salt, email, join_template_id, last_country, ui_prefs) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    ).run(username, hash, salt, emailVal, tmplId, detectedCountry, JSON.stringify({ reduceMotion: '1' }));
+      'INSERT INTO users (username, password_hash, salt, email, join_template_id, last_country) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(username, hash, salt, emailVal, tmplId, detectedCountry);
     return { id: result.lastInsertRowid, username };
   } catch (e) {
     if (isDuplicateEmail(e)) throw new Error('That email address is already in use by another account.');

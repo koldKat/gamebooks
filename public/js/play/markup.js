@@ -11,7 +11,6 @@ import { playContext } from './context.js';
 import { renderPathTrail } from './trail.js';
 import { maxUndos, maxFastTravels } from './limits.js';
 import { navigate, wouldAutoNav } from './navigation.js';
-import { CHOICES_PULSE_THRESHOLD } from './settings.js';
 import { skullIconPath } from '../battlesim/outcome.js';
 
 const runDeathIcon = `<svg class="run-death-icon" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${skullIconPath}"/></svg>`;
@@ -60,11 +59,10 @@ export function renderPanelMarkup(pt, sec) {
             `</div>`;
     const secData = state.graph[sec];
     if (!secData || secData.choices.length === 0) {
-      const pulseClass = playContext._choicesRecordedCount < CHOICES_PULSE_THRESHOLD ? ' choices-input--pulse' : '';
       html +=
         `<div class="input-group">` +
           `<label>${t('record.choices.label')}</label>` +
-          `<input type="text" id="choices-input" class="${pulseClass.trim()}" placeholder="${t('record.choices.placeholder')}" autocomplete="off" aria-keyshortcuts="Space">` +
+          `<input type="text" id="choices-input" placeholder="${t('record.choices.placeholder')}" autocomplete="off" aria-keyshortcuts="Space">` +
           `<div class="record-btn-row">` +
             `<button id="record-btn" class="primary-btn">${t('record.btn')}</button>` +
           `</div>` +
@@ -141,10 +139,10 @@ export function renderPanelMarkup(pt, sec) {
 
   // ── Runs list ────────────────────────────────────────────────
   html += `<div class="runs-section">`;
-  const noActiveRun = state.activePtIndex === null || state.activePtIndex === undefined;
+  const newRunClass = state.activePtIndex == null ? 'new-run-btn new-run-btn--ready' : 'new-run-btn';
   html += `<div class="runs-header"><span>${t('runs.header')}</span>` +
           `<div class="runs-header-actions">` +
-          `<button id="new-pt-btn" class="new-run-btn${noActiveRun ? ' pulse' : ''}">${t('runs.new')}</button>` +
+          `<button id="new-pt-btn" class="${newRunClass}">${t('runs.new')}</button>` +
           (playContext._owIsOpenWorld ? '' : `<button id="new-pt-alt-btn" class="new-run-alt-btn" data-tooltip="Start at a specific section">⚑</button>`) +
           `</div></div>`;
 

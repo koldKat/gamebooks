@@ -334,16 +334,6 @@ body.covers-collapsed #covers-panel {
 }
 #covers-sort-label {
   display: inline;
-  animation: covers-sort-flash 4s ease-in-out infinite;
-}
-@keyframes covers-sort-flash {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
 }
 #covers-sort-menu,
 #covers-kind-menu {
@@ -381,7 +371,6 @@ body.covers-collapsed #covers-panel {
 }
 #covers-kind-label {
   display: inline;
-  animation: covers-sort-flash 4s ease-in-out infinite;
 }
 #covers-kind.open #covers-kind-menu {
   display: block;
@@ -1879,25 +1868,6 @@ body.covers-collapsed.right-collapsed #center-scroll-top {
   position: relative;
   overflow: hidden;
 }
-#tip-progress-bar {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  height: 1px;
-  width: 100%;
-  background: #f5a623;
-  transform-origin: left;
-  transform: scaleX(1);
-}
-@keyframes tip-progress {
-  from {
-    transform: scaleX(1);
-  }
-  to {
-    transform: scaleX(0);
-  }
-}
-
 .cover-language-settings {
   margin: 0;
   padding: 0;

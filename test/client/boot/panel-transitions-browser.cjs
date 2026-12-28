@@ -4,7 +4,7 @@ const browser = require('../battlesim/browser-harness.cjs');
 const root = process.env.TMPDIR;
 if (!root?.startsWith('/media/koldKat/MediaDrive/.tmp/')) throw Error('Use MediaDrive scratch');
 const scratch = fs.mkdtempSync(path.join(root, 'panel-transitions-'));
-const styles = ['base/forms', 'base/app', 'components/feed', 'layouts/landing', 'base/reduce-motion', 'layouts/responsive'];
+const styles = ['base/forms', 'base/app', 'components/feed', 'layouts/landing', 'layouts/responsive'];
 const html = `<!doctype html><html><head>${styles.map(name => `<link rel="stylesheet" href="/css/${name}.css">`).join('')}</head><body>
 <div id="covers-panel" class="active"></div>
 <button id="covers-toggle" class="panel-toggle visible">‹</button>
@@ -38,16 +38,11 @@ frames+=await animate(()=>_toggleAllLandingPanelsCollapsed());
 check(wrapper.scrollTop===0,'Collapsed feed releases its scrolling area');
 _toggleAllLandingPanelsCollapsed();
 check(wrapper.scrollTop===original,'Ctrl+X restores scroll before the first visible frame');
-frames+=await animate(()=>{});
-document.body.classList.add('reduce-motion');
-frames+=await animate(()=>_toggleAllLandingPanelsCollapsed());
-_toggleAllLandingPanelsCollapsed();
-check(wrapper.scrollTop===original,'Reduced-motion setting also preserves feed position');
 document.body.dataset.test=JSON.stringify({width:innerWidth,frames,sideControlsSynchronized:true,feedScrollRestoredBeforePaint:true});
 </script></body></html>`;
 const stubs = {
   '/js/core/state.js': 'export const getToken=()=>null,getUsername=()=>"",apiFetch=async()=>({ok:true});',
-  '/js/play.js': 'export const setTrailCollapsed=()=>{},setChoicesRecordedCount=()=>{},CHOICES_PULSE_THRESHOLD=5;',
+  '/js/play.js': 'export const setTrailCollapsed=()=>{};',
   '/js/covers.js': 'export const setCoversPrefsState=()=>{},_updateLandingBgDragUi=()=>{};',
   '/js/books.js': 'export const setExpandedPrefs=()=>{},renderBooksList=()=>{},getCachedBooks=()=>[],getCachedAllSeries=()=>[],getCachedStashes=()=>[];',
 };

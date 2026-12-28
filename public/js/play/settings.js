@@ -27,11 +27,6 @@ export function setOpenWorldContext({ isOpenWorld = false, seriesId = null, seri
 // Post-render hooks serve dice and reading; not all navigation changes the viewed-run index.
 export function setAfterRenderFn(fn) { if (fn) playContext._afterRenderFns.push(fn); }
 
-// Persist choice-box onboarding per player, not per book.
-export const CHOICES_PULSE_THRESHOLD = 50;
-export function setChoicesRecordedCount(n) { playContext._choicesRecordedCount = Number(n) || 0; }
-export function setOnChoicesRecorded(fn)   { playContext._onChoicesRecordedFn = fn; }
-
 // Reference-count suppression so party and reader guards cannot release each other.
 export function suppressAutoNav(v) { playContext._suppressAutoNavDepth = Math.max(0, playContext._suppressAutoNavDepth + (v ? 1 : -1)); }
 

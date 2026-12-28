@@ -5,22 +5,6 @@ import vm from 'node:vm';
 globalThis.localStorage = { getItem: () => null };
 const { bookRatingTags } = await import('../../../public/js/content/book-labels.js');
 
-test('reduced motion is enabled even if the device has an old opt-out', () => {
-  const source = readFileSync(new URL('../../../public/js/covers/state.js', import.meta.url), 'utf8')
-    .replace(/^import .*;$/gm, '')
-    .replace('export const coverBrowseDefaults', 'const coverBrowseDefaults')
-    .replace('export const coversState', 'globalThis.coversState');
-  for (const saved of [null, '0', '1']) {
-    const context = vm.createContext({
-      bookRatingTags,
-      localStorage: { getItem: key => key === 'reduce-motion' ? saved : null },
-      window: { matchMedia: () => ({ matches: true }) },
-    });
-    vm.runInContext(source, context);
-    assert.equal(context.coversState._reduceMotion, true);
-  }
-});
-
 test('restoring enabled feed covers redraws them without saving preferences again', () => {
   const source = readFileSync(new URL('../../../public/js/covers/prefs.js', import.meta.url), 'utf8')
     .replace(/^import .*;$/gm, '').replace(/^export /gm, '');
@@ -63,11 +47,5 @@ test('restoring enabled feed covers redraws them without saving preferences agai
   context._persistFeedDayCoversPref();
   assert.equal(refreshes, 2, 'each re-enable schedules one redraw');
   assert.equal(saves, 2);
-  coversState._reduceMotion = true;
-  context.resetGuestCoversPrefs();
-  assert.deepEqual(guestPrefs, { nsfw: '1', seasonal: '1' });
-  assert.equal(coversState._reduceMotion, true, 'logout preserves reduced motion');
-  assert.equal(classes.has('reduce-motion'), true);
-  context.setCoversPrefsState({ reduceMotion: '0' });
-  assert.equal(classes.has('reduce-motion'), true, 'stale account settings cannot re-enable animations');
+
 });

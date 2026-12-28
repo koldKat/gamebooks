@@ -72,10 +72,6 @@ export function bindPanelEvents(panel, pt, sec) {
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') recBtn.click(); });
       recBtn.addEventListener('click', () => {
         const raw = inp.value.trim();
-        if (raw) {
-          playContext._choicesRecordedCount++;
-          playContext._onChoicesRecordedFn?.(playContext._choicesRecordedCount);
-        }
         handleRecordChoices(sec, raw);
       });
     }

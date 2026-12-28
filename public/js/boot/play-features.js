@@ -1,5 +1,5 @@
 import { setViewingPt, setOnViewingPtChange } from '../core/state.js';
-import { render, setOnTrailToggle, setOnChoicesRecorded, setAfterRenderFn } from '../play.js';
+import { render, setOnTrailToggle, setAfterRenderFn } from '../play.js';
 import { applyTranslations } from '../i18n.js';
 import { initCharSheet, renderCharSheetDisplay } from '../play/charsheet.js';
 import { initInventory, setExtraDisplayItemsProvider } from '../inventory.js';
@@ -54,8 +54,4 @@ export function initPlayFeatures() {
 
   // ── Trail collapse prefs hook ────────────────────────────────────
   setOnTrailToggle(v => savePrefs({ trailCollapsed: v ? '1' : '0' }));
-
-  // ── Choices-input onboarding pulse counter ────────────────────────
-  setOnChoicesRecorded(n => savePrefs({ choicesRecordedCount: n }));
-
 }

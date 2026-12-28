@@ -16,6 +16,7 @@ function fixture(t) {
     CREATE TABLE series (id INTEGER PRIMARY KEY);
     CREATE TABLE xp_events (event TEXT);
     CREATE TABLE coin_events (event TEXT, amount INTEGER);
+    CREATE TABLE book_import_mining (ordinal INTEGER PRIMARY KEY, book_id INTEGER UNIQUE);
     CREATE TABLE admin_settings (key TEXT PRIMARY KEY, value TEXT);
     CREATE TABLE admin_crystal_gold (id INTEGER PRIMARY KEY, generated INTEGER);
     INSERT INTO admin_crystal_gold VALUES (1,0);
@@ -82,4 +83,15 @@ test('reading purchases contribute their full price without changing gifted gold
   f.db.exec('UPDATE admin_reading_gold SET received=2 WHERE id=1');
   assert.deepEqual(f.supply(), { earned: 5, gifted: 1, available: 4 });
   assert.deepEqual(f.supply(), { earned: 5, gifted: 1, available: 4 });
+});
+
+test('each imported edition contributes exactly one app coin including the coin from its milestone gem', t => {
+  const f = fixture(t);
+  const before = f.supply().earned;
+  const receipt = f.db.prepare('INSERT INTO book_import_mining (book_id) VALUES (?)');
+  for (let i = 1; i <= 201; i++) {
+    receipt.run(i);
+    if (i % 25 === 0) f.db.prepare('UPDATE admin_crystal_gold SET generated=generated+1 WHERE id=1').run();
+    assert.equal(f.supply().earned, before + i);
+  }
 });

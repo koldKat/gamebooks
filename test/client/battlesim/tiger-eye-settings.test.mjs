@@ -1,14 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadFixtureRoster} from './roster-fixtures.mjs';
-import {RIVAL_RULES, RIVALS, SPECIAL2} from '../../../public/js/battlesim/books/869/definition.js';
+import {RIVAL_RULES, RIVALS, SPECIAL2, tigerResolve, definition} from '../../../public/js/battlesim/books/869/definition.js';
 import {createCombat} from '../../../public/js/battlesim/books/869/combat.js';
-import {tigerResolve} from '../../../public/js/battlesim/engines/tiger-eye.js';
 
 await loadFixtureRoster(869);
 function legacy() {
   const context = {t:(key,values)=>key+JSON.stringify(values),gt:(key,values)=>key+JSON.stringify(values)};
-  Object.assign(context,createCombat(()=>context));
+  Object.assign(context,createCombat(()=>context, { RIVAL_RULES, definition }));
   context._d6=()=>2;
   return context;
 }

@@ -2,7 +2,7 @@ import { coverLanguageCodes, coverLanguageFlag } from './search-filters.js';
 import { syncCoverLanguageSettings, _coverTooltipTitlePercent } from './filters.js';
 import { _refreshCoversDisplay } from './grid.js';
 import { _finishLandingBgDrag, _applyLandingBgPosition, _canDragLandingBg, _updateLandingBgDragUi } from './background.js';
-import { _applyCoverTooltipTitlePrefs, _persistCoverTooltipPrefs, _applyReduceMotionPref, _applyFeedDayCoversPref, _persistFeedDayCoversPref, _applyFeedGlassCardsPref, _persistFeedGlassCardsPref, _applyLandingBgHiddenPref, _persistLandingBgHiddenPref, _applyLandingCoverSourcePrefs, _persistLandingCoverSourcePref, _toggleCoverTooltipSettings } from './prefs.js';
+import { _applyCoverTooltipTitlePrefs, _persistCoverTooltipPrefs, _applyFeedDayCoversPref, _persistFeedDayCoversPref, _applyFeedGlassCardsPref, _persistFeedGlassCardsPref, _applyLandingBgHiddenPref, _persistLandingBgHiddenPref, _applyLandingCoverSourcePrefs, _persistLandingCoverSourcePref, _toggleCoverTooltipSettings } from './prefs.js';
 import { coversState } from './state.js';
 import { getToken } from '../core/state.js';
 import { t } from '../i18n.js';
@@ -66,7 +66,6 @@ export function _initCoverSettings() {
   // Initial pref application
   _applyCoverTooltipTitlePrefs();
   _applyLandingCoverSourcePrefs();
-  _applyReduceMotionPref();
   _applyFeedDayCoversPref();
   _applyFeedGlassCardsPref();
   _applyLandingBgHiddenPref();

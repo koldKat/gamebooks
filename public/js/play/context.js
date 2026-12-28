@@ -15,8 +15,6 @@ export const playContext = {
   _onRunDeleted: null,
   _owGetRunLocation: null,
   _afterRenderFns: [],
-  _choicesRecordedCount: 0,
-  _onChoicesRecordedFn: null,
   _suppressAutoNavDepth: 0,
   // Overlapping renders must not schedule duplicate auto-navigation hops.
   _pendingAutoNav: null,

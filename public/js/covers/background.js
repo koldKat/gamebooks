@@ -288,7 +288,7 @@ function _paintLandingCover(pick, generation) {
 }
 
 // Start one interval and paint when covers arrive if no layer is visible yet.
-// Reduce-motion changes the transition, not the rotation cadence.
+// Wallpaper rotation runs independently of the transition.
 export function _startLandingCoverRotation({ paintInitial = true } = {}) {
   if (coversState._landingBgHidden || document.getElementById('landing-wrapper')?.style.display === 'none' || _coverEditDialogOpen()) return;
   _applyLandingBgPosition();

@@ -67,7 +67,7 @@ const context = createContext({ console, document, localStorage: { getItem: key 
     viewingPt = pt; viewingPtIndex = pt ? state.playthroughs.indexOf(pt) : -1;
     effects.push(['view', state.activePtIndex, viewingPtIndex, force ?? false]);
   } });
-const helperNames = ['parseSecId', 'isValidSecId', 'currentPlaythrough', 'currentSection', 'allDiscoveredSections', 'discoveredSectionsFor', 'mappedCount', 'mappedCountFor'];
+const helperNames = ['parseSecId', 'isValidSecId', 'currentPlaythrough', 'currentSection', 'allDiscoveredSections', 'discoveredSectionsFor', 'mappedCount', 'mappedCountFor', 'isMappedGraphNode', 'isSectionMapped', 'hasVisitedSection'];
 const stateModule = new SourceTextModule(`
   export let state = _fixtureState;
   export const currentBookId = 42;
@@ -76,6 +76,7 @@ const stateModule = new SourceTextModule(`
   export const isTerminal = s => s === -1 || s === 0;
   export function setViewingPt(pt, force) { viewingPt = pt; viewingPtIndex = pt ? state.playthroughs.indexOf(pt) : -1; _setViewing(pt, force); }
   export const saveState = () => _effects.push(['save']);
+  export const flushStateSaves = async () => {};
   export let apiFetch = async (...args) => { _effects.push(['api', ...args]); return {}; };
   export const setApiFetch = fn => { apiFetch = fn; };
   export const setLevel = (level, undos, fast) => { currentUserLevel = level; bonusUndos = undos; bonusFastTravels = fast; };
@@ -99,17 +100,16 @@ function moduleAt(path) {
 const entry = moduleAt(resolve(root, 'play.js'));
 await entry.link((specifier, parent) => moduleAt(resolve(dirname(parent.identifier), specifier))); await entry.evaluate();
 const api = entry.namespace;
-const expectedExports = ['showConfirm', 'showAlert', 'setDiscoverableLimit', 'setTrailCollapsed', 'setOnTrailToggle', 'confirmAlphanumericSwitch', 'showTwoChoice', 'setOnViewPublicRun', 'setOpenWorldContext', 'setAfterRenderFn', 'CHOICES_PULSE_THRESHOLD', 'setChoicesRecordedCount', 'setOnChoicesRecorded', 'suppressAutoNav', 'render', 'startPlaythrough', 'startPortalRun', 'loadRun', 'deleteRun', 'commitChoices', 'handleRecordChoices', 'wouldAutoNav', 'navigate', 'maxFastTravels', 'setFastTravelHandler', 'setAltStartHandler', 'showFastTravelDialog', 'undoRun', 'endPlaythrough', 'openEditModal', 'closeEditModal', 'openNoteModal', 'closeNoteModal', 'openPortalModal'];
+const expectedExports = ['showConfirm', 'showAlert', 'setDiscoverableLimit', 'setTrailCollapsed', 'setOnTrailToggle', 'confirmAlphanumericSwitch', 'showTwoChoice', 'setOnViewPublicRun', 'setOpenWorldContext', 'setAfterRenderFn', 'suppressAutoNav', 'render', 'startPlaythrough', 'startPortalRun', 'loadRun', 'deleteRun', 'commitChoices', 'handleRecordChoices', 'wouldAutoNav', 'navigate', 'maxFastTravels', 'setFastTravelHandler', 'setAltStartHandler', 'showFastTravelDialog', 'undoRun', 'endPlaythrough', 'openEditModal', 'closeEditModal', 'openNoteModal', 'closeNoteModal', 'openPortalModal'];
 assert.deepEqual(Object.keys(api).sort(), expectedExports.sort());
-assert.equal(api.CHOICES_PULSE_THRESHOLD, 50);
 const el = id => { const found = document.getElementById(id); assert.ok(found, id); return found; };
 const plain = value => JSON.parse(JSON.stringify(value));
 function reset(extra = {}) {
   for (const key of Object.keys(state)) delete state[key];
   Object.assign(state, { bookName: 'Test book', totalSections: 20, startSection: 1, graph: {}, playthroughs: [], activePtIndex: null, charSheetTemplate: { fields: [{ name: 'HP', value: 10 }] }, ...extra });
   stateModule.namespace.setViewingPt(null); effects.length = 0; timers.clear();
-  api.setOpenWorldContext(); api.setDiscoverableLimit(null); api.setChoicesRecordedCount(0);
-  api.setTrailCollapsed(false); api.setOnTrailToggle(null); api.setOnChoicesRecorded(null);
+  api.setOpenWorldContext(); api.setDiscoverableLimit(null);
+  api.setTrailCollapsed(false); api.setOnTrailToggle(null);
   api.setFastTravelHandler(null); api.setAltStartHandler(null); api.setOnViewPublicRun(null);
 }
 function snapshot(label) {
@@ -129,8 +129,8 @@ assert.notEqual(state.playthroughs[0].charSheet, state.charSheetTemplate);
 assert.equal(effects.find(e => e[0] === 'view')[1], 0, 'activate before inventory callback');
 assert.deepEqual(effects.slice(-2), [['after-dice'], ['after-reader']]); flush(50); snapshot('start');
 el('choices-input').value = '2, 3'; api.render(); assert.equal(el('choices-input').value, '2, 3');
-let recorded = 0; api.setOnChoicesRecorded(n => { recorded = n; }); el('record-btn').click();
-assert.equal(recorded, 1); assert.deepEqual(plain(state.graph[1].choices), [2, 3]); snapshot('record-and-preserve-draft');
+el('record-btn').click();
+assert.deepEqual(plain(state.graph[1].choices), [2, 3]); snapshot('record-and-preserve-draft');
 el('playthrough-panel').querySelectorAll('.choice-btn')[0].click();
 assert.deepEqual(plain(state.playthroughs[0].path), [1, 2]); snapshot('choice-button');
 api.undoRun(); assert.deepEqual(plain(state.playthroughs[0].path), [1]); assert.equal(state.playthroughs[0].undosUsed, 1); snapshot('undo');
@@ -186,7 +186,7 @@ api.render(); el('new-pt-btn').click(); el('start-picker-options').querySelector
 let fastTravel = null; api.showFastTravelDialog((section, mode) => { fastTravel = [section, mode]; }); el('ft-dialog-input').value = '12';
 el('ft-dialog-overlay').querySelectorAll('.ft-dialog-mode-btn')[0].click(); assert.deepEqual(fastTravel, [12, 'high']); snapshot('fast-travel-picker');
 let toggled = null; api.setOnTrailToggle(value => { toggled = value; }); el('run-trail-float').querySelector('.trail-toggle-btn').click(); assert.equal(toggled, true); snapshot('trail-toggle');
-for (const [level, bonus, expected] of [[0, 0, 3], [30, 2, 5], [31, 0, 4], [100, 1, 11], [120, 0, 10]]) { stateModule.namespace.setLevel(level, bonus, bonus); assert.equal(api.maxFastTravels(), expected); }
+for (const [level, bonus, expected] of [[0, 0, 3], [30, 2, 5], [31, 0, 3], [40, 0, 4], [100, 1, 11], [120, 0, 10]]) { stateModule.namespace.setLevel(level, bonus, bonus); assert.equal(api.maxFastTravels(), expected); }
 reset(); api.setDiscoverableLimit(5); api.render(); assert.equal(el('total-count').textContent, '5 (0%)'); snapshot('discoverable-cap');
 reset({ graph: { 1: { choices: [], portals: [{ targetBookId: 9, targetSection: 12, label: 'Exit' }] } },
   playthroughs: [{ path: [1], completed: false }, { path: [1], completed: true, result: 'success' }], activePtIndex: 0,
@@ -271,10 +271,11 @@ if (!baseline) {
   confirmModule.setExport('showConfirm', (_message, fn) => { deletePromise = fn(); });
   reset({ playthroughs: [{ path: [1], completed: false }], activePtIndex: 0 });
   api.setOpenWorldContext({ isOpenWorld: true, seriesId: 77, onRunDeleted: () => { oldDeleteHooks++; } });
-  api.deleteRun(0); assert.equal(state.playthroughs.length, 0);
+  api.deleteRun(0); await Promise.resolve();
+  assert.equal(state.playthroughs.length, 1, 'last playthrough remains until server acknowledgement');
   const waitingBook = plain(state); stateModule.namespace.replaceState(waitingBook);
   api.setOpenWorldContext({ isOpenWorld: true, seriesId: 88, onRunDeleted: () => { newDeleteHooks++; } });
-  effects.length = 0; releaseDelete({}); await deletePromise;
+  effects.length = 0; releaseDelete({ ok: true }); await deletePromise;
   assert.equal(oldDeleteHooks, 0); assert.equal(newDeleteHooks, 0, 'async delete must not call the new book hook');
   assert.equal(effects.some(e => e[0] === 'graph'), false, 'async delete must not render the new book');
   stateModule.namespace.replaceState(state); stateModule.namespace.setApiFetch(originalFetch);

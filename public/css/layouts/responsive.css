@@ -147,8 +147,7 @@
   body.guest-browsing #mobile-login-btn {
     display: inline-flex !important;
   }
-  /* Mobile entry buttons use the shared four-second pulse.
-     They intentionally remain animated under reduce-motion as primary navigation. */
+  /* Mobile entry buttons use the shared navigation pulse. */
   #mobile-books-btn {
     border-color: #2563eb !important;
     color: #93c5fd !important;
@@ -189,7 +188,6 @@
     font-family: inherit;
     text-align: center;
     cursor: pointer;
-    animation: mobile-guest-pulse 4s ease-in-out infinite;
   }
   #mobile-guest-btn:hover {
     border-color: #f59e0b;

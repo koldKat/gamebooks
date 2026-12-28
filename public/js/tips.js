@@ -4,7 +4,6 @@ import { fetchPublic } from './core/util.js';
 
 export function initTips() {
   const el  = document.getElementById('books-tip-text');
-  const bar = document.getElementById('tip-progress-bar');
   if (!el) return;
   let realDeck = [], sillyDeck = [], realPool = [], sillyPool = [];
   let useReal = Math.random() < 0.5;
@@ -29,15 +28,7 @@ export function initTips() {
     return tip;
   }
 
-  function restartBar() {
-    if (!bar) return;
-    bar.style.animation = 'none';
-    bar.offsetWidth;
-    bar.style.animation = 'tip-progress 15s linear forwards';
-  }
-
   function cycle() {
-    restartBar();
     setTimeout(() => {
       el.classList.add('fading');
       setTimeout(() => {

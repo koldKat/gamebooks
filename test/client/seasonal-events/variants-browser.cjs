@@ -25,7 +25,7 @@ check(!document.querySelector('canvas')&&document.querySelector('.seasonal-pumpk
 move();advance(19999);check(!document.querySelector('canvas'),'rotation resumes with its remaining time');
 advance(1);check(document.querySelector('canvas'),'one mouse movement resumes the visible timer');stop();
 stop=createRotatingCursor(cursorDesigns.halloween,{random:()=>0,switchDelay:()=>1000});move();advance(1000);frame(1);window.dispatchEvent(new Event('blur'));check(!document.querySelector('canvas')&&[...document.querySelectorAll('.seasonal-companion,.seasonal-pumpkin')].every(n=>n.hidden),'blur cancels particle effects and hides the companion');stop();
-document.body.classList.add('reduce-motion');stop=createRotatingCursor(cursorDesigns.halloween,{random:()=>0,switchDelay:()=>1000});for(let i=0;i<3;i++){move();advance(1000);}check(document.querySelector('canvas'),'app reduced motion preserves reformation');stop();document.body.classList.remove('reduce-motion');
+stop=createRotatingCursor(cursorDesigns.halloween,{random:()=>0,switchDelay:()=>1000});for(let i=0;i<3;i++){move();advance(1000);}check(document.querySelector('canvas'),'app reduced motion preserves reformation');stop();
 check(timers.size===0&&frames.size===0,'no remaining test callbacks '+JSON.stringify({timers:[...timers.values()].map(t=>String(t.fn).slice(0,100)),frames:[...frames.values()].map(String)}));
 for(const [season,designs]of Object.entries(cursorDesigns)){
  check(designs.length===3&&new Set(designs.map(d=>d.id)).size===3,'three unique companions '+season);

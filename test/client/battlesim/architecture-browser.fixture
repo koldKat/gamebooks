@@ -8448,23 +8448,26 @@ for(const id of BOOK_IDS){
     const max=modal.scrollHeight-modal.clientHeight;modal.scrollTop=Number.MAX_SAFE_INTEGER;
     check(Math.abs(modal.scrollTop-max)<=1,'island bottom reachable');modal.scrollTop=0;
   }
-  if(id===869){
-    const el=key=>document.getElementById('sim869-'+key),state=()=>app.currentPlaythrough().sim869;
-    const {RIVALS}=await import('REPO/public/js/battlesim/books/869/definition.js');
+  if(id===869||id===4829){
+    const el=key=>document.getElementById('sim'+id+'-'+key),state=()=>app.currentPlaythrough()['sim'+id];
+    const {RIVALS}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
+    check(RIVALS.length===7 && el('rival-pick').options.length===7,'Tiger Eye complete roster');
+    check(!overlay.textContent.includes('battlesim'+id+'.'),'Tiger Eye translations registered');
+    check(id===869 ? /[А-Яа-я]/.test(el('start').textContent) : el('start').textContent==='New battle','Tiger Eye edition language');
     for(const rival of RIVALS){
       el('rival-pick').value=rival.id;el('rival-pick').dispatchEvent(new Event('change',{bubbles:true}));
       check(state().opp.s===rival.s&&state().opp.e===rival.e&&state().opp.m===rival.m&&state().opp.b===rival.b&&state().opp.sword===rival.sword&&state().opp.shield===rival.shield,'Tiger Eye installed rival '+rival.id);
     }
     const entity=(values={})=>({s:12,e:17,m:2,b:12,sword:3,shield:'none',startE:20,startB:13,lostE:3,skillLossExtra:0,...values});
-    app.currentPlaythrough().sim869={rivalId:'tejbrun',rulesVersion:1,player:entity(),opp:entity({e:8,startE:12,lostE:4}),phase:2,turn:'opp',pendingDefense:false,special:null,over:false,winner:null,started:true,options:{magicSpend:2,enduranceSpend:1,skillSpend:0},log:['saved'],history:[],extension:{preserved:true}};
+    app.currentPlaythrough()['sim'+id]={rivalId:'tejbrun',rulesVersion:1,player:entity(),opp:entity({e:8,startE:12,lostE:4}),phase:2,turn:'opp',pendingDefense:false,special:null,over:false,winner:null,started:true,options:{magicSpend:2,enduranceSpend:1,skillSpend:0},log:['saved'],history:[],extension:{preserved:true}};
     const savedSource=JSON.stringify(state());module.render();module.render();
     check(JSON.stringify(state())===savedSource,'Tiger Eye source save renders without mutation');
-    overlay.querySelector('.sim869-opt[data-idx="0"]').click();
+    overlay.querySelector('.sim'+id+'-opt[data-idx="0"]').click();
     check(state().turn==='manual'&&state().manualSection===178&&state().player.e===12&&state().player.skillLossExtra===3&&state().phase===2&&!state().over&&state().extension.preserved&&state().history.length===0,'Tiger Eye saved betrayal retains wounds, phase, extension and narrative route');
-    app.currentPlaythrough().sim869={rivalId:'dalgren',player:entity(),opp:entity({s:11,e:16,startE:16,b:13,startB:13,lostE:0}),phase:1,turn:'opp',pendingDefense:false,special:null,over:false,winner:null,started:true,log:['legacy'],history:[],extension:{preserved:true}};
+    app.currentPlaythrough()['sim'+id]={rivalId:'dalgren',player:entity(),opp:entity({s:11,e:16,startE:16,b:13,startB:13,lostE:0}),phase:1,turn:'opp',pendingDefense:false,special:null,over:false,winner:null,started:true,log:['legacy'],history:[],extension:{preserved:true}};
     const savedLegacy=JSON.stringify(state());module.render();module.render();
     check(JSON.stringify(state())===savedLegacy&&!('rulesVersion' in state()),'Tiger Eye legacy save stays unversioned during rendering');
-    overlay.querySelector('.sim869-opt[data-idx="2"]').click();
+    overlay.querySelector('.sim'+id+'-opt[data-idx="2"]').click();
     check(state().player.e===16&&state().player.lostE===4&&state().player.b===12&&state().opp.e===16&&state().turn==='player'&&state().phase===1&&!('rulesVersion' in state())&&state().extension.preserved&&state().history.length===0,'Tiger Eye legacy action retains its original loss accounting and version');
   }
   if(id===832){
@@ -8570,9 +8573,9 @@ for(const id of BOOK_IDS){
     const max=modal.scrollHeight-modal.clientHeight;modal.scrollTop=Number.MAX_SAFE_INTEGER;
     check(Math.abs(modal.scrollTop-max)<=1,'area bottom reachable');modal.scrollTop=0;
   }
-  if(id===871){
-    const el=key=>document.getElementById('sim871-'+key), state=()=>app.currentPlaythrough().sim871;
-    const {ROSTER}=await import('REPO/public/js/battlesim/books/871/definition.js');
+  if(id===871||id===4830){
+    const el=key=>document.getElementById('sim'+id+'-'+key), state=()=>app.currentPlaythrough()['sim'+id];
+    const {ROSTER}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
     check(el('enemy-pick').options.length===13,'Ringlas all thirteen database profiles');
     for(const profile of ROSTER){
       el('enemy-pick').value=profile.id;el('enemy-pick').dispatchEvent(new Event('change'));
@@ -8595,18 +8598,19 @@ for(const id of BOOK_IDS){
       check(state().playerStamina===8&&state().fightAlly&&state().allyTarget===4&&state().allyStamina===6,'Ringlas companion and penalty database rules');
       el('round').click();
       check(state().allyStamina===5&&state().enemyStamina===10,'Ringlas companion attacks independently');
-      app.currentPlaythrough().sim871={...structuredClone(state()),playerStamina:6,enemyStamina:7,allyStamina:2,allyTarget:3,multi:false,allyEnabled:false,extension:{preserved:true}};
+      app.currentPlaythrough()['sim'+id]={...structuredClone(state()),playerStamina:6,enemyStamina:7,allyStamina:2,allyTarget:3,multi:false,allyEnabled:false,extension:{preserved:true}};
       const savedCompanion=JSON.stringify(state());module.render();module.render();
       check(JSON.stringify(state())===savedCompanion,'Ringlas saved companion fight renders without mutation');
       el('round').click();
       check(state().playerStamina===5&&state().enemyStamina===5&&state().allyStamina===1&&state().allyTarget===3&&state().fightMulti&&state().fightAlly&&!state().multi&&!state().allyEnabled&&state().extension.preserved,'Ringlas saved companion and captured group rules survive changed next-fight choices');
-      app.currentPlaythrough().sim871={enemyId:'wolf',playerTarget:6,playerStamina:9,enemyTarget:6,enemyStamina:5,multi:true,playerBonus:0,enemyPenalty:0,over:false,winner:null,started:true,log:['legacy'],history:[],extension:{preserved:true}};
+      app.currentPlaythrough()['sim'+id]={enemyId:'wolf',playerTarget:6,playerStamina:9,enemyTarget:6,enemyStamina:5,multi:true,playerBonus:0,enemyPenalty:0,over:false,winner:null,started:true,log:['legacy'],history:[],extension:{preserved:true}};
       const savedLegacy=JSON.stringify(state());module.render();module.render();
       check(JSON.stringify(state())===savedLegacy&&!('rulesVersion' in state()),'Ringlas legacy group fight stays unversioned during rendering');
       el('round').click();
       check(state().playerStamina===9&&state().enemyStamina===4&&state().multi&&!('rulesVersion' in state())&&state().extension.preserved&&state().history.length===0,'Ringlas legacy group fight keeps its original enemy roll direction');
     }finally{Math.random=random;}
-    check(overlay.textContent.includes('Сага за Ринглас')&&!overlay.textContent.includes('battlesim871.'),'Ringlas source Bulgarian labels');
+    check(!overlay.textContent.includes('battlesim'+id+'.'),'Ringlas translations loaded');
+    check(id===871 ? /[А-Яа-я]/.test(el('start').textContent) : el('start').textContent==='New battle','Ringlas edition language');
   }
   if(id===772||id===4754){
     const el=key=>document.getElementById('sim'+id+'-'+key), state=()=>app.currentPlaythrough()['sim'+id];

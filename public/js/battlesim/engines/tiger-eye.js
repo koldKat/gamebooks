@@ -1,10 +1,13 @@
-let LABELS = {}, RIVAL_RULES = {}, COMMON_RULES = {};
-export function installTigerRules(rivals, labels, common) {
-  RIVAL_RULES = rivals; LABELS = labels; COMMON_RULES = common;
+export function createTigerEngine({ RIVAL_RULES, RIVAL_LABELS, COMMON_RULES }) {
+  return {
+    tigerOptions: d => tigerOptions(d, RIVAL_RULES, RIVAL_LABELS),
+    tigerResolve: (d, index, roll) => tigerResolve(d, index, roll, RIVAL_RULES, RIVAL_LABELS, COMMON_RULES),
+  };
 }
+
 const ATTACKS = ['std', 'feint', 'combo', 'stdmagic', 'feintmagic', 'dirty', 'suicide'];
 
-export function tigerOptions(d) {
+function tigerOptions(d, RIVAL_RULES, LABELS) {
   if (d.turn === 'manual') return [];
   if (d.pendingDefense) return ['def.opt1', 'def.opt2', 'source.def_low', 'source.def_high', 'source.def_disarm'];
   if (d.turn === 'player') {
@@ -69,7 +72,7 @@ function rollMany(roll, count) {
   return total;
 }
 
-function opponent(d, index, roll) {
+function opponent(d, index, roll, RIVAL_RULES) {
   const p = d.player, o = d.opp, phase = d.phase;
   const rules = RIVAL_RULES[d.rivalId].source;
   if (phase === 2 && d.rivalId === 'tejbrun') {
@@ -266,7 +269,7 @@ function opponent(d, index, roll) {
   }
 }
 
-function attack(d, id, roll) {
+function attack(d, id, roll, COMMON_RULES) {
   const p = d.player, o = d.opp;
   if (id === 'std' || id === 'stdmagic') {
     const diff = Math.max(p.b + p.e - o.b - o.e, p.s + p.e - o.s - o.e);
@@ -314,7 +317,7 @@ function attack(d, id, roll) {
   else { loseE(o, roll() + roll()); loseB(o, roll()); }
 }
 
-function defend(d, index, roll) {
+function defend(d, index, roll, COMMON_RULES) {
   const p = d.player, o = d.opp;
   if (index === 0) {
     if (p.b > o.b) { loseE(o, p.b - o.b + roll()); loseE(p, roll()); }
@@ -344,16 +347,16 @@ function defend(d, index, roll) {
   }
 }
 
-export function tigerResolve(d, index, roll) {
+function tigerResolve(d, index, roll, RIVAL_RULES, LABELS, COMMON_RULES) {
   if (d.over || !d.started || d.turn === 'manual') return { valid: false };
-  const options = tigerOptions(d), key = options[index];
+  const options = tigerOptions(d, RIVAL_RULES, LABELS), key = options[index];
   if (!key) return { valid: false };
   const wasDefense = d.pendingDefense, turn = d.turn;
   const before = structuredClone({ player: d.player, opp: d.opp });
   let valid;
-  if (wasDefense) { d.pendingDefense = false; defend(d, index, roll); }
-  else if (turn === 'player') attack(d, key.slice(2), roll);
-  else valid = opponent(d, index, roll);
+  if (wasDefense) { d.pendingDefense = false; defend(d, index, roll, COMMON_RULES); }
+  else if (turn === 'player') attack(d, key.slice(2), roll, COMMON_RULES);
+  else valid = opponent(d, index, roll, RIVAL_RULES);
   if (valid === false) return { valid: false };
   if (!finish(d) && !d.over && d.turn !== 'manual' && !d.pendingDefense) {
     checkpoint(d);

@@ -1,7 +1,7 @@
 // prefs.js - Server-side UI pref persistence and panel collapse helpers
 
 import { getToken, getUsername, apiFetch } from '../core/state.js';
-import { setTrailCollapsed, setChoicesRecordedCount, CHOICES_PULSE_THRESHOLD } from '../play.js';
+import { setTrailCollapsed } from '../play.js';
 import { setCoversPrefsState, _updateLandingBgDragUi } from '../covers.js';
 import { setExpandedPrefs, renderBooksList, getCachedBooks, getCachedAllSeries, getCachedStashes } from '../books.js';
 import { applyTrackerDisplayPreference } from './tracker-display.js';
@@ -13,7 +13,7 @@ export function setPrefsHooks(h) { _hooks = h || {}; }
 const accountDisplayDefaults = {
   coverTooltipTitlePct: '100', coverTooltipTitleBold: '0', coverDisplayLanguages: null, coverDisplayLanguageDefaults: null,
   hideNsfwBooks: '1', feedDayCovers: '1', feedGlassCards: '1', landingCoverSource: 'public',
-  disableFloaties: '0', simplifyTracker: '0', seasonalEvents: '1', reduceMotion: '1',
+  disableFloaties: '0', simplifyTracker: '0', seasonalEvents: '1',
   companionView: 'grid',
 };
 
@@ -68,7 +68,6 @@ function mergePrefs(base, patch) {
 
 export function savePrefs(patch) {
   if (!getToken()) return Promise.resolve(false);
-  if ('reduceMotion' in patch) patch = { ...patch, reduceMotion: '1' };
   if (_prefOwner !== getUsername()) {
     _pendingPrefWrites = new Set();
     _prefOwner = getUsername();
@@ -137,13 +136,6 @@ export function applyPrefs(p, { renderBooks = true } = {}) {
     localStorage.setItem('playXpCollapsed', val ? '1' : '0');
     document.getElementById('play-xp-summary')?.classList.toggle('play-xp-collapsed', val);
   }
-  if ('choicesRecordedCount' in p) {
-    setChoicesRecordedCount(p.choicesRecordedCount);
-    // Apply onboarding pulse state directly if the async preference sync follows rendering.
-    document.getElementById('choices-input')?.classList.toggle(
-      'choices-input--pulse', Number(p.choicesRecordedCount) < CHOICES_PULSE_THRESHOLD
-    );
-  }
   // A direct play-page load fetches books before stashes. Rendering that
   // partial cache as an empty stash list makes the next full load look like
   // every series moved, overwriting saved stash expansion with main-list state.
@@ -187,7 +179,7 @@ export function restoreCachedPrefs() {
   try {
     const prefs = JSON.parse(localStorage.getItem(`ui_prefs_v1:${getUsername()}`) || 'null');
     if (prefs && typeof prefs === 'object' && !Array.isArray(prefs)) {
-      applyPrefs({ ...accountDisplayDefaults, ...prefs, reduceMotion: '1' }, { renderBooks: false });
+      applyPrefs({ ...accountDisplayDefaults, ...prefs }, { renderBooks: false });
     } else setCoversPrefsState({ ...accountDisplayDefaults });
   } catch { setCoversPrefsState({ ...accountDisplayDefaults }); }
 }
@@ -211,7 +203,6 @@ export async function syncPrefs(options) {
     lastAppliedPrefRead = sequence;
     // Protect clicks made during this GET, even if their PATCH already finished.
     const prefs = sync.patches.reduce(mergePrefs, { ...accountDisplayDefaults, ...serverPrefs });
-    prefs.reduceMotion = '1';
     applyPrefs(prefs, options);
     try { localStorage.setItem(`ui_prefs_v1:${username}`, JSON.stringify(prefs)); } catch {}
   } catch {} finally {

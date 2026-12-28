@@ -130,7 +130,7 @@ function shell(title, description, canonical, bodyHtml) {
   <link rel="stylesheet" href="/css/pages/forum.css">
 </head>
 
-<body class="reduce-motion">
+<body>
 ${bodyHtml}
 <script>
 (function() {

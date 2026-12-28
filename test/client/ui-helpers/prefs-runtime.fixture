@@ -25,7 +25,7 @@ async function harness() {
     '../core/state.js': { getToken: () => state.token, getUsername: () => state.username || "Player", apiFetch: (url, options) => {
       assert.equal(url, '/api/prefs'); requests.push(options ? plain(options) : null); return response(options);
     } },
-    '../play.js': { setTrailCollapsed: value => effects.push(['trail', value]), setChoicesRecordedCount: value => effects.push(['choices', value]), CHOICES_PULSE_THRESHOLD: 50 },
+    '../play.js': { setTrailCollapsed: value => effects.push(['trail', value]) },
     '../covers.js': { setCoversPrefsState: p => effects.push(['cover-prefs', plain(p)]), _updateLandingBgDragUi: () => effects.push(['drag']) },
     './tracker-display.js': { applyTrackerDisplayPreference: value => effects.push(['simple-tracker', value]) },
     '../books.js': { setExpandedPrefs: (...values) => effects.push(['expanded', ...values]), renderBooksList: (...values) => effects.push(['render', ...values]),
@@ -143,18 +143,16 @@ const applied = await harness();
 applied.body.classList.toggle('feed-collapsed', false);
 applied.api.applyPrefs({ 'covers-collapsed': '1', 'right-collapsed': '0', 'sidebar-collapsed': '1',
   legendCollapsed: '1', diceRollerCollapsed: '1', trailCollapsed: '1', playXpCollapsed: '1',
-  'feed-collapsed': '1', choicesRecordedCount: 17, bookExpanded: { 1: false }, seriesExpanded: {}, stashExpanded: {} });
+  'feed-collapsed': '1', bookExpanded: { 1: false }, seriesExpanded: {}, stashExpanded: {} });
 assert.equal(applied.body.classList.contains('feed-collapsed'), false, 'server cannot rehide feed');
 assert.equal(applied.body.classList.contains('covers-collapsed'), true);
 assert.equal(applied.el('covers-toggle').textContent, '\u203a');
 assert.equal(applied.el('right-toggle').textContent, '\u203a');
-assert.ok(applied.el('choices-input').classList.contains('choices-input--pulse'));
 assert.deepEqual(applied.effects.find(e => e[0] === 'render'), ['render', applied.state.books, applied.state.series, applied.state.stashes]);
 assert.ok(applied.effects.some(e => e[0] === 'trail' && e[1] === true));
 const renders = applied.effects.filter(e => e[0] === 'render').length;
 applied.state.books = null;
-applied.api.applyPrefs({ choicesRecordedCount: 50 });
-assert.equal(applied.el('choices-input').classList.contains('choices-input--pulse'), false);
+applied.api.applyPrefs({});
 assert.equal(applied.effects.filter(e => e[0] === 'render').length, renders, 'no render without cached library');
 
 const sync = await harness();
@@ -204,7 +202,7 @@ const startup = await harness();
 const displayDefaults = {
   coverTooltipTitlePct: '100', coverTooltipTitleBold: '0', coverDisplayLanguages: null, coverDisplayLanguageDefaults: null,
   hideNsfwBooks: '1', feedDayCovers: '1', feedGlassCards: '1', landingCoverSource: 'public',
-  disableFloaties: '0', simplifyTracker: '0', seasonalEvents: '1', reduceMotion: '1',
+  disableFloaties: '0', simplifyTracker: '0', seasonalEvents: '1',
   companionView: 'grid',
 };
 startup.respond(async () => ({ ok: true, json: async () => ({ stashExpanded: { 3: '0' } }) }));
@@ -222,29 +220,14 @@ startup.state.username = 'Other'; startup.api.restoreCachedPrefs();
 assert.deepEqual(plain(startup.effects), [['cover-prefs', displayDefaults]], 'another account clears inherited display settings without restoring the previous layout');
 
 const motion = await harness();
-motion.storage.set('reduce-motion', '1');
 motion.storage.set('cover-tooltip-title-bold', '1');
 motion.api.restoreCachedPrefs();
 assert.deepEqual(plain(motion.effects), [['cover-prefs', displayDefaults]], 'fresh account ignores previous browser display settings');
-motion.storage.set('ui_prefs_v1:Player', JSON.stringify({ reduceMotion: '0' }));
-motion.effects.length = 0; motion.api.restoreCachedPrefs();
-assert.equal(motion.effects.find(e => e[0] === 'cover-prefs')[1].reduceMotion, '1', 'cached opt-out is overridden');
-motion.respond(async () => ({ ok: true, json: async () => ({ reduceMotion: '0' }) }));
-await motion.api.syncPrefs();
-assert.equal(motion.effects.findLast(e => e[0] === 'cover-prefs')[1].reduceMotion, '1', 'old server opt-out is overridden');
 motion.state.username = 'Fresh'; motion.state.token = 'fresh-session';
 motion.respond(async () => ({ ok: true, json: async () => ({}) }));
 await motion.api.syncPrefs();
-assert.equal(motion.effects.findLast(e => e[0] === 'cover-prefs')[1].reduceMotion, '1', 'new account with empty server preferences defaults on');
 assert.equal(motion.effects.findLast(e => e[0] === 'cover-prefs')[1].coverDisplayLanguages, null, 'new account uses detected language defaults');
 assert.equal(motion.effects.findLast(e => e[0] === 'cover-prefs')[1].coverTooltipTitleBold, '0', 'new account does not inherit bold cover titles');
-const oldMotionGet = deferred();
-motion.respond(options => options ? Promise.resolve({ ok: true }) : oldMotionGet.promise);
-const motionSync = motion.api.syncPrefs();
-motion.api.savePrefs({ reduceMotion: '0' });
-await Promise.resolve(); oldMotionGet.resolve({ ok: true, json: async () => ({}) }); await motionSync;
-assert.equal(motion.effects.findLast(e => e[0] === 'cover-prefs')[1].reduceMotion, '1', 'legacy preference updates cannot disable reduced motion');
-
 const switching = await harness();
 const previousSession = deferred();
 switching.respond(() => previousSession.promise);

@@ -572,29 +572,12 @@ textarea.forum-input {
   scrollbar-width: thin;
   scrollbar-color: #374151 #111827;
 }
-@keyframes forum-unread-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0);
-  }
-  50% {
-    box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.2);
-  }
-}
 .thread-card.has-unread,
 .cat-card.has-unread {
   border-left: 3px solid #16a34a;
-  animation: forum-unread-pulse 2s ease-in-out infinite;
 }
 .post-card.is-new {
   border-left: 3px solid #16a34a;
-  animation: forum-unread-pulse 2s ease-in-out infinite;
-}
-/* Apply reduced motion in the separate forum document as well. */
-body.reduce-motion .thread-card.has-unread,
-body.reduce-motion .cat-card.has-unread,
-body.reduce-motion .post-card.is-new {
-  animation: none !important;
 }
 .unread-dot {
   display: inline-block;

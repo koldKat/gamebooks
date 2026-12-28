@@ -1,18 +1,18 @@
 // Saved-state access and compatibility; UI and persistence callbacks are injected.
-export function createState(getContext) {
+export function createState(getContext, stateKey = 'sim871') {
 // BEGIN EXTRACTED RULES
 function _data() {
   const { _rival, currentPlaythrough } = getContext();
 
   const pt = currentPlaythrough();
   if (!pt) return null;
-  if (!pt.sim871) {
-    pt.sim871 = {
+  if (!pt[stateKey]) {
+    pt[stateKey] = {
       enemyId: 'bandit', playerTarget: 6, playerStamina: 25, enemyTarget: _rival('bandit').target, enemyStamina: _rival('bandit').stamina,
       multi: false, playerBonus: 0, enemyPenalty: 0, over: false, winner: null, started: false, log: [], history: [],
     };
   }
-  const d = pt.sim871;
+  const d = pt[stateKey];
   if (!d.enemyId) d.enemyId = 'bandit';
   if (typeof d.playerTarget !== 'number') d.playerTarget = 6;
   if (typeof d.playerStamina !== 'number') d.playerStamina = 25;

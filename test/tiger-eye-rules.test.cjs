@@ -8,8 +8,7 @@ const settings = Object.fromEntries(roster.map(row => [row.id, row.support]));
 const labels = Object.fromEntries(roster.map(row => [row.id, row.support.labels]));
 const common = roster.find(row => row.support.common).support.common;
 const engine = import('data:text/javascript;base64,' + Buffer.from(fs.readFileSync(path.join(__dirname, '../public/js/battlesim/engines/tiger-eye.js'))).toString('base64')).then(mod => {
-  mod.installTigerRules(settings, labels, common);
-  return mod;
+  return mod.createTigerEngine({RIVAL_RULES:settings, RIVAL_LABELS:labels, COMMON_RULES:common});
 });
 const entity = (values = {}) => ({ s: 10, e: 20, m: 0, b: 10, sword: 4, shield: 'none', startE: 20, startB: 10, lostE: 0, skillLossExtra: 0, ...values });
 const state = (id = 'dalgren', phase = 1) => ({ rivalId: id, phase, turn: 'opp', player: entity(), opp: entity(), started: true, over: false, options: { magicSpend: 2, enduranceSpend: 1, skillSpend: 0 } });

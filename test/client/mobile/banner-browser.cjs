@@ -19,7 +19,7 @@ const scratch = fs.mkdtempSync(path.join(root, 'mobile-banner-'));
 
 (async () => {
   try {
-    const css = ['base/app', 'layouts/landing', 'base/reduce-motion', 'components/feedback', 'components/profile', 'layouts/responsive', 'components/collectibles', 'components/shop'].map(name =>
+    const css = ['base/app', 'layouts/landing', 'layouts/books-header', 'components/feedback', 'components/profile', 'layouts/responsive', 'components/collectibles', 'components/shop'].map(name =>
       `<link rel="stylesheet" href="file://${repo}/public/css/${name}.css">`).join('');
     const script = `
       const check=(ok,label)=>{if(!ok)throw Error(label);};

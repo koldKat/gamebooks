@@ -1117,20 +1117,6 @@ body {
   gap: 0.35rem;
 }
 
-@keyframes pulse-choices-input {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(245, 166, 35, 0);
-  }
-  50% {
-    box-shadow: 0 0 0 4px rgba(245, 166, 35, 0.35);
-  }
-}
-.choices-input--pulse {
-  border-color: #f5a623;
-  animation: pulse-choices-input 1.8s ease-in-out infinite;
-}
-
 #cb-authors-row,
 #edit-book-authors-row {
   display: flex !important;
@@ -1324,19 +1310,9 @@ body {
   color: #d1d5db;
 }
 
-@keyframes pulse-new-run {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(245, 166, 35, 0);
-  }
-  50% {
-    box-shadow: 0 0 0 5px rgba(245, 166, 35, 0.35);
-  }
-}
-.new-run-btn.pulse {
+.new-run-btn--ready {
   border-color: #f5a623;
   color: #f5a623;
-  animation: pulse-new-run 1.8s ease-in-out infinite;
 }
 
 .runs-list {

@@ -1042,29 +1042,6 @@ a.feed-series-tag:is(:hover, :focus-visible) {
   color: #f5a623;
   font-weight: 750;
   text-shadow: 0 0 6px rgba(245, 158, 11, 0.1);
-  animation: create-public-pulse 4s ease-in-out infinite;
-}
-
-@keyframes create-public-pulse {
-  0%,
-  100% {
-    opacity: 0.72;
-    filter: brightness(1);
-  }
-  50% {
-    opacity: 1;
-    filter: brightness(1.14);
-  }
-}
-
-@keyframes mobile-guest-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(245, 166, 35, 0);
-  }
-  50% {
-    box-shadow: 0 0 0 5px rgba(245, 166, 35, 0.3);
-  }
 }
 
 /* ── Cover activity view ──────────────────────────────────────── */

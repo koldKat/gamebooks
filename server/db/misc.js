@@ -86,7 +86,10 @@ function getAdminGcSupply(appBirthAt) {
   const days              = Math.floor((Math.floor(Date.now() / 1000) - appBirthAt) / 86400);
   const crystals         = db.prepare('SELECT generated FROM admin_crystal_gold WHERE id=1').get()?.generated || 0;
   const readingPurchases = db.prepare('SELECT received FROM admin_reading_gold WHERE id=1').get()?.received || 0;
-  const earned            = users + books + series + anthologies + levelUps + authors + pdfs + days + crystals + readingPurchases;
+  const imports = db.prepare('SELECT COALESCE(MAX(ordinal), 0) AS n FROM book_import_mining').get().n;
+  // A milestone gem already contributed its import's GC through the crystal triggers.
+  const importGold = imports - Math.floor(imports / 25);
+  const earned = users + books + series + anthologies + levelUps + authors + pdfs + days + crystals + readingPurchases + importGold;
   const gifted      = parseInt(db.prepare("SELECT value FROM admin_settings WHERE key='admin_gc_gifted'").get()?.value || '0');
   return { earned, gifted, available: Math.max(0, earned - gifted), readingPurchases };
 }

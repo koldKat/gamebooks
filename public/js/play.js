@@ -2,7 +2,7 @@
 import './play/init.js';
 
 export { showConfirm, showAlert } from './ui-helpers/confirm.js';
-export { setDiscoverableLimit, setTrailCollapsed, setOnTrailToggle, setOnViewPublicRun, setOpenWorldContext, setAfterRenderFn, CHOICES_PULSE_THRESHOLD, setChoicesRecordedCount, setOnChoicesRecorded, suppressAutoNav, setFastTravelHandler, setAltStartHandler } from './play/settings.js';
+export { setDiscoverableLimit, setTrailCollapsed, setOnTrailToggle, setOnViewPublicRun, setOpenWorldContext, setAfterRenderFn, suppressAutoNav, setFastTravelHandler, setAltStartHandler } from './play/settings.js';
 export { confirmAlphanumericSwitch, showTwoChoice, showFastTravelDialog } from './play/dialogs.js';
 export { render } from './play/render.js';
 export { startPlaythrough, startPortalRun, loadRun, deleteRun } from './play/runs.js';

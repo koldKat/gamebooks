@@ -681,7 +681,11 @@ db.exec(`
   );
 `);
 
-require('./db/announcement-history').initializeAnnouncementHistory(db);
+// Retire the obsolete archive triggers on existing databases. Published posts stay intact.
+db.exec(`
+  DROP TRIGGER IF EXISTS announcement_pin_history_insert;
+  DROP TRIGGER IF EXISTS announcement_pin_history_update;
+`);
 require('./db/announcement-updates').initializeAnnouncementUpdates(db);
 
 db.exec(`
@@ -1070,3 +1074,4 @@ require('./db/book-discovery-rubies').initializeBookDiscoveryRubies(db);
 require('./db/completion-reward-conversion').initializeCompletionRewardConversion(db);
 require('./db/lucky-coin-xp').backfillLuckyCoinXp(db, awardXp);
 require('./db/emeralds').initializeEmeralds(db);
+require('./db/import-mining').initializeImportMining(db);

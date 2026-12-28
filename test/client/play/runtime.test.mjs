@@ -12,7 +12,7 @@ test('play preserves runs, choices, undo, portals, rewards, dialogs and render o
   assert.equal(result.status, 0, result.stdout + result.stderr);
   const { digest, cases, exports } = JSON.parse(result.stdout);
   assert.equal(cases, 42);
-  assert.equal(exports, 34);
-  // Captured from 31eb060's unsplit controller with the same isolated fixtures.
-  assert.equal(digest, '6f1b7232fbf8e905dbbb23fd6d59e7455d1c73e167ec33b24f6177df9f2ee3e1');
+  assert.equal(exports, 31);
+  // Snapshot after removing the obsolete pulse controls and aligning the last-run save fixture.
+  assert.equal(digest, '3c56e387e7a2be0fbfe7009f396eb6189bdb10137010f82ae7fc8a3e5b7e60b3');
 });

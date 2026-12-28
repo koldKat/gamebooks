@@ -77,7 +77,7 @@ function applyCollectionView(value) {
 function hasAffordableUpgrade(){
  return nextUpgradeCost!==null&&coinsBalance>=nextUpgradeCost;
 }
-function updatePulse(){
+function updateIndicator(){
  const signedIn=Boolean(getToken());
  const attention=signedIn&&!dialog?.open&&(fresh.size>0||(!isTrackerSimplified()&&hasAffordableUpgrade()));
  for(const button of document.querySelectorAll('[data-open-collectibles]')){
@@ -89,7 +89,7 @@ function updateUpgradeAvailability(cost,balance){
  const wasAffordable=hasAffordableUpgrade();
  nextUpgradeCost=cost;
  coinsBalance=balance;
- if(wasAffordable!==hasAffordableUpgrade()&&!isTrackerSimplified())updatePulse();
+ if(wasAffordable!==hasAffordableUpgrade()&&!isTrackerSimplified())updateIndicator();
 }
 function readFresh(){
  fresh.clear();
@@ -97,7 +97,7 @@ function readFresh(){
 }
 function saveFresh(){
  if(collectionKey)try{localStorage.setItem(collectionKey,JSON.stringify([...fresh]));}catch{}
- updatePulse();
+ updateIndicator();
 }
 function acceptCollection(data,newId){
  updateCompanionShopButton(data);
@@ -120,7 +120,7 @@ function unloadItems(){
  syncViewToolbar(true);
  clearGallery();progress=null;pendingAction=null;
 }
-function closeCollectibles(){unloadItems();displayedNew.clear();dialog?.close();updatePulse();}
+function closeCollectibles(){unloadItems();displayedNew.clear();dialog?.close();updateIndicator();}
 function reset(){
  updateCompanionShopButton(null);
  identity=getToken();seen.clear();pending.clear();retryAt.clear();++request;
@@ -177,7 +177,7 @@ export async function openCollectibles(){
    }else if(rewardLayer?.parentElement===dialog){
     document.body.append(rewardLayer);
    }
-   unloadItems();displayedNew.clear();updatePulse();
+   unloadItems();displayedNew.clear();updateIndicator();
   });
   dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeCollectibles();}});
   document.body.append(dialog);
@@ -477,7 +477,7 @@ document.addEventListener('click',event=>{if(event.target.closest?.('[data-open-
 window.addEventListener('auth-token-change',reset);
 window.addEventListener('auth-expired',reset);
 window.addEventListener('companion-view-pref',event=>applyCollectionView(event.detail));
-window.addEventListener('storage',event=>{if(event.key===null||event.key==='gamebook_auth_token')reset();else if(event.key===collectionKey){readFresh();if(dialog?.open)openCollectibles();else updatePulse();}});
+window.addEventListener('storage',event=>{if(event.key===null||event.key==='gamebook_auth_token')reset();else if(event.key===collectionKey){readFresh();if(dialog?.open)openCollectibles();else updateIndicator();}});
 channel?.addEventListener('message',()=>{if(dialog?.open)openCollectibles();else refreshCollection();});
 window.addEventListener('companions-changed',()=>{if(dialog?.open)openCollectibles();else refreshCollection();});
 window.addEventListener('companion-upgrade-cost-changed',({detail})=>updateUpgradeAvailability(detail.cost,detail.balance));
@@ -485,7 +485,7 @@ window.addEventListener('coins-balance-changed',({detail})=>{
  if(detail.token===identity)updateUpgradeAvailability(nextUpgradeCost,detail.balance);
 });
 window.addEventListener('tracker-display-change',()=>{
- updatePulse();
+ updateIndicator();
  if(dialog?.open){
   clearGallery();
   progress=null;
@@ -496,5 +496,5 @@ window.addEventListener('tracker-display-change',()=>{
 window.addEventListener('companion-xp-changed',()=>{
  if(dialog?.open&&cards.size&&progress&&!pendingAction&&dialogReads)loadCollection(getToken());
 });
-updatePulse();
+updateIndicator();
 if(identity)refreshCollection();

@@ -17,9 +17,9 @@ test('independent XP collapse settings persist in the account database and notif
     userBadgePush:id=>{assert.equal(id,1);pushes++;},
     db:{getUserPrefs:helpers.getUserPrefs,setUserPrefs:helpers.setUserPrefs}};
   runInNewContext(source.slice(source.indexOf('async function handleSetPrefs('),source.indexOf('async function handleUploadAvatar(')),scope);
-  for(patch of [{booksXpCollapsed:'1'},{booksAppXpCollapsed:'1'},{booksXpCollapsed:'0',reduceMotion:'0'}])await scope.handleSetPrefs({},{});
+  for(patch of [{booksXpCollapsed:'1'},{booksAppXpCollapsed:'1'},{booksXpCollapsed:'0'}])await scope.handleSetPrefs({},{});
   assert.deepEqual(JSON.parse(db.prepare('SELECT ui_prefs FROM users WHERE id=1').get().ui_prefs),
-    {feedFilters:{news:false},booksXpCollapsed:'0',booksAppXpCollapsed:'1',reduceMotion:'1'});
+    {feedFilters:{news:false},booksXpCollapsed:'0',booksAppXpCollapsed:'1'});
   assert.equal(JSON.parse(JSON.stringify(response)).booksAppXpCollapsed,'1');
   assert.equal(db.prepare('SELECT ui_prefs FROM users WHERE id=2').get().ui_prefs,'{}');
   assert.equal(pushes,3);

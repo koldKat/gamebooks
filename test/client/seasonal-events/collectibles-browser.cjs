@@ -14,9 +14,10 @@ db.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY,is_admin INTEGER DEFAULT 0,ui
 INSERT INTO users(id,is_admin,ui_prefs,bonus_coins) VALUES(1,1,'{}',30),(2,0,'{}',10);
 CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER NOT NULL DEFAULT 0);`);
 initializeRubies(db);initializeCollectibles(db);
-const progression=initializeCompanionProgression(db,[{event:'idle_heartbeat',amount:1}],{
- computeLevel:xp=>Math.floor((Math.sqrt(1+8*xp/1000)-1)/2),
- xpForLevel:level=>500*level*(level+1),coinBalance:user=>user.bonus_coins-user.coins_spent,pick:()=>0,
+const progression=initializeCompanionProgression(db,[{event:'discover_node',amount:1}],{
+ // The companion curve uses one tenth of the player thresholds.
+ computeLevel:xp=>Math.floor((Math.sqrt(1+8*xp/10000)-1)/2),
+ xpForLevel:level=>5000*level*(level+1),coinBalance:user=>user.bonus_coins-user.coins_spent,pick:n=>n-1,
 });
 let timestamp=Date.parse('2026-10-31T14:30:42Z');
 const store=createCollectibles(db,{now:()=>timestamp});
@@ -41,7 +42,7 @@ if(!indexHtml.includes(gift+'\n              <button id="notif-btn"'))throw Erro
 const header=indexHtml.slice(indexHtml.indexOf('<div id="app-banner">'),indexHtml.indexOf('<div id="books-tip-bar">'));
 const trackerPanels=[...indexHtml.matchAll(/<template data-tracker-panel="(?!lucky-coin)[^"]+"[\s\S]*?<\/template>/g)].map(match=>match[0]).join('');
 const trackerSetting=indexHtml.match(/<div class="tracker-setting-row">[\s\S]*?<\/div>/)[0];
-const html=`<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/css/layouts/landing.css"><link rel="stylesheet" href="/css/base/reduce-motion.css"><link rel="stylesheet" href="/css/layouts/responsive.css"><link rel="stylesheet" href="/css/seasonal/events.css"><link rel="stylesheet" href="/css/components/collectibles.css"><link rel="stylesheet" href="/css/components/reward-float.css"><link rel="stylesheet" href="/css/components/tooltip.css"><style>body{background:#141d29;color:#ccc;font:14px sans-serif;margin:18px}#landing-wrapper{position:static;display:block}#rubies-display{position:fixed;right:18px;bottom:18px}</style>
+const html=`<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/css/layouts/landing.css"><link rel="stylesheet" href="/css/layouts/responsive.css"><link rel="stylesheet" href="/css/seasonal/events.css"><link rel="stylesheet" href="/css/components/collectibles.css"><link rel="stylesheet" href="/css/components/reward-float.css"><link rel="stylesheet" href="/css/components/tooltip.css"><style>body{background:#141d29;color:#ccc;font:14px sans-serif;margin:18px}#landing-wrapper{position:static;display:block}#rubies-display{position:fixed;right:18px;bottom:18px}</style>
 <link rel="stylesheet" href="/css/components/shop.css">
 <div id="landing-wrapper">${header}</div><button id="shop-btn" class="shop-btn">Gold Shop</button><button id="rubies-display"></button><section hidden>${trackerPanels}</section>${trackerSetting}<div id="reward-float-layer" aria-hidden="true"></div>
 <script>addEventListener('error',e=>document.body.dataset.failure=e.error?.stack||e.message);addEventListener('unhandledrejection',e=>document.body.dataset.failure=e.reason?.stack||String(e.reason));</script>
@@ -72,21 +73,17 @@ const updateOffer=(cost,balance)=>updateShopSnapshot({
  companionUpgradeCost:cost,coinsBalance:balance,level:0,xp:0,xpBoostPurchased:0,bonusHeartbeatXp:0,
  bonusGcChancePurchased:0,bonusGcMintPurchased:0,bonusUndos:0,bonusFastTravels:0,
 });
-const pulses=()=>companionButton.classList.contains('collectibles-btn--new');
+const highlighted=()=>companionButton.classList.contains('collectibles-btn--new');
 updateOffer(10,9);
-check(!pulses(),'an unaffordable upgrade stays quiet');
+check(!highlighted(),'an unaffordable upgrade stays quiet');
+updateCoinsDisplay(10);
+check(highlighted()&&getComputedStyle(companionButton).animationName==='none','affordable upgrades use a static indicator');
 const bell=document.getElementById('notif-btn');
 const pulseOf=button=>button.getAnimations().find(animation=>animation.animationName==='header-alert-pulse');
 const glowShape=button=>pulseOf(button).effect.getKeyframes().map(({boxShadow})=>boxShadow.slice(boxShadow.lastIndexOf(')')+1).trim()).join('|');
 bell.style.removeProperty('display');
 bell.classList.add('notif-btn--active');
 await until(()=>pulseOf(bell)?.startTime===0);
-await delay(180);
-updateCoinsDisplay(10);
-check(pulses()&&getComputedStyle(companionButton).animationDuration==='4s','an affordable upgrade uses the shared pulse');
-await until(()=>pulseOf(companionButton)?.startTime===0);
-check(pulseOf(companionButton).currentTime===pulseOf(bell).currentTime,'a later companion pulse stays in phase with the bell');
-await delay(180);
 const shop=document.getElementById('shop-btn');
 shop.classList.add('shop-btn--spendable');
 const luckyCoinTemplate=document.querySelector('template[data-tracker-panel="lucky-coin"]');
@@ -101,19 +98,19 @@ if(matchMedia('(max-width: 768px)').matches){
 }
 for(const button of otherPulses){
  await until(()=>pulseOf(button)?.startTime===0);
- check(pulseOf(button).currentTime===pulseOf(companionButton).currentTime,button.id+' joins the existing companion pulse');
- check(glowShape(button)===glowShape(companionButton),button.id+' uses the same glow shape at every keyframe');
+ check(pulseOf(button).currentTime===pulseOf(bell).currentTime,button.id+' joins the existing header pulse');
+ check(glowShape(button)===glowShape(bell),button.id+' uses the same glow shape at every keyframe');
 }
 luckyCoin.remove();
 shop.classList.remove('shop-btn--spendable');
 bell.classList.remove('notif-btn--active');
 bell.style.display='none';
 applyTrackerDisplayPreference('1');
-check(!pulses(),'simplified tracker hides the upgrade indicator');
+check(!highlighted(),'simplified tracker hides the upgrade indicator');
 applyTrackerDisplayPreference('0');
-check(pulses(),'restoring the full tracker restores the upgrade indicator');
+check(highlighted(),'restoring the full tracker restores the upgrade indicator');
 updateOffer(null,10);
-check(!pulses(),'the button stops pulsing when no upgrade remains');
+check(!highlighted(),'the button loses its highlight when no upgrade remains');
 check(Object.keys(${JSON.stringify(items)}).sort().join()===Object.values(cursorDesigns).flat().map(d=>d.id).sort().join(),'server and client item registry agree');
 let stop=createRotatingCursor(cursorDesigns.halloween,{random:()=>0,onSeen:recordSeenCompanion,switchDelay:()=>500});
 await delay(60);check((await api()).items.length===0,'hidden mouse companion does not collect');
@@ -125,20 +122,21 @@ await until(()=>document.querySelector('.seasonal-mummy'));
 await until(async()=> (await api()).items.includes('mummy'));
 stop();check(!document.querySelector('.seasonal-cursor-particles'),'transition removes particle canvas');
 await until(()=>document.querySelector('[data-open-collectibles]').classList.contains('collectibles-btn--new'));
-check(getComputedStyle(document.querySelector('[data-open-collectibles]')).animationDuration==='4s','new collection pulses at the shared button rate');
 check(getComputedStyle(document.querySelector('[data-open-collectibles]')).color==='rgb(74, 222, 128)','new collection turns the gift button green');
 check(getComputedStyle(document.querySelector('#collectibles-btn .companion-icon')).backgroundColor==='rgb(74, 222, 128)','the companion artwork visibly inherits green');
-document.body.classList.add('reduce-motion');
-check(getComputedStyle(document.querySelector('[data-open-collectibles]')).animationName==='none','reduced animations stop the gift pulse');
-check(getComputedStyle(document.querySelector('[data-open-collectibles]')).color==='rgb(74, 222, 128)','reduced animations retain the green unread indicator');
-document.body.classList.remove('reduce-motion');
-check(getComputedStyle(document.querySelector('[data-open-collectibles]')).animationDuration==='4s','reenabling animations restores the shared pulse');
+check(getComputedStyle(document.querySelector('[data-open-collectibles]')).animationName==='none','the new companion indicator stays still');
 document.querySelector('[data-open-collectibles]').click();await until(()=>document.querySelectorAll('.collectible-item').length===2);
 check([...document.querySelectorAll('.collectible-quantity')].length===2&&[...document.querySelectorAll('.collectible-quantity')].every(el=>el.textContent==='x1'),'admin sees single-copy counts');
-check(!document.querySelector('[data-open-collectibles]').classList.contains('collectibles-btn--new'),'opening stops the pulse');
+check(!document.querySelector('[data-open-collectibles]').classList.contains('collectibles-btn--new'),'opening clears the indicator');
 await until(()=>getComputedStyle(document.querySelector('[data-open-collectibles]')).color===settingsStyle.color);
+const gridView=()=>document.querySelector('.collectible-views [value="grid"]');
+const detailedView=()=>document.querySelector('.collectible-views [value="details"]');
+check(gridView().getAttribute('aria-pressed')==='true','the full dialog opens in Grid View');
+detailedView().click();
+await until(()=>document.querySelectorAll('.collectible-card').length===2);
 check(document.querySelectorAll('.collectible-item--new').length===2,'new items start with highlighted borders');
-check(getComputedStyle(document.querySelector('.collectible-item--new .collectible-art')).animationDuration==='4s','new companion borders pulse at the shared button rate');
+const highlight=getComputedStyle(document.querySelector('.collectible-item--new .collectible-art'));
+check(highlight.animationName==='none'&&highlight.borderColor==='rgb(104, 166, 126)','new items keep their static green border');
 const hovered=document.querySelector('.collectible-item--new');
 const hoveredId=hovered.querySelector('[data-cursor-preview]').dataset.cursorPreview;
 hovered.dispatchEvent(new PointerEvent('pointerenter',{pointerType:'touch'}));
@@ -149,17 +147,13 @@ await openCollectibles();
 check(!document.querySelector('[data-cursor-preview="'+hoveredId+'"]').closest('.collectible-card').classList.contains('collectible-item--new'),'a dialog refresh keeps the hovered highlight cleared');
 document.querySelector('[data-dialog-close]').click();
 await openCollectibles();
-check(!document.querySelector('.collectible-item--new'),'opening and closing clears border pulses without clicking items');
-const gridView=document.querySelector('.collectible-views [value="grid"]');
-const detailedView=document.querySelector('.collectible-views [value="details"]');
-check(gridView.getAttribute('aria-label')==='Grid View'&&detailedView.getAttribute('aria-label')==='Detailed View'&&
-      gridView.querySelector('svg')&&detailedView.querySelector('svg')&&gridView.getAttribute('aria-pressed')==='true',
-      'the full dialog opens in Grid View with labeled icons');
-detailedView.click();
-await until(()=>document.querySelector('.collectible-details'));
-gridView.click();
-await until(()=>document.querySelector('.collectible-item--with-bars'));
-check(gridView.getAttribute('aria-pressed')==='true'&&
+check(!document.querySelector('.collectible-item--new'),'opening and closing clears border highlights without clicking items');
+check(gridView().getAttribute('aria-label')==='Grid View'&&detailedView().getAttribute('aria-label')==='Detailed View'&&
+      gridView().querySelector('svg')&&detailedView().querySelector('svg')&&detailedView().getAttribute('aria-pressed')==='true',
+      'the full dialog preserves the selected view and labels both icons');
+gridView().click();
+await until(()=>document.querySelector('.collectible-item--with-bars')&&!document.querySelector('.collectible-details'));
+check(gridView().getAttribute('aria-pressed')==='true'&&
       document.querySelectorAll('.collectible-item').length===2&&
       !document.querySelector('.collectible-details')&&
       !document.querySelector('.collectible-filter, .collectible-slots'),
@@ -175,11 +169,11 @@ for(const tile of document.querySelectorAll('.collectible-item')){
        getComputedStyle(badge).pointerEvents==='none','grid badge is in the top-right and does not intercept clicks');
 }
 await until(async()=> (await fetch('/api/prefs').then(r=>r.json())).companionView==='grid');
-detailedView.click();
+detailedView().click();
 await until(()=>document.querySelector('.collectible-details'));
-check(detailedView.getAttribute('aria-pressed')==='true'&&document.querySelector('.collectible-upgrade'),
+check(detailedView().getAttribute('aria-pressed')==='true'&&document.querySelector('.collectible-upgrade'),
       'Detailed View restores the full collection controls');
-gridView.click();
+gridView().click();
 document.querySelector('[data-dialog-close]').click();
 await openCollectibles();
 check(document.querySelector('.collectible-views [value="grid"]').getAttribute('aria-pressed')==='true'&&
@@ -199,7 +193,7 @@ const tile=document.querySelector('.collectible-item');
 const pumpkinRow=document.querySelector('[data-cursor-preview="pumpkin"]').closest('.collectible-card');
 const eventName=pumpkinRow.querySelector('.collectible-boost-event'),eventRate=pumpkinRow.querySelector('.collectible-boost-rate');
 const pumpkinName=pumpkinRow.querySelector('.collectible-name'),toNext=pumpkinRow.querySelector('.collectible-xp-to-next');
-check(eventName.textContent==='Heartbeat'&&eventName.getBoundingClientRect().top>=pumpkinName.getBoundingClientRect().bottom&&
+check(eventName.textContent==='Discover a section'&&eventName.getBoundingClientRect().top>=pumpkinName.getBoundingClientRect().bottom&&
       getComputedStyle(eventName).color==='rgb(140, 240, 165)','the green event name sits beneath the companion name');
 check(toNext.textContent==='1,000 XP to next level'&&eventRate.textContent==='+0% XP'&&
       toNext.getBoundingClientRect().right<=eventRate.getBoundingClientRect().left,'XP to next level and boost rate share the former event row');
@@ -250,13 +244,9 @@ check(levelTween.effect.getTiming().duration===100,'level 1 companion XP uses th
 check(levelTween.effect.getKeyframes().some(frame=>frame.transform==='scaleX(1)'),'level-up fills the old level before advancing');
 await levelTween.finished;
 check(upgrade.textContent==='Upgrade'&&price.textContent==='1'&&!upgrade.disabled,'the price stays next to the unlocked upgrade');
-document.body.classList.add('reduce-motion');
 await grantXp(200);
 await until(()=>xpBar.getAttribute('aria-valuenow')==='20');
-const reducedMotionTween=xpFill.getAnimations()[0];
-check(reducedMotionTween?.effect.getTiming().duration===100,'Reduce Animations leaves companion XP animated at the player duration');
-await reducedMotionTween.finished;
-document.body.classList.remove('reduce-motion');
+await xpFill.getAnimations()[0].finished;
 const otherCard=[...document.querySelectorAll('.collectible-card')].find(card=>card!==tileRow);
 const otherSprite=otherCard.querySelector('.season-cursor-preview').firstElementChild;
 let unrelatedChanges=0;
@@ -275,7 +265,7 @@ await fetch('/job',{method:'POST'});
 window.dispatchEvent(new Event('companion-xp-changed'));
 await until(()=>tileRow.querySelector('.collectible-job-level').textContent.includes('Job Lvl 1'));
 check(jobToNext.textContent==='2,000 EV to next Job Level','remaining EV resets to the next level threshold');
-check(rubyContribs.textContent==='+2 ruby contribs','the ruby total includes the digging and Job Level rewards');
+check(rubyContribs.textContent==='+11 ruby contribs','the ruby total includes ten digs and the Job Level reward');
 check(!digUpgrade.disabled&&tileRow.querySelector('[data-digging] .collectible-price').textContent==='10','Job Level 1 unlocks the 10-gold digging upgrade');
 digUpgrade.click();
 await until(()=>diggingRate.textContent==='+0.2% EV');
@@ -315,7 +305,7 @@ await recordSeenCompanion('pumpkin','halloween:2027-10-31');
 await until(()=>document.querySelector('.collectible-item'));
 check(!document.querySelector('.collectible-quantity'),'regular player has no x1 badge');
 document.querySelector('.collectible-views [value="grid"]').click();
-await until(()=>document.querySelector('.collectible-item--with-bars'));
+await until(()=>document.querySelector('.collectible-item--with-bars')&&!document.querySelector('.collectible-details'));
 check(!document.querySelector('.collectible-quantity'),'regular player also has no x1 badge in Grid View');
 await fetch('/advance/2028',{method:'POST'});
 await recordSeenCompanion('pumpkin','halloween:2028-10-31');
@@ -343,14 +333,13 @@ const collection=await api();
 const displayed=[...document.querySelectorAll('.collectible-item [data-cursor-preview]')].map(node=>node.dataset.cursorPreview);
 check(displayed.every((id,i)=>!i||collection.collectedAt[displayed[i-1]]>=collection.collectedAt[id]),'newest collection date first');
 check(new Set(displayed.map(id=>collection.collectedAt[id])).size===${Object.keys(items).length},'ordering checked against distinct dates');
-document.body.classList.add('reduce-motion');await delay(25);
 const pumpkinPreview=document.querySelector('[data-cursor-preview="pumpkin"]');
 pumpkinPreview.scrollIntoView({block:'center'});
 await until(()=>document.querySelector('dialog .seasonal-pumpkin'));
 const collectiblePumpkin=document.querySelector('dialog .seasonal-pumpkin');
 collectiblePumpkin.classList.add('is-clacking');
-check(scheduledTimers.size>0&&getComputedStyle(collectiblePumpkin.querySelector('.seasonal-pumpkin__upper-teeth')).animationName==='pumpkin-clack-upper','collectibles animate with reduced app animations');
-collectiblePumpkin.classList.remove('is-clacking');document.body.classList.remove('reduce-motion');
+check(scheduledTimers.size>0&&getComputedStyle(collectiblePumpkin.querySelector('.seasonal-pumpkin__upper-teeth')).animationName==='pumpkin-clack-upper','seasonal previews still animate');
+collectiblePumpkin.classList.remove('is-clacking');
 const columns=getComputedStyle(document.querySelector('.season-cursor-gallery')).gridTemplateColumns.split(' ').length;
 check(columns===1,'one companion per row');
 check(document.querySelector('dialog').getBoundingClientRect().right<=innerWidth,'dialog fits viewport');
@@ -410,7 +399,7 @@ const visibleCards=()=>document.querySelectorAll('.collectible-card:not([hidden]
 check(visibleCards()===${Object.keys(items).length},'Detailed View shows every owned companion');
 await fetch('/api/prefs',{method:'PATCH',body:JSON.stringify({companionView:'grid'})});
 await syncPrefs({renderBooks:false});
-await until(()=>document.querySelector('.collectible-item--with-bars'));
+await until(()=>document.querySelector('.collectible-item--with-bars')&&!document.querySelector('.collectible-details'));
 check(document.querySelectorAll('.collectible-item').length===${Object.keys(items).length},'a view preference synced from another device shows the whole collection');
 await fetch('/api/prefs',{method:'PATCH',body:JSON.stringify({companionView:'details'})});
 await syncPrefs({renderBooks:false});
@@ -502,9 +491,9 @@ const server=http.createServer(async(req,res)=>{
  try{
   if(req.url==='/')return res.end(html);
   const xp=req.url.match(/^\/xp\/(200|600)$/);
-  if(xp&&req.method==='POST'){progression.grant(1,2*Number(xp[1]));return res.end('{}');}
+  if(xp&&req.method==='POST'){progression.grant(1,'discover_node',Number(xp[1]));return res.end('{}');}
   if(req.url==='/job'&&req.method==='POST'){
-   db.transaction(()=>{for(let i=0;i<1000;i++)progression.recordJobEvent(1,'idle_heartbeat');})();
+   db.transaction(()=>{for(let i=0;i<1000;i++)progression.recordJobEvent(1,'discover_node');})();
    return res.end('{}');
   }
   const advance=req.url.match(/^\/advance\/(2027|2028)$/);
