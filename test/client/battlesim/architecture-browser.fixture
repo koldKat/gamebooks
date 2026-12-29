@@ -6252,8 +6252,9 @@ for(const id of BOOK_IDS){
     button.click();check(app.currentPlaythrough().sim904.character===null&&app.currentPlaythrough().sim904.history.length===0,'independent new-run state');
     Math.random=random;
   }
-  if(id===903){
-    const el=key=>document.getElementById('sim903-'+key);
+  if(id===903||id===2747){
+    const key="sim"+id;
+    const el=key=>document.getElementById('sim'+id+'-'+key);
     const name=overlay.querySelector('input[role="combobox"]');
     name.value='';name.focus();name.dispatchEvent(new Event('input',{bubbles:true}));
     check(overlay.querySelectorAll('[role="option"]').length===18,'all original code-card opponents suggested');
@@ -6263,38 +6264,39 @@ for(const id of BOOK_IDS){
     overlay.querySelector('[role="option"]').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));
     name.value='Ръчно въведен противник';
     el('start').click();
-    let game=app.currentPlaythrough().sim903;
+    let game=app.currentPlaythrough()[key];
     check(game.fight.enemy.id==='3'&&game.fight.enemy.displayName===name.value,'editable name preserves selected original card');
     check(game.character.strength===5&&el('strength').disabled,'source starting strength and locked active setup');
     el('code').value='a1';el('resolve').click();
-    game=app.currentPlaythrough().sim903;
+    game=app.currentPlaythrough()[key];
     check(game.fight.round===2&&!game.fight.outcome&&game.character.strength===5,'unresolved code advances without damage');
     el('code').value='B4';el('code').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
-    game=app.currentPlaythrough().sim903;
+    game=app.currentPlaythrough()[key];
     check(game.fight.outcome==='win'&&game.fight.destination===70&&game.history.length===1,'verified victory code and destination');
     module.render();module.render();
-    check(app.currentPlaythrough().sim903.history.length===1,'render never duplicates outcome history');
+    check(app.currentPlaythrough()[key].history.length===1,'render never duplicates outcome history');
     el('again').click();el('strength').value='1';el('apply').click();el('start').click();
     el('code').value='A2';el('resolve').click();
-    game=app.currentPlaythrough().sim903;
+    game=app.currentPlaythrough()[key];
     check(game.fight.outcome==='dead'&&game.character.strength===0&&game.fight.destination===null,'one-strength wound ends adventure');
     check(game.history.length===2&&game.history[1].outcome==='loss','loss recorded without a victory');
-    const {ENCOUNTERS}=await import('REPO/public/js/battlesim/books/903/definition.js'),core=await import('REPO/public/js/battlesim/books/903/combat.js');
+    const {ENCOUNTERS}=await import('REPO/public/js/battlesim/books/'+id+'/definition.js'),core=await import('REPO/public/js/battlesim/books/'+id+'/combat.js');
     const fight=core.startFight({strength:2,extension:{kept:true}},ENCOUNTERS.find(card=>card.id==='14'));
     Object.assign(fight,{round:5,turns:[1,2,3,4].map(round=>({round,code:'A1',result:'continue'})),extension:{preserved:true}});
-    app.currentPlaythrough().sim903={...structuredClone(game),character:structuredClone(fight.player),fight:JSON.parse(JSON.stringify(fight))};
-    const savedCard=JSON.stringify(app.currentPlaythrough().sim903);module.render();module.render();
-    check(JSON.stringify(app.currentPlaythrough().sim903)===savedCard,'saved final card row renders without changing strength or turns');
-    el('code').value='A1';el('resolve').click();game=app.currentPlaythrough().sim903;
+    app.currentPlaythrough()[key]={...structuredClone(game),character:structuredClone(fight.player),fight:JSON.parse(JSON.stringify(fight))};
+    const savedCard=JSON.stringify(app.currentPlaythrough()[key]);module.render();module.render();
+    check(JSON.stringify(app.currentPlaythrough()[key])===savedCard,'saved final card row renders without changing strength or turns');
+    el('code').value='A1';el('resolve').click();game=app.currentPlaythrough()[key];
     check(game.fight.round===5&&game.fight.finalContinuation&&game.fight.turns.length===5&&game.character.strength===2&&game.fight.extension.preserved,'saved final card row stays unresolved without invented rounds or damage');
-    el('code').value='A2';el('resolve').click();game=app.currentPlaythrough().sim903;
+    el('code').value='A2';el('resolve').click();game=app.currentPlaythrough()[key];
     check(game.fight.outcome==='wounded'&&game.fight.destination===105&&game.character.strength===1&&game.character.extension.kept&&game.history.length===3,'saved card wound follows its captured route and records one outcome');
     const finished=app.currentPlaythrough(),saved=JSON.stringify(finished);
     app.state.playthroughs.push({startedAt:2,path:[1]});app.state.activePtIndex=1;module.render();
     check(!overlay.classList.contains('active')&&JSON.stringify(finished)===saved,'run switch closes panel without changing old run');
     button.click();
-    check(app.currentPlaythrough().sim903.character.strength===5&&app.currentPlaythrough().sim903.history.length===0,'new run has independent character and history');
-    check(overlay.textContent.includes('Сенки от Ада')&&!overlay.textContent.includes('battlesim903.'),'Bulgarian simulator translations loaded');
+    check(app.currentPlaythrough()[key].character.strength===5&&app.currentPlaythrough()[key].history.length===0,'new run has independent character and history');
+    const {definition} = await import('REPO/public/js/battlesim/books/'+id+'/definition.js');
+    check(overlay.textContent.includes(definition.title)&&!overlay.textContent.includes('battlesim'+id+'.'),'edition title loaded');
   }
   if(id===199||id===4190){
     const game=app.currentPlaythrough()['sim'+id];

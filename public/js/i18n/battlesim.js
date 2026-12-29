@@ -216,6 +216,8 @@ EDITION_LANGUAGES.set(4613, 'en');
 EDITION_LANGUAGES.set(4618, 'en');
 EDITION_LANGUAGES.set(4622, 'en');
 
+EDITION_LANGUAGES.set(2747, 'en');
+
 export function loadBattleSimTranslations(bookId) {
   const id = Number(bookId);
   if (!Number.isSafeInteger(id) || id <= 0) return Promise.reject(new Error('Invalid simulator ID'));

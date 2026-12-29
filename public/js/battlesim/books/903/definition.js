@@ -10,8 +10,8 @@ export const definition = Object.freeze({
 export const LOOKUP_ROWS = Object.freeze([".-...","-..+.","..-.+","..+--",".+-.-","+..-.","-.--.","..+..","++-.-",".-.-+"]);
 
 export const SOURCE_IMAGES = Object.freeze({
-  "lookup": "/api/books/903/reading-images/3b3518d3d2fb307517945d6a11f18b0a119c3e2f02e230ce4ce6a0af224adbb2.jpg",
-  "legend": "/api/books/903/reading-images/59d8fe9632825c488ac0682c5b0e5a439f8220bba8a74289e69158fa9c3ebae5.png"
+  "lookup": "/api/books/903/reading-images/3f98748335a1c0ccbb77e919fad999d2c50e049c2c89ebe68cf93518959c5c5d.jpg",
+  "legend": "/api/books/903/reading-images/29f25c0857d581076c7b36ecf6a248b63fdc4323ee718d4a176e7990126ddf33.jpg"
 });
 
 export let ENCOUNTERS = Object.freeze([]);

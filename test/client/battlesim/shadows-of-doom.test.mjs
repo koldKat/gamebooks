@@ -78,3 +78,34 @@ test('translations have matching keys and substitution fields', () => {
   for (const key of Object.keys(en)) assert.deepEqual(fields(en[key]), fields(bg[key]), key);
   assert.equal(bg['battlesim903.title'], 'Сенки от Ада');
 });
+
+const editionId = 2747;
+test('English cards have the same rules, local references and independent fights', async () => {
+  const local = await import('../../../public/js/battlesim/books/2747/definition.js');
+  const translated = await import('../../../public/js/battlesim/books/2747/combat.js');
+  const saved = await import('../../../public/js/battlesim/books/2747/state.js');
+  await loadFixtureRoster(editionId);
+  assert.equal(local.definition.stateKey, 'sim2747');
+  assert.equal(local.ENCOUNTERS.length, 18);
+  for (const [index, original] of ENCOUNTERS.entries()) {
+    const card = local.ENCOUNTERS[index];
+    assert.equal(card.id, original.id);
+    assert.ok(card.grid.startsWith('/api/books/2747/reading-images/'));
+    assert.doesNotMatch(card.displayName + card.room, /[А-Яа-я]/);
+    assert.notEqual(card.displayName, original.displayName);
+    for (const field of ['strength', 'win', 'wounded']) assert.equal(card[field], original[field]);
+    const initial = translated.startFight({strength: 4}, card);
+    assert.equal(translated.applyCode(initial, 'B4').destination, original.win);
+    assert.equal(translated.applyCode(initial, 'A2').destination, original.wounded);
+  }
+  for (const letter of 'ABCDEFGHIJ') for (const col of '12345') {
+    assert.deepEqual(translated.lookupCode(letter + col), lookupCode(letter + col));
+  }
+  const run = {sim903: {keep: true}};
+  const other = structuredClone(run.sim903);
+  const store = saved.createState(() => ({currentBookId: editionId, currentPlaythrough: () => run, saveState() {}}));
+  store.ensure();
+  store.change(data => {data.character.strength = 3;});
+  assert.equal(run.sim2747.character.strength, 3);
+  assert.deepEqual(run.sim903, other);
+});
