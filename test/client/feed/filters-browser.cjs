@@ -61,7 +61,7 @@ try{
  check(tip.style.display==='block'&&tip.textContent===groupedTime.dataset.tooltip,'focusing the group toggle presents its timestamp');
  joinToggle.blur();
  check(tip.style.display==='none','blur dismisses the grouped timestamp tooltip');
- const recent={...base,type:'book_created',bookName:'New volume',bookIsPublic:true,seriesId:3,seriesName:'Older series',seriesIsPublic:true};
+ const recent={...base,type:'book_created',bookName:'New volume',bookIsPublic:true,userPublicProfile:true,seriesId:3,seriesName:'Older series',seriesIsPublic:true};
  const plain={...recent,seriesId:null,seriesName:null,bookName:'Book'};
  if(innerWidth>=1100){
   const rows=[plain,{...plain,bookId:2,ageRating:7,isFanTranslation:true},{...recent,bookId:3,seriesName:'Series'}];
@@ -121,6 +121,13 @@ try{
   check(body.hidden,'the daily group starts folded');
   outer.click();
   check(!body.hidden&&body.querySelectorAll('.feed-catalog-group .feed-group-toggle').length===6,'daily expansion retains six individual container toggles');
+  const activity=getComputedStyle(body.querySelector('.feed-entry-content'));
+  const labels=[outer,...host.querySelectorAll('.feed-user,.feed-group-count')];
+  check(labels.some(label=>label.matches('button.feed-user-pub'))&&labels.some(label=>label.matches('span.feed-user-pub')),'both profile link layouts are present');
+  check(labels.every(label=>{
+   const style=getComputedStyle(label);
+   return style.fontSize===activity.fontSize&&style.fontFamily===activity.fontFamily;
+  }),'grouped and individual feed items share the same typeface and size');
   expanded.clear();
  }
  host.innerHTML='';

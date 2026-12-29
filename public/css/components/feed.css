@@ -162,8 +162,11 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
   margin-bottom: 0.35rem;
 }
 
-.feed-entry {
+.feed-entry,
+.feed-group-toggle {
   font-size: 0.85rem;
+}
+.feed-entry {
   color: #d1d5db;
   padding: 0.125rem 0;
   line-height: 1.35;
@@ -489,7 +492,7 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
   background: none;
   border: none;
   cursor: pointer;
-  font-size: 0.8rem;
+  font-family: inherit;
   font-weight: 600;
   color: #9ca3af;
   width: 100%;
@@ -499,7 +502,6 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
   display: inline-flex;
   width: auto;
   padding: 0 0 0 0.3rem;
-  font-size: 0.75rem;
   line-height: 1.25;
 }
 .feed-group-toggle:hover {
