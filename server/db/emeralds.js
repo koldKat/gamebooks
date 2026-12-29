@@ -71,14 +71,29 @@ function initializeEmeralds(db) {
         END;`);
     }
     if (db.prepare("SELECT 1 FROM sqlite_master WHERE name='diamond_market'").get()) {
-      // Ruby mining's durable app-wide event counter supplies the same qualifying activity.
+      // The market total includes import rewards. Only digging awards count towards
+      // the next digging milestone. Reconstruct these once, independently of stock.
+      if (!db.pragma('table_info(emerald_market)').some(column => column.name === 'dig_emeralds_mined')) {
+        db.exec(`DROP TRIGGER IF EXISTS mine_market_emeralds;
+          ALTER TABLE emerald_market ADD COLUMN dig_emeralds_mined INTEGER NOT NULL DEFAULT 0
+            CHECK(dig_emeralds_mined >= 0);`);
+        const hasReceipts = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='book_import_mining'").get();
+        const imported = hasReceipts
+          ? db.prepare('SELECT COUNT(*) FROM book_import_mining WHERE ordinal % 50 = 25').pluck().get()
+          : 0;
+        db.prepare('UPDATE emerald_market SET dig_emeralds_mined = MAX(0, emeralds_mined - ?) WHERE id=1').run(imported);
+      }
+      // Credit only the shortfall through the existing crystal-to-gold trigger.
+      const creditDigging = earned => `UPDATE emerald_market SET
+        emeralds = emeralds + (${earned} - dig_emeralds_mined),
+        emeralds_mined = emeralds_mined + (${earned} - dig_emeralds_mined),
+        dig_emeralds_mined = ${earned}
+        WHERE id=1 AND ${earned} > dig_emeralds_mined;`;
       db.exec(`CREATE TRIGGER IF NOT EXISTS mine_market_emeralds AFTER UPDATE OF dig_events ON diamond_market
-        WHEN NEW.dig_events/5000>(SELECT emeralds_mined FROM emerald_market WHERE id=1) BEGIN
-          UPDATE emerald_market SET emeralds=emeralds+NEW.dig_events/5000-emeralds_mined,
-            emeralds_mined=NEW.dig_events/5000 WHERE id=1;
+        WHEN NEW.id=1 AND NEW.dig_events/5000 > OLD.dig_events/5000 BEGIN
+          ${creditDigging('NEW.dig_events/5000')}
         END;
-        UPDATE emerald_market SET emeralds=emeralds+MAX(0,(SELECT dig_events/5000 FROM diamond_market WHERE id=1)-emeralds_mined),
-          emeralds_mined=MAX(emeralds_mined,(SELECT dig_events/5000 FROM diamond_market WHERE id=1)) WHERE id=1;`);
+        ${creditDigging('(SELECT dig_events/5000 FROM diamond_market WHERE id=1)')}`);
     }
     const upsert = `ON CONFLICT(user_id,source,item_id) DO UPDATE SET awarded=excluded.awarded
       WHERE excluded.awarded>emerald_reward_totals.awarded`;

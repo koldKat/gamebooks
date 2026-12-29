@@ -90,7 +90,8 @@ const luckyCoinTemplate=document.querySelector('template[data-tracker-panel="luc
 luckyCoinTemplate.after(luckyCoinTemplate.content.cloneNode(true));
 const luckyCoin=document.getElementById('bonus-gc-btn');
 luckyCoin.classList.add('bonus-gc-btn--ready');
-const otherPulses=[shop,luckyCoin];
+check(getComputedStyle(luckyCoin).animationName==='none'&&!pulseOf(luckyCoin),'claimable lucky coin stays gold without pulsing');
+const otherPulses=[shop];
 if(matchMedia('(max-width: 768px)').matches){
  for(const id of ['mobile-books-btn','mobile-addbook-btn']){
   otherPulses.push(document.getElementById(id));

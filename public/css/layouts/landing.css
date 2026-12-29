@@ -1399,8 +1399,7 @@ body.feed-collapsed #feed-panel {
   color: #e2e8f0;
 }
 
-/* Disabled until a bonus coin is pending; the shared pulse marks it claimable. */
-/* Inherit shared button sizing; override only disabled state, pulse, and icon size. */
+/* A steady gold outline marks an unclaimed coin. */
 #bonus-gc-btn {
   cursor: not-allowed;
   transition:
@@ -1426,15 +1425,12 @@ body.feed-collapsed #feed-panel {
 #bonus-gc-btn.bonus-gc-btn--ready {
   cursor: pointer;
   border-color: #f59e0b;
-  --header-alert-glow: rgba(245, 158, 11, 0.35);
-  animation: header-alert-pulse 4s ease-in-out infinite;
 }
 #bonus-gc-btn.bonus-gc-btn--ready svg {
   filter: none;
 }
 #bonus-gc-btn.bonus-gc-btn--ready:hover {
   border-color: #fbbf24;
-  animation: none;
   box-shadow:
     0 0 10px rgba(245, 158, 11, 0.9),
     0 0 3px rgba(251, 191, 36, 1);

@@ -74,6 +74,50 @@ test('existing and new editions share a repeating, exclusive import milestone se
   assert.equal(db.prepare('SELECT xp FROM users WHERE id=1').pluck().get(), 0);
 });
 
+test('digging and import emeralds stack in either order and credit one GC each', t => {
+  for (const importsFirst of [true, false]) {
+    const db = fixture(t);
+    initializeImportMining(db);
+    if (importsFirst) importTo(db, 25);
+    db.exec('UPDATE diamond_market SET dig_events=4999');
+    assert.equal(totals(db).emeralds, Number(importsFirst));
+    db.exec('UPDATE diamond_market SET dig_events=dig_events+1');
+    if (!importsFirst) importTo(db, 25);
+    assert.deepEqual(totals(db), { imports:25, emeralds:2, rubies:9, diamonds:8, goldFromCrystals:2 });
+    db.exec('UPDATE diamond_market SET dig_events=15000');
+    initializeEmeralds(db);
+    assert.equal(totals(db).emeralds, 4);
+    assert.equal(totals(db).goldFromCrystals, 4);
+  }
+});
+
+test('legacy combined awards backfill only missed digging milestones, even after spending and restarts', t => {
+  for (const alreadyDug of [0, 1]) {
+    const db = fixture(t);
+    initializeImportMining(db);
+    db.exec(`DROP TRIGGER mine_market_emeralds;
+      ALTER TABLE emerald_market DROP COLUMN dig_emeralds_mined;
+      CREATE TRIGGER mine_market_emeralds AFTER UPDATE OF dig_events ON diamond_market
+        WHEN NEW.dig_events/5000>(SELECT emeralds_mined FROM emerald_market WHERE id=1) BEGIN
+          UPDATE emerald_market SET emeralds=emeralds+NEW.dig_events/5000-emeralds_mined,
+            emeralds_mined=NEW.dig_events/5000 WHERE id=1;
+        END;`);
+    if (alreadyDug) db.exec('UPDATE diamond_market SET dig_events=5000');
+    importTo(db, 25);
+    db.exec('UPDATE diamond_market SET dig_events=5000; UPDATE emerald_market SET emeralds=emeralds-1');
+    assert.equal(totals(db).emeralds, alreadyDug);
+    initializeEmeralds(db);
+    initializeImportMining(db);
+    initializeEmeralds(db);
+    assert.equal(totals(db).emeralds, 1);
+    assert.equal(totals(db).goldFromCrystals, 2);
+    db.exec('UPDATE diamond_market SET dig_events=10000');
+    assert.equal(totals(db).emeralds, 2);
+    assert.equal(totals(db).goldFromCrystals, 3);
+    assert.equal(db.prepare('SELECT emeralds_mined FROM emerald_market').pluck().get(), 3);
+  }
+});
+
 test('retry, withdrawal, reimport and restart preserve receipts, spent inventory and transaction boundaries', t => {
   const db = fixture(t);
   importTo(db, 100);

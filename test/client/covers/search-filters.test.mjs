@@ -46,13 +46,13 @@ test('a verified edition language takes precedence over its title script', () =>
   assert.ok(!matchesCoverSearch(unspecified, parseCoverSearch('ru')));
 });
 
-test('Finnish and Irish appear before their first public covers, without including other unavailable languages', () => {
+test('scheduled languages appear before their first public covers, without including other unavailable languages', () => {
   const english = { name: 'The Castle', language: 'en', coverUrl: '/covers/castle.jpg' };
   const irish = { name: 'An Caisleán', language: 'ga', coverUrl: '/covers/caislean.jpg' };
   const noCover = { language: 'ja' };
   const series = { isSeries: true, language: 'es', coverUrl: '/covers/series.jpg' };
-  assert.deepEqual(availableCoverLanguages([english, noCover, series]), new Set(['en', 'fi', 'ga']));
-  assert.deepEqual(availableCoverLanguages([english, irish]), new Set(['en', 'fi', 'ga']));
+  assert.deepEqual(availableCoverLanguages([english, noCover, series]), new Set(['en', 'fi', 'ga', 'ja', 'ko']));
+  assert.deepEqual(availableCoverLanguages([english, irish]), new Set(['en', 'fi', 'ga', 'ja', 'ko']));
   assert.equal(coverLanguageFlag('ga'), 'ie');
   assert.equal(matchesCoverSearch(english, parseCoverSearch('ga')), false);
   assert.equal(matchesCoverSearch(irish, parseCoverSearch('ga')), true);
@@ -78,8 +78,12 @@ test('NR search includes only explicitly reviewed titles without a rating', () =
 test('new language definitions expose search codes and work with exact age filters', () => {
   assert.equal(coverLanguageFlag('ga'), 'ie');
   assert.equal(coverLanguageFlag('fi'), 'fi');
+  assert.equal(coverLanguageFlag('ko'), 'kr');
+  assert.equal(coverLanguageFlag('ja'), 'jp');
   assert.deepEqual(results('fr 7+'), [books[4]]);
   for (const [code, name, description] of [
+    ['ja', '第一部　奴隷', 'ブリッジウォーターの医師'],
+    ['ko', '제1부 노예', '브리지워터의 의사'],
     ['fi', 'Salainen metsä', 'Polku vie sinut metsään.'],
     ['ga', 'An Caisleán', 'Tá an doras dúnta.'],
     ['pt', 'Sombra dos Gigantes', 'Você não está sozinho nesta missão. Siga com seus aliados.'],

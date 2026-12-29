@@ -506,42 +506,44 @@ for(const id of BOOK_IDS){
       check(run.path.join(',') === '1', 'The reader owns passage choices');
     } finally { Math.random = originalRandom; }
   }
-  if (id === 1414 && !PRESENTATION_ONLY) {
+  if ((id === 1414 || id === 5141) && !PRESENTATION_ONLY) {
     const field = key => overlay.querySelector('[data-field="' + key + '"]');
     const action = key => overlay.querySelector('[data-action="' + key + '"]');
     const run = app.currentPlaythrough();
+    check(!run[id === 1414 ? 'sim5141' : 'sim1414'], 'Kaloyan editions have independent saved fights');
     const select = section => {
       field('encounter').value = section;
       field('encounter').dispatchEvent(new Event('change', {bubbles:true}));
     };
-    check(requestedRosters.has(id) && overlay.querySelector('.inv-modal-title').textContent === 'Калоян и златният печат',
-      'Kaloyan uses the installed presets and Bulgarian translations');
+    check(requestedRosters.has(id) && overlay.querySelector('.inv-modal-title').textContent ===
+      (id === 1414 ? 'Калоян и златният печат' : 'Kaloyan and the Golden Seal'),
+      'Kaloyan uses the installed presets and edition language');
     check(field('encounter').options.length === 3 && field('strength').value === '5' && field('fighting').value === '1',
       'two printed encounters, free duel and the printed starting values');
     select('247');
     action('start').click();
-    check(run.sim1414.fight.remaining === 8 && field('encounter').disabled, 'eight guards and locked setup');
+    check(run[`sim${id}`].fight.remaining === 8 && field('encounter').disabled, 'eight guards and locked setup');
     action('prayer').click();
-    check(run.sim1414.prayerUsed && !action('prayer') && run.sim1414.fight.remaining === 7,
+    check(run[`sim${id}`].prayerUsed && !action('prayer') && run[`sim${id}`].fight.remaining === 7,
       'prayer resolves one guard and is consumed for this run');
     for (let guard = 0; guard < 7; guard++) {
       field('yourRoll').value = '6';
       action('exchange').click();
     }
-    check(run.sim1414.history.length === 1 && run.sim1414.fight.destination === 257, 'guards victory is saved once');
+    check(run[`sim${id}`].history.length === 1 && run[`sim${id}`].fight.destination === 257, 'guards victory is saved once');
     select('374');
     field('strategist').click();
     field('positionWord').click();
     field('wounds').value = '1';
     action('start').click();
-    check(run.sim1414.fight.enemy.strength === 4 && run.sim1414.fight.fighting === 3,
+    check(run[`sim${id}`].fight.enemy.strength === 4 && run[`sim${id}`].fight.fighting === 3,
       'Thorvald applies the wound and position modifiers');
     for (let round = 0; round < 4; round++) {
       field('yourRoll').value = '1';
       field('opponentRoll').value = '6';
       action('exchange').click();
     }
-    check(run.sim1414.fight.strength === 1 && run.sim1414.fight.destination === 385 && run.sim1414.history.length === 2,
+    check(run[`sim${id}`].fight.strength === 1 && run[`sim${id}`].fight.destination === 385 && run[`sim${id}`].history.length === 2,
       'Thorvald ends the duel at one strength and records the loss');
     check(right.querySelector('[data-bsim-outcome-icon]'), 'the result uses the shared outcome icon');
   }

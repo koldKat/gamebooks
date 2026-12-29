@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { beginFight, defaults, exchange } from '../../../public/js/battlesim/books/1414/combat.js';
+import { beginFight, defaults, exchange } from '../../../public/js/battlesim/engines/kaloyan/combat.js';
 
 const guards = {
   kind: 'guards', section: 247, name: 'Стражи', count: 8,

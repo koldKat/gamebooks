@@ -1,4 +1,4 @@
-import { rollDie } from '../../engines/d20/dice.js';
+import { rollDie } from '../d20/dice.js';
 
 export const defaults = Object.freeze({ strength: 5, fighting: 1 });
 const rollChance = () => rollDie(6);

@@ -12,6 +12,7 @@ const countriesByLanguage = {
   he: "IL",
   it: "IT SM VA",
   ja: "JP",
+  ko: "KR KP",
   nl: "BE NL SR",
   pl: "PL",
   pt: "AO BR CV GW MZ PT ST TL",
