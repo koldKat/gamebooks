@@ -90,7 +90,7 @@ export function _isNotInMyBooks(item, ownedIds) {
   return !ownedIds.has(item.id);
 }
 
-export function _visibleCoverItems({ includeNonReadableOnMobile = false, searchLanguages, explicitNsfwSearch = false, authorBookIds } = {}) {
+export function _visibleCoverItems({ searchLanguages, explicitNsfwSearch = false, authorBookIds } = {}) {
   const languages = searchLanguages?.size ? searchLanguages : new Set(coversState._coverLanguages);
   const preferredLanguages = new Set(selectedCoverLanguages());
   const matchesLanguage = book => languages.size
@@ -99,7 +99,6 @@ export function _visibleCoverItems({ includeNonReadableOnMobile = false, searchL
   const ratings = coversState._coverRatings ?? [];
   const ages = new Set(ratings.map(ageRatingFromTag).filter(age => age !== undefined));
   const allAgeBands = bookAgeRatingTags.every(tag => ages.has(ageRatingFromTag(tag)));
-  const noRatingSelected = ages.has('nr');
   const nsfw = ratings.includes('nsfw');
   const includeNsfw = !ratings.length || nsfw || explicitNsfwSearch;
   const series = includeNsfw ? coversState._unfilteredSeriesCovers ?? coversState._allSeriesCovers : coversState._allSeriesCovers;
@@ -132,13 +131,9 @@ export function _visibleCoverItems({ includeNonReadableOnMobile = false, searchL
   else items = base;
   // Exclude series covers from battle-sim filters; they do not represent one simulator.
   if (coversState._coversBattleSimOnly) items = items.filter(_hasBattleSim);
-  const mobileLibrary = _isMobile() && Boolean(getToken());
-  if (coversState._coversLiveReadingOnly || mobileLibrary) {
-    items = items.filter(item => !item.isSeries);
-  }
-  const showNonReadable = includeNonReadableOnMobile || nsfw || (noRatingSelected && !allAgeBands);
-  if (coversState._coversLiveReadingOnly || (mobileLibrary && !showNonReadable)) {
-    items = items.filter(_hasLiveReading);
+  // Signed-in mobile players need a reader regardless of how they found the book.
+  if (coversState._coversLiveReadingOnly || (_isMobile() && getToken())) {
+    items = items.filter(item => !item.isSeries && _hasLiveReading(item));
   }
   // Open world is a series-only concept - non-series items never match.
   if (coversState._coversOpenWorldOnly) items = items.filter(i => !!i.isOpenWorld);

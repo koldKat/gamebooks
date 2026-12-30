@@ -186,12 +186,16 @@ test('first deployment recovers the active festival once and retains days after 
   assert.equal(f.settle('2026-11-04T12:00:00Z').results[0].total, 2);
 });
 
-test('doubled positive job XP records participation even with no ordinary XP gain', t => {
-  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-01T12:00:00Z') });
-  const f = fixture(t); f.db.exec(`INSERT INTO user_job_xp(user_id,xp) VALUES(1,0),(2,999);
-    UPDATE user_job_xp SET xp=xp+2 WHERE user_id=1;
-    UPDATE user_job_xp SET xp=xp+1 WHERE user_id=2;`);
-  assert.equal(f.db.prepare('SELECT COUNT(*) n FROM seasonal_participation_days').get().n, 2,
-    'a doubled job award limited to one remaining XP by its cap still qualifies');
-  assert.equal(f.db.prepare('SELECT xp FROM users WHERE id=1').get().xp, 0);
+test('an upgrade removes the old job trigger and job counters cannot create payout days', t => {
+  const f = fixture(t);
+  f.db.exec(`CREATE TRIGGER seasonal_job_participation AFTER UPDATE OF xp ON user_job_xp
+    BEGIN SELECT obsolete_seasonal_job_function(); END;
+    INSERT INTO user_job_xp(user_id,xp) VALUES(1,0);`);
+  const now = new Date('2027-01-01T12:00:00Z');
+  initializeSeasonParticipation(f.db, now);
+  f.db.exec('UPDATE user_job_xp SET xp=xp+1 WHERE user_id=1');
+  const days = () => f.db.prepare('SELECT COUNT(*) n FROM seasonal_participation_days').get().n;
+  assert.equal(days(), 0);
+  recordSeasonParticipation(f.db, 1, 'visit_node', now);
+  assert.equal(days(), 1);
 });

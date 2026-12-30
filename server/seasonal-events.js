@@ -6,6 +6,8 @@ const { seasonalContributionEligible } = require('./db/seasonal-contributions');
 const { isPartyXpContext } = require('./seasonal-party-context');
 
 function seasonalXpSeasons(event, date = new Date(), context = null) {
+  // Job progress counts actions. Wildcards and party boosts apply to earned XP only.
+  if (event === 'job_xp') return [];
   if (context && !seasonalContributionEligible(context.db, event, context.ref)) return [];
   return liveSeasons(date)
     .filter(season => season.xpMultiplier > 1 && (season.xpEvents.includes('*')

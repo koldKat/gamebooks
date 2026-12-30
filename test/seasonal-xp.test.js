@@ -9,6 +9,30 @@ const { initializeSeasonParticipation, recordSeasonParticipation } = require('..
 const { withPartyXpContext } = require('../server/seasonal-party-context');
 const WIN_XP_EVENTS = ['win_run', 'first_win', 'first_win_ow', 'battlesim_win', 'won_all_series', 'won_all_anthology'];
 
+test('no seasonal wildcard or party bonus can multiply job events', t => {
+  const f = fixture(t);
+  f.db.exec(`CREATE TABLE user_books(user_id INTEGER,book_id INTEGER,party_id INTEGER);
+    INSERT INTO user_books VALUES(1,10,7),(2,10,7);`);
+  require('../server/db/diamonds').initializeDiamondBalances(f.db);
+  require('../server/db/job-xp').initializeJobXp(f.db);
+  const progress = () => f.db.prepare(`SELECT j.xp,d.qualifying_events FROM user_job_xp j
+    JOIN user_diamonds d USING(user_id) WHERE j.user_id=1`).get();
+  let events = 0;
+  for (const [day, bonus] of [['2026-11-26', 2], ['2026-12-25', 5], ['2027-01-01', 2]]) {
+    const date = new Date(day + 'T12:00:00Z');
+    f.date(date);
+    const before = f.xp();
+    withPartyXpContext(f.db, 1, 10, () => {
+      assert.equal(seasonalXpMultiplier('job_xp', date), 1);
+      assert.equal(f.award('visit_node', day, 10), true);
+      assert.equal(f.award('visit_node', day, 10), false);
+    }, date);
+    assert.equal(f.xp() - before, 10 * bonus);
+    events++;
+    assert.deepEqual(progress(), { xp: events, qualifying_events: events });
+  }
+});
+
 test('winter festival boosts apply only to their configured actions', () => {
   for (const [day, bonuses] of [
     ['2027-01-06', { share_run: 5, rate_book: 2, rate_series: 2 }],
@@ -37,7 +61,7 @@ test('Thanksgiving pays five times for ratings and doubles other eligible awards
     assert.equal(f.xp() - before, 20, event);
     assert.equal(party(() => f.award(event, 'party:' + event, 10)), false, 'no duplicate XP');
   }
-  assert.equal(party(() => seasonalXpMultiplier('job_xp', date)), 2, 'party awards also double job XP');
+  assert.equal(party(() => seasonalXpMultiplier('job_xp', date)), 1, 'party boosts never multiply events');
   assert.equal(party(() => seasonalXpMultiplier('share_run', date)), 2, 'existing bonus does not stack');
   assert.equal(seasonalXpMultiplier('share_run', date), 2);
   // Books and anthologies share the rate_book XP event.
@@ -135,7 +159,7 @@ function fixture(t) {
     recordSeasonParticipation:(db,id,event,_date,ref)=>recordSeasonParticipation(db,id,event,date,ref),
     _insertNotif:db.prepare('INSERT INTO notifications VALUES(?,?,?)'),
     isImpersonatingContext:()=>impersonating,
-    seasonalContributionEligible:require('../server/db/seasonal-contributions').seasonalContributionEligible,seasonalXpMultiplier:(event,_date,context)=>seasonalXpMultiplier(event,date,context),
+    seasonalXpMultiplier:(event,_date,context)=>seasonalXpMultiplier(event,date,context),
     getXpAmount:event=>({death_run:15,battle_run:15,battlesim_loss:5,win_run:20,battlesim_win:10,first_win:100}[event] ?? 0),
     getTitleForLevel:()=>'',advanceHeartbeatCoins:()=>false});
   const source = fs.readFileSync(require.resolve('../server/db/xp'), 'utf8');
@@ -273,7 +297,7 @@ test('catalog contribution XP and participation require public items, including 
   f.award('add_authors','4',10);assert.equal(f.xp(),1840,'wildcard events use the same visibility rule');
 });
 
-test('private contributions cannot gain a seasonal job bonus or qualify through its trigger',t=>{
+test('public and private contributions each count once; only seasonal player XP qualifies for a payout',t=>{
   t.mock.timers.enable({apis:['Date'],now:new Date('2027-01-01T12:00:00Z')});
   const f=fixture(t);f.date('2027-01-01T12:00:00Z');
   f.db.exec(`CREATE TABLE series(id INTEGER PRIMARY KEY,is_public INTEGER);
@@ -281,19 +305,18 @@ test('private contributions cannot gain a seasonal job bonus or qualify through 
     INSERT INTO books VALUES(1,1,NULL,NULL),(2,0,NULL,NULL);`);
   require('../server/db/diamonds').initializeDiamondBalances(f.db);
   require('../server/db/job-xp').initializeJobXp(f.db);
-  const job=()=>f.db.prepare('SELECT xp,seasonal_bonus_eligible FROM user_job_xp WHERE user_id=1').get();
+  const job=()=>f.db.prepare('SELECT xp FROM user_job_xp WHERE user_id=1').get();
   const days=()=>f.db.prepare('SELECT COUNT(*) n FROM seasonal_participation_days').get().n;
   f.award('add_description','2',40);
   assert.equal(f.xp(),40);assert.equal(job().xp,1);assert.equal(days(),0);
-  assert.equal(job().seasonal_bonus_eligible,1,'temporary award context cleared');
   f.award('add_description','1',40);
-  assert.equal(f.xp(),120);assert.equal(job().xp,3);assert.equal(days(),1);
+  assert.equal(f.xp(),120);assert.equal(job().xp,2);assert.equal(days(),1);
   f.db.exec('UPDATE user_job_xp SET xp=998 WHERE user_id=1;DELETE FROM seasonal_participation_days');
   f.award('add_authors','2',10);
   assert.equal(job().xp,999);assert.equal(days(),0,'private contribution capped to one job XP does not qualify');
   f.db.exec('UPDATE user_job_xp SET xp=998 WHERE user_id=1');
   f.award('add_authors','1',10);
-  assert.equal(job().xp,999);assert.equal(days(),1,'public doubled job award still qualifies with only one XP of cap room');
+  assert.equal(job().xp,999);assert.equal(days(),1,'positive public XP qualifies regardless of job cap');
 });
 
 test('season participation requires a genuine positive award and ignores duplicates and impersonation', t => {

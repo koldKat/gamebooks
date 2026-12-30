@@ -123,7 +123,7 @@ export function _initCoverSearch() {
   let authorSearch = null;
   let authorRequest = 0;
   function showAuthorResults() {
-    const results = _visibleCoverItems({ authorBookIds: authorSearch.bookIds, includeNonReadableOnMobile: true });
+    const results = _visibleCoverItems({ authorBookIds: authorSearch.bookIds });
     _startLazy(_sortCoverItems(results), t('covers.author_no_matches'));
   }
   async function fetchAuthorBookIds(name, bookId) {
@@ -199,7 +199,6 @@ export function _initCoverSearch() {
     coversPanel2.classList.add('covers-searching');
     const nsfw = search.nsfw || coversState._coverRatings?.includes('nsfw');
     const results = _visibleCoverItems({
-      includeNonReadableOnMobile: search.nsfw || search.ages.has('nr'),
       searchLanguages: search.languages,
       explicitNsfwSearch: search.nsfw,
     }).filter(book => matchesCoverSearch(book, search));

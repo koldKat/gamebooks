@@ -4,7 +4,6 @@
 const { seasonalDay } = require('../../public/js/seasonal-events/schedule.js');
 const { liveSeasons } = require('../season-selection');
 const { seasonalXpSeasons } = require('../seasonal-events');
-const { ensureJobSeasonEligibility } = require('./seasonal-contributions');
 const dayKey = date => new Date(seasonalDay(date)).toISOString().slice(0, 10);
 
 function recordSeasonParticipation(db, userId, event, date = new Date(), ref = null) {
@@ -22,8 +21,10 @@ function recordSeasonParticipation(db, userId, event, date = new Date(), ref = n
 }
 
 function initializeSeasonParticipation(db, now = new Date()) {
-  ensureJobSeasonEligibility(db);
   db.transaction(() => {
+    // Older builds treated a job counter increase as a second seasonal XP award.
+    // Only the actual XP award can qualify a player for a payout.
+    db.exec('DROP TRIGGER IF EXISTS seasonal_job_participation');
     db.exec(`CREATE TABLE IF NOT EXISTS seasonal_participation_policy (
         id INTEGER PRIMARY KEY CHECK(id=1), started_on TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS seasonal_participation_days (
@@ -61,25 +62,6 @@ function initializeSeasonParticipation(db, now = new Date()) {
       }
     }
   }).immediate();
-  // Doubled job XP may still be earned while ordinary XP is capped.
-  db.function('seasonal_job_windows', () => {
-    const date = new Date(), day = dayKey(date);
-    return JSON.stringify(seasonalXpSeasons('job_xp', date).map(season => ({
-      id: season.id, start: season.window.start, end: season.window.end,
-      name: season.title.replace(/ event active$/, ''), day,
-    })));
-  });
-  db.exec(`DROP TRIGGER IF EXISTS seasonal_job_participation;
-    CREATE TRIGGER seasonal_job_participation AFTER UPDATE OF xp ON user_job_xp
-    WHEN NEW.xp>OLD.xp AND NEW.seasonal_bonus_eligible=1 BEGIN
-      INSERT OR IGNORE INTO seasonal_participation_days
-        (season_id,starts_on,ends_on,event_name,user_id,earned_on)
-      SELECT json_extract(value,'$.id'),json_extract(value,'$.start'),json_extract(value,'$.end'),
-        json_extract(value,'$.name'),NEW.user_id,json_extract(value,'$.day')
-      FROM json_each(seasonal_job_windows())
-      WHERE NOT EXISTS (SELECT 1 FROM seasonal_participation_payouts p
-        WHERE p.season_id=json_extract(value,'$.id') AND p.starts_on=json_extract(value,'$.start'));
-    END;`);
 }
 
 module.exports = { initializeSeasonParticipation, recordSeasonParticipation, dayKey };

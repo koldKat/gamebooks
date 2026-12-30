@@ -36,6 +36,7 @@ function render(kind, { loggedIn = true, owned = true, rating = 2.5, canRate = t
     document: { getElementById: id => id === 'pub-modal-body' ? body : element() },
     coversState: { _hooks: hooks }, apiFetch, getToken: () => loggedIn ? 'token' : null,
     escapeHtml: String, t: key => key, _destroyPubNetworks() {}, _seriesRowBadges: () => '', publicBookTags: () => '', publicEntryLinks: () => '',
+    bookLanguageFlag: () => '',
     rating, loggedIn, owned, canRate,
     data: { id: 42, name: 'Item', books: [], isContainer: kind === 'anthology', avgRating: 4.5, voteCount: 9 },
   });

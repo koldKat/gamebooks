@@ -20,7 +20,6 @@ const { luckyCoinClaimXp } = require('./lucky-coin-xp');
 const { seasonalXpMultiplier } = require('../seasonal-events');
 const { withPartyXpContext } = require('../seasonal-party-context');
 const { recordSeasonParticipation } = require('./season-participation');
-const { seasonalContributionEligible } = require('./seasonal-contributions');
 const { uncountedReadingSections, supplementalSectionSql, isMappedGraphNode } = require('./reading-section-counts');
 
 // ── Impersonation tokens ──────────────────────────────────────────────────────
@@ -370,7 +369,7 @@ function notifyCompanionProgressChanged(userId) {
   try { _appXpHook?.({ userId, companionJobChanged: true }); } catch (_) {}
 }
 
-const _awardXpTx = db.transaction((userId, event, ref, amount, seasonalEligible = true, earnedAt) => {
+const _awardXpTx = db.transaction((userId, event, ref, amount, earnedAt) => {
   const retroactiveLuckyCoin = event === 'lucky_coin_xp_backfill';
   // A corrected premature announcement already received its XP and mining credit.
   // Publish it when mapping actually finishes without paying for it a second time.
@@ -404,10 +403,6 @@ const _awardXpTx = db.transaction((userId, event, ref, amount, seasonalEligible 
     recordCappedActivityGems(db, userId, event, ref);
     if (companions?.recordJobEvent(userId, event, { ref, capped: true })) notifyCompanionProgressChanged(userId);
     return false;
-  }
-  if (!seasonalEligible) {
-    db.prepare('INSERT OR IGNORE INTO user_job_xp(user_id) VALUES(?)').run(userId);
-    db.prepare('UPDATE user_job_xp SET seasonal_bonus_eligible=0 WHERE user_id=?').run(userId);
   }
   const baseAmount  = Math.max(0, Number(amount) || 0);
   const baseWhole   = Math.floor(baseAmount);
@@ -479,7 +474,6 @@ const _awardXpTx = db.transaction((userId, event, ref, amount, seasonalEligible 
       _insertNotif.run(userId, 'coin_gain', JSON.stringify({ amount: coinsGained, balance: coinBalance(current), reason: 'xp_milestone' }));
     }
   }
-  if (!seasonalEligible) db.prepare('UPDATE user_job_xp SET seasonal_bonus_eligible=1 WHERE user_id=?').run(userId);
   if (companionProgressChanged) notifyCompanionProgressChanged(userId);
   return r.changes > 0;
 });
@@ -503,7 +497,7 @@ function awardXp(userId, event, ref, amountOverride = null, earnedAt = undefined
   // Reuse the mining snapshot for feed changes, including a main level-up event
   // awarded during a heartbeat. Job events themselves never award XP or coins.
   const before = (_xpFeedHook || (_appXpHook && event !== 'idle_heartbeat')) ? getProgressionSnapshot(userId) : null;
-  const awarded = _awardXpTx(userId, event, String(ref), amount, seasonalContributionEligible(db, event, ref), earnedAt);
+  const awarded = _awardXpTx(userId, event, String(ref), amount, earnedAt);
   // These milestones appear in the feed without starting or ending a run.
   // Notify immediately even when neither player nor Job Level changes.
   if (awarded && /^(discover_all|visit_all)(_(series|anthology))?$/.test(event)) {

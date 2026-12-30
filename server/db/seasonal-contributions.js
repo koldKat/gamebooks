@@ -48,12 +48,4 @@ function seasonalContributionEligible(db, event, ref) {
   return true;
 }
 
-// Retain the current award's eligibility through the synchronous job-XP trigger.
-function ensureJobSeasonEligibility(db) {
-  const columns = db.pragma('table_info(user_job_xp)');
-  if (columns.length && !columns.some(column => column.name === 'seasonal_bonus_eligible')) {
-    db.exec('ALTER TABLE user_job_xp ADD COLUMN seasonal_bonus_eligible INTEGER NOT NULL DEFAULT 1');
-  }
-}
-
-module.exports = { seasonalContributionEligible, ensureJobSeasonEligibility };
+module.exports = { seasonalContributionEligible };

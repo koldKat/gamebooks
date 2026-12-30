@@ -1,18 +1,14 @@
 'use strict';
 
 const { initializeJobLevelTemplates } = require('./job-level-templates');
-const { seasonalXpMultiplier } = require('../seasonal-events');
-const { ensureJobSeasonEligibility } = require('./seasonal-contributions');
 
 // Job XP counts events, independently of awarded XP, boosts and mining bonuses.
-function initializeJobXp(db, { xpMultiplier = () => seasonalXpMultiplier('job_xp') } = {}) {
-  db.function('seasonal_job_xp_multiplier', { deterministic:false }, () => xpMultiplier());
+function initializeJobXp(db) {
   db.transaction(() => {
     db.exec(`CREATE TABLE IF NOT EXISTS user_job_xp (
       user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-      xp INTEGER NOT NULL DEFAULT 0 CHECK(xp>=0))`);
-    ensureJobSeasonEligibility(db);
-    db.exec(`CREATE TABLE IF NOT EXISTS job_xp_policy (
+      xp INTEGER NOT NULL DEFAULT 0 CHECK(xp>=0));
+      CREATE TABLE IF NOT EXISTS job_xp_policy (
       id INTEGER PRIMARY KEY CHECK(id=1), user_count INTEGER NOT NULL CHECK(user_count>=0),
       total_player_xp INTEGER NOT NULL DEFAULT 0);`);
     if (!db.prepare('PRAGMA table_info(job_xp_policy)').all().some(column => column.name === 'total_player_xp')) {
@@ -64,9 +60,7 @@ function initializeJobXp(db, { xpMultiplier = () => seasonalXpMultiplier('job_xp
                 (SELECT max_xp FROM job_xp_limits))
         BEGIN
         INSERT OR IGNORE INTO user_job_xp(user_id) VALUES(NEW.user_id);
-        UPDATE user_job_xp SET xp=MIN(xp+CASE WHEN seasonal_bonus_eligible=1 THEN seasonal_job_xp_multiplier() ELSE 1 END,
-          (SELECT max_xp FROM user_job_xp_limits WHERE user_id=NEW.user_id))
-        WHERE user_id=NEW.user_id;
+        UPDATE user_job_xp SET xp=xp+1 WHERE user_id=NEW.user_id;
         INSERT INTO user_diamonds(user_id) VALUES(NEW.user_id) ON CONFLICT(user_id) DO NOTHING;
         UPDATE user_diamonds SET qualifying_events=qualifying_events+1,
           diamonds_earned=diamonds_earned+(dig_progress+rate.units)/1000000,

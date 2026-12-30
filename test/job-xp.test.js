@@ -25,16 +25,26 @@ function fixture(t, users = 20) {
     cap: () => db.prepare('SELECT level_cap FROM job_xp_limits').get().level_cap };
 }
 
-test('New Year doubles job XP prospectively while preserving caps, deduplication and gem event counts',t=>{
-  const h=fixture(t);let date=new Date('2026-12-31T12:00:00Z');
+test('New Year boosts XP only: one job point and one mining event per eligible action', t => {
+  const date = new Date('2026-12-31T12:00:00Z');
+  t.mock.timers.enable({ apis: ['Date'], now: date.getTime() });
+  const h = fixture(t);
   h.db.exec('UPDATE users SET xp=3000');
-  initializeJobXp(h.db,{xpMultiplier:()=>seasonalXpMultiplier('job_xp',date)});
-  h.add('visit_node',1);assert.equal(h.xp(),2);
-  h.add('visit_node',1);assert.equal(h.xp(),2);
-  h.add('idle_heartbeat',1);assert.equal(h.xp(),2);
-  assert.equal(h.db.prepare('SELECT qualifying_events FROM user_diamonds WHERE user_id=1').get().qualifying_events,1);
-  date=new Date('2027-01-05T12:00:00Z');h.add('add_note',1);assert.equal(h.xp(),3);
-  date=new Date('2027-01-01T12:00:00Z');h.db.exec('UPDATE user_job_xp SET xp=5998 WHERE user_id=1');h.add('set_priority',1);assert.equal(h.xp(),5999);
+  h.init();
+  assert.equal(seasonalXpMultiplier('visit_node', date), 2);
+  assert.equal(seasonalXpMultiplier('win_run', date), 5);
+  assert.equal(seasonalXpMultiplier('job_xp', date), 1);
+  h.add('visit_node', 1);
+  h.add('visit_node', 1);
+  h.add('idle_heartbeat', 1);
+  h.add('lucky_coin_xp_backfill', 1);
+  assert.equal(h.xp(), 1);
+  h.add('win_run', 1);
+  assert.equal(h.xp(), 2);
+  assert.equal(h.db.prepare('SELECT qualifying_events FROM user_diamonds WHERE user_id=1').get().qualifying_events, 2);
+  h.db.exec('UPDATE user_job_xp SET xp=5998 WHERE user_id=1');
+  h.add('set_priority', 2);
+  assert.equal(h.xp(), 5999);
 });
 
 test('Job XP backfills genuine event counts once, independently of main XP and gem balances', t => {
