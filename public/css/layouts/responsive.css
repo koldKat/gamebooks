@@ -147,12 +147,9 @@
   body.guest-browsing #mobile-login-btn {
     display: inline-flex !important;
   }
-  /* Mobile entry buttons use the shared navigation pulse. */
   #mobile-books-btn {
     border-color: #2563eb !important;
     color: #93c5fd !important;
-    --header-alert-glow: rgba(59, 130, 246, 0.35);
-    animation: header-alert-pulse 4s ease-in-out infinite;
   }
   #mobile-books-btn:hover {
     border-color: #3b82f6 !important;
@@ -161,8 +158,6 @@
   #mobile-addbook-btn {
     border-color: #d97706 !important;
     color: #fcd34d !important;
-    --header-alert-glow: rgba(245, 158, 11, 0.35);
-    animation: header-alert-pulse 4s ease-in-out infinite;
   }
   #mobile-addbook-btn:hover {
     border-color: #f59e0b !important;

@@ -1,12 +1,11 @@
 import { foldForSearch, matchesSearch } from '../core/sort.js';
 import { ageRatingFromTag } from '../content/book-labels.js';
 import { getBookAgeRating, hasNsfwLabel } from '../content/nsfw.js';
+import { coverLanguageCodes, coverLanguageFlag } from '../content/book-languages.js';
 
-const languageCodes = new Set(['ar', 'bg', 'cs', 'de', 'en', 'es', 'et', 'fi', 'fil', 'fr', 'ga', 'he', 'it', 'ja', 'ko', 'nl', 'pl', 'pt', 'ro', 'ru', 'sv', 'vi', 'zh']);
-export const coverLanguageCodes = [...languageCodes];
-export function coverLanguageFlag(code) {
-  return ({ ar: 'sa', cs: 'cz', en: 'gb', et: 'ee', fil: 'ph', ga: 'ie', he: 'il', ja: 'jp', ko: 'kr', sv: 'se', vi: 'vn', zh: 'cn' })[code] ?? code;
-}
+export { coverLanguageCodes, coverLanguageFlag };
+
+const languageCodes = new Set(coverLanguageCodes);
 const ambiguousCodes = new Set(['ar', 'de', 'et', 'he', 'it']);
 export function coverLanguage(book) {
   return languageCodes.has(book.language) ? book.language : 'und';

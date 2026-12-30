@@ -217,7 +217,7 @@ function getFeed() {
 
   // ── Book / run events (from user_books state_data) ────────────────────────────
   const rows = db.prepare(
-    `SELECT b.id AS bookId, b.name AS bookName, b.cover_path, b.created_by, b.is_public,
+    `SELECT b.id AS bookId, b.name AS bookName, b.language AS bookLanguage, b.cover_path, b.created_by, b.is_public,
             b.is_container AS bookIsContainer, b.series_id AS bookSeriesId,
             b.created_at AS book_created_at, b.published_at AS book_published_at,
             COALESCE(b.series_number, p.series_number) AS series_number,
@@ -827,6 +827,7 @@ function getFeed() {
   for (const entry of entries) {
     const context = bookContext.get(entry.bookId);
     if (!context) continue;
+    if (context.bookLanguage) entry.bookLanguage = context.bookLanguage;
     if (context.bookIsContainer) entry.isContainer = true;
     if (!entry.seriesId && context.seriesId) {
       entry.seriesId = context.seriesId;

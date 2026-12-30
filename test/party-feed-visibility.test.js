@@ -22,7 +22,7 @@ function feedFor({ publicRun = true, publicBook = true, hideFirst = true, firstO
     xp: 1000, party_id: 13, state_data: JSON.stringify({playthroughs:runs.map(run => ({...run,
       startedAt:run.startedAt + (differentStarts && index === 1 ? 500 : 0)}))}),
     created_at:Math.floor((now - 10000 + milestoneIndex * 1000) / 1000),
-    bookId: 868, bookName: 'Party book', is_public: publicBook ? 1 : 0,
+    bookId: 868, bookName: 'Party book', bookLanguage: 'es', is_public: publicBook ? 1 : 0,
     bookIsContainer: container ? 1 : 0, created_by: 99,
     seriesId: 12, seriesName: 'Series', series_number: 1, seriesIsPublic: 1, seriesIsOpenWorld: openWorld,
   }));
@@ -48,6 +48,7 @@ function feedFor({ publicRun = true, publicBook = true, hideFirst = true, firstO
     './gameplay-stats': {}, './profile-progress': {},
     './nsfw': require('../server/db/nsfw'),
     './custom-book-translations': {getPublicTranslationIds: () => [], getPublicTranslationSeriesIds: () => []},
+    './book-exclusives': {getPublicExclusiveIds: () => []},
     './reader-adaptations': {getPublicAdaptationIds: () => [], getPublicAdaptationSeriesIds: () => []},
     '../reading-availability': require('../server/reading-availability'),
   };
@@ -60,10 +61,12 @@ test('public-book party starts respect hide-feed settings while shared completio
   const entries = feedFor();
   const starts = entries.filter(e => e.type === 'run_started');
   assert.equal(starts.length, 1);
+  assert.equal(starts[0].bookLanguage, 'es');
   assert.equal(starts[0].username, 'sashii');
   assert.equal(starts[0].usernames, undefined);
   const completions = entries.filter(e => e.type === 'run_completed');
   assert.equal(completions.length, 1);
+  assert.equal(completions[0].bookLanguage, 'es');
   assert.equal(completions[0].partyId, 13);
   assert.equal(completions[0].usernames.map(u => u.username).sort().join(','), 'koldKat,sashii');
 });

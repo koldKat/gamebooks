@@ -9,7 +9,6 @@ import { RUBY_SVG, updateRubiesDisplay } from '../progression/rubies.js';
 import { enqueueRewardFloater } from '../progression/floater-queue.js';
 import {dismissTooltip,initTooltip} from '../ui-helpers/tooltip.js';
 import '../ui-helpers/dialog-escape.js';
-import '../ui-helpers/header-pulses.js';
 import { updateCompanionShopButton } from '../progression/companion-shop.js';
 import { COIN_SVG, refreshCoinsDisplay, updateCoinsDisplay } from '../progression/shop.js';
 import { playerXpAnimationDuration } from '../progression/xp-animation.js';
@@ -27,17 +26,16 @@ let progress, readOnly, pendingAction, dialogReads, galleryKey, progressRevision
 let collectionView='grid';
 
 function syncViewToolbar(simplified) {
- let toolbar=dialog?.querySelector('.collectible-toolbar');
+ let buttons=dialog?.querySelector('.collectible-views');
  if(simplified){
-  toolbar?.remove();
+  buttons?.remove();
   return;
  }
- if(!toolbar){
-  toolbar=document.createElement('div');
-  toolbar.className='collectible-toolbar';
-  toolbar.innerHTML='<div class="collectible-views" role="group"></div>';
-  dialog.querySelector('.collectibles-body').before(toolbar);
-  const buttons=toolbar.querySelector('.collectible-views');
+ if(!buttons){
+  buttons=document.createElement('div');
+  buttons.className='collectible-views';
+  buttons.setAttribute('role','group');
+  dialog.querySelector('[data-dialog-close]').before(buttons);
   buttons.setAttribute('aria-label',t('companions.view'));
   const icons={
    grid:'<rect x="3" y="3" width="4" height="4" rx=".7"/><rect x="9" y="3" width="4" height="4" rx=".7"/><rect x="3" y="9" width="4" height="4" rx=".7"/><rect x="9" y="9" width="4" height="4" rx=".7"/>',
@@ -59,7 +57,7 @@ function syncViewToolbar(simplified) {
    buttons.append(button);
   }
  }
- for(const button of toolbar.querySelectorAll('.collectible-views button')){
+ for(const button of buttons.querySelectorAll('button')){
   button.setAttribute('aria-pressed',String(button.value===collectionView));
  }
 }

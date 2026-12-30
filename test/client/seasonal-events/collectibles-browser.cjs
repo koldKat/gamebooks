@@ -42,7 +42,7 @@ if(!indexHtml.includes(gift+'\n              <button id="notif-btn"'))throw Erro
 const header=indexHtml.slice(indexHtml.indexOf('<div id="app-banner">'),indexHtml.indexOf('<div id="books-tip-bar">'));
 const trackerPanels=[...indexHtml.matchAll(/<template data-tracker-panel="(?!lucky-coin)[^"]+"[\s\S]*?<\/template>/g)].map(match=>match[0]).join('');
 const trackerSetting=indexHtml.match(/<div class="tracker-setting-row">[\s\S]*?<\/div>/g).join('');
-const html=`<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/css/layouts/landing.css"><link rel="stylesheet" href="/css/layouts/responsive.css"><link rel="stylesheet" href="/css/seasonal/events.css"><link rel="stylesheet" href="/css/components/collectibles.css"><link rel="stylesheet" href="/css/components/reward-float.css"><link rel="stylesheet" href="/css/components/tooltip.css"><style>body{background:#141d29;color:#ccc;font:14px sans-serif;margin:18px}#landing-wrapper{position:static;display:block}#rubies-display{position:fixed;right:18px;bottom:18px}</style>
+const html=`<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/css/layouts/landing.css"><link rel="stylesheet" href="/css/layouts/play.css"><link rel="stylesheet" href="/css/components/dialog-headers.css"><link rel="stylesheet" href="/css/layouts/responsive.css"><link rel="stylesheet" href="/css/seasonal/events.css"><link rel="stylesheet" href="/css/components/collectibles.css"><link rel="stylesheet" href="/css/components/reward-float.css"><link rel="stylesheet" href="/css/components/tooltip.css"><style>body{background:#141d29;color:#ccc;font:14px sans-serif;margin:18px}#landing-wrapper{position:static;display:block}#rubies-display{position:fixed;right:18px;bottom:18px}</style>
 <link rel="stylesheet" href="/css/components/shop.css">
 <div id="landing-wrapper">${header}</div><button id="shop-btn" class="shop-btn">Gold Shop</button><button id="rubies-display"></button><section hidden>${trackerPanels}</section>${trackerSetting}<div id="reward-float-layer" aria-hidden="true"></div>
 <script>addEventListener('error',e=>document.body.dataset.failure=e.error?.stack||e.message);addEventListener('unhandledrejection',e=>document.body.dataset.failure=e.reason?.stack||String(e.reason));</script>
@@ -78,34 +78,26 @@ updateOffer(10,9);
 check(!highlighted(),'an unaffordable upgrade stays quiet');
 updateCoinsDisplay(10);
 check(highlighted()&&getComputedStyle(companionButton).animationName==='none','affordable upgrades use a static indicator');
-const bell=document.getElementById('notif-btn');
-const pulseOf=button=>button.getAnimations().find(animation=>animation.animationName==='header-alert-pulse');
-const glowShape=button=>pulseOf(button).effect.getKeyframes().map(({boxShadow})=>boxShadow.slice(boxShadow.lastIndexOf(')')+1).trim()).join('|');
-bell.style.removeProperty('display');
-bell.classList.add('notif-btn--active');
-await until(()=>pulseOf(bell)?.startTime===0);
+for(const id of ['forum','notif','inbox']){
+ const button=document.getElementById(id+'-btn');
+ const originalDisplay=button.style.display;
+ button.style.removeProperty('display');
+ button.classList.add(id+'-btn--active');
+ const style=getComputedStyle(button);
+ check(style.animationName==='none'&&style.color==='rgb(74, 222, 128)',id+' highlights unread activity without animation');
+ button.classList.remove(id+'-btn--active');
+ button.style.display=originalDisplay;
+}
 const shop=document.getElementById('shop-btn');
 shop.classList.add('shop-btn--spendable');
+check(getComputedStyle(shop).animationName==='none','the shop indicator stays still');
+shop.classList.remove('shop-btn--spendable');
 const luckyCoinTemplate=document.querySelector('template[data-tracker-panel="lucky-coin"]');
 luckyCoinTemplate.after(luckyCoinTemplate.content.cloneNode(true));
 const luckyCoin=document.getElementById('bonus-gc-btn');
 luckyCoin.classList.add('bonus-gc-btn--ready');
-check(getComputedStyle(luckyCoin).animationName==='none'&&!pulseOf(luckyCoin),'claimable lucky coin stays gold without pulsing');
-const otherPulses=[shop];
-if(matchMedia('(max-width: 768px)').matches){
- for(const id of ['mobile-books-btn','mobile-addbook-btn']){
-  otherPulses.push(document.getElementById(id));
- }
-}
-for(const button of otherPulses){
- await until(()=>pulseOf(button)?.startTime===0);
- check(pulseOf(button).currentTime===pulseOf(bell).currentTime,button.id+' joins the existing header pulse');
- check(glowShape(button)===glowShape(bell),button.id+' uses the same glow shape at every keyframe');
-}
+check(getComputedStyle(luckyCoin).animationName==='none','a claimable lucky coin stays still');
 luckyCoin.remove();
-shop.classList.remove('shop-btn--spendable');
-bell.classList.remove('notif-btn--active');
-bell.style.display='none';
 applyTrackerDisplayPreference('1');
 check(!highlighted(),'simplified tracker hides the upgrade indicator');
 applyTrackerDisplayPreference('0');
@@ -132,9 +124,18 @@ check(!document.querySelector('[data-open-collectibles]').classList.contains('co
 await until(()=>getComputedStyle(document.querySelector('[data-open-collectibles]')).color===settingsStyle.color);
 const gridView=()=>document.querySelector('.collectible-views [value="grid"]');
 const detailedView=()=>document.querySelector('.collectible-views [value="details"]');
+function checkHeader(){
+ const views=gridView().parentElement,close=views.nextElementSibling;
+ const controls=views.getBoundingClientRect(),exit=close.getBoundingClientRect();
+ check(close.matches('[data-dialog-close]')&&controls.right<=exit.left&&
+       Math.abs(controls.top+controls.height/2-exit.top-exit.height/2)<1,
+       'view buttons sit immediately left of Close and share its vertical center');
+}
+checkHeader();
 check(gridView().getAttribute('aria-pressed')==='true','the full dialog opens in Grid View');
 detailedView().click();
 await until(()=>document.querySelectorAll('.collectible-card').length===2);
+checkHeader();
 check(document.querySelectorAll('.collectible-item--new').length===2,'new items start with highlighted borders');
 const highlight=getComputedStyle(document.querySelector('.collectible-item--new .collectible-art'));
 check(highlight.animationName==='none'&&highlight.borderColor==='rgb(104, 166, 126)','new items keep their static green border');

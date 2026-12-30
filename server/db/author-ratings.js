@@ -51,12 +51,33 @@ function createAuthorPortraitLookup(db) {
   return { getAuthorPortraits, getPortraitByIdentity: identity => portraitMetadata(portraitByIdentity.get(identity)) };
 }
 
-function createAuthorRatings(db) {
-  const { getAuthorPortraits, getPortraitByIdentity } = createAuthorPortraitLookup(db);
+function identityResolver(db) {
   const links = db.prepare(`
     SELECT NULL AS book_id, name_key, identity_key FROM author_rating_aliases
     UNION ALL SELECT book_id, name_key, identity_key FROM book_author_rating_identities
   `);
+  const aliases = new Map(), credits = new Map();
+  for (const link of links.all()) {
+    if (link.book_id === null) aliases.set(link.name_key, link.identity_key);
+    else credits.set(`${link.book_id}:${link.name_key}`, link.identity_key);
+  }
+  return function identityFor(name, id) {
+    const key = authorKey(name);
+    return credits.get(`${id}:${key}`) ?? aliases.get(key) ?? key;
+  };
+}
+
+function getUniqueAuthorCount(db) {
+  const identityFor = identityResolver(db);
+  const authors = new Set();
+  for (const book of db.prepare("SELECT id, authors FROM books WHERE authors IS NOT NULL AND trim(authors) != ''").iterate()) {
+    for (const name of splitAuthors(book.authors)) authors.add(identityFor(name, book.id));
+  }
+  return authors.size;
+}
+
+function createAuthorRatings(db) {
+  const { getAuthorPortraits, getPortraitByIdentity } = createAuthorPortraitLookup(db);
   const votes = db.prepare(`
     SELECT b.id, b.authors, SUM(ub.rating) AS rating_sum, COUNT(ub.rating) AS vote_count
     FROM books b JOIN user_books ub ON ub.book_id = b.id
@@ -74,21 +95,9 @@ function createAuthorRatings(db) {
     ON CONFLICT(book_id, name_key) DO UPDATE SET identity_key = excluded.identity_key
   `);
 
-  function identityResolver() {
-    const aliases = new Map(), credits = new Map();
-    for (const link of links.all()) {
-      if (link.book_id === null) aliases.set(link.name_key, link.identity_key);
-      else credits.set(`${link.book_id}:${link.name_key}`, link.identity_key);
-    }
-    return function identityFor(name, id) {
-      const key = authorKey(name);
-      return credits.get(`${id}:${key}`) ?? aliases.get(key) ?? key;
-    };
-  }
-
   function getAuthorBookIds(name, bookId = null) {
     if (typeof name !== 'string' || !name.trim()) return [];
-    const identityFor = identityResolver();
+    const identityFor = identityResolver(db);
     const rows = publicAuthorBooks.all();
     if (bookId !== null) {
       const source = rows.find(row => row.id === bookId);
@@ -101,7 +110,7 @@ function createAuthorRatings(db) {
   function getAuthorRatings(bookId, authorsField) {
     const names = splitAuthors(authorsField);
     if (!names.length) return [];
-    const identityFor = identityResolver();
+    const identityFor = identityResolver(db);
     const identities = names.map(name => identityFor(name, bookId));
     const totals = new Map(identities.map(identity => [identity, { sum: 0, count: 0 }]));
     for (const book of votes.all()) {
@@ -148,4 +157,4 @@ function createAuthorRatings(db) {
   return { getAuthorRatings, getAuthorPortraits, getAuthorBookIds, linkAuthors };
 }
 
-module.exports = { createAuthorRatings, createAuthorPortraitLookup };
+module.exports = { createAuthorRatings, createAuthorPortraitLookup, getUniqueAuthorCount };

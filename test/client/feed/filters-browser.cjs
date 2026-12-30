@@ -32,6 +32,13 @@ ${creationBindings}
 try{
  initTooltip();
  const host=document.getElementById('feed-content'),expanded=new Set();
+ host.innerHTML=_makeEntryHtml({...base,type:'book_created',bookIsPublic:true,bookLanguage:'bg',ageRating:7});
+ const edition=host.querySelector('.feed-book + .book-language-flag');
+ check(edition?.nextElementSibling?.classList.contains('book-age-tag'),'edition flag before age');
+ check(edition.querySelector('img')?.alt==='Bulgarian'&&!edition.hasAttribute('title'),'named flag');
+ edition.click();
+ check(document.getElementById('app-tooltip')?.textContent==='Bulgarian','language only in themed tooltip');
+ document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
  host.innerHTML=renderFeedContents([{...base,type:'announcement',title:'News',body:'First line\\nSecond line\\nThird line'}],null,'').html;
  updateFeedTimes(host,[host]);
  const announcementBody=host.querySelector('.feed-ann-body');

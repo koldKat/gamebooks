@@ -20,8 +20,6 @@
 
 .shop-btn--spendable {
   border-color: #4ade80;
-  --header-alert-glow: rgba(134, 239, 172, 0.35);
-  animation: header-alert-pulse 4s ease-in-out infinite;
 }
 
 .coin-icon {

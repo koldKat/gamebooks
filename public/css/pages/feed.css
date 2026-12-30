@@ -104,6 +104,36 @@ a:visited {
   color: #60a5fa;
   font-weight: 600;
 }
+.book-language-flag {
+  position: relative;
+  display: inline-block;
+  vertical-align: -0.12em;
+  line-height: 0;
+  cursor: default;
+}
+.book-language-flag img {
+  display: block;
+  width: 1.28em;
+  height: 0.85em;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #ffffff38;
+}
+.book-language-flag:is(:hover, :focus-visible)::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + 6px);
+  right: 0;
+  padding: 4px 8px;
+  background: #111827;
+  border: 1px solid #536480;
+  color: #e2e8f0;
+  border-radius: 5px;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
 .fb {
   color: #34d399;
 }

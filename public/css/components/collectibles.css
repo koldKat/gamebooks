@@ -60,15 +60,13 @@
 #collectibles-dialog::backdrop {
   background: #0009;
 }
-.collectibles-body,
-.collectible-toolbar {
-  font-size: 0.85rem;
-}
 .collectibles-body {
+  font-size: 0.85rem;
   padding-top: 4px;
 }
 .collectible-views {
   display: flex;
+  margin-inline-start: auto;
   gap: 4px;
 }
 .collectible-views button {
@@ -168,11 +166,6 @@
 }
 #collectibles-dialog :is(.collectible-card, .collectible-item)[hidden] {
   display: none;
-}
-.collectible-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 5px;
 }
 #collectibles-dialog .collectible-card > :is(.collectible-art, .collectible-details) {
   border: 1px solid var(--companion-card-border);

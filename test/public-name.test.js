@@ -37,7 +37,8 @@ test('server and browser strip only the domain of a complete email-shaped name',
 test('feed masks solo and party names while retaining distinct profile identities', async () => {
   const browser = (await clientFormatter).publicName;
   const context = clientModule('public/js/feed/entries.js', {
-    publicName: browser, escapeHtml, _hooks: {},
+    publicName: browser, escapeHtml, _hooks: {}, bookContentTags: () => '',
+    bookLanguageFlag: require('../public/js/content/book-languages.js').bookLanguageFlag, document: {},
     t: (key, params = {}) => params.user || key,
   });
   const entry = { type: 'book_created', username: 'reader@one.example', userPublicProfile: true };
@@ -88,10 +89,12 @@ test('server-rendered profile, feed and forum labels mask email domains', () => 
       '<html><head><title>App</title><meta property="og:type"><meta property="og:locale"></head></html>') },
     path: require('node:path'), '../db': {
       getPublicProfile: () => profile, getPinnedAnnouncement: () => null,
-      getFeed: () => [{ type: 'book_created', username: profile.username, bookName: 'Book', completedAt: Date.now() }],
+      getFeed: () => [{ type: 'book_created', username: profile.username, bookName: 'Book', bookId: 7, bookLanguage: 'ko', completedAt: Date.now() }],
     },
     '../paths': { ROOT: '/unused' }, '../request-helpers': { addSecurityHeaders() {} },
     '../html-escape': { escapeHtml, escapeJsonString }, '../public-name': { publicName },
+    '../../public/js/content/book-languages.js': require('../public/js/content/book-languages.js'),
+    '../../public/js/core/date-format.js': require('../public/js/core/date-format.js'),
     '../public-seo': require('../server/public-seo'),
     '../not-found': { serveNotFoundPage() { throw new Error('Unexpected missing page'); } },
   };
@@ -108,6 +111,7 @@ test('server-rendered profile, feed and forum labels mask email domains', () => 
   assert.match(html, /\/user\/reader%40example.com/); // The full name still resolves the account.
   context.module.exports.servePublicFeedPage({}, response);
   assert.match(html, /class="fu">reader<\/span>/);
+  assert.match(html, /Book<\/a>&nbsp;<span class="book-language-flag" data-tooltip="Korean".*?w40\/kr\.png/);
   assert.doesNotMatch(html, /reader@example\.com/);
   const forum = require('../server/forum');
   html = forum.renderForumCategory({ name: 'Books' }, [

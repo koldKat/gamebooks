@@ -42,6 +42,8 @@ Use **Disable seasonal sprites** in Settings to hide the companions. This change
 
 Shows what everyone's been up to over the last 30 days. You don't need an account to read it.
 
+In the activity feed and Book Details, the flag after the title shows the language of that edition. Hover over the flag or tap it to see the language name. Books with no recorded language have no flag.
+
 Use the buttons beside **Activity** to show or hide runs, achievements, new catalog entries, news, ratings, library additions and player activity. Filters are available to everyone, including guests. Signed-in players' selections are saved to their account and sync across devices; guest selections last for the current session. Turning off **News** also hides pinned announcements.
 
 Live updates change the affected day's content without reloading the whole feed. Unchanged day cards stay in place and your reading position is preserved where possible. Groups you expand stay expanded through live updates, even if temporarily regrouped. Closing a group keeps it closed; reloading the app or switching accounts resets these choices.
@@ -102,7 +104,7 @@ Click **Stats** in the header (visible to everyone) to see live numbers for the 
 | Section | What's shown |
 |---------|-------------|
 | **Players** | Registered players, Gamemasters, Lorekeepers, Fateweavers, Pathmakers, public profiles, avatars, undos/Fast Travels performed |
-| **Books** | Unique books/series/anthologies, total library copies, public/private split, unique authors, average sections and pages per book, total/mapped/discovered sections, books fully visited or discovered |
+| **Books** | Unique books/series/anthologies, total library copies, public/private split, unique authors (linked translations and pen names count once), average sections and pages per book, total/mapped/discovered sections, books fully visited or discovered |
 | **Parties** | Play Together parties created and active, players currently in a party, invites sent/accepted/declined |
 | **Gameplay** | Total, active, and finished playthroughs; wins, losses, battle deaths (with percentages); tracked and average play time |
 | **XP & Progression** | Total XP earned; platform level and title; average player level and title; level-ups; XP event types/count |
@@ -794,7 +796,7 @@ The community forum is at **/forum**. Anyone can read; you need to be logged in 
 - Click **+ New Thread** to start a thread
 - You can attach images, PDFs, text files, and archives when creating a thread or posting a reply
 - You can delete your own threads and replies (deleted replies show as *[deleted]*)
-- New activity pulses **green** on the Forum button, sub-forum cards, and individual threads
+- New activity is marked in **green** on the Forum button, sub-forum cards, and individual threads
 
 **Formatting your posts:** thread and reply bodies accept a small markup:
 

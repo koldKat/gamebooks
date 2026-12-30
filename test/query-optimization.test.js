@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const Database = require('better-sqlite3');
 const { installQueryIndexes } = require('../server/db/query-indexes');
 const { addGameplayStats } = require('../server/db/gameplay-stats');
-const { createAuthorRatings } = require('../server/db/author-ratings');
+const { createAuthorRatings, getUniqueAuthorCount } = require('../server/db/author-ratings');
 
 const plain = value => JSON.parse(JSON.stringify(value));
 function functions(file, start, end, globals) {
@@ -124,6 +124,8 @@ test('author ratings pool localized credits without mixing books, private votes 
     { name: 'Missing', avgRating: null, voteCount: 0 },
   ]);
   assert.equal(queries, 2);
+  // Ann and Ан share an identity. The other Ann on book 6 is a separate author.
+  assert.equal(getUniqueAuthorCount(raw), 5);
   assert.deepEqual(getAuthorRatings(2, 'ан'), [{ name: 'ан', avgRating: 10 / 3, voteCount: 3 }]);
   assert.deepEqual(getAuthorRatings(6, 'Ann'), [{ name: 'Ann', avgRating: 2, voteCount: 1 }]);
   const filename = 'a'.repeat(64) + '.jpg';

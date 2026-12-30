@@ -14,6 +14,7 @@ const { getJobTitle } = require('./job-xp');
 const { seasonalXpMultiplier } = require('../seasonal-events');
 const { hasDiamondAccess } = require('./diamonds');
 const { getRatingStats } = require('./rating-stats');
+const { getUniqueAuthorCount } = require('./author-ratings');
 const { collectDashboardStats } = require('./gameplay-stats');
 const { getCompanionProgression } = require('./companion-progression');
 const adminSimHistoryKeys = new Set([...SIM_HISTORY_KEYS, ...RETIRED_SIM_HISTORY_KEYS]);
@@ -848,17 +849,7 @@ function getSiteStats() {
     'SELECT COUNT(*) AS n FROM books WHERE parent_book_id IS NULL AND is_container = 1 AND is_public = 1'
   ).get().n;
   const privateAnthologies = uniqueAnthologies - publicAnthologies;
-  const uniqueAuthors = (() => {
-    const rows = db.prepare("SELECT authors FROM books WHERE authors IS NOT NULL AND trim(authors) != ''").all();
-    const seen = new Set();
-    for (const row of rows) {
-      for (const raw of String(row.authors || '').split(',')) {
-        const name = raw.trim();
-        if (name) seen.add(name);
-      }
-    }
-    return seen.size;
-  })();
+  const uniqueAuthors = getUniqueAuthorCount(db);
   const avgSections  = playableBooks > 0 ? Math.round(base.totalSections / playableBooks) : 0;
   const pagesRow = db.prepare(
     'SELECT SUM(pages) AS total, COUNT(*) AS n FROM books WHERE is_container = 0 AND pages IS NOT NULL AND pages > 0'

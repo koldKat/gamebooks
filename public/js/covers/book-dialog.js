@@ -1,3 +1,4 @@
+import { bookLanguageFlag } from '../content/book-languages.js';
 import { loadingHtml } from '../ui-helpers/loading.js';
 import { _isMobile, publicEntryLinks, handlePublicEntryClick } from './helpers.js';
 import { _syncCoverLibraryMembership } from './grid.js';
@@ -19,7 +20,8 @@ export function renderCoverActivity(bookId, bookName, entries, userRating, bookM
   backBtn.style.display = 'none';
   const typeLabel = bookMeta?.isContainer ? 'Anthology' : bookMeta?.issn ? 'Magazine' : '';
   document.getElementById('pub-modal-title').innerHTML =
-    escapeHtml(bookName) + (typeLabel ? ` <span class="pub-modal-type">(${typeLabel})</span>` : '') + publicBookTags({ ...bookMeta, id: bookId });
+    escapeHtml(bookName) + bookLanguageFlag(bookMeta?.language) +
+    (typeLabel ? ` <span class="pub-modal-type">(${typeLabel})</span>` : '') + publicBookTags({ ...bookMeta, id: bookId });
   const body = document.getElementById('pub-modal-body');
   body.style.padding  = '';
   body.style.overflow = '';

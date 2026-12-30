@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { bookLanguageFlag } from '../../../public/js/content/book-languages.js';
 
 const source = readFileSync(new URL('../../../public/js/covers/book-dialog.js', import.meta.url), 'utf8')
   .replace(/^import .*;\n/gm, '').replace('export function ', 'function ');
@@ -39,6 +40,7 @@ function dialog({ loggedIn = false, owned = false, mobile = true, admin = false,
       getElementById: id => id === 'pub-modal-body' ? body : id === 'pub-modal-title' ? title : { style: {}, classList: { remove() {} } },
     },
     window,
+    bookLanguageFlag,
     _destroyPubNetworks() {},
     publicEntryLinks: () => '',
     openCoverActivity: () => events.push('refresh'),
@@ -70,6 +72,13 @@ function dialog({ loggedIn = false, owned = false, mobile = true, admin = false,
   });
   return { body, title, buttons, events, requests, panels, window, get editOptions() { return editOptions; } };
 }
+
+test('Book Details places the edition flag between the title and content labels', () => {
+  const { title } = dialog({ meta: { language: 'ja' }, nsfw: [42] });
+  assert.match(title.innerHTML, /^Book&nbsp;<span class="book-language-flag" data-tooltip="Japanese"/);
+  assert.match(title.innerHTML, /w40\/jp\.png" alt="Japanese".*?<\/span><span class="pub-nsfw-tag"/);
+  assert.doesNotMatch(dialog().title.innerHTML, /book-language-flag/);
+});
 
 test('right-to-left book and anthology descriptions keep their direction after a Latin prefix', () => {
   for (const language of ['ar', 'he']) {

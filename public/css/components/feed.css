@@ -286,6 +286,20 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
   font-weight: 700;
   color: #e2e8f0;
 }
+.book-language-flag {
+  display: inline-block;
+  vertical-align: -0.12em;
+  line-height: 0;
+  cursor: default;
+  border-radius: 2px;
+}
+.book-language-flag img {
+  display: block;
+  width: 1.28em;
+  height: 0.85em;
+  border-radius: inherit;
+  box-shadow: 0 0 0 1px #ffffff38;
+}
 .feed-run {
   font-size: 0.75rem;
   color: #fde047;

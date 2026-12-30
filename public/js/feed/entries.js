@@ -3,6 +3,7 @@ import { escapeHtml } from '../core/util.js';
 import { publicName } from '../core/public-name.js';
 import { t } from '../i18n.js';
 import { _runTooltip, _runN, _firstResultRunLabel, _seriesTag, formatAnnBody } from './formatting.js';
+import { bookLanguageFlag } from '../content/book-languages.js';
 import { bookContentTags } from '../content/book-labels.js';
 import { renderFeedTime } from './timestamps.js';
 
@@ -61,7 +62,8 @@ export function renderEntry(e) {
       : '';
     // Use the anthology title itself as the colored pill.
     const isAnthology = e.isContainer || e.is_container || e.type.endsWith('_anthology');
-    const tags = (isAnthology ? '' : contentTags) + collectionTag + seriesTag;
+    const flag = bookLanguageFlag(e.bookLanguage);
+    const tags = flag + (isAnthology ? '' : contentTags) + collectionTag + seriesTag;
     const pillClass = isAnthology ? ' feed-anthology-pill' : '';
     if (!e.bookIsPublic) return `<span class="feed-book${pillClass}">${escapeHtml(name)}</span>${tags}`;
     const effectiveCover = e.coverUrl || e.parentCoverUrl || null;

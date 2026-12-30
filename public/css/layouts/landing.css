@@ -1412,16 +1412,6 @@ body.feed-collapsed #feed-panel {
   filter: grayscale(1) brightness(0.7);
   transition: filter 0.15s;
 }
-/* Header alerts use the same glow envelope, with a color for each action. */
-@keyframes header-alert-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 transparent;
-  }
-  50% {
-    box-shadow: 0 0 0 5px var(--header-alert-glow, rgba(74, 222, 128, 0.3));
-  }
-}
 #bonus-gc-btn.bonus-gc-btn--ready {
   cursor: pointer;
   border-color: #f59e0b;
@@ -1442,12 +1432,10 @@ body.feed-collapsed #feed-panel {
 #forum-btn.forum-btn--active {
   border-color: #16a34a;
   color: #4ade80;
-  animation: header-alert-pulse 4s ease-in-out infinite;
 }
 #forum-btn.forum-btn--active:hover {
   border-color: #22c55e;
   color: #86efac;
-  animation: none;
 }
 #feedback-btn:hover {
   border-color: #6b7280;
@@ -1472,12 +1460,10 @@ body.feed-collapsed #feed-panel {
 #inbox-btn.inbox-btn--active {
   border-color: #16a34a;
   color: #4ade80;
-  animation: header-alert-pulse 4s ease-in-out infinite;
 }
 #inbox-btn.inbox-btn--active:hover {
   border-color: #22c55e;
   color: #86efac;
-  animation: none;
 }
 
 .stats-icon {
@@ -1523,12 +1509,10 @@ body.feed-collapsed #feed-panel {
 #notif-btn.notif-btn--active {
   border-color: #16a34a;
   color: #4ade80;
-  animation: header-alert-pulse 4s ease-in-out infinite;
 }
 #notif-btn.notif-btn--active:hover {
   border-color: #22c55e;
   color: #86efac;
-  animation: none;
 }
 
 #notif-dropdown {

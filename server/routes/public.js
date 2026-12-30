@@ -1,4 +1,5 @@
 'use strict';
+const { bookLanguageFlag } = require('../../public/js/content/book-languages.js');
 const { formatDisplayDate } = require('../../public/js/core/date-format.js');
 
 // Unauthenticated profile/run APIs and public SSR pages.
@@ -194,7 +195,8 @@ function servePublicFeedPage(req, res) {
 
   function renderEntryText(e) {
     const u  = escape(publicName(e.displayName || e.username));
-    const bk = e.bookId ? `<a class="fb" href="${SITE}/book/${e.bookId}">${escape(e.bookName)}</a>` : `<span class="fb">${escape(e.bookName)}</span>`;
+    const title = e.bookId ? `<a class="fb" href="${SITE}/book/${e.bookId}">${escape(e.bookName)}</a>` : `<span class="fb">${escape(e.bookName)}</span>`;
+    const bk = title + bookLanguageFlag(e.bookLanguage);
     if (e.type === 'run_completed') {
       const verb = e.result === 'success' ? 'won' : e.result === 'battle' ? 'died' : 'lost';
       return `<span class="fu">${u}</span> <span class="fv fv-${verb}">${verb}</span> in ${bk} run ${e.runIndex + 1}`;

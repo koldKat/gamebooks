@@ -51,7 +51,7 @@ The server uses Node.js and `better-sqlite3`. Browser code uses ES modules witho
 |------|-------------|
 | Accounts and sessions | `server/routes/auth.js`, `server/db/auth.js` |
 | Catalog, libraries, series and runs | `server/routes/books.js`, `server/db/books.js` |
-| Public activity and profiles | `server/routes/public.js`, `server/db/feed.js` |
+| Public activity and profiles | `server/routes/public.js`, `server/db/feed.js`, `public/js/content/book-languages.js` |
 | Ratings and aggregate statistics | `server/db/rating-stats.js`, `server/db/gameplay-stats.js` |
 | XP and shop purchases | `server/db/xp.js`, `server/db/shop-purchases.js`, `server/routes/shop.js` |
 | Currency accounting | `server/db/heartbeat-coins.js`, gem and exchange modules in `server/db/` |

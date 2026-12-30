@@ -73,7 +73,7 @@ const scratch = fs.mkdtempSync(path.join(root, 'mobile-banner-'));
           for(const id of ['mobile-books-btn','mobile-addbook-btn']){
             const style=getComputedStyle(document.getElementById(id));
             check(Math.abs(parseFloat(style.height)-27.2)<.1&&parseFloat(style.fontSize)>13,'primary button styling retained');
-            check(style.animationName!=='none','primary navigation pulse retained');
+            check(style.animationName==='none','primary navigation stays still');
           }
           const topIds=['mobile-addbook-btn','mobile-books-btn','bonus-gc-btn','notif-btn','collectibles-btn','display-settings-btn','profile-btn'];
           const centers=topIds.map(id=>{const r=document.getElementById(id).getBoundingClientRect();return (r.top+r.bottom)/2;});
