@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { coverThumbnailUrl } from '../../../public/js/covers/thumbnail.js';
 const source = readFileSync(new URL('../../../public/js/covers/series-dialog.js', import.meta.url), 'utf8')
   .replace(/^import .*;\n/gm, '').replace('export function ', 'function ');
 const rowDetails = readFileSync(new URL('../../../public/js/covers/badges.js', import.meta.url), 'utf8')
@@ -22,7 +23,7 @@ function render({ moderator = true, admin = false, isPublic = true, loggedIn = t
   runInNewContext(rowDetails + '\n' + source + '\nrenderSeriesActivity(data);', {
     data: { id: 12, name: 'Series', description: 'Blurb', isPublic, isOwner, isOpenWorld: true, books },
     document: { getElementById: id => id === 'pub-modal-body' ? body : id === 'pub-modal-title' ? title : { style: {} } },
-    getToken: () => loggedIn ? 'token' : null, escapeHtml: String, t: key => key, publicEntryLinks: () => '',
+    getToken: () => loggedIn ? 'token' : null, escapeHtml: String, coverThumbnailUrl, t: key => key, publicEntryLinks: () => '',
     _seriesRowBadges: item => item.hasLiveReading ? '<span class="reading-badge">Reading</span>' : '',
     publicBookTags: item => (item.isSeries ? nsfwSeries : nsfwBooks.includes(item.id)) ? '<span class="pub-nsfw-tag">NSFW</span>' : '',
     openSeriesActivity: (...values) => refreshes.push(values),
@@ -39,14 +40,29 @@ test('mixed public series label only flagged members, and flagged series label t
   assert.equal(mixed.body.html.match(/pub-nsfw-tag/g).length, 1);
   assert.match(render({ books, nsfwBooks: [1, 2], nsfwSeries: true }).title.innerHTML, /pub-nsfw-tag/);
 });
-test('public series dialog uses original covers for books and anthologies', () => {
+test('series identify anthologies beside the title even before expansion and count volumes separately', () => {
+  const anthology = { id: 9, name: 'Collected stories', isContainer: true, seriesNumber: '1',
+    childCount: 9, children: [{ id: 10, name: 'First story', bookOrder: 5, totalSections: 30 }] };
+  const { body, title } = render({ books: [anthology] });
+  assert.match(title.innerHTML, /class="feed-series-tag">stats.series<\/span>/);
+  assert.match(body.html, /1 feed.noun.anthology in series/);
+  assert.match(body.html, /Collected stories .*#1<\/span> <span class="feed-anthology-tag">feed.noun.anthology<\/span>/);
+  assert.match(body.html, /First story <span class="child-row-num">#5<\/span>/);
+  assert.match(body.html, /class="child-row-sections">9 books<\/span>/);
+  assert.match(body.html, /aria-expanded="false"/);
+  const mixed = render({ books: [anthology, { id: 3, name: 'Novel' }, { ...anthology, id: 4, children: [] }] });
+  assert.match(mixed.body.html, /1 book · 2 feed.noun.anthologies in series/);
+  assert.equal(mixed.body.html.match(/class="feed-anthology-tag"/g).length, 2);
+});
+
+test('public series dialog loads thumbnails for books and anthologies and preserves preview metadata', () => {
   const { body } = render({ books: [
     { id: 1, name: 'Book', coverUrl: '/covers/book.jpg' },
     { id: 2, name: 'Anthology', coverUrl: '/covers/anthology.jpg', isContainer: true,
       children: [{ id: 3, name: 'Child', coverUrl: '/covers/child.jpg' }] },
   ] });
-  assert.match(body.html, /class="book-modal-cover" src="\/covers\/book\.jpg"/);
-  assert.match(body.html, /class="book-modal-cover" src="\/covers\/anthology\.jpg"/);
+  assert.match(body.html, /class="book-modal-cover" src="\/cover-thumbs\/book\.jpg"/);
+  assert.match(body.html, /class="book-modal-cover" src="\/cover-thumbs\/anthology\.jpg"/);
   assert.match(body.html, /data-cover-preview-url="\/covers\/book\.jpg" data-cover-preview-title="Book"/);
   assert.match(body.html, /data-cover-preview-url="\/covers\/anthology\.jpg" data-cover-preview-title="Anthology"/);
   assert.doesNotMatch(body.html, /data-cover-preview-url="\/covers\/child\.jpg"/);

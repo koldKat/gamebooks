@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { coverThumbnailUrl } from '../../../public/js/covers/thumbnail.js';
 import { bookLanguageFlag } from '../../../public/js/content/book-languages.js';
 
 const source = readFileSync(new URL('../../../public/js/covers/book-dialog.js', import.meta.url), 'utf8')
@@ -47,7 +48,7 @@ function dialog({ loggedIn = false, owned = false, mobile = true, admin = false,
     _isMobile: () => mobile,
     _syncCoverLibraryMembership: () => events.push('membership'),
     closePublicModal: () => events.push('close'),
-    escapeHtml: value => String(value),
+    escapeHtml: value => String(value), coverThumbnailUrl,
     publicName: value => value,
     t: (key, params) => key === 'covers.author_rating_votes' ? `${params.n} vote${params.s}` : key,
     _seriesRowBadges: book => book.hasLiveReading ? '<span class="reading-badge">Reading</span>' : '',
@@ -105,6 +106,17 @@ test('public dialogs label the book and individual anthology children', () => {
   assert.doesNotMatch(anthology.title.innerHTML, /pub-nsfw-tag/);
   assert.match(anthology.body.html, /Flagged<\/span>\s*<span class="child-row-badges"><span class="pub-nsfw-tag">NSFW<\/span><span class="child-row-media"><span class="reading-badge">/);
   assert.equal(anthology.body.html.match(/pub-nsfw-tag/g).length, 1);
+});
+
+test('anthology titles have a pill and stories show their own printed numbers', () => {
+  const { title, body } = dialog({ meta: { isContainer: true, children: [
+    { id: 1, name: 'Prologue', book_order: 0 }, { id: 2, name: 'Story', book_order: 9 },
+    { id: 3, name: 'Unnumbered', book_order: null },
+  ] } });
+  assert.match(title.innerHTML, /class="feed-anthology-tag">feed.noun.anthology<\/span>/);
+  assert.match(body.html, /Prologue <span class="child-row-num">#0<\/span>/);
+  assert.match(body.html, /Story <span class="child-row-num">#9<\/span>/);
+  assert.match(body.html, /Unnumbered<\/span>/);
 });
 
 test('public book details and anthology sections group thousands', () => {
@@ -180,14 +192,14 @@ test('private metadata does not offer guests a library action', () => {
 test('anthology child inherits missing display metadata without copying it into edit fields', async () => {
   const d = dialog({loggedIn: true, admin: true, meta: {parentId: 7, parentName: 'Anthology',
     parentCoverUrl: '/covers/anthology.jpg', parentDescription: 'Anthology description'}});
-  assert.match(d.body.html, /src="\/covers\/anthology\.jpg"/);
+  assert.match(d.body.html, /src="\/cover-thumbs\/anthology\.jpg"/);
   assert.match(d.body.html, /book-modal-description" dir="auto">Anthology description/);
   await d.buttons.get('.catalog-admin-edit-btn').click();
   assert.equal(d.editOptions.initialDescription, '');
   assert.equal(d.editOptions.initialCoverUrl, null);
   const own = dialog({meta: {coverUrl: '/covers/own.jpg', description: 'Own description',
     parentCoverUrl: '/covers/anthology.jpg', parentDescription: 'Anthology description'}});
-  assert.match(own.body.html, /src="\/covers\/own\.jpg"/);
+  assert.match(own.body.html, /src="\/cover-thumbs\/own\.jpg"/);
   assert.match(own.body.html, /book-modal-description" dir="auto">Own description/);
   assert.doesNotMatch(own.body.html, /anthology.jpg|Anthology description/);
 });

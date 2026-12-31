@@ -87,6 +87,7 @@ test('series list shows anthology reading availability from public children', t 
     assert.equal(rows.find(b => b.id === 51).seriesNumber, '5');
     assert.equal(rows.some(b => b.id === 11 || b.id === 52), false);
     const children = rows.find(b => b.id === 1).children;
+    assert.deepEqual(Array.from(children, b => b.bookOrder), [1, 2, 3]);
     assert.deepEqual(Array.from(children, b => b.id), [11, 13, 12], 'secondary members use this issue’s position and primary members keep theirs');
     assert.deepEqual(Array.from(children, b => b.hasLiveReading), [true, true, false]);
     assert.equal(rows.find(b => b.id === 1).childCount,3);

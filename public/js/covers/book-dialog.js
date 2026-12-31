@@ -1,3 +1,4 @@
+import { coverThumbnailUrl } from './thumbnail.js';
 import { bookLanguageFlag } from '../content/book-languages.js';
 import { loadingHtml } from '../ui-helpers/loading.js';
 import { _isMobile, publicEntryLinks, handlePublicEntryClick } from './helpers.js';
@@ -18,10 +19,12 @@ export function renderCoverActivity(bookId, bookName, entries, userRating, bookM
   document.getElementById('public-modal').classList.remove('pub-modal--run');
   const backBtn = document.getElementById('pub-back-btn');
   backBtn.style.display = 'none';
-  const typeLabel = bookMeta?.isContainer ? 'Anthology' : bookMeta?.issn ? 'Magazine' : '';
+  const typeLabel = bookMeta?.isContainer
+    ? ` <span class="feed-anthology-tag">${t('feed.noun.anthology')}</span>`
+    : bookMeta?.issn ? ' <span class="pub-modal-type">(Magazine)</span>' : '';
   document.getElementById('pub-modal-title').innerHTML =
     escapeHtml(bookName) + bookLanguageFlag(bookMeta?.language) +
-    (typeLabel ? ` <span class="pub-modal-type">(${typeLabel})</span>` : '') + publicBookTags({ ...bookMeta, id: bookId });
+    typeLabel + publicBookTags({ ...bookMeta, id: bookId });
   const body = document.getElementById('pub-modal-body');
   body.style.padding  = '';
   body.style.overflow = '';
@@ -32,7 +35,7 @@ export function renderCoverActivity(bookId, bookName, entries, userRating, bookM
   if (displayCover) {
     const coverBadges = _seriesRowBadges(bookMeta);
     headerHtml += `<div class="book-modal-cover-col">` +
-      `<img class="book-modal-cover" src="${escapeHtml(displayCover)}" alt="${escapeHtml(bookName)}" decoding="async">` +
+      `<img class="book-modal-cover" src="${escapeHtml(coverThumbnailUrl(displayCover))}" alt="${escapeHtml(bookName)}" decoding="async">` +
       (coverBadges ? `<div class="book-modal-cover-badges">${coverBadges}</div>` : '') +
       `</div>`;
   }
@@ -116,7 +119,7 @@ export function renderCoverActivity(bookId, bookName, entries, userRating, bookM
       <div class="book-modal-children-list">`;
     headerHtml += bookMeta.children.map(c =>
       `<button class="book-modal-child-row" data-book-id="${c.id}" data-book-name="${escapeHtml(c.name)}">
-        <span class="child-row-name">${escapeHtml(c.name)}</span>
+        <span class="child-row-name">${escapeHtml(c.name)}${c.book_order != null ? ` <span class="child-row-num">#${escapeHtml(c.book_order)}</span>` : ''}</span>
         ${childBookRowDetails(c, c.total_sections, 'sections')}
         <span class="child-row-arrow">›</span>
       </button>`

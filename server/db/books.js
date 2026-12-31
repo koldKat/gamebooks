@@ -769,11 +769,12 @@ function getPublicSeriesInfo(seriesId, hasPdfAccess = false, userId = null) {
   ).all(seriesId);
   const childrenStmt = db.prepare(
     `SELECT b.id, b.name, b.total_sections, b.max_section_number, b.cover_path, b.isbn, b.issn, b.pages,
-            b.authors, b.has_battle_sim, b.has_live_reading, b.pdf_path
+            b.authors, b.has_battle_sim, b.has_live_reading, b.pdf_path,
+            CASE WHEN b.parent_book_id = @parent THEN b.book_order ELSE m.book_order END AS story_order
      FROM books b
      LEFT JOIN book_anthology_memberships m ON m.book_id = b.id AND m.anthology_id = @parent
      WHERE (b.parent_book_id = @parent OR m.book_id IS NOT NULL) AND b.is_public = 1
-     ORDER BY COALESCE(CASE WHEN b.parent_book_id = @parent THEN b.book_order ELSE m.book_order END, b.id), b.id`
+     ORDER BY COALESCE(story_order, b.id), b.id`
   );
   books.sort((a, b) => {
     const aStr = a.series_number == null ? '' : String(a.series_number).trim();
@@ -802,6 +803,7 @@ function getPublicSeriesInfo(seriesId, hasPdfAccess = false, userId = null) {
         ? childrenStmt.all({ parent: b.id }).map(c => ({
             id:            c.id,
             name:          c.name,
+            bookOrder:     c.story_order,
             totalSections: c.total_sections,
             maxSectionNumber: c.max_section_number,
             coverUrl:      c.cover_path ? `/covers/${c.cover_path}` : null,

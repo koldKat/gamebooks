@@ -835,6 +835,12 @@ a.book-modal-child-row {
   cursor: pointer;
   transition: none;
 }
+#pub-modal-title :is(.feed-anthology-tag, .feed-series-tag),
+.child-row-name .feed-anthology-tag {
+  font-weight: 500;
+  text-transform: capitalize;
+  cursor: inherit;
+}
 a.feed-series-tag:is(:hover, :focus-visible) {
   color: #ffe2aa;
   background-color: #614315;

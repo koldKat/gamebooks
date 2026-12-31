@@ -1,3 +1,4 @@
+import { coverThumbnailUrl } from './thumbnail.js';
 import { _syncCoverLibraryMembership } from './grid.js';
 import { openCoverActivity, openSeriesActivity } from './activity.js';
 import { childBookRowDetails, publicBookTags } from './badges.js';
@@ -10,7 +11,7 @@ import { publicEntryLinks, handlePublicEntryClick } from './helpers.js';
 export function renderSeriesActivity(data) {
   const backBtn = document.getElementById('pub-back-btn');
   document.getElementById('pub-modal-title').innerHTML =
-    escapeHtml(data.name) + ` <span class="pub-modal-type">${t('covers.series_label')}</span>` + publicBookTags({ ...data, isSeries: true });
+    escapeHtml(data.name) + ` <span class="feed-series-tag">${t('stats.series')}</span>` + publicBookTags({ ...data, isSeries: true });
   const body = document.getElementById('pub-modal-body');
   body.style.padding  = '';
   body.style.overflow = '';
@@ -25,11 +26,16 @@ export function renderSeriesActivity(data) {
     [coverBooks[i], coverBooks[pick]] = [coverBooks[pick], coverBooks[i]];
   }
   let html = coverCount ? '<div class="series-modal-covers">' + coverBooks.slice(0, coverCount).map(book =>
-    `<img class="book-modal-cover" src="${escapeHtml(book.coverUrl)}" alt="${escapeHtml(book.name)}" decoding="async">`
+    `<img class="book-modal-cover" src="${escapeHtml(coverThumbnailUrl(book.coverUrl))}" alt="${escapeHtml(book.name)}" decoding="async">`
   ).join('') + '</div>' : '';
   html += '<div class="book-modal-header series-modal-header"><div class="book-modal-meta">';
   if (data.description) html += `<div class="book-modal-description" dir="auto">${escapeHtml(data.description)}</div>`;
-  html += `<div class="book-modal-sections">${data.books.length.toLocaleString('en-US')} ${data.books.length === 1 ? 'book' : 'books'} in series</div>`;
+  const anthologyCount = data.books.filter(book => book.isContainer).length;
+  const bookCount = data.books.length - anthologyCount;
+  const counts = [];
+  if (bookCount || !anthologyCount) counts.push(`${bookCount.toLocaleString('en-US')} ${bookCount === 1 ? 'book' : 'books'}`);
+  if (anthologyCount) counts.push(`${anthologyCount.toLocaleString('en-US')} ${t(anthologyCount === 1 ? 'feed.noun.anthology' : 'feed.noun.anthologies')}`);
+  html += `<div class="book-modal-sections">${counts.join(' · ')} in series</div>`;
   html += `<div class="star-rating" id="series-star-widget" data-series-id="${data.id}">`;
   if (!userLoggedIn || userHasSeries) {
     html += coversState._hooks.starsHtml?.(userLoggedIn ? null : (data.avgRating ?? null)) ?? '';
@@ -55,7 +61,7 @@ export function renderSeriesActivity(data) {
       if (b.isContainer) {
         html += `<div class="book-modal-anthology-row" data-anthology-id="${b.id}">
           <button class="book-modal-child-row anthology-name-btn" data-book-id="${b.id}" data-book-name="${escapeHtml(b.name)}"${previewAttrs}>
-            <span class="child-row-name">${escapeHtml(b.name)}${num}</span>
+            <span class="child-row-name">${escapeHtml(b.name)}${num} <span class="feed-anthology-tag">${t('feed.noun.anthology')}</span></span>
             ${childBookRowDetails(b, b.childCount, b.childCount === 1 ? 'book' : 'books')}
             <span class="child-row-arrow">&#x203a;</span>
           </button>
@@ -65,7 +71,7 @@ export function renderSeriesActivity(data) {
           html += `<div class="anthology-children-list" id="anthology-children-${b.id}" style="display:none">`;
           for (const c of b.children) {
             html += `<button class="book-modal-child-row anthology-child-btn" data-book-id="${c.id}" data-book-name="${escapeHtml(c.name)}">
-              <span class="child-row-name">${escapeHtml(c.name)}</span>
+              <span class="child-row-name">${escapeHtml(c.name)}${c.bookOrder != null ? ` <span class="child-row-num">#${escapeHtml(c.bookOrder)}</span>` : ''}</span>
               ${childBookRowDetails(c, c.totalSections, 'sections')}
               <span class="child-row-arrow">&#x203a;</span>
             </button>`;
