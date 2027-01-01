@@ -164,6 +164,7 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
 
 .feed-entry,
 .feed-group-toggle {
+  --feed-row-height: 1.15rem;
   font-size: 0.85rem;
 }
 .feed-entry {
@@ -174,8 +175,13 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
 /* Keep plain rows, tagged rows and their group headings on the same rhythm. */
 .feed-entry:has(> .feed-entry-content),
 .feed-group-toggle:not(.feed-group-toggle--inline) {
-  line-height: 1.2rem;
+  line-height: var(--feed-row-height);
   padding-block: 0;
+}
+/* Tighten only the space below a folded heading. Keep the name at the same baseline. */
+.feed-user-group > .feed-group-toggle[aria-expanded="false"] {
+  line-height: calc(var(--feed-row-height) - 2px);
+  padding-top: 1px;
 }
 .feed-entry:has(> .feed-entry-content) {
   display: grid;
@@ -301,6 +307,8 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
 }
 .feed-run {
   font-size: 0.75rem;
+  /* The smaller run label shares the row baseline without enlarging its line box. */
+  line-height: 1;
   color: #fde047;
 }
 .feed-verb.died {
@@ -485,8 +493,6 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
   }
 }
 
-.feed-user-group {
-}
 .feed-user-group--created .feed-entry--created,
 .feed-user-group--created .feed-catalog-group {
   border-left: 0;
@@ -528,34 +534,26 @@ body.no-feed-glass-cards .feed-day-card--glass::before {
 }
 .feed-group-body {
   border-left: 2px solid #374151;
-  padding-top: 0.1rem;
   padding-left: calc(0.5rem - 2px);
   margin-left: -0.5rem;
 }
 .feed-entry--created + .feed-group-body {
   border-left-color: var(--feed-created-accent, #38bdf8);
 }
-.feed-catalog-group > .feed-group-body,
-.feed-user-group--created > .feed-group-body {
-  padding-top: 0;
-}
-.feed-user-group--created > .feed-group-body {
-  border-left: 0;
-  padding-left: 0.25rem;
+.feed-user-group > .feed-group-body {
   margin-left: 0;
+  padding-left: calc(0.4rem - 2px);
 }
-.feed-user-group--party > .feed-group-body {
-  border-left-color: transparent;
+.feed-user-group--created > .feed-group-body,
+.feed-user-group--party > .feed-group-body,
+.feed-catalog-group .feed-group-body {
+  border-left: 0;
+  padding-left: 0.4rem;
 }
 .feed-catalog-group .feed-entry--created,
 .feed-catalog-group .feed-catalog-group {
   border-left: 0;
   padding-left: 0;
-  margin-left: 0;
-}
-.feed-catalog-group .feed-group-body {
-  border-left: 0;
-  padding-left: 0.4rem;
   margin-left: 0;
 }
 .feed-group-count {
