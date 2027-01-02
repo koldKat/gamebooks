@@ -99,6 +99,16 @@ test('shared catalog filters and background preferences retain their behavior', 
     coversState._coverDisplayLanguages = ['en'];
     coversState._coversLiveReadingOnly = false;
     window.innerWidth = 500;
+    const mobileBook = coversState._allBooks[0];
+    mobileBook.restrictedReadingBadge = 'external';
+    mobileBook.externalOnly = true;
+    assert.deepEqual(_visibleCoverItems().map(b => b.id), [], 'online play alone cannot open the mobile reader');
+    window.innerWidth = 1280;
+    assert.ok(_visibleCoverItems().some(b => b.id === mobileBook.id), 'desktop keeps play online');
+    window.innerWidth = 500;
+    delete mobileBook.externalOnly;
+    assert.deepEqual(_visibleCoverItems().map(b => b.id), [1], 'privileged readers can use an imported white-badge book');
+    delete mobileBook.restrictedReadingBadge;
     assert.deepEqual(_visibleCoverItems().map(b => b.id), [1], 'mobile Add Book excludes series with a reader');
     const savedRatings = coversState._coverRatings;
     const authorBookIds = new Set([1, 4]);

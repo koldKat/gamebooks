@@ -14,7 +14,7 @@ function initializeImportMining(db) {
         book_id INTEGER NOT NULL UNIQUE
       );
 
-      -- Legacy wallet identifiers for rubies and diamonds are reversed.
+      -- Legacy market identifiers for rubies and diamonds are reversed.
       CREATE TRIGGER IF NOT EXISTS mine_import_gem AFTER INSERT ON book_import_mining
       WHEN NEW.ordinal % 25 = 0 BEGIN
         UPDATE emerald_market SET emeralds = emeralds + 1, emeralds_mined = emeralds_mined + 1

@@ -768,14 +768,14 @@ function adminGetStats(gameplayExtras) {
   const luckyGcGenerated = userTotals.luckyGcGenerated || 0;
   const luckyGcClaimed   = db.prepare("SELECT COALESCE(SUM(amount), 0) AS n FROM coin_events WHERE event = 'bonus_gc_claim'").get().n;
   const battleSims = catalog.battleSims || 0;
-  const diamonds = db.prepare(`SELECT COALESCE(SUM(diamonds_earned),0) AS diamondsEarned,
-    COALESCE(SUM(diamonds_earned+diamonds_bought-diamonds_spent),0) AS diamondsAvailable,
-    COALESCE(SUM(diamonds_spent),0) AS diamondsSold, COALESCE(SUM(diamonds_bought),0) AS diamondsBought,
-    COALESCE(SUM(lucky_diamonds_earned),0) AS luckyDiamondsEarned FROM user_diamonds`).get();
-  const rubies = db.prepare(`SELECT COALESCE(SUM(rubies_earned),0) AS rubiesEarned,
-    COALESCE(SUM(rubies_earned+rubies_bought-rubies_spent),0) AS rubiesAvailable,
-    COALESCE(SUM(rubies_spent),0) AS rubiesSold,COALESCE(SUM(rubies_bought),0) AS rubiesBought,
-    COALESCE(SUM(rubies_lucky_coins),0) AS luckyRubiesEarned FROM user_rubies`).get();
+  const diamonds = db.prepare(`SELECT COALESCE(SUM(rubies_earned),0) AS diamondsEarned,
+    COALESCE(SUM(rubies_earned+rubies_bought-rubies_spent),0) AS diamondsAvailable,
+    COALESCE(SUM(rubies_spent),0) AS diamondsSold, COALESCE(SUM(rubies_bought),0) AS diamondsBought,
+    COALESCE(SUM(lucky_rubies_earned),0) AS luckyDiamondsEarned FROM user_rubies`).get();
+  const rubies = db.prepare(`SELECT COALESCE(SUM(diamonds_earned),0) AS rubiesEarned,
+    COALESCE(SUM(diamonds_earned+diamonds_bought-diamonds_spent),0) AS rubiesAvailable,
+    COALESCE(SUM(diamonds_spent),0) AS rubiesSold,COALESCE(SUM(diamonds_bought),0) AS rubiesBought,
+    COALESCE(SUM(diamonds_lucky_coins),0) AS luckyRubiesEarned FROM user_diamonds`).get();
   const emeralds = db.prepare(`SELECT COALESCE(SUM(emeralds_earned),0) AS emeraldsEarned,
     COALESCE(SUM(emeralds_earned+emeralds_bought-emeralds_spent),0) AS emeraldsAvailable,
     COALESCE(SUM(emeralds_spent),0) AS emeraldsSold, COALESCE(SUM(emeralds_bought),0) AS emeraldsBought FROM user_emeralds`).get();
@@ -1081,8 +1081,8 @@ function adminGetUsers() {
            u.bonus_diamond_dig_purchased AS diamondDigPurchased,
            COALESCE(h.heartbeat_count, 0) % 100 AS bronzeBalance,
            CAST(COALESCE(h.heartbeat_count, 0) / 100 AS INTEGER) % 100 AS silverBalance,
-           COALESCE(d.diamonds_earned, 0) + COALESCE(d.diamonds_bought, 0) - COALESCE(d.diamonds_spent, 0) AS diamondsBalance,
-           COALESCE(r.rubies_earned, 0) + COALESCE(r.rubies_bought, 0) - COALESCE(r.rubies_spent, 0) AS rubiesBalance,
+           COALESCE(d.rubies_earned, 0) + COALESCE(d.rubies_bought, 0) - COALESCE(d.rubies_spent, 0) AS diamondsBalance,
+           COALESCE(r.diamonds_earned, 0) + COALESCE(r.diamonds_bought, 0) - COALESCE(r.diamonds_spent, 0) AS rubiesBalance,
            COALESCE(e.emeralds_earned, 0) + COALESCE(e.emeralds_bought, 0) - COALESCE(e.emeralds_spent, 0) AS emeraldsBalance,
            u.active_country, u.active_city, u.failed_login_attempts, u.locked_until, u.is_protected, u.is_admin,
            COALESCE(p.desktop_minutes, 0) AS desktop_minutes, COALESCE(p.mobile_minutes, 0) AS mobile_minutes,
@@ -1097,8 +1097,8 @@ function adminGetUsers() {
       FROM user_books ub LEFT JOIN books b ON b.id=ub.book_id GROUP BY ub.user_id
     ) library ON library.user_id=u.id
     LEFT JOIN user_heartbeat_coins h ON h.user_id=u.id
-    LEFT JOIN user_diamonds d ON d.user_id=u.id
-    LEFT JOIN user_rubies r ON r.user_id=u.id
+    LEFT JOIN user_rubies d ON d.user_id=u.id
+    LEFT JOIN user_diamonds r ON r.user_id=u.id
     LEFT JOIN user_emeralds e ON e.user_id=u.id
     LEFT JOIN user_platform_usage p ON p.user_id=u.id
     LEFT JOIN (SELECT user_id, COUNT(*) AS sim_battles_fought FROM sim_battle_gem_battles

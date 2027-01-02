@@ -8,8 +8,8 @@ const { getAdminCrystalRewardSources, getAdminCrystalRewardHistory } = require('
 test('lifetime sources reconcile both wallets, including silent rewards and deleted catalog items', t => {
   const db = new Database(':memory:');
   t.after(() => db.close());
-  db.exec(`CREATE TABLE user_diamonds(user_id INTEGER,diamonds_earned INTEGER,lucky_diamonds_earned INTEGER);
-    CREATE TABLE user_rubies(user_id INTEGER,rubies_earned INTEGER,rubies_lucky_coins INTEGER,rubies_collectibles INTEGER);
+  db.exec(`CREATE TABLE user_rubies(user_id INTEGER,rubies_earned INTEGER,lucky_rubies_earned INTEGER);
+    CREATE TABLE user_diamonds(user_id INTEGER,diamonds_earned INTEGER,diamonds_lucky_coins INTEGER,diamonds_collectibles INTEGER);
     CREATE TABLE book_discovery_ruby_rewards(user_id INTEGER);
     CREATE TABLE collection_completion_gems(user_id INTEGER,kind TEXT,milestone TEXT);
     CREATE TABLE job_level_ruby_rewards(user_id INTEGER);
@@ -21,8 +21,8 @@ test('lifetime sources reconcile both wallets, including silent rewards and dele
     CREATE TABLE sim_battle_gem_totals(user_id INTEGER,battles INTEGER);
     CREATE TABLE shared_run_gem_totals(user_id INTEGER,runs INTEGER);
     CREATE TABLE player_xp_gem_rewards(user_id INTEGER,currency TEXT);
-    INSERT INTO user_diamonds VALUES(1,25,2),(2,999,999);
-    INSERT INTO user_rubies VALUES(1,15,2,3),(2,999,999,0);
+    INSERT INTO user_rubies VALUES(1,25,2),(2,999,999);
+    INSERT INTO user_diamonds VALUES(1,15,2,3),(2,999,999,0);
     INSERT INTO book_discovery_ruby_rewards VALUES(1),(2);
     INSERT INTO job_level_ruby_rewards VALUES(1),(1),(2);
     INSERT INTO collection_completion_gems VALUES(1,'series','discovery'),(1,'anthology','discovery'),(1,'series','mapping');
@@ -51,7 +51,7 @@ test('lifetime sources reconcile both wallets, including silent rewards and dele
   assert.equal(getAdminCrystalRewardSources(db, 3).rubies.every(row => row.amount === 0), true);
   assert.equal(db.prepare('SELECT total_changes() AS n').get().n, before);
   // Keep negative historical corrections visible instead of inventing earnings.
-  db.exec('UPDATE user_rubies SET rubies_earned=1 WHERE user_id=1');
+  db.exec('UPDATE user_diamonds SET diamonds_earned=1 WHERE user_id=1');
   assert.equal(getAdminCrystalRewardSources(db, 1).diamonds.at(-1).amount, -14);
 });
 

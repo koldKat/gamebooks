@@ -15,8 +15,8 @@ function fixture(t, getPlayerCaps, { assignments = [], extraEvents = [] } = {}) 
   db.pragma('foreign_keys=ON');
   db.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY, xp INTEGER DEFAULT 0,
     coins_spent INTEGER DEFAULT 0, bonus_coins INTEGER DEFAULT 10, bonus_gc_mint_purchased INTEGER DEFAULT 0);
-    CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY,rubies_earned INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER NOT NULL DEFAULT 0);
     INSERT INTO users(id) VALUES(1),(2);`);
   initializeCollectibles(db);
   if (assignments.length) {
@@ -123,7 +123,7 @@ test('owned companions dig and earn milestone rubies only from their own events'
   assert.equal(store.recordJobEvent(1, 'first_win_ow'), true);
   assert.deepEqual(store.snapshot(1).companions[id].job,
     { xp: 100, level: 1, upgrades: 0, progress: 0, eventsToNext: 200, diggingProgress: 0.00001, nextUpgradeCost: 10 });
-  assert.equal(db.prepare('SELECT diamonds_earned FROM user_diamonds WHERE user_id=1').pluck().get(), 2);
+  assert.equal(db.prepare('SELECT rubies_earned FROM user_rubies WHERE user_id=1').pluck().get(), 2);
   assert.deepEqual(db.prepare('SELECT kind FROM companion_ruby_rewards ORDER BY kind').pluck().all(), ['digging', 'job_level']);
   assert.equal(store.rewardSnapshot(1)[id].rubies, 2);
   assert.equal(store.snapshot(1).companions[id].rubiesContributed, 2);
@@ -278,7 +278,7 @@ test('tenfold rebalance awards only new job and digging milestones on restart', 
       VALUES(1,'pumpkin',5500,1020,1,1,25000,1);
     INSERT INTO companion_ruby_rewards(user_id,item_id,kind,milestone)
       VALUES(1,'pumpkin','job_level',1),(1,'pumpkin','digging',1);
-    INSERT INTO user_diamonds(user_id,diamonds_earned) VALUES(1,2);`);
+    INSERT INTO user_rubies(user_id,rubies_earned) VALUES(1,2);`);
   const config = {
     computeLevel: xp => Math.floor((Math.sqrt(1 + 8*xp/1000)-1)/2),
     xpForLevel: level => 500*level*(level+1),
@@ -295,9 +295,9 @@ test('tenfold rebalance awards only new job and digging milestones on restart', 
   assert.equal(companion.upgrades, 1);
   assert.equal(companion.job.upgrades, 1);
   assert.equal(companion.rubiesContributed, 14);
-  assert.equal(migrated.prepare('SELECT diamonds_earned FROM user_diamonds WHERE user_id=1').pluck().get(), 14);
+  assert.equal(migrated.prepare('SELECT rubies_earned FROM user_rubies WHERE user_id=1').pluck().get(), 14);
   const reopened = new Database(migrated.serialize());
   t.after(() => reopened.close());
   initializeCompanionProgression(reopened, [{event:'first_win',amount:10}], config);
-  assert.equal(reopened.prepare('SELECT diamonds_earned FROM user_diamonds WHERE user_id=1').pluck().get(), 14);
+  assert.equal(reopened.prepare('SELECT rubies_earned FROM user_rubies WHERE user_id=1').pluck().get(), 14);
 });

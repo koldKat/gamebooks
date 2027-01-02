@@ -132,8 +132,9 @@ export function _visibleCoverItems({ searchLanguages, explicitNsfwSearch = false
   // Exclude series covers from battle-sim filters; they do not represent one simulator.
   if (coversState._coversBattleSimOnly) items = items.filter(_hasBattleSim);
   // Signed-in mobile players need a reader regardless of how they found the book.
-  if (coversState._coversLiveReadingOnly || (_isMobile() && getToken())) {
-    items = items.filter(item => !item.isSeries && _hasLiveReading(item));
+  const requireInApp = _isMobile() && getToken();
+  if (coversState._coversLiveReadingOnly || requireInApp) {
+    items = items.filter(item => !item.isSeries && _hasLiveReading(item) && !(requireInApp && item.externalOnly));
   }
   // Open world is a series-only concept - non-series items never match.
   if (coversState._coversOpenWorldOnly) items = items.filter(i => !!i.isOpenWorld);

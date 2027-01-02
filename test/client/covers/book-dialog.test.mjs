@@ -161,6 +161,17 @@ test('signed-out public book action opens authentication without adding a book',
   assert.deepEqual(d.requests, []);
 });
 
+test('mobile book details omit online-only actions and stories', () => {
+  const online = { id: 8, name: 'Source edition', hasLiveReading: true, externalOnly: true };
+  const imported = { id: 9, name: 'In-app story', hasLiveReading: true, restrictedReadingBadge: 'external' };
+  const owned = meta => dialog({ loggedIn: true, owned: true, meta });
+  assert.equal(owned(online).buttons.has('.open-owned-book-btn'), false);
+  assert.ok(owned(imported).buttons.has('.open-owned-book-btn'));
+  const group = owned({ isContainer: true, children: [online, imported] });
+  assert.match(group.body.html, /In-app story/);
+  assert.doesNotMatch(group.body.html, /Source edition/);
+});
+
 test('signed-in players can add a public book and then open it in the mobile reader', async () => {
   const d = dialog({ loggedIn: true });
   assert.equal(d.buttons.has('.login-to-add-book-btn'), false);

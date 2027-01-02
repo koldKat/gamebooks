@@ -61,6 +61,14 @@ test('catalog aggregates do not multiply children or sections by the number of r
   assert.equal(anthology.hasPdf, false);
   assert.equal(anthology.pdfPath, null);
   assert.equal(anthology.hasLiveReading, true);
+  const online = new Map([[11, 'external']]);
+  const shelf = () => api.getAllPublicBooks(false, new Set(), online, true);
+  assert.equal(shelf().find(b => b.id === 10).externalOnly, true);
+  online.set(11, 'external-import');
+  assert.equal(shelf().find(b => b.id === 10).externalOnly, undefined);
+  online.set(11, true);
+  online.set(12, 'external');
+  assert.equal(shelf().find(b => b.id === 10).externalOnly, undefined, 'one in-app story keeps the collection');
   assert.equal(api.getAllPublicBooks(false, new Set([11])).find(b => b.id === 10).hasLiveReading, false);
   assert.equal(anthology.restrictedReadingBadge, undefined);
   const marked = api.getAllPublicBooks(false, new Set(), new Set([11]));
@@ -240,7 +248,7 @@ test('bulk XP summaries match individual calculations without one query pair per
   const fields = 'xp coins_spent xp_boost_pct bonus_undos bonus_fast_travels bonus_heartbeat_xp bonus_coins admin_gifted_coins xp_from_boost heartbeat_xp_earned bonus_gc_chance_purchased bonus_gc_mint_purchased pending_bonus_gc bonus_diamond_dig_purchased bonus_diamond_exchange_purchased'.split(' ');
   raw.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, ${fields.map(f => f + ' INTEGER DEFAULT 0').join(',')});
     CREATE TABLE coin_events (user_id, event, amount);
-    CREATE TABLE user_diamonds (user_id INTEGER PRIMARY KEY, qualifying_events INTEGER DEFAULT 0, diamonds_earned INTEGER, diamonds_spent INTEGER DEFAULT 0, diamonds_bought INTEGER DEFAULT 0, dig_progress INTEGER DEFAULT 0);
+    CREATE TABLE user_rubies (user_id INTEGER PRIMARY KEY, qualifying_events INTEGER DEFAULT 0, rubies_earned INTEGER, rubies_spent INTEGER DEFAULT 0, rubies_bought INTEGER DEFAULT 0, dig_progress INTEGER DEFAULT 0);
     CREATE TABLE diamond_market (id INTEGER PRIMARY KEY, diamonds INTEGER);
     CREATE TABLE user_job_xp (user_id INTEGER PRIMARY KEY, xp INTEGER);
     CREATE TABLE job_xp_policy (id INTEGER PRIMARY KEY, user_count INTEGER);
@@ -250,7 +258,7 @@ test('bulk XP summaries match individual calculations without one query pair per
     CREATE TABLE companion_listings (buyer_id, price, status);
     CREATE TABLE user_gold_shop_spending (user_id, gold_spent);
     CREATE TABLE user_heartbeat_coins (user_id INTEGER PRIMARY KEY, heartbeat_count INTEGER);
-    INSERT INTO user_diamonds(user_id,diamonds_earned) VALUES (1,36),(2,6);
+    INSERT INTO user_rubies(user_id,rubies_earned) VALUES (1,36),(2,6);
     INSERT INTO users (id,xp,coins_spent,bonus_coins,bonus_gc_mint_purchased) VALUES (1,6000,2,3,2),(2,0,0,0,0);
     INSERT INTO user_job_xp VALUES (1,3000),(2,999);
     INSERT INTO job_xp_policy VALUES (1,20);

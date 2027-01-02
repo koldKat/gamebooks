@@ -3,7 +3,7 @@
 const RUBY_INTERVAL = 500000;
 const DIAMOND_INTERVAL = 1000000;
 
-// Wallet table names predate the crystal rename. Keep each threshold permanently
+// Keep each threshold permanently
 // so an XP correction followed by a recovery cannot award it a second time.
 function rewardStatements(userId, xp) {
   const highestPaid = `COALESCE((SELECT MAX(milestone) FROM player_xp_gem_rewards WHERE user_id=${userId}),0)`;
@@ -15,8 +15,8 @@ function rewardStatements(userId, xp) {
       SELECT ${userId},${amount} WHERE ${xp}>${highestPaid} AND (${amount})>0
       ON CONFLICT(user_id) DO UPDATE SET ${earned}=${earned}+excluded.${earned};`;
   return [
-    walletCredit('user_diamonds', 'diamonds_earned', rubies),
-    walletCredit('user_rubies', 'rubies_earned', diamonds),
+    walletCredit('user_rubies', 'rubies_earned', rubies),
+    walletCredit('user_diamonds', 'diamonds_earned', diamonds),
     `INSERT INTO player_xp_gem_rewards(user_id,milestone,currency)
       SELECT ${userId},milestone,CASE WHEN milestone%${DIAMOND_INTERVAL}=0 THEN 'diamonds' ELSE 'rubies' END
       FROM (
@@ -41,14 +41,14 @@ function initializePlayerXpGems(db) {
       DROP TRIGGER IF EXISTS reward_player_xp_gems;
       DROP TRIGGER IF EXISTS reward_initial_player_xp_gems;
 
-      UPDATE user_diamonds
-      SET diamonds_earned=diamonds_earned-revoked.amount
+      UPDATE user_rubies
+      SET rubies_earned=rubies_earned-revoked.amount
       FROM (
         SELECT user_id, COUNT(*) AS amount FROM player_xp_gem_rewards
         WHERE currency='rubies' AND milestone%${RUBY_INTERVAL}!=0
         GROUP BY user_id
       ) AS revoked
-      WHERE user_diamonds.user_id=revoked.user_id;
+      WHERE user_rubies.user_id=revoked.user_id;
       DELETE FROM player_xp_gem_rewards
       WHERE currency='rubies' AND milestone%${RUBY_INTERVAL}!=0;
 

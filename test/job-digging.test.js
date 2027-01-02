@@ -41,14 +41,14 @@ function fixture(t) {
 test('old digging upgrades refund their exact original costs once without changing gems or progress', t => {
   const h = fixture(t);
   for (const [id,n] of [[1,53],[17,18],[2,2]]) h.db.prepare('UPDATE users SET bonus_diamond_dig_purchased=?,coins_spent=? WHERE id=?').run(n,n*(n+1)/2+100,id);
-  h.db.exec('INSERT INTO user_diamonds(user_id,qualifying_events,diamonds_earned,dig_progress) VALUES(1,5500,5,900123)');
-  const wallet=h.db.prepare('SELECT * FROM user_diamonds').all(),before=[h.balance(1),h.balance(17),h.balance(2)];
+  h.db.exec('INSERT INTO user_rubies(user_id,qualifying_events,rubies_earned,dig_progress) VALUES(1,5500,5,900123)');
+  const wallet=h.db.prepare('SELECT * FROM user_rubies').all(),before=[h.balance(1),h.balance(17),h.balance(2)];
   const refunds=h.migrate(); assert.equal(refunds.reduce((n,r)=>n+r.refunded,0),1605);
   for(const [index,id,amount] of [[0,1,1431],[1,17,171],[2,2,3]]) {
     assert.equal(h.balance(id),before[index]+amount); assert.equal(h.row(id).bonus_diamond_dig_purchased,0);
     assert.equal(h.row(id).coins_spent,100);
   }
-  assert.deepEqual(h.db.prepare('SELECT * FROM user_diamonds').all(),wallet);
+  assert.deepEqual(h.db.prepare('SELECT * FROM user_rubies').all(),wallet);
   assert.deepEqual(h.migrate(),[]);assert.equal(h.db.prepare('SELECT COUNT(*) n FROM notifications').get().n,3);
   h.db.exec('UPDATE user_job_xp SET xp=1000 WHERE user_id=1'); assert.equal(h.buy().ok,true);
   h.migrate();assert.equal(h.row(1).bonus_diamond_dig_purchased,1,'a later restart preserves new purchases');
@@ -83,7 +83,7 @@ test('one atomic event advances Job XP then applies its digging bonus; normal XP
   h.db.exec('UPDATE user_job_xp SET xp=2999 WHERE user_id=1');
   const event=(name,ref)=>h.db.prepare('INSERT OR IGNORE INTO xp_events VALUES(1,?,?)').run(name,ref);
   event('add_note','first');
-  const wallet=()=>h.db.prepare('SELECT * FROM user_diamonds WHERE user_id=1').get();
+  const wallet=()=>h.db.prepare('SELECT * FROM user_rubies WHERE user_id=1').get();
   assert.equal(wallet().dig_progress,1002,'the event reaching Job Level 2 earns its new base bonus');
   assert.equal(h.buy().ok,true);h.db.exec('UPDATE users SET xp=99999999 WHERE id=1');
   event('add_note','second');assert.equal(wallet().dig_progress,2005,'Job Level 2 plus one purchase adds three units');

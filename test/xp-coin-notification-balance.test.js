@@ -23,8 +23,8 @@ function fixture({ xp = 495999, purchased = 16, bonus = 393, spent = 899 } = {})
     CREATE TABLE job_xp_policy(id INTEGER PRIMARY KEY,user_count INTEGER);
     INSERT INTO job_xp_policy VALUES(1,1);
     CREATE VIEW job_xp_limits AS SELECT 999 AS max_xp;`);
-  db.exec(`CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY,rubies_earned INTEGER DEFAULT 0,
-    rubies_bought INTEGER DEFAULT 0,rubies_spent INTEGER DEFAULT 0);`);
+  db.exec(`CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER DEFAULT 0,
+    diamonds_bought INTEGER DEFAULT 0,diamonds_spent INTEGER DEFAULT 0);`);
   db.prepare('INSERT INTO users(id,xp,bonus_gc_mint_purchased,bonus_coins,coins_spent) VALUES(1,?,?,?,?)')
     .run(xp, purchased, bonus, spent);
   const math = Object.create(Math); math.random = () => 1;
@@ -173,12 +173,12 @@ test('notification failure rolls back XP and all same-tick level rewards', t => 
 
 test('admin hooks report committed mining and Job EV changes, never duplicate or failed awards',t=>{
  const f=fixture({xp:0});t.after(()=>f.db.close());require('../server/db/diamonds').initializeDiamondBalances(f.db);
- f.db.exec('INSERT INTO user_diamonds(user_id,dig_progress) VALUES(1,999999)');require('../server/db/job-xp').initializeJobXp(f.db);
+ f.db.exec('INSERT INTO user_rubies(user_id,dig_progress) VALUES(1,999999)');require('../server/db/job-xp').initializeJobXp(f.db);
  const events=[];f.context._appXpHook=event=>events.push(JSON.parse(JSON.stringify(event)));
  const code=fs.readFileSync(require.resolve('../server/db/xp'),'utf8');vm.runInContext(code.slice(code.indexOf('function awardXp('),code.indexOf('function awardIdleHeartbeatXp(')),f.context);
  assert.equal(f.context.awardXp(1,'visit_node','diamond-test',0),true);assert.deepEqual(events,[{userId:1,jobXpDelta:1},{userId:1,diamondDelta:1}]);
  assert.equal(f.context.awardXp(1,'visit_node','diamond-test',0),false);assert.equal(events.length,2);
- f.db.exec('UPDATE user_job_xp SET xp=999 WHERE user_id=1; UPDATE user_diamonds SET dig_progress=0 WHERE user_id=1');
+ f.db.exec('UPDATE user_job_xp SET xp=999 WHERE user_id=1; UPDATE user_rubies SET dig_progress=0 WHERE user_id=1');
  assert.equal(f.context.awardXp(1,'visit_node','job-capped',0),false);
  assert.equal(f.db.prepare('SELECT xp FROM user_job_xp WHERE user_id=1').get().xp,999);
  assert.equal(events.length,2);
@@ -220,10 +220,10 @@ test('full buffers stop XP events and hooks; each stream resumes independently w
   assert.equal(f.db.prepare('SELECT xp FROM users WHERE id=1').get().xp, 2999);
   assert.equal(f.db.prepare('SELECT xp FROM user_job_xp WHERE user_id=1').get().xp, 999);
   assert.deepEqual(hooks, [{ userId: 1, jobXpDelta: 1 }]);
-  const mining = f.db.prepare('SELECT * FROM user_diamonds WHERE user_id=1').get();
+  const mining = f.db.prepare('SELECT * FROM user_rubies WHERE user_id=1').get();
   assert.equal(award('both-full'), false);
   assert.equal(f.db.prepare("SELECT COUNT(*) n FROM xp_events WHERE ref='both-full'").get().n, 0);
-  assert.deepEqual(f.db.prepare('SELECT * FROM user_diamonds WHERE user_id=1').get(), mining);
+  assert.deepEqual(f.db.prepare('SELECT * FROM user_rubies WHERE user_id=1').get(), mining);
   assert.equal(hooks.length, 1);
   playerCap = 2;
   assert.equal(award('normal-resumes'), true);
@@ -231,7 +231,7 @@ test('full buffers stop XP events and hooks; each stream resumes independently w
   assert.equal(f.db.prepare('SELECT xp FROM user_job_xp WHERE user_id=1').get().xp, 999);
   assert.deepEqual(hooks.find(event => event.xpDelta), { userId: 1, xpDelta: 10 });
   assert.equal(hooks.filter(event => 'jobXpDelta' in event).length, 1, 'normal XP does not emit a capped Job XP update');
-  assert.deepEqual(f.db.prepare('SELECT * FROM user_diamonds WHERE user_id=1').get(), mining);
+  assert.deepEqual(f.db.prepare('SELECT * FROM user_rubies WHERE user_id=1').get(), mining);
   f.db.exec('UPDATE users SET xp=1000 WHERE id=2');
   assert.equal(award('job-resumes'), true);
   assert.equal(f.db.prepare('SELECT xp FROM user_job_xp WHERE user_id=1').get().xp, 1000);
@@ -307,11 +307,11 @@ test('fully capped players still earn other activity crystals without XP records
     assert.equal(f.context.awardXp(1,event,ref,20),false,'replayed activity earns nothing extra');
   }
   votes.awardRatingVote(f.db,1,'book',50);
-  assert.equal(f.db.prepare('SELECT diamonds_earned FROM user_diamonds WHERE user_id=1').get().diamonds_earned,4);
+  assert.equal(f.db.prepare('SELECT rubies_earned FROM user_rubies WHERE user_id=1').get().rubies_earned,4);
   assert.equal(hooks.filter(event=>event.diamondDelta===1).length,3,'activity crystal hooks still reach admin');
   assert.equal(hooks.some(event=>event.xpDelta || 'jobXpDelta' in event),false);
   assert.equal(f.db.prepare('SELECT COUNT(*) n FROM xp_events').get().n,0);
-  assert.equal(f.db.prepare('SELECT qualifying_events FROM user_diamonds WHERE user_id=1').get().qualifying_events,0);
+  assert.equal(f.db.prepare('SELECT qualifying_events FROM user_rubies WHERE user_id=1').get().qualifying_events,0);
   assert.equal(f.db.prepare('SELECT xp FROM users WHERE id=1').get().xp,2999);
   assert.equal(f.db.prepare('SELECT xp FROM user_job_xp WHERE user_id=1').get().xp,999);
 });

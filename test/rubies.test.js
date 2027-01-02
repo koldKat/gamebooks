@@ -21,13 +21,13 @@ function fixture(t) {
     CREATE TABLE xp_events(user_id INTEGER,event TEXT,ref TEXT,UNIQUE(user_id,event,ref));
     CREATE TABLE coin_events(user_id INTEGER,event TEXT,ref TEXT,amount INTEGER,UNIQUE(user_id,event,ref));
     CREATE TABLE notifications(user_id INTEGER,type TEXT,payload TEXT);`);
-  db.exec(`CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER DEFAULT 0,
-    diamonds_bought INTEGER DEFAULT 0,diamonds_spent INTEGER DEFAULT 0);`);
+  db.exec(`CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY,rubies_earned INTEGER DEFAULT 0,
+    rubies_bought INTEGER DEFAULT 0,rubies_spent INTEGER DEFAULT 0);`);
   ruby.initializeRubies(db);
   const check=ruby.createRubyCompletionChecker(db);
   const addBook=(id,total=100,parent=null,container=0)=>db.prepare('INSERT INTO books(id,total_sections,parent_book_id,is_container) VALUES(?,?,?,?)').run(id,total,parent,container);
   const save=(user,book,paths,extra={})=>db.prepare('INSERT OR REPLACE INTO user_books VALUES(?,?,?)').run(user,book,JSON.stringify({playthroughs:paths.map(path=>({path})),...extra}));
-  const wallet=id=>db.prepare('SELECT * FROM user_rubies WHERE user_id=?').get(id);
+  const wallet=id=>db.prepare('SELECT * FROM user_diamonds WHERE user_id=?').get(id);
   let impersonating=false;
   const isImpersonatingContext=()=>impersonating;
   const source=fs.readFileSync(require.resolve('../server/db/xp'),'utf8');
@@ -72,7 +72,7 @@ for (const reference of ['sleep','bonanza']) test(`${reference} references canno
   assert.equal(f.check(2,11),0);
   assert.equal(f.check(2,10),1);
   assert.equal(f.check(2,10),0);
-  assert.equal(f.wallet(2).rubies_earned,1);
+  assert.equal(f.wallet(2).diamonds_earned,1);
 });
 
 test('sleep-reference migration repairs previously missed rewards once without changing runs',t=>{
@@ -86,9 +86,9 @@ test('sleep-reference migration repairs previously missed rewards once without c
     'supplemental-matter-completion-v1'])previous.run(name);
   const state=f.db.prepare('SELECT *FROM user_books').all();
   ruby.backfillRubies(f.db);
-  assert.equal(f.wallet(2).rubies_earned,1);
+  assert.equal(f.wallet(2).diamonds_earned,1);
   ruby.backfillRubies(f.db);
-  assert.equal(f.wallet(2).rubies_earned,1);
+  assert.equal(f.wallet(2).diamonds_earned,1);
   assert.deepEqual(f.db.prepare('SELECT *FROM user_books').all(),state);
 });
 
@@ -107,7 +107,7 @@ test('Squires qualify at 25 sections; other players need 50 and current role is 
   assert.equal(f.check(2,25),1);
   f.db.exec('UPDATE users SET is_squire=0 WHERE id=2');
   assert.equal(f.check(2,99),0);assert.equal(f.check(2,25),0);
-  assert.equal(f.wallet(2).rubies_earned,4);
+  assert.equal(f.wallet(2).diamonds_earned,4);
   assert.equal(f.check(999,100),0);
 });
 
@@ -129,11 +129,11 @@ test('50-section migration backfills public books and anthologies once without c
   const snapshot=table=>f.db.prepare('SELECT * FROM '+table+' ORDER BY rowid').all();
   const preserved=Object.fromEntries(['users','user_books','xp_events','coin_events','ruby_exchanges','notifications'].map(table=>[table,snapshot(table)]));
   ruby.backfillRubies(f.db);
-  assert.equal(f.wallet(2).rubies_earned,4);assert.equal(f.wallet(2).rubies_spent,1);
+  assert.equal(f.wallet(2).diamonds_earned,4);assert.equal(f.wallet(2).diamonds_spent,1);
   assert.deepEqual(f.db.prepare('SELECT book_id FROM ruby_rewards WHERE user_id=2 ORDER BY book_id').all(),
     [50,99,100,300].map(book_id=>({book_id})));
   const market=snapshot('ruby_market');
-  ruby.backfillRubies(f.db);assert.equal(f.wallet(2).rubies_earned,4);
+  ruby.backfillRubies(f.db);assert.equal(f.wallet(2).diamonds_earned,4);
   assert.deepEqual(snapshot('ruby_market'),market);
   assert.equal(f.wallet(17),undefined);
   for(const [table,rows] of Object.entries(preserved)) assert.deepEqual(snapshot(table),rows,table);
@@ -156,7 +156,7 @@ test('Squire anthologies need 25 combined sections, every member visited and pub
   assert.equal(f.check(17,30),0);
   f.addBook(40,0,null,1);f.addBook(41,25,40);f.save(17,41,[range(1,25)]);
   assert.equal(f.check(17,41),2);
-  assert.equal(f.wallet(17).rubies_earned,3);
+  assert.equal(f.wallet(17).diamonds_earned,3);
 });
 
 test('Squire migration backfills existing accounts once, preserves sold rewards and player data, and counts shared stock',t=>{
@@ -176,7 +176,7 @@ test('Squire migration backfills existing accounts once, preserves sold rewards 
   const snapshot=table=>f.db.prepare('SELECT * FROM '+table+' ORDER BY rowid').all();
   const preserved=Object.fromEntries(['users','user_books','xp_events','coin_events','ruby_exchanges','notifications'].map(table=>[table,snapshot(table)]));
   ruby.backfillRubies(f.db);ruby.backfillRubies(f.db);
-  assert.equal(f.wallet(17).rubies_earned,10);assert.equal(f.wallet(17).rubies_spent,1);
+  assert.equal(f.wallet(17).diamonds_earned,10);assert.equal(f.wallet(17).diamonds_spent,1);
   assert.equal(f.wallet(2),undefined);
   assert.deepEqual(f.db.prepare('SELECT * FROM ruby_market').get(),{id:1,rubies:2,completions:10,rubies_generated:1});
   for(const [table,rows] of Object.entries(preserved)) assert.deepEqual(snapshot(table),rows,table);
@@ -196,7 +196,7 @@ test('Squire small-book rewards still require the canonical visited IDs and a fa
   f.db.exec("CREATE TRIGGER fail_stock BEFORE UPDATE ON ruby_market BEGIN SELECT RAISE(ABORT,'stock failed'); END");
   assert.throws(()=>ruby.backfillRubies(f.db),/stock failed/);
   assert.equal(f.wallet(17),undefined);assert.equal(f.db.prepare('SELECT COUNT(*) n FROM ruby_migrations').get().n,0);
-  f.db.exec('DROP TRIGGER fail_stock');ruby.backfillRubies(f.db);assert.equal(f.wallet(17).rubies_earned,1);
+  f.db.exec('DROP TRIGGER fail_stock');ruby.backfillRubies(f.db);assert.equal(f.wallet(17).diamonds_earned,1);
 });
 
 test('admin Squire assignment retroactively rewards past completions atomically, once, without revoking on removal',t=>{
@@ -216,13 +216,13 @@ test('admin Squire assignment retroactively rewards past completions atomically,
   assert.equal(f.db.prepare('SELECT COUNT(*) n FROM notifications').get().n,0);
   f.db.exec('DROP TRIGGER fail_reward');
   assert.equal(context.module.exports.setSquire(17,true),true);
-  assert.equal(f.wallet(17).rubies_earned,1);
+  assert.equal(f.wallet(17).diamonds_earned,1);
   assert.equal(context.module.exports.setSquire(17,true),true);
-  assert.equal(f.wallet(17).rubies_earned,1);
+  assert.equal(f.wallet(17).diamonds_earned,1);
   assert.equal(f.db.prepare('SELECT COUNT(*) n FROM notifications').get().n,3);
   assert.equal(f.discoveryBalance(17),1);
   assert.equal(context.module.exports.setSquire(17,false),true);
-  assert.equal(f.wallet(17).rubies_earned,1);
+  assert.equal(f.wallet(17).diamonds_earned,1);
 });
 
 test('private books cannot earn rubies; publishing permits one reward and unpublishing preserves it',t=>{
@@ -235,7 +235,7 @@ test('private books cannot earn rubies; publishing permits one reward and unpubl
   assert.equal(f.check(2,10),1);
   const market=f.db.prepare('SELECT * FROM ruby_market').get();
   f.db.exec('UPDATE books SET is_public=0 WHERE id=10');
-  assert.equal(f.check(2,10),0);assert.equal(f.wallet(2).rubies_earned,1);
+  assert.equal(f.check(2,10),0);assert.equal(f.wallet(2).diamonds_earned,1);
   assert.deepEqual(f.db.prepare('SELECT * FROM ruby_market').get(),market);
 });
 
@@ -258,7 +258,7 @@ test('a public child book can earn independently inside a private anthology',t=>
   assert.equal(f.check(2,21),1);
   assert.deepEqual(f.db.prepare('SELECT book_id,kind FROM ruby_rewards').all(),[{book_id:21,kind:'book'}]);
   f.db.exec('UPDATE books SET is_public=1 WHERE id=20');
-  assert.equal(f.check(2,21),1);assert.equal(f.wallet(2).rubies_earned,2);
+  assert.equal(f.check(2,21),1);assert.equal(f.wallet(2).diamonds_earned,2);
 });
 
 test('rewards combine visited and mapped manual sections, exclude discovery-only nodes, and never repeat after reset',t=>{
@@ -271,7 +271,7 @@ test('rewards combine visited and mapped manual sections, exclude discovery-only
   }
   f.save(2,10,[range(1,50),range(52,100)],{graph:{51:{manual:true,choices:[]}}});
   assert.equal(f.check(2,10),1);assert.equal(f.check(2,10),0);
-  f.save(2,10,[]);assert.equal(f.check(2,10),0);assert.equal(f.wallet(2).rubies_earned,1);
+  f.save(2,10,[]);assert.equal(f.check(2,10),0);assert.equal(f.wallet(2).diamonds_earned,1);
   assert.equal(ruby.rubyInfoForUser(f.db,2).rubiesBalance,1);
   assert.equal(ruby.rubyInfoForUser(f.db,2,true).rubiesBalance,1);
 });
@@ -307,7 +307,7 @@ test('anthology totals qualify together, include secondary members once, and eli
   f.addBook(30,0,null,1);f.addBook(31,100,30);f.addBook(32,100,30);
   f.save(17,31,[range(1,100)]);assert.equal(f.check(17,31),1);
   f.save(17,32,[range(1,100)]);assert.equal(f.check(17,32),2);
-  assert.equal(f.wallet(17).rubies_earned,4);
+  assert.equal(f.wallet(17).diamonds_earned,4);
 });
 
 test('retroactive migration uses permanent visits after run deletion, preserves existing data and generates stock per ten',t=>{
@@ -315,10 +315,10 @@ test('retroactive migration uses permanent visits after run deletion, preserves 
   for(let id=1;id<=10;id++){f.addBook(id);for(let n=1;n<=100;n++)insert.run(`${id}:${n}`);}
   f.save(1,1,[range(1,50)],{notes:'keep me',inventory:[{id:'original'}]});
   const before=f.db.prepare('SELECT * FROM user_books').all();
-  ruby.backfillRubies(f.db);assert.equal(f.wallet(2).rubies_earned,10);
+  ruby.backfillRubies(f.db);assert.equal(f.wallet(2).diamonds_earned,10);
   assert.deepEqual(f.db.prepare('SELECT * FROM ruby_market').get(),{id:1,rubies:1,completions:10,rubies_generated:1});
   ruby.initializeRubies(f.db);ruby.backfillRubies(f.db);
-  assert.equal(f.wallet(2).rubies_earned,10);assert.deepEqual(f.db.prepare('SELECT * FROM user_books').all(),before);
+  assert.equal(f.wallet(2).diamonds_earned,10);assert.deepEqual(f.db.prepare('SELECT * FROM user_books').all(),before);
 });
 
 test('completion transaction rolls back reward, wallet and app stock together on failure',t=>{
@@ -335,7 +335,7 @@ test('same user-count rate both ways, stock conservation, idempotency and change
   assert.equal(f.gold(1),gold+3);assert.equal(f.db.prepare('SELECT rubies FROM ruby_market').get().rubies,1);
   assert.equal(f.exchange(1,1,'ruby-request-0001',3).repeated,true);assert.equal(f.gold(1),gold+3);
   assert.equal(f.exchange(17,1,'ruby-request-0002',3,'buy').goldSpent,3);
-  assert.equal(f.wallet(17).rubies_earned,0);assert.equal(f.wallet(17).rubies_bought,1);
+  assert.equal(f.wallet(17).diamonds_earned,0);assert.equal(f.wallet(17).diamonds_bought,1);
   assert.equal(f.db.prepare('SELECT rubies FROM ruby_market').get().rubies,0);
   f.db.exec("INSERT INTO users(id,username) VALUES(99,'New')");
   assert.equal(f.exchange(17,1,'ruby-request-0003',3).error,'rate_changed');
@@ -389,9 +389,9 @@ test('discoverable migration backfills once, preserves progress and excludes inv
   f.save(2,1,[range(1,300),range(323,344)]);
   f.save(17,1,[range(1,321),[355,0,-1,'outside']]);
   const before=f.db.prepare('SELECT * FROM user_books ORDER BY user_id').all();
-  ruby.backfillRubies(f.db);assert.equal(f.wallet(2).rubies_earned,1);
+  ruby.backfillRubies(f.db);assert.equal(f.wallet(2).diamonds_earned,1);
   assert.equal(f.wallet(17),undefined);
-  ruby.backfillRubies(f.db);assert.equal(f.wallet(2).rubies_earned,1);
+  ruby.backfillRubies(f.db);assert.equal(f.wallet(2).diamonds_earned,1);
   assert.deepEqual(f.db.prepare('SELECT * FROM user_books ORDER BY user_id').all(),before);
 });
 
@@ -403,8 +403,8 @@ test('imported epilogues do not inflate canonical section counts or block retroa
   f.db.exec('UPDATE books SET discoverable_sections=468 WHERE id=2');
   f.save(2,1,[range(1,313)]);f.save(2,2,[range(1,470).filter(n=>n!==5&&n!==200)]);
   const before=f.db.prepare('SELECT * FROM user_books').all();
-  ruby.backfillRubies(f.db);assert.equal(f.wallet(2).rubies_earned,2);
-  ruby.backfillRubies(f.db);assert.equal(f.wallet(2).rubies_earned,2);
+  ruby.backfillRubies(f.db);assert.equal(f.wallet(2).diamonds_earned,2);
+  ruby.backfillRubies(f.db);assert.equal(f.wallet(2).diamonds_earned,2);
   assert.deepEqual(f.db.prepare('SELECT * FROM user_books').all(),before);
   assert.equal(f.db.prepare('SELECT COUNT(*) n FROM book_sections').get().n,785);
 });
@@ -430,7 +430,7 @@ test('failed gold notification rolls back a sale and failed trade history rolls 
   const f=fixture(t);f.addBook(1);f.save(1,1,[range(1,100)]);f.check(1,1);
   f.db.exec("CREATE TRIGGER fail_notice BEFORE INSERT ON notifications BEGIN SELECT RAISE(ABORT,'notice failed'); END");
   assert.throws(()=>f.exchange(1,1,'ruby-request-0001',3),/notice failed/);
-  assert.equal(f.wallet(1).rubies_spent,0);assert.equal(f.db.prepare('SELECT rubies FROM ruby_market').get().rubies,0);
+  assert.equal(f.wallet(1).diamonds_spent,0);assert.equal(f.db.prepare('SELECT rubies FROM ruby_market').get().rubies,0);
   f.db.exec('DROP TRIGGER fail_notice');f.exchange(1,1,'ruby-request-0001',3);
   const gold=f.gold(17);
   f.db.exec("CREATE TRIGGER fail_trade BEFORE INSERT ON ruby_exchanges BEGIN SELECT RAISE(ABORT,'trade failed'); END");
@@ -448,7 +448,7 @@ function discoveryFixture(t) {
   const discovery=require('../server/db/book-discovery-rubies');
   discovery.initializeBookDiscoveryRubies(f.db);
   return {...f,discovery,discover:ruby.createRubyCompletionChecker(f.db,{discovery:true}),
-    discoveryBalance:id=>f.db.prepare('SELECT diamonds_earned n FROM user_diamonds WHERE user_id=?').get(id)?.n||0};
+    discoveryBalance:id=>f.db.prepare('SELECT rubies_earned n FROM user_rubies WHERE user_id=?').get(id)?.n||0};
 }
 
 test('named manual sections award both anthology and series gems once without requiring a nonexistent numbered section', t => {
@@ -470,7 +470,7 @@ test('named manual sections award both anthology and series gems once without re
   assert.equal(f.check(2, 10), 0);
   assert.equal(f.discover(2, 10), 0);
   assert.equal(f.discoveryBalance(2), 2);
-  assert.equal(f.wallet(2).rubies_earned, 2);
+  assert.equal(f.wallet(2).diamonds_earned, 2);
   assert.deepEqual(f.db.prepare('SELECT * FROM user_books ORDER BY book_id').all(), states);
 });
 
@@ -490,7 +490,7 @@ test('discovery awards the displayed ruby for public books at 25 Squire / 50 nor
   f.save(2,90,[range(1,50)]);assert.equal(f.discover(2,90),0);
   assert.equal(f.discoveryBalance(2),1);assert.equal(f.discoveryBalance(17),3);
   f.save(2,50,[range(1,50)]);assert.equal(f.check(2,50),1,'mapping retains its diamond');
-  assert.equal(f.discover(2,50),0);assert.equal(f.wallet(2).rubies_earned,1);
+  assert.equal(f.discover(2,50),0);assert.equal(f.wallet(2).diamonds_earned,1);
   assert.equal(f.db.prepare('SELECT generated FROM admin_crystal_gold').get().generated,5);
   f.save(2,50,[]);assert.equal(f.discover(2,50),0,'reset cannot repeat an award');
 });
@@ -551,7 +551,7 @@ test('public series and anthologies award one discovery ruby and one mapping dia
   f.save(2,10,[range(1,25)]);assert.equal(f.check(2,10),0,'every member required');
   f.save(2,11,[range(1,25)]);assert.equal(f.check(2,11),2,'anthology plus series diamonds');
   assert.equal(f.check(2,10),0);assert.equal(f.discover(2,11),0);
-  assert.equal(f.discoveryBalance(2),2);assert.equal(f.wallet(2).rubies_earned,2);
+  assert.equal(f.discoveryBalance(2),2);assert.equal(f.wallet(2).diamonds_earned,2);
   assert.equal(f.db.prepare("SELECT COUNT(*) n FROM ruby_rewards WHERE kind='anthology'").get().n,1);
   assert.equal(f.db.prepare('SELECT generated FROM admin_crystal_gold').get().generated,4);
 });

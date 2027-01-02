@@ -15,18 +15,18 @@ function fixture(t) {
     INSERT INTO users VALUES(1,123456,20,10),(2,1234,5,2);
     CREATE TABLE xp_events(user_id INTEGER,event TEXT,ref TEXT,UNIQUE(user_id,event,ref));
     CREATE TABLE notifications(id INTEGER PRIMARY KEY,user_id,type,payload);
-    CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER DEFAULT 0,
-      diamonds_bought INTEGER DEFAULT 0,diamonds_spent INTEGER DEFAULT 0);
     CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY,rubies_earned INTEGER DEFAULT 0,
       rubies_bought INTEGER DEFAULT 0,rubies_spent INTEGER DEFAULT 0);
+    CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER DEFAULT 0,
+      diamonds_bought INTEGER DEFAULT 0,diamonds_spent INTEGER DEFAULT 0);
     CREATE TABLE diamond_market(diamonds_mined INTEGER);
     CREATE TABLE ruby_market(rubies_generated INTEGER);`);
   initializeGemNotifications(db);initializeAdminCrystalGold(db);
   const add=db.prepare('INSERT OR IGNORE INTO xp_events VALUES(?,?,?)');
   return {db,event:(ref,event='battlesim_win',id=1)=>add.run(id,event,String(ref)),
     count:()=>db.prepare('SELECT battles FROM sim_battle_gem_totals WHERE user_id=1').get()?.battles||0,
-    wallet:id=>({ruby:db.prepare('SELECT diamonds_earned n FROM user_diamonds WHERE user_id=?').get(id)?.n||0,
-      diamond:db.prepare('SELECT rubies_earned n FROM user_rubies WHERE user_id=?').get(id)?.n||0}),
+    wallet:id=>({ruby:db.prepare('SELECT rubies_earned n FROM user_rubies WHERE user_id=?').get(id)?.n||0,
+      diamond:db.prepare('SELECT diamonds_earned n FROM user_diamonds WHERE user_id=?').get(id)?.n||0}),
     pool:()=>db.prepare('SELECT generated FROM admin_crystal_gold').get().generated};
 }
 
@@ -46,7 +46,7 @@ test('simulator wins and losses alternate ruby50/diamond100 across simulator fam
 
 test('historical battles backfill once, deduplicate changed outcomes and credit admin pool',t=>{
   const f=fixture(t);
-  f.db.exec('INSERT INTO user_diamonds VALUES(1,5,2,3);INSERT INTO user_rubies VALUES(1,7,4,1)');
+  f.db.exec('INSERT INTO user_rubies VALUES(1,5,2,3);INSERT INTO user_diamonds VALUES(1,7,4,1)');
   for(let n=1;n<=250;n++)f.event('sim1:'+n);
   f.event('sim1:1','battlesim_loss');
   for(let n=1;n<=100;n++)f.event('sim2:'+n,'battlesim_loss',2);
@@ -54,7 +54,7 @@ test('historical battles backfill once, deduplicate changed outcomes and credit 
   assert.deepEqual(initializeSimBattleGems(f.db),{battlesRecorded:350,rubiesAdded:4,diamondsAdded:3});
   assert.deepEqual(f.wallet(1),{ruby:8,diamond:9});assert.deepEqual(f.wallet(2),{ruby:1,diamond:1});assert.equal(f.pool(),19);
   assert.deepEqual(initializeSimBattleGems(f.db),{battlesRecorded:0,rubiesAdded:0,diamondsAdded:0});assert.equal(f.pool(),19);
-  assert.deepEqual(f.db.prepare('SELECT diamonds_bought,diamonds_spent FROM user_diamonds WHERE user_id=1').get(),{diamonds_bought:2,diamonds_spent:3});
+  assert.deepEqual(f.db.prepare('SELECT rubies_bought,rubies_spent FROM user_rubies WHERE user_id=1').get(),{rubies_bought:2,rubies_spent:3});
 });
 
 test('battle credit survives XP cleanup and cannot be reclaimed by changing an outcome',t=>{
@@ -88,7 +88,7 @@ test('saved history predating XP reconciles once, rewards missed milestones and 
 test('failed reward rolls back battle credit, wallet, notification and pool together',t=>{
   const f=fixture(t);initializeSimBattleGems(f.db);
   for(let n=1;n<50;n++)f.event('sim1:'+n);
-  f.db.exec("CREATE TRIGGER block_reward BEFORE UPDATE OF diamonds_earned ON user_diamonds WHEN NEW.diamonds_earned>OLD.diamonds_earned BEGIN SELECT RAISE(ABORT,'blocked');END");
+  f.db.exec("CREATE TRIGGER block_reward BEFORE UPDATE OF rubies_earned ON user_rubies WHEN NEW.rubies_earned>OLD.rubies_earned BEGIN SELECT RAISE(ABORT,'blocked');END");
   assert.throws(()=>f.event('sim1:50'),/blocked/);assert.equal(f.count(),49);assert.equal(f.pool(),0);
   assert.deepEqual(f.wallet(1),{ruby:0,diamond:0});
   assert.equal(f.db.prepare("SELECT COUNT(*)n FROM xp_events WHERE ref='sim1:50'").get().n,0);

@@ -41,7 +41,7 @@ test('New Year boosts XP only: one job point and one mining event per eligible a
   assert.equal(h.xp(), 1);
   h.add('win_run', 1);
   assert.equal(h.xp(), 2);
-  assert.equal(h.db.prepare('SELECT qualifying_events FROM user_diamonds WHERE user_id=1').get().qualifying_events, 2);
+  assert.equal(h.db.prepare('SELECT qualifying_events FROM user_rubies WHERE user_id=1').get().qualifying_events, 2);
   h.db.exec('UPDATE user_job_xp SET xp=5998 WHERE user_id=1');
   h.add('set_priority', 2);
   assert.equal(h.xp(), 5999);
@@ -51,10 +51,10 @@ test('Job XP backfills genuine event counts once, independently of main XP and g
   const h = fixture(t);
   h.add('visit_node', 4500); h.add('idle_heartbeat', 5000);
   h.db.exec('UPDATE users SET xp=60000 WHERE id=1');
-  const wallet = h.db.prepare('SELECT * FROM user_diamonds WHERE user_id=1').get();
+  const wallet = h.db.prepare('SELECT * FROM user_rubies WHERE user_id=1').get();
   h.init(); assert.equal(h.xp(), 4500); assert.equal(h.cap(), 2);
   h.init(); assert.equal(h.xp(), 4500);
-  assert.deepEqual(h.db.prepare('SELECT * FROM user_diamonds WHERE user_id=1').get(), wallet);
+  assert.deepEqual(h.db.prepare('SELECT * FROM user_rubies WHERE user_id=1').get(), wallet);
   assert.equal(h.db.prepare('SELECT xp FROM users WHERE id=1').get().xp, 60000);
   h.add('add_note', 1); assert.equal(h.xp(), 4501);
   h.add('add_note', 1); h.add('idle_heartbeat', 1000, 'later-');
@@ -122,14 +122,14 @@ test('Job promotions persist once at real thresholds without creating XP events 
   h.add('visit_node', 999); h.init();
   const events = () => h.db.prepare('SELECT level FROM job_level_events WHERE user_id=1 ORDER BY level').all().map(r => r.level);
   assert.deepEqual(events(), [], 'initial backfill does not invent dated promotions');
-  const wallet = h.db.prepare('SELECT * FROM user_diamonds WHERE user_id=1').get();
+  const wallet = h.db.prepare('SELECT * FROM user_rubies WHERE user_id=1').get();
   h.add('add_note', 1);
   assert.deepEqual(events(), [1]);
   assert.equal(h.xp(), 1000, 'promotion must not count as another XP event');
   assert.equal(h.db.prepare('SELECT COUNT(*) AS n FROM xp_events').get().n, 1000);
   h.add('add_note', 1); h.add('idle_heartbeat', 10); h.init();
   assert.deepEqual(events(), [1], 'duplicate awards, heartbeats and restarts do not replay promotions');
-  assert.equal(h.db.prepare('SELECT qualifying_events FROM user_diamonds WHERE user_id=1').get().qualifying_events, wallet.qualifying_events + 1);
+  assert.equal(h.db.prepare('SELECT qualifying_events FROM user_rubies WHERE user_id=1').get().qualifying_events, wallet.qualifying_events + 1);
   assert.throws(() => h.db.transaction(() => { h.add('set_priority', 2000); throw Error('rollback'); })(), /rollback/);
   assert.deepEqual(events(), [1]); assert.equal(h.xp(), 1000);
   h.add('set_priority', 2000); assert.deepEqual(events(), [1,2]);

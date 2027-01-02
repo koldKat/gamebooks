@@ -87,6 +87,14 @@ test('a source-only exception keeps the play link for a privileged reader withou
     assert.equal(access.getAccess(1, 263).externalOnly, true);
     assert.equal(access.getAccess(1, 263).sourceLink, url);
     assert.equal(access.view(1).badges.get(263), 'external');
+    const visible = (user, id) => {
+      const { denied, badges } = access.view(user);
+      return visibleReadingBook({ id, hasLiveReading: true }, denied, badges);
+    };
+    assert.equal(visible(1, 263).externalOnly, true);
+    assert.equal(visible(2, 263).externalOnly, undefined);
+    assert.equal(visible(2, 263).restrictedReadingBadge, 'external');
+    assert.equal(visible(1, 202).externalOnly, undefined);
     assert.equal(access.canRead(1, 263), false);
     assert.equal(access.getReadingMatter(1, 263), null);
     assert.equal(access.canRead(2, 263), true);
@@ -225,6 +233,11 @@ test('privileged red and white readers use normal purchase rules', () => {
     assert.equal(access.getAccess(1, 202).locked, true);
     assert.equal(access.getAccess(2, 263), null);
     assert.equal(access.getAccess(2, 202).externalOnly, true);
+    const { denied, badges } = access.view(2);
+    assert.equal(visibleReadingBook({ id: 202, hasLiveReading: true }, denied, badges).externalOnly, true);
+    db.exec('UPDATE books SET has_live_reading = 0 WHERE id = 202');
+    const privileged = access.view(1);
+    assert.equal(visibleReadingBook({ id: 202, hasLiveReading: false }, privileged.denied, privileged.badges).externalOnly, true);
     assert.equal(access.getAccess(2, 202).cost, 0);
     assert.equal(access.unlock(1, 263, 4).cost, 4);
     assert.equal(access.getAccess(1, 263).locked, false);

@@ -96,10 +96,11 @@ export function renderCoverActivity(bookId, bookName, entries, userRating, bookM
   }
   // Anthologies are grouping shells; open their children instead.
   // Mobile books use the separate /mobile reader.
-  if (userOwnsBook && !bookMeta?.isContainer) {
+  const onlineOnlyOnMobile = bookMeta?.externalOnly && _isMobile();
+  if (userOwnsBook && !bookMeta?.isContainer && !onlineOnlyOnMobile) {
     headerHtml += `<button class="add-to-library-btn open-owned-book-btn" data-book-id="${bookId}">${t('covers.open_book')}</button>`;
   }
-  if (bookMeta?.isPublic && userLoggedIn && !userOwnsBook) {
+  if (bookMeta?.isPublic && userLoggedIn && !userOwnsBook && !onlineOnlyOnMobile) {
     headerHtml += `<button class="add-to-library-btn add-public-book-btn" data-book-id="${bookId}">${t('covers.add_to_library')}</button>`;
   }
   if (bookMeta?.isPublic && !userLoggedIn) {
@@ -117,7 +118,10 @@ export function renderCoverActivity(bookId, bookName, entries, userRating, bookM
     headerHtml += `<div class="book-modal-children-section">
       <div class="book-modal-children-header">${t('covers.books_in_anthology')}</div>
       <div class="book-modal-children-list">`;
-    headerHtml += bookMeta.children.map(c =>
+    const children = userLoggedIn && _isMobile()
+      ? bookMeta.children.filter(c => c.hasLiveReading && !c.externalOnly)
+      : bookMeta.children;
+    headerHtml += children.map(c =>
       `<button class="book-modal-child-row" data-book-id="${c.id}" data-book-name="${escapeHtml(c.name)}">
         <span class="child-row-name">${escapeHtml(c.name)}${c.book_order != null ? ` <span class="child-row-num">#${escapeHtml(c.book_order)}</span>` : ''}</span>
         ${childBookRowDetails(c, c.total_sections, 'sections')}

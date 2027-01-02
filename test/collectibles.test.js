@@ -11,7 +11,7 @@ function fixture(t){
  const db=new Database(':memory:');t.after(()=>db.close());db.pragma('foreign_keys=ON');
  db.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY,is_admin INTEGER DEFAULT 0,ui_prefs TEXT);
  INSERT INTO users(id,is_admin)VALUES(1,0),(2,0),(3,1);
- CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER DEFAULT 0,diamonds_bought INTEGER DEFAULT 0,diamonds_spent INTEGER DEFAULT 0);
+ CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY,rubies_earned INTEGER DEFAULT 0,rubies_bought INTEGER DEFAULT 0,rubies_spent INTEGER DEFAULT 0);
  CREATE TABLE notifications(id INTEGER PRIMARY KEY,user_id INTEGER,type TEXT,payload TEXT);`);
  initializeRubies(db);initializeCollectibles(db);initializeGemNotifications(db);initializeNotificationPolicy(db);
  let timestamp=Date.parse('2026-10-31T14:30:42Z');
@@ -54,7 +54,7 @@ test('anniversaries retain UTC time and clamp leap day; no impersonation mutatio
 });
 test('wallet failure rolls the claim back and account deletion cascades',t=>{
  const {db,store,wallet}=fixture(t);store.discover(1,'pumpkin');
- db.exec("CREATE TRIGGER fail_wallet BEFORE INSERT ON user_rubies BEGIN SELECT RAISE(ABORT,'test');END;");
+ db.exec("CREATE TRIGGER fail_wallet BEFORE INSERT ON user_diamonds BEGIN SELECT RAISE(ABORT,'test');END;");
  assert.throws(()=>store.claim(1,'pumpkin'),/test/);
  assert.equal(db.prepare('SELECT claims FROM user_collectibles').get().claims,0);
  db.exec('DROP TRIGGER fail_wallet');assert.equal(store.claim(1,'pumpkin'),true);

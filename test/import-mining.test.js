@@ -15,14 +15,14 @@ function fixture(t) {
     CREATE TABLE books(id INTEGER PRIMARY KEY, is_container INTEGER DEFAULT 0,
       has_live_reading INTEGER DEFAULT 0, language TEXT, pdf_path TEXT);
     CREATE TABLE book_sections(book_id INTEGER, section_id TEXT, PRIMARY KEY(book_id,section_id));
-    CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY, diamonds_earned INTEGER DEFAULT 0);
     CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY, rubies_earned INTEGER DEFAULT 0);
+    CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY, diamonds_earned INTEGER DEFAULT 0);
     CREATE TABLE diamond_market(id INTEGER PRIMARY KEY, diamonds INTEGER, diamonds_mined INTEGER, dig_events INTEGER);
     CREATE TABLE ruby_market(id INTEGER PRIMARY KEY, rubies INTEGER, rubies_generated INTEGER, completions INTEGER);
     INSERT INTO diamond_market VALUES(1,9,0,0);
     INSERT INTO ruby_market VALUES(1,8,0,0);
-    ALTER TABLE user_diamonds ADD COLUMN lucky_coins_claimed INTEGER DEFAULT 0;
-    ALTER TABLE user_diamonds ADD COLUMN qualifying_events INTEGER DEFAULT 0;
+    ALTER TABLE user_rubies ADD COLUMN lucky_coins_claimed INTEGER DEFAULT 0;
+    ALTER TABLE user_rubies ADD COLUMN qualifying_events INTEGER DEFAULT 0;
     CREATE TABLE user_companion_progress(user_id INTEGER,item_id TEXT,xp REAL);
     CREATE TABLE user_level_policy(id INTEGER PRIMARY KEY,app_xp INTEGER,player_count INTEGER);
     CREATE TABLE player_xp_gem_rewards(user_id INTEGER,milestone INTEGER);
@@ -69,8 +69,8 @@ test('existing and new editions share a repeating, exclusive import milestone se
     assert.deepEqual(totals(db), { imports, emeralds: green, rubies: red+9, diamonds: blue+8, goldFromCrystals: green+red+blue });
   }
   assert.equal(db.prepare('SELECT COUNT(*) FROM user_emeralds').pluck().get(), 0);
-  assert.equal(db.prepare('SELECT COUNT(*) FROM user_rubies').pluck().get(), 0);
   assert.equal(db.prepare('SELECT COUNT(*) FROM user_diamonds').pluck().get(), 0);
+  assert.equal(db.prepare('SELECT COUNT(*) FROM user_rubies').pluck().get(), 0);
   assert.equal(db.prepare('SELECT xp FROM users WHERE id=1').pluck().get(), 0);
 });
 

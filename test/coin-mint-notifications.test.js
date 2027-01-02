@@ -104,15 +104,15 @@ test('purchase and its bonus notification are atomic', t => {
 
 test('digging upgrades cost 10 through 10 times Job Level and preserve current progress', t => {
   const f=fixture({xp:55000,purchased:0,balance:55});t.after(()=>f.db.close());
-  f.db.exec('UPDATE users SET bonus_coins=495 WHERE id=1; INSERT INTO user_diamonds(user_id,qualifying_events,diamonds_earned,dig_progress) VALUES(1,36963,36,963000)');
-  const before=f.db.prepare('SELECT * FROM user_diamonds WHERE user_id=1').get();
+  f.db.exec('UPDATE users SET bonus_coins=495 WHERE id=1; INSERT INTO user_rubies(user_id,qualifying_events,rubies_earned,dig_progress) VALUES(1,36963,36,963000)');
+  const before=f.db.prepare('SELECT * FROM user_rubies WHERE user_id=1').get();
   for(let n=1;n<=10;n++){
     assert.equal(f.purchase('diamond_dig').ok,true);
     assert.equal(f.db.prepare('SELECT coins_spent n FROM users WHERE id=1').get().n,10*n*(n+1)/2);
   }
   assert.equal(f.balance(),0);assert.equal(f.purchase('diamond_dig').error,'cap_reached');
   assert.equal(f.purchase('diamond_exchange').error,'invalid_item');
-  assert.deepEqual(f.db.prepare('SELECT * FROM user_diamonds WHERE user_id=1').get(),before);
+  assert.deepEqual(f.db.prepare('SELECT * FROM user_rubies WHERE user_id=1').get(),before);
   assert.equal(f.notifications().length,0);
 });
 

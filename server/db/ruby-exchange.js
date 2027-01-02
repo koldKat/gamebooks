@@ -23,11 +23,11 @@ const exchange = db.transaction((userId, amount, requestId, expectedRate, direct
     if (!db.prepare('UPDATE ruby_market SET rubies=rubies-? WHERE id=1 AND rubies>=?').run(amount, amount).changes)
       return { error: 'insufficient_stock' };
     db.prepare('UPDATE users SET coins_spent=coins_spent+? WHERE id=?').run(gold, userId);
-    db.prepare(`INSERT INTO user_rubies(user_id,rubies_bought) VALUES(?,?)
-      ON CONFLICT(user_id) DO UPDATE SET rubies_bought=rubies_bought+excluded.rubies_bought`).run(userId, amount);
+    db.prepare(`INSERT INTO user_diamonds(user_id,diamonds_bought) VALUES(?,?)
+      ON CONFLICT(user_id) DO UPDATE SET diamonds_bought=diamonds_bought+excluded.diamonds_bought`).run(userId, amount);
   } else {
-    const spent = db.prepare(`UPDATE user_rubies SET rubies_spent=rubies_spent+?
-      WHERE user_id=? AND rubies_earned+rubies_bought-rubies_spent>=?`).run(amount, userId, amount);
+    const spent = db.prepare(`UPDATE user_diamonds SET diamonds_spent=diamonds_spent+?
+      WHERE user_id=? AND diamonds_earned+diamonds_bought-diamonds_spent>=?`).run(amount, userId, amount);
     if (!spent.changes) return { error: 'insufficient_rubies' };
     db.prepare('UPDATE ruby_market SET rubies=rubies+? WHERE id=1').run(amount);
   }

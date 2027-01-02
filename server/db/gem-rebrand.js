@@ -1,7 +1,10 @@
 'use strict';
 
-// Stable storage/API identifiers preserve wallets, request IDs and history:
-// diamond_* now displays as rubies; ruby_* now displays as diamonds.
+// Player wallet tables and their columns use the actual currency names:
+// user_diamonds.diamonds_earned = lifetime diamonds, excluding purchases.
+// user_rubies.rubies_earned = lifetime rubies, including digging rewards.
+// Exchange ledgers, API keys and notifications retain the original protocol
+// (diamond means displayed ruby and vice versa) for history and trade retries.
 function auditExchangeSales(db) {
   const levelAt = db.prepare(`SELECT json_extract(payload,'$.level') AS level FROM notifications
     WHERE user_id=? AND type='level_up' AND created_at<=?

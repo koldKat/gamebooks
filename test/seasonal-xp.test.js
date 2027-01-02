@@ -16,7 +16,7 @@ test('no seasonal wildcard or party bonus can multiply job events', t => {
   require('../server/db/diamonds').initializeDiamondBalances(f.db);
   require('../server/db/job-xp').initializeJobXp(f.db);
   const progress = () => f.db.prepare(`SELECT j.xp,d.qualifying_events FROM user_job_xp j
-    JOIN user_diamonds d USING(user_id) WHERE j.user_id=1`).get();
+    JOIN user_rubies d USING(user_id) WHERE j.user_id=1`).get();
   let events = 0;
   for (const [day, bonus] of [['2026-11-26', 2], ['2026-12-25', 5], ['2027-01-01', 2]]) {
     const date = new Date(day + 'T12:00:00Z');
@@ -177,8 +177,8 @@ test('a boosted seasonal award trains only the matching companion without recycl
   const { initializeCollectibles } = require('../server/db/collectibles');
   const { initializeCompanionProgression } = require('../server/db/companion-progression');
   initializeCollectibles(f.db);
-  f.db.exec(`CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER NOT NULL DEFAULT 0);
-    CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY,rubies_earned INTEGER NOT NULL DEFAULT 0)`);
+  f.db.exec(`CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY,rubies_earned INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER NOT NULL DEFAULT 0)`);
   const store = initializeCompanionProgression(f.db, [{ event: 'win_run', amount: 20 }], {
     computeLevel: f.context.computeLevel, xpForLevel: f.context.xpForLevel, coinBalance: f.context.coinBalance,
   });
@@ -200,8 +200,8 @@ test('companions receive EV for capped matching events and no Heartbeat XP', t =
   const { initializeCollectibles } = require('../server/db/collectibles');
   const { initializeCompanionProgression } = require('../server/db/companion-progression');
   initializeCollectibles(f.db);
-  f.db.exec(`CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER NOT NULL DEFAULT 0);
-    CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY,rubies_earned INTEGER NOT NULL DEFAULT 0)`);
+  f.db.exec(`CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY,rubies_earned INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER NOT NULL DEFAULT 0)`);
   const store = initializeCompanionProgression(f.db, [{ event: 'win_run', amount: 20 }, { event:'idle_heartbeat',amount:1 }], {
     computeLevel: f.context.computeLevel, xpForLevel: f.context.xpForLevel, coinBalance: f.context.coinBalance,
   });

@@ -24,12 +24,12 @@ function initializeSharedRunGems(db) {
     }
     db.exec(`CREATE TRIGGER IF NOT EXISTS reward_shared_run_gems AFTER INSERT ON shared_run_gem_runs BEGIN
         INSERT INTO shared_run_gem_totals(user_id) VALUES(NEW.user_id) ON CONFLICT(user_id) DO NOTHING;
-        INSERT INTO user_diamonds(user_id) VALUES(NEW.user_id) ON CONFLICT(user_id) DO NOTHING;
         INSERT INTO user_rubies(user_id) VALUES(NEW.user_id) ON CONFLICT(user_id) DO NOTHING;
-        UPDATE user_diamonds SET diamonds_earned=diamonds_earned+
+        INSERT INTO user_diamonds(user_id) VALUES(NEW.user_id) ON CONFLICT(user_id) DO NOTHING;
+        UPDATE user_rubies SET rubies_earned=rubies_earned+
           (SELECT (runs+51)/100-(runs+50)/100 FROM shared_run_gem_totals WHERE user_id=NEW.user_id)
           WHERE user_id=NEW.user_id;
-        UPDATE user_rubies SET rubies_earned=rubies_earned+
+        UPDATE user_diamonds SET diamonds_earned=diamonds_earned+
           (SELECT (runs+1)/100-runs/100 FROM shared_run_gem_totals WHERE user_id=NEW.user_id)
           WHERE user_id=NEW.user_id;
         UPDATE shared_run_gem_totals SET runs=runs+1 WHERE user_id=NEW.user_id;
@@ -107,12 +107,12 @@ function rebuildCanonicalShares(db) {
     const rubyDelta = Math.floor((count+50)/100)-old.rubies;
     const diamondDelta = Math.floor(count/100)-old.diamonds;
     if (rubyDelta) {
-      db.prepare('INSERT OR IGNORE INTO user_diamonds(user_id) VALUES(?)').run(id);
-      db.prepare('UPDATE user_diamonds SET diamonds_earned=diamonds_earned+? WHERE user_id=?').run(rubyDelta,id);
+      db.prepare('INSERT OR IGNORE INTO user_rubies(user_id) VALUES(?)').run(id);
+      db.prepare('UPDATE user_rubies SET rubies_earned=rubies_earned+? WHERE user_id=?').run(rubyDelta,id);
     }
     if (diamondDelta) {
-      db.prepare('INSERT OR IGNORE INTO user_rubies(user_id) VALUES(?)').run(id);
-      db.prepare('UPDATE user_rubies SET rubies_earned=rubies_earned+? WHERE user_id=?').run(diamondDelta,id);
+      db.prepare('INSERT OR IGNORE INTO user_diamonds(user_id) VALUES(?)').run(id);
+      db.prepare('UPDATE user_diamonds SET diamonds_earned=diamonds_earned+? WHERE user_id=?').run(diamondDelta,id);
     }
   }
   db.prepare("INSERT INTO shared_run_gem_migrations VALUES('canonical-shares-v2')").run();

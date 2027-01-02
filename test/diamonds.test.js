@@ -19,7 +19,7 @@ function fixture(t) {
   const add = (id, event, n, prefix = '') => db.transaction(() => {
     for (let i = 0; i < n; i++) insert.run(id, event, prefix + i);
   })();
-  const count = id => db.prepare('SELECT qualifying_events AS n FROM user_diamonds WHERE user_id = ?').get(id)?.n || 0;
+  const count = id => db.prepare('SELECT qualifying_events AS n FROM user_rubies WHERE user_id = ?').get(id)?.n || 0;
   return { db, add, count };
 }
 
@@ -90,7 +90,7 @@ test('reward snapshots expose diamonds to every player using primary-key lookups
   assert.equal(context.getUserXpInfo(2).coinsBalance, 7);
   assert.equal(context.getUserXpInfo(2).diamondsBalance, 6);
   const plan = h.db.prepare('EXPLAIN QUERY PLAN ' + queries[0]).all(1);
-  assert.ok(plan.some(row => /user_diamonds USING INTEGER PRIMARY KEY/.test(row.detail)));
+  assert.ok(plan.some(row => /user_rubies USING INTEGER PRIMARY KEY/.test(row.detail)));
   assert.ok(!plan.some(row => /xp_events/.test(row.detail)), 'refreshing a profile never scans XP events');
 });
 
@@ -99,8 +99,8 @@ test('digging bonuses apply only to future events and carry exact fractional pro
   h.add(1, 'visit_node', 1500);
   h.db.exec('UPDATE users SET xp=55000 WHERE id=1'); // Level 10.
   initializeDiamondBalances(h.db);
-  const wallet = () => h.db.prepare('SELECT * FROM user_diamonds WHERE user_id=1').get();
-  assert.equal(wallet().diamonds_earned, 1);
+  const wallet = () => h.db.prepare('SELECT * FROM user_rubies WHERE user_id=1').get();
+  assert.equal(wallet().rubies_earned, 1);
   assert.equal(wallet().dig_progress, 500000, 'historical events receive no retroactive level bonus');
   h.add(1, 'add_note', 1, 'base-');
   assert.equal(wallet().dig_progress, 501010, 'level 10 adds 1% to a future event');
@@ -123,16 +123,16 @@ test('digging bonuses apply only to future events and carry exact fractional pro
 
 test('legacy counters migrate without losing earned diamonds, deleted history or near-complete progress', t => {
   const h = fixture(t);
-  h.db.exec(`CREATE TABLE user_diamonds (user_id INTEGER PRIMARY KEY, qualifying_events INTEGER DEFAULT 0);
-    INSERT INTO user_diamonds VALUES (1,1999);
+  h.db.exec(`CREATE TABLE user_rubies (user_id INTEGER PRIMARY KEY, qualifying_events INTEGER DEFAULT 0);
+    INSERT INTO user_rubies VALUES (1,1999);
     UPDATE users SET xp=55000 WHERE id=1;`);
   initializeDiamondBalances(h.db);
-  const wallet = () => h.db.prepare('SELECT * FROM user_diamonds WHERE user_id=1').get();
-  assert.equal(wallet().diamonds_earned, 1);
+  const wallet = () => h.db.prepare('SELECT * FROM user_rubies WHERE user_id=1').get();
+  assert.equal(wallet().rubies_earned, 1);
   assert.equal(wallet().dig_progress, 999000);
   h.db.exec('UPDATE users SET bonus_diamond_dig_purchased=10 WHERE id=1');
   h.add(1, 'add_note', 1);
-  assert.equal(wallet().diamonds_earned, 2);
+  assert.equal(wallet().rubies_earned, 2);
   assert.equal(wallet().dig_progress, 20, 'overshoot carries into the next diamond');
   assert.equal(wallet().qualifying_events, 2000);
   const before = wallet();
@@ -146,8 +146,8 @@ test('ruby exchange rate equals level and ignores the retired upgrade', () => {
   assert.equal(diamondInfoForUser(17, {}, 10).diamondExchangeRate, 10);
   assert.equal(diamondInfoForUser(17, { bonus_diamond_exchange_purchased: 10 }, 10).diamondExchangeRate, 10);
   assert.equal(diamondInfoForUser(17, { bonus_diamond_exchange_purchased: 99 }, 10).diamondExchangeRate, 10);
-  assert.equal(diamondInfoForUser(2, { diamonds_earned: 99 }, 10).diamondsBalance, 99);
-  assert.deepEqual(diamondInfoForUser(0, { diamonds_earned: 99 }, 10), {});
+  assert.equal(diamondInfoForUser(2, { rubies_earned: 99 }, 10).diamondsBalance, 99);
+  assert.deepEqual(diamondInfoForUser(0, { rubies_earned: 99 }, 10), {});
 });
 
 test('app digging backfills history once and adds shared stock every 10000 new non-heartbeat events',t=>{

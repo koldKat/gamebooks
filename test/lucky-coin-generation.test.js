@@ -11,7 +11,7 @@ function setup() {
   db.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, pending_bonus_gc INTEGER DEFAULT 0,
     bonus_gc_generated INTEGER DEFAULT 0, bonus_coins INTEGER DEFAULT 0);
     INSERT INTO users(id) VALUES (1);
-    CREATE TABLE user_diamonds (user_id INTEGER PRIMARY KEY, lucky_coins_claimed INTEGER NOT NULL);`);
+    CREATE TABLE user_rubies (user_id INTEGER PRIMARY KEY, lucky_coins_claimed INTEGER NOT NULL);`);
   let random = 0;
   const xpAwards = [];
   const math = Object.create(Math); math.random = () => random;
@@ -20,7 +20,7 @@ function setup() {
     awardCoins: (id, event, ref, amount) => {
       assert.equal(event, 'bonus_gc_claim');
       db.prepare('UPDATE users SET bonus_coins = bonus_coins + ? WHERE id = ?').run(amount, id);
-      db.prepare(`INSERT INTO user_diamonds (user_id, lucky_coins_claimed) VALUES (?, ?)
+      db.prepare(`INSERT INTO user_rubies (user_id, lucky_coins_claimed) VALUES (?, ?)
         ON CONFLICT(user_id) DO UPDATE SET lucky_coins_claimed = lucky_coins_claimed + excluded.lucky_coins_claimed`).run(id, amount);
       return true;
     },
@@ -45,10 +45,10 @@ test('lucky-coin claims accumulate tenths and award the new whole XP once', t =>
 test('lucky-coin backfill uses past claimed gold once and leaves future claims to the live path', t => {
   const h = setup(); t.after(() => h.db.close());
   h.db.exec(`INSERT INTO users (id) VALUES (2);
-    INSERT INTO user_diamonds VALUES (1, 1479), (2, 3), (3, 9000)`);
+    INSERT INTO user_rubies VALUES (1, 1479), (2, 3), (3, 9000)`);
   const award = (...args) => h.xpAwards.push(args);
   backfillLuckyCoinXp(h.db, award);
-  h.db.exec('UPDATE user_diamonds SET lucky_coins_claimed = 1480 WHERE user_id = 1');
+  h.db.exec('UPDATE user_rubies SET lucky_coins_claimed = 1480 WHERE user_id = 1');
   backfillLuckyCoinXp(h.db, award);
   assert.deepEqual(h.xpAwards, [[1, 'lucky_coin_xp_backfill', 'v1', 109446]]);
   assert.equal(luckyCoinClaimXp(1480), 148);

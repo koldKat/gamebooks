@@ -9,10 +9,9 @@ function initializeJobLevelRubies(db) {
       created_at INTEGER NOT NULL DEFAULT (unixepoch()),
       PRIMARY KEY(user_id,level));
       CREATE TRIGGER IF NOT EXISTS award_job_level_ruby AFTER INSERT ON job_level_ruby_rewards BEGIN
-        INSERT INTO user_diamonds(user_id,diamonds_earned) VALUES(NEW.user_id,1)
-          ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+1;
+        INSERT INTO user_rubies(user_id,rubies_earned) VALUES(NEW.user_id,1)
+          ON CONFLICT(user_id) DO UPDATE SET rubies_earned=rubies_earned+1;
       END;`);
-    // The legacy diamond wallet holds the rubies displayed in the app.
     // Award through that wallet so existing notifications and floaties apply.
     const level = 'CAST((sqrt(1+8*NEW.xp/1000.0)-1)/2 AS INTEGER)';
     for (const [suffix, event, condition] of [

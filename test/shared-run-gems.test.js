@@ -12,8 +12,8 @@ function fixture(t) {
   db.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY,xp INTEGER DEFAULT 0,bonus_coins INTEGER DEFAULT 0);
     INSERT INTO users(id) VALUES(1),(2);
     CREATE TABLE xp_events(user_id INTEGER,event TEXT,ref TEXT,created_at INTEGER DEFAULT(unixepoch()),UNIQUE(user_id,event,ref));
-    CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER DEFAULT 0 CHECK(diamonds_earned>=0));
     CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY,rubies_earned INTEGER DEFAULT 0 CHECK(rubies_earned>=0));
+    CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER DEFAULT 0 CHECK(diamonds_earned>=0));
     CREATE TABLE diamond_market(diamonds_mined INTEGER);
     CREATE TABLE ruby_market(rubies_generated INTEGER);
     CREATE TABLE books(id INTEGER PRIMARY KEY,series_id INTEGER,parent_book_id INTEGER);
@@ -21,8 +21,8 @@ function fixture(t) {
     CREATE TABLE series_runs(user_id INTEGER,series_id INTEGER,started_at INTEGER,is_public INTEGER);`);
   initializeAdminCrystalGold(db);
   return {db,share:(ref,event='share_run')=>db.prepare('INSERT OR IGNORE INTO xp_events(user_id,event,ref) VALUES(1,?,?)').run(event,String(ref)),
-    wallet:()=>({rubies:db.prepare('SELECT diamonds_earned n FROM user_diamonds WHERE user_id=1').get()?.n||0,
-      diamonds:db.prepare('SELECT rubies_earned n FROM user_rubies WHERE user_id=1').get()?.n||0})};
+    wallet:()=>({rubies:db.prepare('SELECT rubies_earned n FROM user_rubies WHERE user_id=1').get()?.n||0,
+      diamonds:db.prepare('SELECT diamonds_earned n FROM user_diamonds WHERE user_id=1').get()?.n||0})};
 }
 
 test('shares alternate at 50/100, survive cleanup, and do not replace other rewards',t=>{
@@ -70,8 +70,8 @@ test('direct series sharing deduplicates its propagated XP and blocks impersonat
 test('failed historical award rolls back the counter, crystals and admin gold together',t=>{
   const f=fixture(t);
   for(let n=1;n<=100;n++)f.share('1:'+n);
-  f.db.exec(`CREATE TRIGGER reject_shared_reward BEFORE UPDATE OF rubies_earned ON user_rubies
-    WHEN NEW.rubies_earned>OLD.rubies_earned BEGIN SELECT RAISE(ABORT,'test rollback'); END;`);
+  f.db.exec(`CREATE TRIGGER reject_shared_reward BEFORE UPDATE OF diamonds_earned ON user_diamonds
+    WHEN NEW.diamonds_earned>OLD.diamonds_earned BEGIN SELECT RAISE(ABORT,'test rollback'); END;`);
   assert.throws(()=>initializeSharedRunGems(f.db),/test rollback/);
   assert.deepEqual(f.wallet(),{rubies:0,diamonds:0});
   assert.equal(f.db.prepare('SELECT generated FROM admin_crystal_gold').get().generated,0);
@@ -82,7 +82,7 @@ test('failed historical award rolls back the counter, crystals and admin gold to
 
 test('legacy index and timestamp references count as one run and correct only excess share awards',t=>{
   const f=fixture(t);initializeSharedRunGems(f.db);
-  f.db.exec('INSERT INTO user_diamonds(user_id,diamonds_earned) VALUES(1,17); INSERT INTO user_rubies(user_id,rubies_earned) VALUES(1,18);');
+  f.db.exec('INSERT INTO user_rubies(user_id,rubies_earned) VALUES(1,17); INSERT INTO user_diamonds(user_id,diamonds_earned) VALUES(1,18);');
   const playthroughs=[];
   for(let i=0;i<50;i++) {
     const startedAt=1700000000000+i;

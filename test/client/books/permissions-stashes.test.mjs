@@ -27,6 +27,22 @@ function setup({ moderator = false, admin = false, expanded = false } = {}) {
   return { context, list };
 }
 
+test('mobile library keeps readable stories and their anthologies without changing ownership', () => {
+  const { context } = setup({ expanded: true });
+  context._isMobile = () => true;
+  const books = [
+    { id: 1, name: 'Only online', hasLiveReading: true, externalOnly: true },
+    { id: 2, name: 'No text', hasLiveReading: false },
+    { id: 3, name: 'Collection', is_container: 1 },
+    { id: 4, name: 'White import', restrictedReadingBadge: 'external', hasLiveReading: true, parent_book_id: 3 },
+    { id: 5, name: 'Online child', externalOnly: true, hasLiveReading: true, parent_book_id: 3 },
+    { id: 6, name: 'Restricted import', restrictedReadingBadge: true, hasLiveReading: true },
+  ];
+  context.renderBooksList(books);
+  assert.equal(context.booksState._cachedBooks.length, 6);
+  assert.deepEqual(Array.from(context.mobileLibrary(books), b => b.id), [3, 4, 6]);
+});
+
 test('library role edit labels exclude owned books, anthologies and series', () => {
   for (const admin of [false, true]) {
     const { context, list } = setup({ admin, moderator: !admin });

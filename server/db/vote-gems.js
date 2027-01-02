@@ -31,24 +31,22 @@ function initializeVoteGems(db) {
           WHERE xe.event IN ('rate_book','rate_series') AND CAST(xe.ref AS INTEGER)>0;
         INSERT INTO vote_gem_totals(user_id,votes)
           SELECT user_id,COUNT(*) FROM vote_gem_votes GROUP BY user_id;
-        INSERT INTO user_diamonds(user_id,diamonds_earned)
-          SELECT user_id,(votes+50)/100 FROM vote_gem_totals WHERE votes>=50
-          ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+excluded.diamonds_earned;
         INSERT INTO user_rubies(user_id,rubies_earned)
-          SELECT user_id,votes/100 FROM vote_gem_totals WHERE votes>=100
+          SELECT user_id,(votes+50)/100 FROM vote_gem_totals WHERE votes>=50
           ON CONFLICT(user_id) DO UPDATE SET rubies_earned=rubies_earned+excluded.rubies_earned;
+        INSERT INTO user_diamonds(user_id,diamonds_earned)
+          SELECT user_id,votes/100 FROM vote_gem_totals WHERE votes>=100
+          ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+excluded.diamonds_earned;
         INSERT INTO vote_gem_migrations(name) VALUES('initial-votes-v1');`);
     }
-    // Legacy wallet names are reversed: user_diamonds holds displayed rubies,
-    // user_rubies holds displayed diamonds, as with claimed Lucky Coins.
     db.exec(`CREATE TRIGGER IF NOT EXISTS reward_rating_vote_gems AFTER INSERT ON vote_gem_votes BEGIN
         INSERT INTO vote_gem_totals(user_id) VALUES(NEW.user_id) ON CONFLICT(user_id) DO NOTHING;
-        INSERT INTO user_diamonds(user_id) VALUES(NEW.user_id) ON CONFLICT(user_id) DO NOTHING;
         INSERT INTO user_rubies(user_id) VALUES(NEW.user_id) ON CONFLICT(user_id) DO NOTHING;
-        UPDATE user_diamonds SET diamonds_earned=diamonds_earned+
+        INSERT INTO user_diamonds(user_id) VALUES(NEW.user_id) ON CONFLICT(user_id) DO NOTHING;
+        UPDATE user_rubies SET rubies_earned=rubies_earned+
           (SELECT (votes+51)/100-(votes+50)/100 FROM vote_gem_totals WHERE user_id=NEW.user_id)
           WHERE user_id=NEW.user_id;
-        UPDATE user_rubies SET rubies_earned=rubies_earned+
+        UPDATE user_diamonds SET diamonds_earned=diamonds_earned+
           (SELECT (votes+1)/100-votes/100 FROM vote_gem_totals WHERE user_id=NEW.user_id)
           WHERE user_id=NEW.user_id;
         UPDATE vote_gem_totals SET votes=votes+1 WHERE user_id=NEW.user_id;
@@ -62,8 +60,8 @@ function awardRatingVote(db, userId, kind, ref) {
   if (!Number.isSafeInteger(Number(ref)) || Number(ref) < 1) throw new RangeError('Invalid vote reference');
   return db.transaction(() => {
     const balance = () => db.prepare(`SELECT
-      COALESCE((SELECT diamonds_earned FROM user_diamonds WHERE user_id=?),0) AS diamondDelta,
-      COALESCE((SELECT rubies_earned FROM user_rubies WHERE user_id=?),0) AS rubyDelta`).get(userId,userId);
+      COALESCE((SELECT rubies_earned FROM user_rubies WHERE user_id=?),0) AS diamondDelta,
+      COALESCE((SELECT diamonds_earned FROM user_diamonds WHERE user_id=?),0) AS rubyDelta`).get(userId,userId);
     const before = balance(), beforeEmeralds = emeraldEarned(db,userId);
     db.prepare('INSERT OR IGNORE INTO vote_gem_votes(user_id,kind,ref) VALUES(?,?,?)').run(userId,kind,String(Number(ref)));
     const after = balance();

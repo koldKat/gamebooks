@@ -16,7 +16,7 @@ function fixture(t) {
     INSERT INTO users(id,xp) VALUES(1,55000),(17,6000),(2,55000);`);
   diamonds.initializeDiamondBalances(db);
   db.exec(`UPDATE users SET bonus_diamond_exchange_purchased=3 WHERE id=1;
-    INSERT INTO user_diamonds(user_id,qualifying_events,diamonds_earned,dig_progress) VALUES(1,5000,5,123456),(17,1000,1,0);`);
+    INSERT INTO user_rubies(user_id,qualifying_events,rubies_earned,dig_progress) VALUES(1,5000,5,123456),(17,1000,1,0);`);
   let impersonating = false;
   const isImpersonatingContext = () => impersonating;
   const xpContext = vm.createContext({db,isImpersonatingContext,_appXpHook:null,
@@ -33,7 +33,7 @@ function fixture(t) {
   }});
   vm.runInContext(fs.readFileSync(require.resolve('../server/db/diamond-exchange'),'utf8'),context);
   return{db,exchange:context.module.exports.exchangeDiamonds,impersonate:on=>{impersonating=on;},
-    wallet:id=>db.prepare('SELECT * FROM user_diamonds WHERE user_id=?').get(id),
+    wallet:id=>db.prepare('SELECT * FROM user_rubies WHERE user_id=?').get(id),
     gold:()=>xpContext.coinBalance(db.prepare('SELECT * FROM users WHERE id=1').get())};
 }
 
@@ -41,15 +41,15 @@ test('exchange atomically spends selected diamonds at the current rate and adds 
   const f=fixture(t),before=f.wallet(1),gold=f.gold();
   const r=f.exchange(1,2,'exchange-request-0001',10);
   assert.equal(r.ok,true);assert.equal(r.goldReceived,20);
-  assert.equal(f.wallet(1).diamonds_spent,2);assert.equal(f.gold(),gold+20);
-  assert.equal(f.wallet(1).diamonds_earned,before.diamonds_earned);
+  assert.equal(f.wallet(1).rubies_spent,2);assert.equal(f.gold(),gold+20);
+  assert.equal(f.wallet(1).rubies_earned,before.rubies_earned);
   assert.equal(f.wallet(1).dig_progress,before.dig_progress);
   assert.equal(f.db.prepare('SELECT SUM(diamonds) n FROM diamond_exchanges').get().n,2);
   assert.equal(f.db.prepare('SELECT SUM(amount) n FROM coin_events').get().n,20);
   const info=diamonds.diamondInfoForUser(1,{...f.wallet(1)},10);
   assert.equal(info.diamondsBalance,3);assert.equal(info.diamondsExchanged,2);
   f.db.prepare("INSERT INTO xp_events VALUES(1,'visit_node','new')").run();
-  assert.equal(f.wallet(1).diamonds_spent,2,'future digging never resets exchanged totals');
+  assert.equal(f.wallet(1).rubies_spent,2,'future digging never resets exchanged totals');
   assert.equal(f.wallet(1).dig_progress,before.dig_progress+1010);
 });
 
@@ -59,7 +59,7 @@ test('retries credit gold once and retain the original rate even after a level c
   f.db.exec('UPDATE users SET xp=66000 WHERE id=1');
   assert.equal(f.exchange(1,2,'exchange-request-0001',10).repeated,true);
   assert.equal(f.gold(),gold+20+11,'normal level-based mint balance changes independently of exchanged gold');
-  assert.equal(f.wallet(1).diamonds_spent,2);
+  assert.equal(f.wallet(1).rubies_spent,2);
   assert.equal(f.exchange(1,1,'exchange-request-0001',14).error,'invalid_request');
   assert.equal(f.db.prepare('SELECT COUNT(*) n FROM diamond_exchanges').get().n,1);
   assert.equal(f.db.prepare('SELECT COUNT(*) n FROM notifications').get().n,1);
@@ -94,8 +94,8 @@ test('buying and selling use the level, debits gold once, preserves digging and 
   f.db.exec('UPDATE diamond_market SET diamonds=5');
   const r=f.exchange(1,2,'buy-request-000001',10,'buy');
   assert.equal(r.ok,true);assert.equal(r.goldSpent,20);assert.equal(f.gold(),gold-20);
-  assert.equal(f.wallet(1).diamonds_bought,2);assert.equal(f.wallet(1).dig_progress,before.dig_progress);
-  assert.equal(f.wallet(1).diamonds_earned,before.diamonds_earned);
+  assert.equal(f.wallet(1).rubies_bought,2);assert.equal(f.wallet(1).dig_progress,before.dig_progress);
+  assert.equal(f.wallet(1).rubies_earned,before.rubies_earned);
   assert.equal(f.exchange(1,2,'buy-request-000001',10,'buy').repeated,true);
   assert.equal(f.gold(),gold-20);
   assert.equal(f.exchange(1,2,'buy-request-000001',10,'sell').error,'invalid_request');

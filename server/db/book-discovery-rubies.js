@@ -1,6 +1,6 @@
 'use strict';
 
-// Permanent public-book discovery rewards; legacy diamond wallet fields display rubies.
+// Permanent public-book discovery rewards.
 const { createRubyCompletionChecker } = require('./rubies');
 const { isImpersonatingContext } = require('../impersonation-context');
 
@@ -27,8 +27,8 @@ function initializeBookDiscoveryRubies(db) {
       PRIMARY KEY(user_id,book_id,kind));
       CREATE TRIGGER IF NOT EXISTS award_book_discovery_ruby
       AFTER INSERT ON book_discovery_ruby_rewards BEGIN
-        INSERT INTO user_diamonds(user_id,diamonds_earned) VALUES(NEW.user_id,1)
-          ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+1;
+        INSERT INTO user_rubies(user_id,rubies_earned) VALUES(NEW.user_id,1)
+          ON CONFLICT(user_id) DO UPDATE SET rubies_earned=rubies_earned+1;
       END;
       CREATE TABLE IF NOT EXISTS currency_migrations(name TEXT PRIMARY KEY);`);
     if (db.prepare("SELECT 1 FROM currency_migrations WHERE name='public-book-discovery-rubies-v1'").get()) return 0;

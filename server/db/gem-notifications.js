@@ -4,8 +4,9 @@
 // instead, so purchases and repeat completion checks cannot create gain notices.
 function initializeGemNotifications(db) {
   db.transaction(() => {
-    for (const [table, currency] of [['user_diamonds', 'diamond'], ['user_rubies', 'ruby']]) {
-      const plural = currency === 'ruby' ? 'rubies' : 'diamonds';
+    // Persisted notification types follow the original client protocol.
+    for (const [plural, currency] of [['rubies', 'diamond'], ['diamonds', 'ruby']]) {
+      const table = 'user_' + plural;
       const earned = `${plural}_earned`;
       const balance = `NEW.${earned}+NEW.${plural}_bought-NEW.${plural}_spent`;
       db.exec(`CREATE TRIGGER IF NOT EXISTS notify_${currency}_earned_insert

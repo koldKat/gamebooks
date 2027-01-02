@@ -67,8 +67,8 @@ function createCollectibles(db, { now = Date.now } = {}) {
   const increment = db.prepare('UPDATE user_collectibles SET quantity=quantity+1,seen_at=? WHERE user_id=? AND item_id=?');
   const item = db.prepare('SELECT claimed_at,quantity FROM user_collectibles WHERE user_id=? AND item_id=?');
   const claim = db.prepare('UPDATE user_collectibles SET claimed_at=?,claims=claims+1 WHERE user_id=? AND item_id=?');
-  const award = db.prepare(`INSERT INTO user_rubies(user_id,rubies_earned,rubies_collectibles) VALUES(?,1,1)
-    ON CONFLICT(user_id) DO UPDATE SET rubies_earned=rubies_earned+1,rubies_collectibles=rubies_collectibles+1`);
+  const award = db.prepare(`INSERT INTO user_diamonds(user_id,diamonds_earned,diamonds_collectibles) VALUES(?,1,1)
+    ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+1,diamonds_collectibles=diamonds_collectibles+1`);
   const discover = db.transaction((userId, itemId) => {
     if (isImpersonatingContext()) return false;
     if (!Object.hasOwn(items,itemId)) return false;

@@ -1341,6 +1341,7 @@ function getAllPublicBooks(hasPdfAccess = false, deniedReading = new Set(), mark
       childIds: r.child_ids ? r.child_ids.split(',').map(Number) : [],
       hasBattleSim: !!(r.has_battle_sim || r.child_has_battle_sim),
       hasLiveReading: reading.hasLiveReading,
+      externalOnly: reading.externalOnly,
       restrictedReadingBadge: reading.restrictedReadingBadge || undefined,
       // Only viewers with the explicit PDF permission receive attachment metadata.
       pdfPath: hasPdfAccess ? (r.pdf_path || null) : null,
@@ -1354,7 +1355,7 @@ function getAllPublicBooks(hasPdfAccess = false, deniedReading = new Set(), mark
       hasBattleSim, hasLiveReading, restrictedReadingBadge, hasPdf } = book;
     return { id, name, language, coverUrl, createdAt, authors, isContainer,
       totalSections, libraryCount, seriesId, seriesName, hasBattleSim, hasLiveReading,
-      restrictedReadingBadge, hasPdf,
+      restrictedReadingBadge, externalOnly: book.externalOnly, hasPdf,
       ...(childIds.length ? { childIds, childNames } : {}) };
   });
 }

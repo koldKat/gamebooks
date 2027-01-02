@@ -16,13 +16,13 @@ function initializeRubies(db) {
     kind TEXT NOT NULL CHECK(kind IN ('book','anthology')),
     created_at INTEGER NOT NULL DEFAULT (unixepoch()),
     PRIMARY KEY(user_id,book_id,kind));
-    CREATE TABLE IF NOT EXISTS user_rubies (
+    CREATE TABLE IF NOT EXISTS user_diamonds (
       user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-      rubies_earned INTEGER NOT NULL DEFAULT 0 CHECK(rubies_earned>=0),
-      rubies_collectibles INTEGER NOT NULL DEFAULT 0 CHECK(rubies_collectibles>=0),
-      rubies_spent INTEGER NOT NULL DEFAULT 0 CHECK(rubies_spent>=0),
-      rubies_bought INTEGER NOT NULL DEFAULT 0 CHECK(rubies_bought>=0),
-      CHECK(rubies_earned+rubies_bought>=rubies_spent));
+      diamonds_earned INTEGER NOT NULL DEFAULT 0 CHECK(diamonds_earned>=0),
+      diamonds_collectibles INTEGER NOT NULL DEFAULT 0 CHECK(diamonds_collectibles>=0),
+      diamonds_spent INTEGER NOT NULL DEFAULT 0 CHECK(diamonds_spent>=0),
+      diamonds_bought INTEGER NOT NULL DEFAULT 0 CHECK(diamonds_bought>=0),
+      CHECK(diamonds_earned+diamonds_bought>=diamonds_spent));
     CREATE TABLE IF NOT EXISTS ruby_market (
       id INTEGER PRIMARY KEY CHECK(id=1), rubies INTEGER NOT NULL DEFAULT 0 CHECK(rubies>=0),
       completions INTEGER NOT NULL DEFAULT 0, rubies_generated INTEGER NOT NULL DEFAULT 0);
@@ -35,14 +35,14 @@ function initializeRubies(db) {
       created_at INTEGER NOT NULL DEFAULT (unixepoch()), PRIMARY KEY(user_id,request_id));
     CREATE TABLE IF NOT EXISTS ruby_migrations(name TEXT PRIMARY KEY);
     CREATE TRIGGER IF NOT EXISTS award_completion_ruby AFTER INSERT ON ruby_rewards BEGIN
-      INSERT INTO user_rubies(user_id,rubies_earned) VALUES(NEW.user_id,1)
-        ON CONFLICT(user_id) DO UPDATE SET rubies_earned=rubies_earned+1;
+      INSERT INTO user_diamonds(user_id,diamonds_earned) VALUES(NEW.user_id,1)
+        ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+1;
       UPDATE ruby_market SET rubies=rubies+(completions+1)/10-completions/10,
         rubies_generated=rubies_generated+(completions+1)/10-completions/10,
         completions=completions+1 WHERE id=1;
     END;`);
-  if (!db.prepare('PRAGMA table_info(user_rubies)').all().some(column=>column.name==='rubies_collectibles')) {
-    db.exec('ALTER TABLE user_rubies ADD COLUMN rubies_collectibles INTEGER NOT NULL DEFAULT 0 CHECK(rubies_collectibles>=0)');
+  if (!db.prepare('PRAGMA table_info(user_diamonds)').all().some(column=>column.name==='diamonds_collectibles')) {
+    db.exec('ALTER TABLE user_diamonds ADD COLUMN diamonds_collectibles INTEGER NOT NULL DEFAULT 0 CHECK(diamonds_collectibles>=0)');
   }
 }
 
@@ -199,16 +199,17 @@ function backfillRubies(db) {
   }).immediate();
 }
 
+// The pre-existing API key rubiesBalance is the client’s diamond balance.
 function rubyInfoForUser(db, userId) {
   const row = db.prepare(`SELECT r.*,
     (SELECT COUNT(*) FROM users) AS rate,(SELECT rubies FROM ruby_market WHERE id=1) AS stock
-    FROM users u LEFT JOIN user_rubies r ON r.user_id=u.id WHERE u.id=?`).get(userId);
+    FROM users u LEFT JOIN user_diamonds r ON r.user_id=u.id WHERE u.id=?`).get(userId);
   if (!row) return {};
   return {
-    rubiesEarned: row?.rubies_earned || 0,
-    rubiesCollectibleEarned: row?.rubies_collectibles || 0,
-    rubiesBalance: (row?.rubies_earned || 0)+(row?.rubies_bought || 0)-(row?.rubies_spent || 0),
-    rubiesExchanged: row?.rubies_spent || 0, rubiesBought: row?.rubies_bought || 0,
+    rubiesEarned: row?.diamonds_earned || 0,
+    rubiesCollectibleEarned: row?.diamonds_collectibles || 0,
+    rubiesBalance: (row?.diamonds_earned || 0)+(row?.diamonds_bought || 0)-(row?.diamonds_spent || 0),
+    rubiesExchanged: row?.diamonds_spent || 0, rubiesBought: row?.diamonds_bought || 0,
     rubyExchangeRate: row.rate, rubyBuyRate: row.rate,
     rubyPurchaseStock: row.stock || 0,
   };

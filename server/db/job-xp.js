@@ -30,8 +30,8 @@ function initializeJobXp(db) {
         FROM (SELECT user_id, CAST((sqrt(1+8.0*xp/1000.0)-1)/2 AS INTEGER) AS level
           FROM user_job_xp) AS job CROSS JOIN job_xp_limits AS limits;
       INSERT OR IGNORE INTO user_job_xp(user_id,xp)
-        SELECT users.id,MIN(COALESCE(user_diamonds.qualifying_events,0),limits.max_xp)
-        FROM users LEFT JOIN user_diamonds ON user_diamonds.user_id=users.id
+        SELECT users.id,MIN(COALESCE(user_rubies.qualifying_events,0),limits.max_xp)
+        FROM users LEFT JOIN user_rubies ON user_rubies.user_id=users.id
         CROSS JOIN job_xp_limits AS limits;
       CREATE TABLE IF NOT EXISTS job_level_events (
         user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -61,9 +61,9 @@ function initializeJobXp(db) {
         BEGIN
         INSERT OR IGNORE INTO user_job_xp(user_id) VALUES(NEW.user_id);
         UPDATE user_job_xp SET xp=xp+1 WHERE user_id=NEW.user_id;
-        INSERT INTO user_diamonds(user_id) VALUES(NEW.user_id) ON CONFLICT(user_id) DO NOTHING;
-        UPDATE user_diamonds SET qualifying_events=qualifying_events+1,
-          diamonds_earned=diamonds_earned+(dig_progress+rate.units)/1000000,
+        INSERT INTO user_rubies(user_id) VALUES(NEW.user_id) ON CONFLICT(user_id) DO NOTHING;
+        UPDATE user_rubies SET qualifying_events=qualifying_events+1,
+          rubies_earned=rubies_earned+(dig_progress+rate.units)/1000000,
           dig_progress=(dig_progress+rate.units)%1000000
         FROM (SELECT 1000+level+MIN(purchased,level) AS units FROM (
           SELECT CAST((sqrt(1+8*j.xp/1000.0)-1)/2 AS INTEGER) AS level,

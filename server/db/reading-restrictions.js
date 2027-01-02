@@ -81,6 +81,9 @@ function createReadingRestrictions(db) {
   })();
   const allowedReader = db.prepare('SELECT 1 FROM restricted_book_readers WHERE user_id = ?');
   const sourceOnly = db.prepare('SELECT 1 FROM book_source_only_readers WHERE book_id = ? AND user_id = ?');
+  const importedSources = db.prepare(`SELECT id FROM books
+    WHERE id IN (SELECT value FROM json_each(?)) AND has_live_reading = 1
+      AND NOT EXISTS (SELECT 1 FROM book_source_only_readers WHERE book_id = books.id AND user_id = ?)`).pluck();
   const deniedReader = db.prepare('SELECT 1 FROM book_reader_denials WHERE user_id = ? AND book_id = ?');
   const readerDenials = db.prepare('SELECT book_id FROM book_reader_denials WHERE user_id = ?').pluck();
   const restrictedBook = db.prepare(`
@@ -169,6 +172,12 @@ function createReadingRestrictions(db) {
     const badges = new Map();
     if (allowed) for (const id of disabled) badges.set(id, true);
     for (const id of external.keys()) badges.set(id, 'external');
+    // Keep the white badge on desktop even when this reader can use the import.
+    if (external.size && isAllowedReader(userId)) {
+      for (const id of importedSources.all(JSON.stringify([...external.keys()]), userId)) {
+        badges.set(id, 'external-import');
+      }
+    }
     if (userId != null) {
       for (const id of readerDenials.all(userId)) {
         denied.add(id);

@@ -3,7 +3,7 @@
 // Permanent milestone counters survive corrections, repeated requests and restarts.
 const earnedStatements = new WeakMap();
 const activitySources = [
-  ['user_diamonds', 'lucky_coins_claimed', 'lucky-coins'],
+  ['user_rubies', 'lucky_coins_claimed', 'lucky-coins'],
   ['vote_gem_totals', 'votes', 'ratings'],
   ['completed_run_gem_totals', 'runs', 'completed-runs'],
   ['shared_run_gem_totals', 'runs', 'shared-runs'],
@@ -46,13 +46,13 @@ function initializeEmeralds(db) {
         END;
       CREATE TRIGGER IF NOT EXISTS credit_event_diamond_insert AFTER INSERT ON event_diamond_rewards
         WHEN NEW.awarded>0 BEGIN
-          INSERT INTO user_rubies(user_id,rubies_earned) VALUES(NEW.user_id,NEW.awarded)
-            ON CONFLICT(user_id) DO UPDATE SET rubies_earned=rubies_earned+NEW.awarded;
+          INSERT INTO user_diamonds(user_id,diamonds_earned) VALUES(NEW.user_id,NEW.awarded)
+            ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+NEW.awarded;
         END;
       CREATE TRIGGER IF NOT EXISTS credit_event_diamond_update AFTER UPDATE OF awarded ON event_diamond_rewards
         WHEN NEW.awarded>OLD.awarded BEGIN
-          INSERT INTO user_rubies(user_id,rubies_earned) VALUES(NEW.user_id,NEW.awarded-OLD.awarded)
-            ON CONFLICT(user_id) DO UPDATE SET rubies_earned=rubies_earned+NEW.awarded-OLD.awarded;
+          INSERT INTO user_diamonds(user_id,diamonds_earned) VALUES(NEW.user_id,NEW.awarded-OLD.awarded)
+            ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+NEW.awarded-OLD.awarded;
         END;`);
     if (db.prepare("SELECT 1 FROM sqlite_master WHERE name='admin_crystal_gold'").get()) {
       // Credit the existing pool once for each newly generated crystal.
@@ -114,7 +114,7 @@ function initializeEmeralds(db) {
     for (const [table,column,source] of activitySources) installSource(table,column,source,50,25);
     installSource('users','xp','player-xp',500000,250000,'id');
     installSource('user_companion_progress','xp','companion-xp',500000,250000,'user_id','item_id');
-    installSource('user_diamonds','qualifying_events','digging',500,0);
+    installSource('user_rubies','qualifying_events','digging',500,0);
     // Prior attained XP milestones also establish the historical floor after XP corrections.
     db.exec(`INSERT INTO emerald_reward_totals(user_id,source,item_id,awarded)
       SELECT user_id,'player-xp','',CAST((MAX(milestone)+250000)/500000 AS INTEGER)
@@ -122,18 +122,18 @@ function initializeEmeralds(db) {
       INSERT INTO emerald_reward_totals(user_id,source,item_id,awarded)
       SELECT user_id,'companion-xp',item_id,CAST((MAX(milestone)+250000)/500000 AS INTEGER)
       FROM companion_xp_gem_rewards GROUP BY user_id,item_id HAVING MAX(milestone)>=250000 ${upsert};
-      CREATE TRIGGER IF NOT EXISTS digging_diamond_insert AFTER INSERT ON user_diamonds
+      CREATE TRIGGER IF NOT EXISTS digging_diamond_insert AFTER INSERT ON user_rubies
         WHEN NEW.qualifying_events>=5000 BEGIN
           INSERT INTO event_diamond_rewards(user_id,awarded) VALUES(NEW.user_id,NEW.qualifying_events/5000)
             ON CONFLICT(user_id) DO UPDATE SET awarded=excluded.awarded WHERE excluded.awarded>event_diamond_rewards.awarded;
         END;
-      CREATE TRIGGER IF NOT EXISTS digging_diamond_update AFTER UPDATE OF qualifying_events ON user_diamonds
+      CREATE TRIGGER IF NOT EXISTS digging_diamond_update AFTER UPDATE OF qualifying_events ON user_rubies
         WHEN NEW.qualifying_events/5000>OLD.qualifying_events/5000 BEGIN
           INSERT INTO event_diamond_rewards(user_id,awarded) VALUES(NEW.user_id,NEW.qualifying_events/5000)
             ON CONFLICT(user_id) DO UPDATE SET awarded=excluded.awarded WHERE excluded.awarded>event_diamond_rewards.awarded;
         END;
       INSERT INTO event_diamond_rewards(user_id,awarded)
-        SELECT user_id,qualifying_events/5000 FROM user_diamonds WHERE qualifying_events>=5000
+        SELECT user_id,qualifying_events/5000 FROM user_rubies WHERE qualifying_events>=5000
         ON CONFLICT(user_id) DO UPDATE SET awarded=excluded.awarded WHERE excluded.awarded>event_diamond_rewards.awarded;`);
     // Notifications use the same earned-only principle as the other crystals.
     db.exec(`CREATE TRIGGER IF NOT EXISTS notify_emerald_earned_insert AFTER INSERT ON user_emeralds

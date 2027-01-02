@@ -112,7 +112,7 @@ async function loadThenShowReader() {
     if (authToken !== getToken()) return;
     const book = books.find(b => String(b.id) === wantedId);
     if (!book) { showNoBook(); return; }
-    if (!book.hasLiveReading) { showNoReading(book); return; }
+    if (!book.hasLiveReading || book.externalOnly) { showNoReading(book); return; }
     await showReader(book);
   } catch (error) {
     if (authToken !== getToken()) return;

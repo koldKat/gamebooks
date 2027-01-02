@@ -71,6 +71,14 @@ test('mobile profile and library failures enter startup recovery instead of disp
   }
 });
 
+test('mobile startup never sends a play-online-only edition to the in-app reader', async () => {
+  const s = setup(async path => ({ ok: true, json: async () => path === '/api/profile' ? {} :
+    [{ id: 1, name: 'Online', hasLiveReading: true, externalOnly: true }] }));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(s.renderCalls, 0);
+  assert.match(s.mount.innerHTML, /mobile.no_reading/);
+});
+
 test('mobile missing books finish startup normally without triggering recovery', async () => {
   const s = setup(async path => ({ ok: true, json: async () => path === '/api/profile' ? {} : [] }));
   await new Promise(resolve => setImmediate(resolve));

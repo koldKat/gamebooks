@@ -11,13 +11,13 @@ function initializeCollectionCompletionGems(db) {
     PRIMARY KEY(user_id,collection_id,kind,milestone));
     CREATE TRIGGER IF NOT EXISTS award_collection_discovery_ruby
     AFTER INSERT ON collection_completion_gems WHEN NEW.milestone='discovery' BEGIN
-      INSERT INTO user_diamonds(user_id,diamonds_earned) VALUES(NEW.user_id,1)
-        ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+1;
+      INSERT INTO user_rubies(user_id,rubies_earned) VALUES(NEW.user_id,1)
+        ON CONFLICT(user_id) DO UPDATE SET rubies_earned=rubies_earned+1;
     END;
     CREATE TRIGGER IF NOT EXISTS award_series_mapping_diamond
     AFTER INSERT ON collection_completion_gems WHEN NEW.milestone='mapping' AND NEW.kind='series' BEGIN
-      INSERT INTO user_rubies(user_id,rubies_earned) VALUES(NEW.user_id,1)
-        ON CONFLICT(user_id) DO UPDATE SET rubies_earned=rubies_earned+1;
+      INSERT INTO user_diamonds(user_id,diamonds_earned) VALUES(NEW.user_id,1)
+        ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+1;
       UPDATE ruby_market SET rubies=rubies+(completions+1)/10-completions/10,
         rubies_generated=rubies_generated+(completions+1)/10-completions/10,
         completions=completions+1 WHERE id=1;

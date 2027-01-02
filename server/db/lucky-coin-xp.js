@@ -15,7 +15,7 @@ function backfillLuckyCoinXp(db, awardXp) {
     )`);
     if (db.prepare('SELECT 1 FROM lucky_coin_xp_backfill WHERE id = 1').get()) return;
     const claims = db.prepare(`SELECT d.user_id AS userId, d.lucky_coins_claimed AS count
-      FROM user_diamonds d JOIN users u ON u.id = d.user_id
+      FROM user_rubies d JOIN users u ON u.id = d.user_id
       WHERE d.lucky_coins_claimed > 0`).all();
     for (const { userId, count } of claims) {
       const xp = wholeLuckyCoinXp(count);

@@ -16,18 +16,18 @@ function fixture(t) {
     CREATE TABLE user_books(user_id,book_id,rating,rated_at);
     CREATE TABLE user_series(user_id,series_id,rating,rated_at);
     CREATE TABLE xp_events(user_id,event,ref);
-    CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-      diamonds_earned INTEGER NOT NULL DEFAULT 0,diamonds_spent INTEGER NOT NULL DEFAULT 0,
-      diamonds_bought INTEGER NOT NULL DEFAULT 0,dig_progress INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       rubies_earned INTEGER NOT NULL DEFAULT 0,rubies_spent INTEGER NOT NULL DEFAULT 0,
-      rubies_bought INTEGER NOT NULL DEFAULT 0,rubies_collectibles INTEGER NOT NULL DEFAULT 0);
+      rubies_bought INTEGER NOT NULL DEFAULT 0,dig_progress INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      diamonds_earned INTEGER NOT NULL DEFAULT 0,diamonds_spent INTEGER NOT NULL DEFAULT 0,
+      diamonds_bought INTEGER NOT NULL DEFAULT 0,diamonds_collectibles INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE notifications(user_id,type,payload);
     CREATE TABLE diamond_market(id,diamonds); INSERT INTO diamond_market VALUES(1,12);
     CREATE TABLE ruby_market(id,rubies); INSERT INTO ruby_market VALUES(1,15);`);
   initializeGemNotifications(db);
-  const wallet = id => ({ruby:db.prepare('SELECT diamonds_earned n FROM user_diamonds WHERE user_id=?').get(id)?.n||0,
-    diamond:db.prepare('SELECT rubies_earned n FROM user_rubies WHERE user_id=?').get(id)?.n||0});
+  const wallet = id => ({ruby:db.prepare('SELECT rubies_earned n FROM user_rubies WHERE user_id=?').get(id)?.n||0,
+    diamond:db.prepare('SELECT diamonds_earned n FROM user_diamonds WHERE user_id=?').get(id)?.n||0});
   const count = id => db.prepare('SELECT votes FROM vote_gem_totals WHERE user_id=?').get(id)?.votes||0;
   return {db,wallet,count};
 }
@@ -47,7 +47,7 @@ test('50/150 give a ruby and 100/200 a diamond, never both at a milestone',t=>{
 
 test('existing ratings and first-rating events backfill once without duplicating shared references',t=>{
   const f=fixture(t);
-  f.db.exec('INSERT INTO user_diamonds VALUES(1,20,7,4,123456); INSERT INTO user_rubies VALUES(1,12,3,5,2)');
+  f.db.exec('INSERT INTO user_rubies VALUES(1,20,7,4,123456); INSERT INTO user_diamonds VALUES(1,12,3,5,2)');
   for(let n=1;n<=149;n++) {
     f.db.prepare('INSERT INTO user_books VALUES(1,?,4,1)').run(n);
     f.db.prepare("INSERT INTO xp_events VALUES(1,'rate_book',?)").run(String(n));
@@ -55,10 +55,10 @@ test('existing ratings and first-rating events backfill once without duplicating
   f.db.exec("INSERT INTO user_series VALUES(1,1,5,1); INSERT INTO xp_events VALUES(1,'rate_series','1')");
   initializeVoteGems(f.db); assert.equal(f.count(1),150); assert.deepEqual(f.wallet(1),{ruby:22,diamond:13});
   initializeVoteGems(f.db); assert.deepEqual(f.wallet(1),{ruby:22,diamond:13});
-  assert.deepEqual(f.db.prepare('SELECT diamonds_spent,diamonds_bought,dig_progress FROM user_diamonds WHERE user_id=1').get(),
-    {diamonds_spent:7,diamonds_bought:4,dig_progress:123456});
-  assert.deepEqual(f.db.prepare('SELECT rubies_spent,rubies_bought,rubies_collectibles FROM user_rubies WHERE user_id=1').get(),
-    {rubies_spent:3,rubies_bought:5,rubies_collectibles:2});
+  assert.deepEqual(f.db.prepare('SELECT rubies_spent,rubies_bought,dig_progress FROM user_rubies WHERE user_id=1').get(),
+    {rubies_spent:7,rubies_bought:4,dig_progress:123456});
+  assert.deepEqual(f.db.prepare('SELECT diamonds_spent,diamonds_bought,diamonds_collectibles FROM user_diamonds WHERE user_id=1').get(),
+    {diamonds_spent:3,diamonds_bought:5,diamonds_collectibles:2});
 });
 
 test('re-rating, clearing, re-adding library entries and XP ledger cleanup cannot farm milestones',t=>{

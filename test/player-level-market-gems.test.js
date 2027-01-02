@@ -11,8 +11,8 @@ function fixture(t, levels = [24, 25]) {
   const db = new Database(':memory:');
   t.after(() => db.close());
   db.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY, xp INTEGER);
-    CREATE TABLE user_diamonds(diamonds_earned INTEGER);
     CREATE TABLE user_rubies(rubies_earned INTEGER);
+    CREATE TABLE user_diamonds(diamonds_earned INTEGER);
     CREATE TABLE diamond_market(id INTEGER PRIMARY KEY, diamonds INTEGER, diamonds_mined INTEGER);
     CREATE TABLE ruby_market(id INTEGER PRIMARY KEY, rubies INTEGER, rubies_generated INTEGER);
     INSERT INTO diamond_market VALUES(1,10,0);

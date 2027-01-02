@@ -14,10 +14,10 @@ function initializeCompanionXpGems(db) {
     );
     DROP TRIGGER IF EXISTS credit_companion_xp_gem;
     CREATE TRIGGER IF NOT EXISTS credit_companion_xp_gem_wallet AFTER INSERT ON companion_xp_gem_rewards BEGIN
-      INSERT INTO user_diamonds(user_id,diamonds_earned) SELECT NEW.user_id,1 WHERE NEW.currency='diamonds'
-        ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+1;
       INSERT INTO user_rubies(user_id,rubies_earned) SELECT NEW.user_id,1 WHERE NEW.currency='rubies'
         ON CONFLICT(user_id) DO UPDATE SET rubies_earned=rubies_earned+1;
+      INSERT INTO user_diamonds(user_id,diamonds_earned) SELECT NEW.user_id,1 WHERE NEW.currency='diamonds'
+        ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+1;
     END;`);
 
     // Keep a separate permanent ledger per companion type. Recovering XP after

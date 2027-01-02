@@ -159,6 +159,7 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_xp_events_event_created ON xp_events(event, created_at);
 `);
 
+require('./db/wallet-names').alignWalletNames(db);
 require('./db/diamonds').initializeDiamondBalances(db);
 require('./db/job-xp').initializeJobXp(db);
 require('./db/season-participation').initializeSeasonParticipation(db);

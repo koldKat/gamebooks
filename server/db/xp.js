@@ -340,18 +340,18 @@ const _claimBonusGcTx = db.transaction((userId) => {
   const row = db.prepare('SELECT pending_bonus_gc FROM users WHERE id = ?').get(userId);
   if (!row?.pending_bonus_gc) return { error: 'nothing_to_claim' };
   const beforeDiamonds = _appXpHook
-    ? db.prepare('SELECT diamonds_earned FROM user_diamonds WHERE user_id=?').get(userId)?.diamonds_earned || 0 : null;
-  const beforeRubies = _appXpHook
     ? db.prepare('SELECT rubies_earned FROM user_rubies WHERE user_id=?').get(userId)?.rubies_earned || 0 : null;
+  const beforeRubies = _appXpHook
+    ? db.prepare('SELECT diamonds_earned FROM user_diamonds WHERE user_id=?').get(userId)?.diamonds_earned || 0 : null;
   const beforeEmeralds = emeraldEarned(db,userId);
   if (!awardCoins(userId, 'bonus_gc_claim', Date.now(), 1)) return { error: 'nothing_to_claim' };
   db.prepare('UPDATE users SET pending_bonus_gc = 0 WHERE id = ?').run(userId);
   const afterDiamonds = beforeDiamonds === null ? 0
-    : db.prepare('SELECT diamonds_earned FROM user_diamonds WHERE user_id=?').get(userId)?.diamonds_earned || 0;
-  const afterRubies = beforeRubies === null ? 0
     : db.prepare('SELECT rubies_earned FROM user_rubies WHERE user_id=?').get(userId)?.rubies_earned || 0;
+  const afterRubies = beforeRubies === null ? 0
+    : db.prepare('SELECT diamonds_earned FROM user_diamonds WHERE user_id=?').get(userId)?.diamonds_earned || 0;
   const emeraldDelta = emeraldEarned(db,userId)-beforeEmeralds;
-  const claims = db.prepare('SELECT lucky_coins_claimed FROM user_diamonds WHERE user_id = ?').get(userId).lucky_coins_claimed;
+  const claims = db.prepare('SELECT lucky_coins_claimed FROM user_rubies WHERE user_id = ?').get(userId).lucky_coins_claimed;
   awardXp(userId, 'lucky_coin_claim', claims, luckyCoinClaimXp(claims));
   return { ok: true, diamondDelta: beforeDiamonds === null ? 0 : afterDiamonds - beforeDiamonds,
     rubyDelta: beforeRubies === null ? 0 : afterRubies - beforeRubies, emeraldDelta };
@@ -480,8 +480,8 @@ const _awardXpTx = db.transaction((userId, event, ref, amount, earnedAt) => {
 
 function getProgressionSnapshot(userId) {
   const snapshot = db.prepare(`SELECT
-    COALESCE((SELECT diamonds_earned FROM user_diamonds WHERE user_id=?),0) AS earned,
-    COALESCE((SELECT rubies_earned FROM user_rubies WHERE user_id=?),0) AS completionEarned,
+    COALESCE((SELECT rubies_earned FROM user_rubies WHERE user_id=?),0) AS earned,
+    COALESCE((SELECT diamonds_earned FROM user_diamonds WHERE user_id=?),0) AS completionEarned,
     COALESCE((SELECT xp FROM user_job_xp WHERE user_id=?),0) AS jobXp,
     COALESCE((SELECT xp FROM users WHERE id=?),0) AS normalXp`).get(userId, userId, userId, userId);
   return { ...snapshot, emeraldEarned:emeraldEarned(db,userId) };
@@ -576,13 +576,13 @@ function getUserXpInfo(userId) {
     bonus_heartbeat_xp, bonus_coins, admin_gifted_coins, xp_from_boost, heartbeat_xp_earned,
     bonus_gc_chance_purchased, bonus_gc_mint_purchased, pending_bonus_gc,
     bonus_diamond_dig_purchased, bonus_diamond_exchange_purchased,
-    COALESCE((SELECT qualifying_events FROM user_diamonds WHERE user_id = users.id), 0) AS event_xp,
+    COALESCE((SELECT qualifying_events FROM user_rubies WHERE user_id = users.id), 0) AS event_xp,
     COALESCE((SELECT xp FROM user_job_xp WHERE user_id = users.id), 0) AS job_xp,
     COALESCE((SELECT level_cap FROM job_xp_limits), 0) AS job_level_cap,
-    COALESCE((SELECT diamonds_earned FROM user_diamonds WHERE user_id = users.id), 0) AS diamonds_earned,
-    COALESCE((SELECT diamonds_spent FROM user_diamonds WHERE user_id = users.id), 0) AS diamonds_spent,
-    COALESCE((SELECT diamonds_bought FROM user_diamonds WHERE user_id = users.id), 0) AS diamonds_bought,
-    COALESCE((SELECT dig_progress FROM user_diamonds WHERE user_id = users.id), 0) AS dig_progress,
+    COALESCE((SELECT rubies_earned FROM user_rubies WHERE user_id = users.id), 0) AS rubies_earned,
+    COALESCE((SELECT rubies_spent FROM user_rubies WHERE user_id = users.id), 0) AS rubies_spent,
+    COALESCE((SELECT rubies_bought FROM user_rubies WHERE user_id = users.id), 0) AS rubies_bought,
+    COALESCE((SELECT dig_progress FROM user_rubies WHERE user_id = users.id), 0) AS dig_progress,
     COALESCE((SELECT diamonds FROM diamond_market WHERE id=1),0) AS diamond_purchase_stock,
     COALESCE((SELECT heartbeat_count FROM user_heartbeat_coins WHERE user_id=users.id),0) AS heartbeat_count
     FROM users WHERE id = ?`).get(userId);

@@ -12,14 +12,14 @@ function fixture(t) {
     CREATE TABLE xp_events(user_id,event,ref,UNIQUE(user_id,event,ref));
     CREATE TABLE coin_events(id INTEGER PRIMARY KEY,user_id,event,ref,amount);
     CREATE TABLE notifications(id INTEGER PRIMARY KEY,user_id,type,payload);
-    CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER DEFAULT 0,
-      diamonds_bought INTEGER DEFAULT 0,diamonds_spent INTEGER DEFAULT 0);
     CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY,rubies_earned INTEGER DEFAULT 0,
-      rubies_bought INTEGER DEFAULT 0,rubies_spent INTEGER DEFAULT 0);`);
+      rubies_bought INTEGER DEFAULT 0,rubies_spent INTEGER DEFAULT 0);
+    CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER DEFAULT 0,
+      diamonds_bought INTEGER DEFAULT 0,diamonds_spent INTEGER DEFAULT 0);`);
   initializeGemNotifications(db);
   const event=db.prepare('INSERT OR IGNORE INTO xp_events VALUES(?,?,?)');
-  const wallet=id=>({ruby:db.prepare('SELECT diamonds_earned n FROM user_diamonds WHERE user_id=?').get(id)?.n||0,
-    diamond:db.prepare('SELECT rubies_earned n FROM user_rubies WHERE user_id=?').get(id)?.n||0});
+  const wallet=id=>({ruby:db.prepare('SELECT rubies_earned n FROM user_rubies WHERE user_id=?').get(id)?.n||0,
+    diamond:db.prepare('SELECT diamonds_earned n FROM user_diamonds WHERE user_id=?').get(id)?.n||0});
   return {db,wallet,event:(ref,type='win_run',user=1)=>event.run(user,type,String(ref)),
     count:()=>db.prepare('SELECT runs FROM completed_run_gem_totals WHERE user_id=1').get()?.runs||0};
 }
@@ -38,8 +38,8 @@ test('completed runs alternate ruby50/diamond100 and count each run once across 
 
 test('retroactive conversion is silent, subtracts only old run gold, and never repeats',t=>{
   const f=fixture(t);
-  f.db.exec(`INSERT INTO user_diamonds(user_id,diamonds_earned,diamonds_spent) VALUES(1,5,2);
-    INSERT INTO user_rubies(user_id,rubies_earned,rubies_bought) VALUES(1,7,3);
+  f.db.exec(`INSERT INTO user_rubies(user_id,rubies_earned,rubies_spent) VALUES(1,5,2);
+    INSERT INTO user_diamonds(user_id,diamonds_earned,diamonds_bought) VALUES(1,7,3);
     INSERT INTO coin_events VALUES(1,1,'runs_milestone','100',1),(2,1,'runs_milestone','200',1),
       (3,1,'level_up_coin','20',1),(4,2,'runs_milestone','100',1);`);
   for(let n=1;n<=250;n++)f.event('book:'+n);
@@ -53,8 +53,8 @@ test('retroactive conversion is silent, subtracts only old run gold, and never r
   assert.deepEqual(f.db.prepare('SELECT * FROM notifications').all(),notifications);
   assert.equal(f.db.prepare("SELECT SUM(amount) n FROM coin_events WHERE event='runs_milestone_reversal'").get().n,-3);
   assert.equal(f.db.prepare("SELECT COUNT(*) n FROM coin_events WHERE event='runs_milestone'").get().n,3);
-  assert.equal(f.db.prepare('SELECT diamonds_spent n FROM user_diamonds WHERE user_id=1').get().n,2);
-  assert.equal(f.db.prepare('SELECT rubies_bought n FROM user_rubies WHERE user_id=1').get().n,3);
+  assert.equal(f.db.prepare('SELECT rubies_spent n FROM user_rubies WHERE user_id=1').get().n,2);
+  assert.equal(f.db.prepare('SELECT diamonds_bought n FROM user_diamonds WHERE user_id=1').get().n,3);
   assert.deepEqual(initializeCompletedRunGems(f.db),{goldRemoved:0,rubiesAdded:0,diamondsAdded:0});
   assert.deepEqual(f.wallet(1),{ruby:8,diamond:9});assert.equal(f.count(),250);
 });

@@ -15,7 +15,7 @@ function fixture(t) {
     is_author INTEGER DEFAULT 0, is_contributor INTEGER DEFAULT 0, is_moderator INTEGER DEFAULT 0,
     is_squire INTEGER DEFAULT 0, display_name TEXT);
     CREATE TABLE xp_events(user_id INTEGER,event TEXT,ref TEXT,UNIQUE(user_id,event,ref));
-    CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY,rubies_earned INTEGER DEFAULT 0);`);
+    CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER DEFAULT 0);`);
   for (let id=1;id<=20;id++) db.prepare('INSERT INTO users(id,username) VALUES(?,?)').run(id,'User'+id);
   initializeDiamondBalances(db); initializeJobXp(db);
   return db;

@@ -46,12 +46,12 @@ test('ruby insert, later completions and multiple-credit backfills notify withou
   db.exec("INSERT INTO ruby_rewards(user_id,book_id,kind) VALUES(1,10,'book'),(1,11,'book')");
   assert.deepEqual(notices().map(n=>n.payload),[{amount:1,balance:1},{amount:1,balance:2}]);
   db.exec("INSERT OR IGNORE INTO ruby_rewards(user_id,book_id,kind) VALUES(1,10,'book')");
-  db.exec('UPDATE user_rubies SET rubies_spent=1,rubies_bought=2 WHERE user_id=1');
-  db.exec('UPDATE user_rubies SET rubies_earned=rubies_earned WHERE user_id=1');
+  db.exec('UPDATE user_diamonds SET diamonds_spent=1,diamonds_bought=2 WHERE user_id=1');
+  db.exec('UPDATE user_diamonds SET diamonds_earned=diamonds_earned WHERE user_id=1');
   initializeGemNotifications(db);assert.equal(notices().length,2);
-  db.exec('UPDATE user_rubies SET rubies_earned=rubies_earned+3 WHERE user_id=1');
+  db.exec('UPDATE user_diamonds SET diamonds_earned=diamonds_earned+3 WHERE user_id=1');
   assert.deepEqual(notices().at(-1),{user_id:1,type:'ruby_gain',payload:{amount:3,balance:6}});
-  db.exec('INSERT INTO user_diamonds(user_id,diamonds_bought) VALUES(2,5); UPDATE user_diamonds SET diamonds_spent=2 WHERE user_id=2');
+  db.exec('INSERT INTO user_rubies(user_id,rubies_bought) VALUES(2,5); UPDATE user_rubies SET rubies_spent=2 WHERE user_id=2');
   assert.equal(notices().length,3);
 });
 
@@ -60,8 +60,8 @@ test('notification failure rolls back the award, completion ledger and shared ma
   db.exec("CREATE TRIGGER fail_notice BEFORE INSERT ON notifications BEGIN SELECT RAISE(ABORT,'notice failed'); END");
   assert.throws(()=>db.exec("INSERT INTO ruby_rewards(user_id,book_id,kind) VALUES(1,10,'book')"),/notice failed/);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM ruby_rewards').get().n,0);
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM user_rubies').get().n,0);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM user_diamonds').get().n,0);
   assert.equal(db.prepare('SELECT completions FROM ruby_market').get().completions,0);
-  assert.throws(()=>db.exec('INSERT INTO user_diamonds(user_id,diamonds_earned) VALUES(1,1)'),/notice failed/);
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM user_diamonds').get().n,0);assert.equal(notices().length,0);
+  assert.throws(()=>db.exec('INSERT INTO user_rubies(user_id,rubies_earned) VALUES(1,1)'),/notice failed/);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM user_rubies').get().n,0);assert.equal(notices().length,0);
 });

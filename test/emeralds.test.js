@@ -11,9 +11,9 @@ test('emerald milestones backfill once, alternate, retain history after correcti
     CREATE TABLE job_xp_policy(id INTEGER PRIMARY KEY,total_player_xp INTEGER,user_count INTEGER);
     INSERT INTO job_xp_policy VALUES(1,110000,2);
     CREATE TABLE diamond_market(id INTEGER PRIMARY KEY,dig_events INTEGER); INSERT INTO diamond_market VALUES(1,9999);
-    CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,lucky_coins_claimed INTEGER,qualifying_events INTEGER);
-    INSERT INTO user_diamonds VALUES(1,75,9999);
-    CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY,rubies_earned INTEGER DEFAULT 0);
+    CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY,lucky_coins_claimed INTEGER,qualifying_events INTEGER);
+    INSERT INTO user_rubies VALUES(1,75,9999);
+    CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER DEFAULT 0);
     CREATE TABLE user_companion_progress(user_id INTEGER,item_id TEXT,xp REAL);
     INSERT INTO user_companion_progress VALUES(1,'wolf',249999.99);
     CREATE TABLE player_xp_gem_rewards(user_id INTEGER,milestone INTEGER);
@@ -28,15 +28,15 @@ test('emerald milestones backfill once, alternate, retain history after correcti
   const balance = () => emeraldInfoForUser(db,1).emeraldsBalance;
   assert.equal(balance(),23); // 2 lucky, 2 XP, 19 EV
   assert.equal(emeraldRate(db),10);
-  assert.equal(db.prepare('SELECT rubies_earned FROM user_rubies WHERE user_id=1').pluck().get(),1);
+  assert.equal(db.prepare('SELECT diamonds_earned FROM user_diamonds WHERE user_id=1').pluck().get(),1);
   initializeEmeralds(db); assert.equal(balance(),23);
-  db.exec(`UPDATE user_diamonds SET lucky_coins_claimed=100,qualifying_events=10000 WHERE user_id=1;
+  db.exec(`UPDATE user_rubies SET lucky_coins_claimed=100,qualifying_events=10000 WHERE user_id=1;
     UPDATE vote_gem_totals SET votes=25 WHERE user_id=1;
     UPDATE user_companion_progress SET xp=250000 WHERE user_id=1;
     UPDATE users SET xp=1000000 WHERE id=1;`);
   assert.equal(balance(),26);
   assert.equal(emeraldInfoForUser(db,1).companionRewards.wolf.emeralds,1);
-  assert.equal(db.prepare('SELECT rubies_earned FROM user_rubies WHERE user_id=1').pluck().get(),2);
+  assert.equal(db.prepare('SELECT diamonds_earned FROM user_diamonds WHERE user_id=1').pluck().get(),2);
   db.exec('UPDATE users SET xp=1 WHERE id=1; UPDATE users SET xp=1000000 WHERE id=1;');
   assert.equal(balance(),26);
   db.exec('UPDATE users SET xp=1250000 WHERE id=1; UPDATE vote_gem_totals SET votes=75 WHERE user_id=1;');

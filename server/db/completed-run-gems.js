@@ -19,12 +19,12 @@ function initializeCompletedRunGems(db) {
           WHERE x.event IN ('win_run','death_run','battle_run');
         INSERT INTO completed_run_gem_totals(user_id,runs)
           SELECT user_id,COUNT(*) FROM completed_run_gem_runs GROUP BY user_id;
-        INSERT INTO user_diamonds(user_id,diamonds_earned)
-          SELECT user_id,(runs+50)/100 FROM completed_run_gem_totals WHERE runs>=50
-          ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+excluded.diamonds_earned;
         INSERT INTO user_rubies(user_id,rubies_earned)
+          SELECT user_id,(runs+50)/100 FROM completed_run_gem_totals WHERE runs>=50
+          ON CONFLICT(user_id) DO UPDATE SET rubies_earned=rubies_earned+excluded.rubies_earned;
+        INSERT INTO user_diamonds(user_id,diamonds_earned)
           SELECT user_id,runs/100 FROM completed_run_gem_totals WHERE runs>=100
-          ON CONFLICT(user_id) DO UPDATE SET rubies_earned=rubies_earned+excluded.rubies_earned;`);
+          ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+excluded.diamonds_earned;`);
       const totals = db.prepare(`SELECT COALESCE(SUM((runs+50)/100),0) AS rubiesAdded,
         COALESCE(SUM(runs/100),0) AS diamondsAdded FROM completed_run_gem_totals`).get();
       result = { ...result, ...totals };
@@ -41,15 +41,14 @@ function initializeCompletedRunGems(db) {
       db.prepare("DELETE FROM notifications WHERE rowid>? AND type IN ('diamond_gain','ruby_gain')").run(lastNotification);
       db.prepare("INSERT INTO completed_run_gem_migrations VALUES('alternating-v1')").run();
     }
-    // Legacy wallet names are reversed: user_diamonds holds displayed rubies.
     db.exec(`CREATE TRIGGER IF NOT EXISTS reward_completed_run_gems AFTER INSERT ON completed_run_gem_runs BEGIN
         INSERT INTO completed_run_gem_totals(user_id) VALUES(NEW.user_id) ON CONFLICT(user_id) DO NOTHING;
-        INSERT INTO user_diamonds(user_id) VALUES(NEW.user_id) ON CONFLICT(user_id) DO NOTHING;
         INSERT INTO user_rubies(user_id) VALUES(NEW.user_id) ON CONFLICT(user_id) DO NOTHING;
-        UPDATE user_diamonds SET diamonds_earned=diamonds_earned+
+        INSERT INTO user_diamonds(user_id) VALUES(NEW.user_id) ON CONFLICT(user_id) DO NOTHING;
+        UPDATE user_rubies SET rubies_earned=rubies_earned+
           (SELECT (runs+51)/100-(runs+50)/100 FROM completed_run_gem_totals WHERE user_id=NEW.user_id)
           WHERE user_id=NEW.user_id;
-        UPDATE user_rubies SET rubies_earned=rubies_earned+
+        UPDATE user_diamonds SET diamonds_earned=diamonds_earned+
           (SELECT (runs+1)/100-runs/100 FROM completed_run_gem_totals WHERE user_id=NEW.user_id)
           WHERE user_id=NEW.user_id;
         UPDATE completed_run_gem_totals SET runs=runs+1 WHERE user_id=NEW.user_id;

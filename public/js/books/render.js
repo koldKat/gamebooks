@@ -1,4 +1,4 @@
-import { _sortedByName } from './helpers.js';
+import { _isMobile, _sortedByName } from './helpers.js';
 import { booksState } from './state.js';
 import { writeLibraryCache } from './library-cache.js';
 import { _getExpandedPref } from './prefs.js';
@@ -15,6 +15,17 @@ import { publicBookTags } from '../covers/badges.js';
 import { t } from '../i18n.js';
 import { escapeHtml } from '../core/util.js';
 import { updateBooksList } from './update.js';
+
+function mobileLibrary(owned) {
+  // Keep the anthology shell only when the player can open one of its stories.
+  const containers = new Set();
+  for (const book of owned) {
+    if (!book.is_container && book.hasLiveReading && !book.externalOnly) {
+      for (const id of _containerIdsFor(book)) containers.add(id);
+    }
+  }
+  return owned.filter(book => containers.has(book.id) || (book.hasLiveReading && !book.externalOnly));
+}
 
 // ── Main render ───────────────────────────────────────────────────────────────
 export function renderBooksList(allOwnedBooks, allSeries = [], stashes = []) {
@@ -35,7 +46,7 @@ export function renderBooksList(allOwnedBooks, allSeries = [], stashes = []) {
   void writeLibraryCache(allOwnedBooks, allSeries, booksState._cachedStashes);
   if (_effectiveLandingCoverSource() === 'mine') { _resetLandingCoverQueue(); _startLandingCoverRotation(); }
 
-  const books = allOwnedBooks;
+  const books = _isMobile() ? mobileLibrary(allOwnedBooks) : allOwnedBooks;
 
   const isAdmin = booksState._hooks.getIsAdmin?.() ?? false;
   const isModerator = !isAdmin && !!booksState._hooks.getIsModerator?.();

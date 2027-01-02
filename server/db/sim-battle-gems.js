@@ -22,27 +22,26 @@ function initializeSimBattleGems(db) {
           WHERE x.event IN ('battlesim_win','battlesim_loss') AND x.ref IS NOT NULL AND x.ref!='';
         INSERT INTO sim_battle_gem_totals(user_id,battles)
           SELECT user_id,COUNT(*) FROM sim_battle_gem_battles GROUP BY user_id;
-        INSERT INTO user_diamonds(user_id,diamonds_earned)
-          SELECT user_id,(battles+50)/100 FROM sim_battle_gem_totals WHERE battles>=50
-          ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+excluded.diamonds_earned;
         INSERT INTO user_rubies(user_id,rubies_earned)
+          SELECT user_id,(battles+50)/100 FROM sim_battle_gem_totals WHERE battles>=50
+          ON CONFLICT(user_id) DO UPDATE SET rubies_earned=rubies_earned+excluded.rubies_earned;
+        INSERT INTO user_diamonds(user_id,diamonds_earned)
           SELECT user_id,battles/100 FROM sim_battle_gem_totals WHERE battles>=100
-          ON CONFLICT(user_id) DO UPDATE SET rubies_earned=rubies_earned+excluded.rubies_earned;`);
+          ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+excluded.diamonds_earned;`);
       result = db.prepare(`SELECT COALESCE(SUM(battles),0) AS battlesRecorded,
         COALESCE(SUM((battles+50)/100),0) AS rubiesAdded,
         COALESCE(SUM(battles/100),0) AS diamondsAdded FROM sim_battle_gem_totals`).get();
       db.prepare("INSERT INTO sim_battle_gem_migrations VALUES('alternating-v1')").run();
     }
-    // Legacy wallet names are reversed: user_diamonds holds displayed rubies.
     // Existing wallet triggers handle notifications and admin-pool gold.
     db.exec(`CREATE TRIGGER IF NOT EXISTS reward_sim_battle_gems AFTER INSERT ON sim_battle_gem_battles BEGIN
         INSERT INTO sim_battle_gem_totals(user_id) VALUES(NEW.user_id) ON CONFLICT(user_id) DO NOTHING;
-        INSERT INTO user_diamonds(user_id) VALUES(NEW.user_id) ON CONFLICT(user_id) DO NOTHING;
         INSERT INTO user_rubies(user_id) VALUES(NEW.user_id) ON CONFLICT(user_id) DO NOTHING;
-        UPDATE user_diamonds SET diamonds_earned=diamonds_earned+
+        INSERT INTO user_diamonds(user_id) VALUES(NEW.user_id) ON CONFLICT(user_id) DO NOTHING;
+        UPDATE user_rubies SET rubies_earned=rubies_earned+
           (SELECT (battles+51)/100-(battles+50)/100 FROM sim_battle_gem_totals WHERE user_id=NEW.user_id)
           WHERE user_id=NEW.user_id;
-        UPDATE user_rubies SET rubies_earned=rubies_earned+
+        UPDATE user_diamonds SET diamonds_earned=diamonds_earned+
           (SELECT (battles+1)/100-battles/100 FROM sim_battle_gem_totals WHERE user_id=NEW.user_id)
           WHERE user_id=NEW.user_id;
         UPDATE sim_battle_gem_totals SET battles=battles+1 WHERE user_id=NEW.user_id;
@@ -57,8 +56,8 @@ function initializeSimBattleGems(db) {
     if (!db.prepare("SELECT 1 FROM sim_battle_gem_migrations WHERE name='saved-history-v2'").get()) {
       const before = db.prepare('SELECT COALESCE(SUM(battles),0) n FROM sim_battle_gem_totals').get().n;
       const wallets = () => db.prepare(`SELECT
-        (SELECT COALESCE(SUM(diamonds_earned),0) FROM user_diamonds) AS ruby,
-        (SELECT COALESCE(SUM(rubies_earned),0) FROM user_rubies) AS diamond`).get();
+        (SELECT COALESCE(SUM(rubies_earned),0) FROM user_rubies) AS ruby,
+        (SELECT COALESCE(SUM(diamonds_earned),0) FROM user_diamonds) AS diamond`).get();
       const oldWallets = wallets();
       db.exec(`UPDATE sim_battle_gem_battles SET outcome=(SELECT CASE event WHEN 'battlesim_win' THEN 'win' ELSE 'loss' END
           FROM xp_events x WHERE x.user_id=sim_battle_gem_battles.user_id AND x.ref=sim_battle_gem_battles.ref

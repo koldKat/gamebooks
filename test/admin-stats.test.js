@@ -21,7 +21,7 @@ function fixture(t) {
     CREATE TABLE user_books (book_id INTEGER, state_data TEXT);
     CREATE TABLE series (id INTEGER);
     CREATE TABLE sessions (token TEXT, expires_at INTEGER, is_impersonation INTEGER DEFAULT 0);
-    CREATE TABLE user_diamonds(user_id INTEGER PRIMARY KEY,diamonds_earned INTEGER,diamonds_bought INTEGER,diamonds_spent INTEGER,lucky_diamonds_earned INTEGER);
+    CREATE TABLE user_rubies(user_id INTEGER PRIMARY KEY,rubies_earned INTEGER,rubies_bought INTEGER,rubies_spent INTEGER,lucky_rubies_earned INTEGER);
     CREATE TABLE user_heartbeat_coins(user_id INTEGER PRIMARY KEY,heartbeat_count INTEGER);
     CREATE TABLE diamond_market(id INTEGER PRIMARY KEY,diamonds INTEGER,diamonds_mined INTEGER);
     CREATE TABLE feedback (admin_unread INTEGER, deleted_by_admin INTEGER);
@@ -31,7 +31,7 @@ function fixture(t) {
     INSERT INTO books (id,total_sections,is_container) VALUES (2,999,1);
     INSERT INTO books (id,total_sections,parent_book_id) VALUES (3,200,2);
   `);
-  db.exec('CREATE TABLE user_rubies(rubies_earned INTEGER,rubies_bought INTEGER,rubies_spent INTEGER,rubies_lucky_coins INTEGER DEFAULT 0); CREATE TABLE ruby_market(id INTEGER,rubies INTEGER,rubies_generated INTEGER,completions INTEGER); INSERT INTO ruby_market VALUES(1,0,0,0)');
+  db.exec('CREATE TABLE user_diamonds(diamonds_earned INTEGER,diamonds_bought INTEGER,diamonds_spent INTEGER,diamonds_lucky_coins INTEGER DEFAULT 0); CREATE TABLE ruby_market(id INTEGER,rubies INTEGER,rubies_generated INTEGER,completions INTEGER); INSERT INTO ruby_market VALUES(1,0,0,0)');
   const source = fs.readFileSync(require.resolve('../server/db/admin'), 'utf8');
   const xp = fs.readFileSync(require.resolve('../server/db/xp'), 'utf8');
   const keys = vm.runInNewContext(xp.slice(xp.indexOf('const SIM_HISTORY_KEYS ='), xp.indexOf('function processStateXp(')) + '\n({SIM_HISTORY_KEYS,RETIRED_SIM_HISTORY_KEYS})');
@@ -150,8 +150,8 @@ test('dashboard catalog and currency totals retain child books, rewards, trades 
   db.exec(`UPDATE books SET has_live_reading=1,has_battle_sim=1 WHERE id=3;
     UPDATE books SET pdf_path='book.pdf' WHERE id=1;
     UPDATE books SET pdf_path='' WHERE id=3;
-    INSERT INTO user_diamonds VALUES(1,12,3,8,2),(2,4,2,1,1);
-    INSERT INTO user_rubies VALUES(9,0,2,4),(12,1,3,7);
+    INSERT INTO user_rubies VALUES(1,12,3,8,2),(2,4,2,1,1);
+    INSERT INTO user_diamonds VALUES(9,0,2,4),(12,1,3,7);
     INSERT INTO user_heartbeat_coins VALUES(1,10123),(2,456);
     INSERT INTO diamond_market VALUES(1,7,9);`);
   const changes=db.prepare('SELECT total_changes() n').get().n,s=stats();

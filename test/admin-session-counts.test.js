@@ -16,8 +16,8 @@ test('player list and detail count only unexpired player logins, preserving all 
     CREATE TABLE books(id INTEGER,name TEXT,parent_book_id INTEGER);
     CREATE TABLE user_books(user_id INTEGER,book_id INTEGER,updated_at INTEGER,state_data TEXT);
     CREATE TABLE user_heartbeat_coins(user_id INTEGER,heartbeat_count INTEGER);
-    CREATE TABLE user_diamonds(user_id INTEGER,diamonds_earned INTEGER,diamonds_bought INTEGER,diamonds_spent INTEGER);
     CREATE TABLE user_rubies(user_id INTEGER,rubies_earned INTEGER,rubies_bought INTEGER,rubies_spent INTEGER);
+    CREATE TABLE user_diamonds(user_id INTEGER,diamonds_earned INTEGER,diamonds_bought INTEGER,diamonds_spent INTEGER);
     CREATE TABLE user_emeralds(user_id INTEGER,emeralds_earned INTEGER,emeralds_bought INTEGER,emeralds_spent INTEGER);
     CREATE TABLE user_platform_usage(user_id INTEGER,desktop_minutes INTEGER,mobile_minutes INTEGER);
     CREATE TABLE sim_battle_gem_battles(user_id INTEGER,ref TEXT,outcome TEXT);

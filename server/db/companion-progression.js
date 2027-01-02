@@ -207,8 +207,8 @@ function initializeCompanionProgression(db, xpConfig, {
     ON CONFLICT(user_id,item_id) DO UPDATE SET job_xp=excluded.job_xp,dig_progress=excluded.dig_progress,dig_rubies=excluded.dig_rubies`);
   const recordRuby = db.prepare('INSERT OR IGNORE INTO companion_ruby_rewards(user_id,item_id,kind,milestone) VALUES(?,?,?,?)');
   const wasCreditedAtCap = db.prepare('SELECT 1 FROM capped_companion_job_events WHERE user_id=? AND event=? AND ref=?');
-  const addRubies = db.prepare(`INSERT INTO user_diamonds(user_id,diamonds_earned) VALUES(?,?)
-    ON CONFLICT(user_id) DO UPDATE SET diamonds_earned=diamonds_earned+excluded.diamonds_earned`);
+  const addRubies = db.prepare(`INSERT INTO user_rubies(user_id,rubies_earned) VALUES(?,?)
+    ON CONFLICT(user_id) DO UPDATE SET rubies_earned=rubies_earned+excluded.rubies_earned`);
   db.exec('CREATE TABLE IF NOT EXISTS companion_progression_migrations(name TEXT PRIMARY KEY)');
   db.transaction(() => {
     const marker = db.prepare('INSERT OR IGNORE INTO companion_progression_migrations VALUES(?)');
@@ -256,7 +256,6 @@ function initializeCompanionProgression(db, xpConfig, {
     if (level > previousLevel) earned += recordRuby.run(userId, id, 'job_level', level).changes;
     if (mined) earned += recordRuby.run(userId, id, 'digging', minedTotal).changes;
     if (earned) {
-      // The legacy diamond wallet stores the app's displayed rubies.
       addRubies.run(userId, earned);
     }
     return true;
