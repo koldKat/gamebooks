@@ -1,0 +1,83 @@
+#guild-btn {
+  position: relative;
+  padding-inline: .42rem;
+  color: #c4b5fd;
+}
+#guild-btn[hidden] { display: none; }
+#guild-btn svg { width: 18px; height: 18px; }
+#guild-btn:hover, #guild-btn.has-invites { background: #312e54; border-color: #a78bfa; color: #ede9fe; }
+#guild-btn.has-invites::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  background: #fbbf24;
+  border: 1px solid #111827;
+  border-radius: 50%;
+}
+#guild-dialog {
+  box-sizing: border-box;
+  width: min(440px, 94vw);
+  margin: auto;
+  max-height: 88dvh;
+  background: #1f2937;
+  color: #e5e7eb;
+  border: 1px solid #475569;
+  border-radius: 10px;
+  padding: 0;
+  font-size: .85rem;
+}
+#guild-dialog::backdrop { background: #000a; }
+#guild-dialog section { padding: .8rem 1rem; }
+#guild-dialog :is(header, form, li, li > div, .guild-name, .guild-leave) {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+}
+#guild-dialog :is(header, li, .guild-name) { justify-content: space-between; }
+#guild-dialog h2 { font-size: 1.1rem; margin: 0; color: #c4b5fd; }
+#guild-dialog h3 { font-size: inherit; margin: .75rem 0 0; }
+#guild-dialog p, #guild-dialog small { color: #b6c1d1; line-height: 1.4; }
+#guild-dialog p { margin: .55rem 0; }
+#guild-dialog ul { padding: 0; margin: .45rem 0; list-style: none; }
+#guild-dialog li { padding: .45rem 0; border-bottom: 1px solid #374151; }
+#guild-dialog :is(li, .guild-name, form, .guild-leave) { flex-wrap: wrap; overflow-wrap: anywhere; }
+#guild-dialog .guild-name b { color: #c4b5fd; }
+#guild-dialog form { margin: .7rem 0; flex: 1; }
+#guild-dialog input { flex: 1 1 130px; min-width: 0; }
+#guild-dialog :is(button,input) {
+  font: inherit;
+  color: inherit;
+  border: 1px solid #4b5563;
+  background: #111827;
+  border-radius: 5px;
+  padding: .32rem .55rem;
+}
+#guild-dialog button { cursor: pointer; }
+#guild-dialog button:hover { border-color: #c4b5fd; color: white; }
+#guild-dialog :is([data-action="accept"], button:not([type])) { color: #6ee7b7; }
+#guild-dialog .guild-leave { justify-content: flex-end; }
+#guild-dialog .guild-leave button:first-of-type, #guild-dialog #guild-status { color: #fca5a5; }
+#guild-status:empty { display: none; }
+#guild-dialog .guild-member {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .2rem .55rem;
+}
+.guild-member .guild-crown { color: #fbbf24; }
+.guild-member > span { color: #6ee7b7; font-variant-numeric: tabular-nums; }
+.guild-member small, .guild-member progress { grid-column: 1 / -1; }
+.guild-member progress {
+  appearance: none;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  height: 7px;
+  width: 100%;
+  background: #111827;
+}
+.guild-member progress::-webkit-progress-bar { background: #111827; }
+.guild-member progress::-webkit-progress-value { background: #34d399; }
+.guild-member progress::-moz-progress-bar { background: #34d399; }

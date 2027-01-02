@@ -107,7 +107,8 @@ function appXpPush(payload) {
   }
 }
 
-db.setAppXpHook(({ userId, xpDelta, coinDelta, diamondDelta, rubyDelta, emeraldDelta, jobXpDelta, companionJobChanged }) => {
+db.setAppXpHook(({ userId, xpDelta, coinDelta, diamondDelta, rubyDelta, emeraldDelta, jobXpDelta, companionJobChanged, guildReward }) => {
+  if (guildReward) userBadgePush(userId, { type: 'badge_state_changed', guildReward: true });
   if (emeraldDelta > 0) userBadgePush(userId);
   if (companionJobChanged) {
     userBadgePush(userId, { type: 'badge_state_changed', companionJobChanged: true });

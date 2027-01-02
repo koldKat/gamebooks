@@ -886,7 +886,7 @@ const {
 const {
   createImpersonationToken, consumeImpersonationToken,
   getXpAmount, getXpConfig, setXpAmount,
-  TITLES, computeLevel, xpForLevel, getTitleForLevel,
+  guilds, TITLES, computeLevel, xpForLevel, getTitleForLevel,
   setXpFeedHook, setAppXpHook, getProgressionSnapshot,
   awardCoins, awardXp, awardIdleHeartbeatXp, getUserXpInfo, claimBonusGc, coinBalance,
   getBookCreator, getBookIdentifiers,
@@ -1004,7 +1004,7 @@ module.exports = {
   setPublicProfile, setHideFromFeed, setAuthor, setContributor, setModerator, setSquire, setDisplayName, adminUpdateUser, getPublicProfile, getProfileStats, getPublicRun, getPublicSeriesRun, getPublicCovers, getAllPublicBooks, getAllPublicSeries, getAllPublicAnthologies, getPublicBooksInSeries, getBookActivity, getPublicBookMeta, getPublicSeriesInfo, getBooksForSitemap, getAnthologiesForSitemap, getSeriesForSitemap, getPublicProfilesForSitemap,
   getPublicCoverPaths,
   getBookRating, setBookRating, getSeriesRating, setSeriesRating, getAuthorBookIds, canUserRateBook, canUserRateSeries, setBookBgPref, getBookBgPref,
-  awardXp, awardCoins, awardIdleHeartbeatXp, getUserXpInfo, claimBonusGc, processStateXp, runXpMigration, migratePublicBookXp, migrateEquipmentXp, setXpFeedHook, setAppXpHook, getProgressionSnapshot,
+  guilds, awardXp, awardCoins, awardIdleHeartbeatXp, getUserXpInfo, claimBonusGc, processStateXp, runXpMigration, migratePublicBookXp, migrateEquipmentXp, setXpFeedHook, setAppXpHook, getProgressionSnapshot,
   getXpAmount, getXpConfig, setXpAmount,
   createFeedbackThread, addFeedbackMessage, getThreadsForUser, getThreadsForAdmin, getAllThreads,
   getFeedbackThreadById, markThreadReadByUser, markThreadReadByAdmin, markThreadUnreadByUser,

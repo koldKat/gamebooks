@@ -180,6 +180,7 @@
   <link rel="stylesheet" href="/css/base/startup.css">
   <link rel="stylesheet" href="/css/seasonal/events.css">
   <link rel="stylesheet" href="/css/components/collectibles.css">
+  <link rel="stylesheet" href="/css/components/guild.css">
   <link rel="stylesheet" href="/css/components/companion-shop.css">
   <link rel="stylesheet" href="/css/components/dialog-headers.css">
 
@@ -285,6 +286,9 @@
                 <a href="/guide.html" target="_blank" id="app-banner-guide-btn" data-tooltip="Open the user guide" data-i18n-tooltip="header.tip.guide">Guide</a>
                 <button id="forum-btn" style="display:none" data-tooltip="Community forum" data-i18n-tooltip="header.tip.forum">Forum</button>
                 <button id="feedback-btn" data-i18n="btn.feedback" style="display:none" data-tooltip="Send feedback" data-i18n-tooltip="header.tip.feedback">Feedback</button>
+                <button id="guild-btn" type="button" hidden aria-label="Guild" aria-haspopup="dialog" data-tooltip="Guild" data-i18n-tooltip="guild.title">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 5v6q0 7 9 11 9-4 9-11V5Z"/><circle cx="12" cy="9" r="2.5"/><path d="M7.5 16a4.5 4.5 0 0 1 9 0"/></svg>
+                </button>
                 <button id="inbox-btn" data-i18n="btn.inbox" style="display:none" data-tooltip="Your messages" data-i18n-tooltip="header.tip.inbox">Inbox</button>
               </div>
               <button id="collectibles-btn" type="button" data-open-collectibles hidden aria-label="Companions" data-tooltip="Your companions" data-i18n-tooltip="header.tip.collectibles"><span class="companion-icon" aria-hidden="true"></span></button>
@@ -823,6 +827,14 @@
     </div>
 
     <!-- ── Party modal ─────────────────────────────────────────────── -->
+    <dialog id="guild-dialog" aria-labelledby="guild-title">
+      <section>
+        <header><h2 id="guild-title" data-i18n="guild.title">Guild</h2><button type="button" data-close aria-label="Close" data-i18n-tooltip="btn.close">✕</button></header>
+        <p data-i18n="guild.rules"></p>
+        <div id="guild-body"></div>
+        <p id="guild-status" role="status"></p>
+      </section>
+    </dialog>
     <div id="party-modal-overlay">
       <div id="party-modal">
         <div id="party-modal-hdr">

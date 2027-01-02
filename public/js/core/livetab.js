@@ -283,6 +283,10 @@ function _queueLiveFeedRefresh(payload) {
 }
 
 function _applyFollowerLiveEvent(type, payload = null) {
+  if (type === 'guild_changed' || type === 'guild_xp') {
+    window.dispatchEvent(new Event(type === 'guild_changed' ? 'guild-changed' : 'guild-xp'));
+    return;
+  }
   if (type === 'library_changed') {
     _refreshVisibleLibrary();
     return;
@@ -431,6 +435,13 @@ export function _connectUserBadgeSSE() {
           if (payload.prefsChanged) {
             _applyFollowerLiveEvent('prefs_changed');
             _broadcastLiveEvent('prefs_changed');
+            return;
+          }
+          if (payload.guildChanged || payload.guildReward) {
+            const type = payload.guildChanged ? 'guild_changed' : 'guild_xp';
+            _applyFollowerLiveEvent(type);
+            _broadcastLiveEvent(type);
+            if (payload.guildReward) _hooks.scheduleRewardProfileRefresh?.(150);
             return;
           }
           if (payload.companionJobChanged) {

@@ -64,6 +64,7 @@ export function showLogin() {
   document.getElementById('right-toggle').classList.add('visible');
   document.getElementById('sidebar-toggle').classList.remove('visible');
   document.getElementById('feedback-btn').style.display    = '';
+  document.getElementById('guild-btn').hidden = true;
   document.getElementById('inbox-btn').style.display       = 'none';
   document.getElementById('notif-btn').style.display       = 'none';
   document.getElementById('login-error').textContent    = '';
@@ -164,6 +165,7 @@ export async function showBooks() {
   document.getElementById('sidebar-toggle').classList.remove('visible');
   document.getElementById('feedback-btn').style.display = '';
   document.getElementById('forum-btn').style.display    = '';
+  document.getElementById('guild-btn').hidden = !getToken();
   document.getElementById('inbox-btn').style.display    = getToken() ? '' : 'none';
   document.getElementById('notif-btn').style.display    = getToken() ? '' : 'none';
   _pushNav('home', { view: 'books' });

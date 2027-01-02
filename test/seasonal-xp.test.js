@@ -133,6 +133,128 @@ test('Halloween loss bonuses use inclusive Sofia dates and exclude unrelated rew
   }
 });
 
+function guildFixture(t) {
+  const f = fixture(t);
+  f.date('2026-02-02T12:00:00Z');
+  f.db.pragma('foreign_keys=ON');
+  f.db.exec(`ALTER TABLE users ADD COLUMN username TEXT;
+    UPDATE users SET username='One' WHERE id=1;
+    INSERT INTO users(id,username) VALUES(2,'Two'),(3,'Three'),(4,'Four'),(5,'Five');`);
+  const store = vm.runInContext("guilds = require('./guilds').createGuilds(db, {computeLevel, xpForLevel})", f.context);
+  const act = (id, action, input = {}) => store.change(id, action, input);
+  const join = (id, username) => {
+    assert.ok(!act(1, 'invite', { username }).error);
+    const inviteId = store.snapshot(id).incoming[0].id;
+    assert.ok(!act(id, 'accept', { inviteId }).error);
+  };
+  const totals = () => f.db.prepare('SELECT xp FROM users ORDER BY id').pluck().all();
+  assert.ok(!act(1, 'create', { name: 'Page Turners' }).error);
+  return { ...f, store, act, join, totals };
+}
+
+test('Guild XP is capped at half, splits across peers, preserves fractions and never replays an action', t => {
+  const f = guildFixture(t);
+  f.award('add_book', 'solo', 10);
+  f.join(2, 'Two');
+  f.award('add_book', 'a', 5);
+  assert.deepEqual(f.totals(), [15, 2, 0, 0, 0]);
+  assert.equal(f.award('add_book', 'a', 5), false);
+  f.award('idle_heartbeat', 'tick', 41);
+  f.award('lucky_coin_xp_backfill', 'past', 30);
+  assert.equal(f.store.snapshot(1).guild.members[0].contributed, 5);
+  f.award('add_book', 'b', 5);
+  assert.deepEqual(f.totals(), [91, 5, 0, 0, 0]);
+  f.join(3, 'Three');
+  f.award('add_book', 'c', 20);
+  assert.deepEqual(f.totals(), [111, 15, 10, 0, 0]);
+  f.join(4, 'Four');
+  for (let i=0; i<3; i++) f.award('add_book', 'tiny'+i, 1);
+  assert.deepEqual(f.totals(), [114, 16, 11, 1, 0]);
+  f.join(5, 'Five');
+  f.award('add_book', 'd', 100);
+  assert.deepEqual(f.totals(), [214, 41, 36, 26, 25]);
+  f.context.awardXp(2, 'rate_book', 'reverse', 8);
+  assert.deepEqual(f.totals(), [216, 49, 38, 28, 27]);
+  assert.equal(f.db.prepare('SELECT COUNT(*) FROM xp_events WHERE user_id>2').pluck().get(), 0);
+  assert.equal(f.store.snapshot(2).guild.members[1].received, 41);
+  assert.equal(f.store.snapshot(2).guild.members[1].contributed, 8);
+  f.impersonate();
+  f.award('add_book', 'fake', 100);
+  assert.deepEqual(f.totals(), [216, 49, 38, 28, 27]);
+});
+
+test('Guild level crossings and caps give personal XP without activity, job XP or another share', t => {
+  const f = guildFixture(t);
+  f.join(2, 'Two');
+  f.db.exec('UPDATE users SET xp=995, xp_boost_pct=1000 WHERE id=2');
+  f.award('rate_book', 'threshold', 10);
+  assert.deepEqual(f.totals(), [10, 1000, 0, 0, 0]);
+  const peer = f.store.snapshot(2).guild.members[1];
+  assert.equal(peer.level, 1);
+  assert.equal(peer.floor, 1000);
+  assert.equal(peer.next, 3000);
+  assert.equal(f.db.prepare('SELECT COUNT(*) FROM xp_events WHERE user_id=2').pluck().get(),0);
+  assert.equal(f.db.prepare('SELECT COUNT(*) FROM user_job_xp WHERE user_id=2 AND xp>0').pluck().get(),0);
+  vm.runInContext('_liveUserCount = () => 1', f.context);
+  f.db.exec('UPDATE users SET xp=2997 WHERE id=2');
+  f.award('rate_book', 'cap', 100);
+  assert.deepEqual(f.totals(), [110, 2999, 0, 0, 0]);
+  assert.equal(f.store.snapshot(2).guild.members[1].received, 7);
+  f.award('rate_book', 'full', 100);
+  assert.equal(f.totals()[1], 2999);
+});
+
+test('Guild sharing uses the credited amount once and rolls back with its source', t => {
+  const f = guildFixture(t);
+  f.join(2, 'Two');
+  f.db.exec('UPDATE users SET xp_boost_pct=500 WHERE id=1; UPDATE users SET xp_boost_pct=900 WHERE id=2');
+  f.award('add_book', 'boost', 20);
+  assert.deepEqual(f.totals(), [30, 15, 0, 0, 0]);
+  f.context.awardXp(1, 'add_book', 'historical', 20, new Date('2023-01-01T10:00:00Z'));
+  assert.equal(f.totals()[1], 15);
+  f.db.exec(`CREATE TRIGGER reject_share BEFORE UPDATE OF xp ON users WHEN NEW.id=2
+    BEGIN SELECT RAISE(ABORT,'aborted credit'); END;`);
+  assert.throws(() => f.award('add_book', 'retry', 40), /aborted credit/);
+  assert.deepEqual(f.totals(), [60, 15, 0, 0, 0]);
+  f.db.exec('DROP TRIGGER reject_share');
+  assert.ok(f.award('add_book','retry',40));
+  assert.deepEqual(f.totals(), [120, 45, 0, 0, 0]);
+  f.act(2, 'leave');
+  f.award('add_book', 'left', 40);
+  assert.equal(f.totals()[1], 45);
+});
+
+test('Guild invitations are private, exclusive, revocable and expire when the last player leaves', t => {
+  const { act, store, db, join } = guildFixture(t);
+  assert.equal(act(1,'invite',{username:'One'}).error, 'self');
+  act(1,'invite',{username:'Two'});
+  const inviteId = store.snapshot(2).incoming[0].id;
+  assert.equal(store.snapshot(3).incoming.length, 0);
+  assert.equal(act(3,'accept',{inviteId}).error,'expired');
+  assert.equal(act(2,'cancel',{inviteId}).error,'expired');
+  assert.equal(act(1,'invite',{username:'Two'}).error,'pending');
+  act(1,'cancel',{inviteId});
+  assert.equal(act(2,'accept',{inviteId}).error,'expired');
+  act(3,'create',{name:'Other'});
+  act(3,'invite',{username:'Two'});
+  act(1,'invite',{username:'Two'});
+  act(2,'accept',{inviteId:store.snapshot(2).incoming.find(i=>i.name==='Page Turners').id});
+  assert.equal(store.snapshot(3).guild.outgoing.length,0);
+  assert.equal(act(2,'create',{name:'Extra'}).error,'member');
+  assert.equal(act(2,'rename',{name:'Bad'}).error,'leader');
+  join(4,'Four');
+  act(1,'leave');
+  assert.equal(store.snapshot(2).guild.canRename,true);
+  act(2,'rename',{name:'New'});
+  assert.equal(store.snapshot(4).guild.name,'New');
+  act(2,'invite',{username:'Five'});
+  db.prepare('DELETE FROM users WHERE id=2').run();
+  assert.equal(store.snapshot(5).incoming.length,0);
+  act(4,'leave');
+  assert.equal(db.prepare("SELECT COUNT(*) FROM guilds WHERE name='New'").pluck().get(),0);
+  assert.equal(store.snapshot(3).guild.name,'Other');
+});
+
 function fixture(t) {
   const db = new Database(':memory:'); t.after(() => db.close());
   db.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY,xp INTEGER DEFAULT 0,xp_boost_pct INTEGER DEFAULT 0,

@@ -208,6 +208,7 @@ const {
   handleAdminDeleteSeries,
 } = require('./server/routes/admin');
 
+const { handleGuild } = require('./server/routes/guild');
 const { handleGetSiteStats, handleGetNotifications, handleMarkNotificationsSeen } = require('./server/routes/notifications');
 const { handleWatchState } = require('./server/routes/watch');
 const {
@@ -524,6 +525,10 @@ const _routeRequest = async (req, res) => {
     if (method === 'GET' && urlPath === '/api/party-invites') return await handleGetPendingInvites(req, res);
     if (method === 'GET'  && urlPath === '/api/site-stats')          return await handleGetSiteStats(req, res);
     if (method === 'GET'  && urlPath === '/api/tagline')             return send(res, 200, { tagline: getActiveTagline() });
+    if (method === 'GET' && urlPath === '/api/guild') return await handleGuild(req, res);
+    if (method === 'POST' && (m = urlPath.match(/^\/api\/guild\/(create|rename|invite|cancel|accept|decline|leave)$/))) {
+      return await handleGuild(req, res, m[1]);
+    }
     if (method === 'GET'  && urlPath === '/api/notifications')       return await handleGetNotifications(req, res);
     if (method === 'POST' && urlPath === '/api/notifications/seen') return await handleMarkNotificationsSeen(req, res);
     if (method === 'GET'  && urlPath === '/api/user/stream')         return await handleGetUserStream(req, res);

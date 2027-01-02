@@ -369,6 +369,49 @@ function notifyCompanionProgressChanged(userId) {
   try { _appXpHook?.({ userId, companionJobChanged: true }); } catch (_) {}
 }
 
+let guilds;
+
+// The new total can unlock ordinary player levels and coins. A guild credit
+// never inserts an XP event, including when it crosses a level boundary.
+function applyXpMilestones(userId, before, companions, shared = false) {
+  const beforeXp = before.xp;
+  let companionProgressChanged = false;
+  const after    = db.prepare('SELECT xp FROM users WHERE id = ?').get(userId)?.xp ?? 0;
+  const lvBefore = computeLevel(beforeXp);
+  const lvAfter  = computeLevel(after);
+  for (let lv = lvBefore + 1; lv <= lvAfter; lv++) {
+    if (!shared) {
+      const tmplId = db.prepare('SELECT id FROM level_up_templates WHERE active = 1 ORDER BY RANDOM() LIMIT 1').get()?.id ?? null;
+      const inserted = db.prepare('INSERT OR IGNORE INTO xp_events (user_id, event, ref, template_id) VALUES (?, ?, ?, ?)')
+        .run(userId, 'level_up', String(lv), tmplId);
+      if (inserted.changes && companions?.recordJobEvent(userId, 'level_up', { ref: String(lv) })) {
+        companionProgressChanged = true;
+      }
+    }
+    _insertNotif.run(userId, 'level_up', JSON.stringify({ level: lv, title: getTitleForLevel(lv) }));
+    awardCoins(userId, 'level_up_coin', lv, 1);
+  }
+  const levelsGained = lvAfter - lvBefore;
+  if (levelsGained > 0) {
+    db.prepare('UPDATE users SET xp_boost_pct = xp_boost_pct + ? WHERE id = ?').run(levelsGained, userId);
+    try { _xpFeedHook?.({ type: 'feed_changed', entity: 'profile', action: 'level_up', id: userId }); } catch (_) {}
+  }
+  const mintPurchased = before?.bonus_gc_mint_purchased;
+  const coinsBefore = coinsFromXp(beforeXp, mintPurchased);
+  const coinsAfter  = coinsFromXp(after, mintPurchased);
+  const coinsGained = coinsAfter - coinsBefore;
+  if (coinsGained > 0) {
+    const current = db.prepare('SELECT xp, coins_spent, bonus_coins, bonus_gc_mint_purchased FROM users WHERE id = ?').get(userId);
+    _insertNotif.run(userId, 'coin_gain', JSON.stringify({ amount: coinsGained, balance: coinBalance(current), reason: 'xp_milestone' }));
+  }
+  return companionProgressChanged;
+}
+
+function creditGuildMember(member, amount) {
+  applyXpMilestones(member.id, member, null, true);
+  try { _appXpHook?.({ userId: member.id, xpDelta: amount, guildReward: true }); } catch (_) {}
+}
+
 const _awardXpTx = db.transaction((userId, event, ref, amount, earnedAt) => {
   const retroactiveLuckyCoin = event === 'lucky_coin_xp_backfill';
   // A corrected premature announcement already received its XP and mining credit.
@@ -447,31 +490,9 @@ const _awardXpTx = db.transaction((userId, event, ref, amount, earnedAt) => {
     if (event === 'idle_heartbeat') db.prepare('UPDATE users SET heartbeat_xp_earned = heartbeat_xp_earned + ? WHERE id = ?').run(boosted, userId);
     if (!retroactiveLuckyCoin) recordSeasonParticipation(db, userId, event, earnedAt, ref);
     try { _appXpHook?.({ userId, xpDelta: boosted }); } catch (_) {}
-    const after    = db.prepare('SELECT xp FROM users WHERE id = ?').get(userId)?.xp ?? 0;
-    const lvBefore = computeLevel(beforeXp);
-    const lvAfter  = computeLevel(after);
-    const ins      = db.prepare('INSERT OR IGNORE INTO xp_events (user_id, event, ref, template_id) VALUES (?, ?, ?, ?)');
-    const _tmplRow = db.prepare('SELECT id FROM level_up_templates WHERE active = 1 ORDER BY RANDOM() LIMIT 1');
-    for (let lv = lvBefore + 1; lv <= lvAfter; lv++) {
-      const tmplId = _tmplRow.get()?.id ?? null;
-      if (ins.run(userId, 'level_up', String(lv), tmplId).changes && companions?.recordJobEvent(userId, 'level_up', { ref: String(lv) })) {
-        companionProgressChanged = true;
-      }
-      _insertNotif.run(userId, 'level_up', JSON.stringify({ level: lv, title: getTitleForLevel(lv) }));
-      awardCoins(userId, 'level_up_coin', lv, 1);
-    }
-    const levelsGained = lvAfter - lvBefore;
-    if (levelsGained > 0) {
-      db.prepare('UPDATE users SET xp_boost_pct = xp_boost_pct + ? WHERE id = ?').run(levelsGained, userId);
-      try { _xpFeedHook?.({ type: 'feed_changed', entity: 'profile', action: 'level_up', id: userId }); } catch (_) {}
-    }
-    const mintPurchased = before?.bonus_gc_mint_purchased;
-    const coinsBefore = coinsFromXp(beforeXp, mintPurchased);
-    const coinsAfter  = coinsFromXp(after, mintPurchased);
-    const coinsGained = coinsAfter - coinsBefore;
-    if (coinsGained > 0) {
-      const current = db.prepare('SELECT xp, coins_spent, bonus_coins, bonus_gc_mint_purchased FROM users WHERE id = ?').get(userId);
-      _insertNotif.run(userId, 'coin_gain', JSON.stringify({ amount: coinsGained, balance: coinBalance(current), reason: 'xp_milestone' }));
+    companionProgressChanged = applyXpMilestones(userId, before, companions) || companionProgressChanged;
+    if (!retroactiveLuckyCoin && event !== 'idle_heartbeat') {
+      guilds?.share(userId, boosted, earnedAt, userCount, creditGuildMember);
     }
   }
   if (companionProgressChanged) notifyCompanionProgressChanged(userId);
@@ -1245,7 +1266,10 @@ function migrateEquipmentXp() {
   db.prepare(`INSERT OR REPLACE INTO admin_settings (key, value) VALUES ('equipment_xp_migrated', '1')`).run();
 }
 
+guilds = require('./guilds').createGuilds(db, { computeLevel, xpForLevel });
+
 module.exports = {
+  guilds,
   createImpersonationToken, consumeImpersonationToken,
   getXpAmount, getXpConfig, setXpAmount,
   TITLES, computeLevel, xpForLevel, getTitleForLevel,
